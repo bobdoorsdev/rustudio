@@ -1613,15 +1613,27 @@ impl Physics {
 
     /// Takes a character's body out of the world (death splits it; Play stops).
     pub fn remove_humanoid(&mut self, model: Ref) {
-        if let Some(art) = self.hums.articulated.remove(&model) {
+        let articulated_parts = if let Some(art) = self.hums.articulated.remove(&model) {
             for jh in art.synth_joints {
                 self.world.impulse_joints.remove(jh, true);
             }
             for jr in art.non_rigid_motors {
                 self.hums.articulated_non_rigid.remove(&jr);
             }
-        }
-        let Some(h) = self.hums.by_model.remove(&model) else { return };
+            Some(art.parts)
+        } else {
+            None
+        };
+        let Some(h) = self.hums.by_model.remove(&model) else {
+            if let Some(parts) = articulated_parts {
+                // An articulated death ragdoll has no HumBody entry. When its
+                // model leaves Workspace, rebuild these parts so no orphaned
+                // bodies survive the character's respawn or destruction.
+                self.refresh(parts.iter().copied());
+                self.sync(doc);
+            }
+            return;
+        };
         for p in &h.parts {
             self.by_collider.remove(&p.collider);
             self.hums.of_part.remove(&p.part);
