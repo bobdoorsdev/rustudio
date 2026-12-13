@@ -4862,6 +4862,7 @@ impl Game {
             .with_name("Humanoid")
             .with_property("Health", 100.0f32)
             .with_property("MaxHealth", 100.0f32)
+            .with_property("BreakJointsOnDeath", false)
             .with_property("WalkSpeed", f("CharacterWalkSpeed", mech::WALK_SPEED))
             .with_property("JumpHeight", f("CharacterJumpHeight", mech::JUMP_HEIGHT))
             .with_property("JumpPower", f("CharacterJumpPower", mech::JUMP_POWER))
@@ -5065,6 +5066,13 @@ impl Game {
                     .find(|c| self.doc.class_of(*c).is_some_and(|k| k == "Humanoid"))
             })
             .unwrap_or_else(Ref::none);
+        // StarterCharacter models may not serialize this property. Rustudio's
+        // default is false, while an explicitly authored true value is kept.
+        if !humanoid.is_some() {
+            // Ref::none is not a valid instance; leave malformed StarterCharacters alone.
+        } else if self.doc.prop(humanoid, "BreakJointsOnDeath").is_none() {
+            self.doc.set_prop_live(humanoid, ustr("BreakJointsOnDeath"), Variant::Bool(false));
+        }
         // Which parts collide, as on Studio's spawned character (round 22,
         // movement_probe: R15 HumanoidRootPart, UpperTorso, LowerTorso, Head;
         // R6 Torso, Head; limbs and R6's root don't). rustudio's controller
@@ -5646,9 +5654,11 @@ impl Game {
                 .collect();
             (ch.model, ch.humanoid, parts)
         };
-        let break_joints = !matches!(
+        // An absent property uses Rustudio's default (false); only an
+        // explicitly enabled property detaches the joints on death.
+        let break_joints = matches!(
             self.doc.prop(humanoid, "BreakJointsOnDeath"),
-            Some(Variant::Bool(false))
+            Some(Variant::Bool(true))
         );
         let motors: Vec<Ref> = if break_joints {
             self.doc
@@ -5684,10 +5694,30 @@ impl Game {
             // CanCollide true in the frame the joints go.)
             self.record(RepOp::Prop(*r, "CanCollide".into()));
         }
+        let ragdoll_root = self.doc.find_named(model, "HumanoidRootPart").or_else(|| {
+            match self.doc.prop(model, "PrimaryPart") {
+                Some(Variant::Ref(r)) if self.doc.exists(r) => Some(r),
+                _ => None,
+            }
+        });
         if let Some(s) = self.play.as_mut() {
-            // The character's assembly splits (BreakJointsOnDeath): each part
-            // its own body, keeping the velocity the assembly had.
-            {
+            if break_joints {
+                // BreakJointsOnDeath=true: detach each joint and let the parts
+                // become independent bodies with the assembly's prior velocity.
+                let v = s.physics.humanoid_root(model).map(|(_, v, _)| v);
+                s.physics.remove_humanoid(model);
+                if let Some(v) = v {
+                    for r in &parts {
+                        s.physics.set_velocity(*r, v);
+                    }
+                }
+            } else if let Some(root) = ragdoll_root {
+                // Keep the Motor6Ds in the DataModel, but switch their physics
+                // representation to ball-socket ragdoll joints. The root joint
+                // stays rigid; limbs become independently simulated bodies.
+                let _ = s.physics.set_humanoid_articulated(&mut self.doc, model, root, true, true);
+            } else {
+                // Malformed rigs without a root cannot be articulated safely.
                 let v = s.physics.humanoid_root(model).map(|(_, v, _)| v);
                 s.physics.remove_humanoid(model);
                 if let Some(v) = v {
