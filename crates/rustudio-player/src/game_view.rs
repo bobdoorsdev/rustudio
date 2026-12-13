@@ -3191,7 +3191,7 @@ impl Game {
         // probes [L15+], DoF/SunRays [L16+], MSAA [L17+], and 5-pass SSAO [L20+]).
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
-            const CAP: u8 = 10;
+            const CAP: u8 = 21;
             let lvl = prof.map_or(CAP, |p| p.level().min(CAP));
             prof = Some(rustudio_render::quality::Profile::at(lvl));
         }
