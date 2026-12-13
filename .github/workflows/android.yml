@@ -114,7 +114,8 @@ jobs:
           ABI: ${{ steps.abi.outputs.abi }}
         run: |
           set -euo pipefail
-          APK=$(ls "target/android/rustudio-*-$ABI.apk" | head -n 1)
+          APK=$(find target/android -maxdepth 1 -type f -name "rustudio-*-$ABI.apk" -print -quit)
+          test -n "$APK"
           test -f "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
