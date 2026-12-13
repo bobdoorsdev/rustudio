@@ -1629,8 +1629,10 @@ impl Physics {
                 // An articulated death ragdoll has no HumBody entry. When its
                 // model leaves Workspace, rebuild these parts so no orphaned
                 // bodies survive the character's respawn or destruction.
+                // Queue the parts for the next normal physics sync. This
+                // method also runs from paths that only hold an immutable
+                // document reference.
                 self.refresh(parts.iter().copied());
-                self.sync(doc);
             }
             return;
         };
