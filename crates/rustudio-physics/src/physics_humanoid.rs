@@ -1379,7 +1379,17 @@ impl Physics {
     /// character was thrown off it.
     pub fn prune_humanoids(&mut self, doc: &Document) {
         let Some(ws) = doc.workspace() else { return };
-        let gone: Vec<Ref> = self.hums.by_model.keys().copied().filter(|m| !doc.exists(*m) || !doc.is_ancestor(ws, *m)).collect();
+        // A dead character with BreakJointsOnDeath=false no longer has a
+        // HumBody entry: it is held in the articulated map as separate limb bodies.
+        // Include those models too, or a respawn/unparent leaves their
+        // synthetic joints and physics bodies behind indefinitely.
+        let models: HashSet<Ref> = self.hums.by_model.keys()
+            .chain(self.hums.articulated.keys())
+            .copied()
+            .collect();
+        let gone: Vec<Ref> = models.into_iter()
+            .filter(|m| !doc.exists(*m) || !doc.is_ancestor(ws, *m))
+            .collect();
         for m in gone {
             self.remove_humanoid(m);
         }
