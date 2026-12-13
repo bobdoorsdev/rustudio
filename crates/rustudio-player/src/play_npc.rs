@@ -1536,5 +1536,13 @@ mod tests {
         let end_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
             - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
         assert!((end_dx - start_dx).abs() > 0.25, "head must move independently of torso: start={start_dx} end={end_dx}");
+
+        // Removing a dead ragdoll (e.g. during cleanup) must also remove its
+        // synthetic constraints and dynamic bodies.
+        assert_eq!(game.run_luau(Side::Server, "_G.rag.m.Parent = nil"), None);
+        game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
+        let physics = &game.play.as_ref().unwrap().physics;
+        assert!(!physics.is_humanoid_articulated(model), "despawned ragdoll must be pruned");
+        assert!(physics.part_motion(head).is_none(), "despawned limb body must be removed");
     }
 }
