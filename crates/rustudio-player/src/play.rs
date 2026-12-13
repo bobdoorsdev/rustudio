@@ -5628,8 +5628,9 @@ impl Game {
         f32_of(self.doc.prop(h, name)).unwrap_or(default)
     }
 
-    /// Death: joints break (BreakJointsOnDeath), the parts fall loose, and
-    /// the character respawns after Players.RespawnTime.
+    /// Death follows BreakJointsOnDeath: true detaches the joints; false keeps
+    /// them in the DataModel and turns the body into an articulated ragdoll.
+    /// The character respawns after Players.RespawnTime.
     fn kill_character(&mut self) {
         let auto = self.character_auto_loads();
         let (model, humanoid, parts) = {
