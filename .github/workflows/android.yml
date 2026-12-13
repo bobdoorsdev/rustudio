@@ -49,6 +49,46 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
 
+      # Set these four GitHub Actions secrets to the SAME keystore used by
+      # the installed Rustudio build. Never commit the keystore to the repo.
+      - name: Configure persistent Android signing key
+        env:
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_SIGNING_KEYSTORE_BASE64 ANDROID_SIGNING_KEYSTORE_PASSWORD ANDROID_SIGNING_KEY_ALIAS ANDROID_SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          KEYSTORE="$RUNNER_TEMP/rustudio-signing.keystore"
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_SIGNING_KEYSTORE_PASSWORD" -alias "$ANDROID_SIGNING_KEY_ALIAS" >/dev/null
+          {
+            echo "ANDROID_KEYSTORE=$KEYSTORE"
+            echo "ANDROID_KEYSTORE_PASS=$ANDROID_SIGNING_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_SIGNING_KEY_ALIAS"
+            echo "ANDROID_KEY_PASS=$ANDROID_SIGNING_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Calculate increasing Android version code
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          CORE_VERSION="${VERSION%%[-+]*}"
+          IFS='.' read -r V_MAJ V_MIN V_PAT <<< "$CORE_VERSION"
+          BASE_BUILD=$(tr -dc '0-9' < tools/android/.build-number)
+          BASE_BUILD="${BASE_BUILD:-1}"
+          BUILD_NUM=$((BASE_BUILD + GITHUB_RUN_NUMBER))
+          VERSION_CODE=$(( ${V_MAJ:-0} * 10000000 + ${V_MIN:-0} * 100000 + ${V_PAT:-0} * 1000 + BUILD_NUM ))
+          echo "ANDROID_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
       - name: Build Android APK
         run: |
           chmod +x tools/android/build-apk.sh
