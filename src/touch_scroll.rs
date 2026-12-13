@@ -80,6 +80,14 @@ impl TouchScroll {
         eligible: impl Fn(Pos2) -> bool,
     ) -> bool {
         let events = std::mem::take(&mut raw.events);
+        let has_primary_release = events.iter().any(|e| matches!(
+            e,
+            Event::PointerButton {
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                ..
+            }
+        ));
         let mut out = Vec::with_capacity(events.len() + 2);
         let mut moved = Vec2::ZERO;
         let mut started_this_frame = false;
@@ -150,15 +158,7 @@ impl TouchScroll {
                             let fling = self.mode == Mode::Scrolling && self.velocity.length() > MIN_FLING;
                             if matches!(self.mode, Mode::Pending | Mode::Passing) {
                                 out.append(&mut self.held);
-                                let has_release = events.iter().any(|e| matches!(
-                                    e,
-                                    Event::PointerButton {
-                                        button: egui::PointerButton::Primary,
-                                        pressed: false,
-                                        ..
-                                    }
-                                ));
-                                if !has_release {
+                                if !has_primary_release {
                                     out.push(Event::PointerButton {
                                         pos: *pos,
                                         button: egui::PointerButton::Primary,
