@@ -62,7 +62,6 @@ jobs:
       # Use a persistent keystore when configured. Otherwise the build script
       # generates a temporary debug keystore so this one-off APK can be built.
       - name: Configure persistent Android signing key
-        if: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 != '' && secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD != '' && secrets.ANDROID_SIGNING_KEY_ALIAS != '' && secrets.ANDROID_SIGNING_KEY_PASSWORD != '' }}
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
           ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
@@ -70,6 +69,10 @@ jobs:
           ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [ -z "${ANDROID_SIGNING_KEYSTORE_BASE64:-}" ] || [ -z "${ANDROID_SIGNING_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_SIGNING_KEY_ALIAS:-}" ] || [ -z "${ANDROID_SIGNING_KEY_PASSWORD:-}" ]; then
+            echo "Persistent signing secrets are not configured; using build script debug keystore."
+            exit 0
+          fi
           KEYSTORE="$RUNNER_TEMP/rustudio-signing.keystore"
           printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
