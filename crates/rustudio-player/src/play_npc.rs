@@ -1480,8 +1480,9 @@ mod tests {
             ),
             None
         );
-        // Re-enable GettingUp and recover to Running, then disable Neck with RequiresNeck=true ->
-        // kills Humanoid; BreakJointsOnDeath=false keeps Neck intact!
+        // Recover to Running, then trigger an ordinary Health=0 death. This
+        // keeps Neck.Enabled=true, so the death path must synthesize a real
+        // ball-socket instead of merely leaving a disabled Motor6D behind.
         assert_eq!(
             game.run_luau(
                 Side::Server,
@@ -1492,8 +1493,14 @@ mod tests {
         for _ in 0..10 {
             game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         }
-        assert_eq!(game.run_luau(Side::Server, "_G.rag.neck.Enabled = false"), None);
-        for _ in 0..10 {
+        assert_eq!(
+            game.run_luau(
+                Side::Server,
+                "_G.rag.deaths = 0; _G.rag.h.Died:Connect(function() _G.rag.deaths += 1 end); _G.rag.h.Health = 0"
+            ),
+            None
+        );
+        for _ in 0..3 {
             game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         }
         assert_eq!(
@@ -1501,12 +1508,33 @@ mod tests {
                 Side::Server,
                 r#"
                     local r = _G.rag
-                    assert(r.h:GetState() == Enum.HumanoidStateType.Dead, 'expected Dead on disabled Neck, got ' .. tostring(r.h:GetState()))
+                    assert(r.deaths == 1, 'Died count=' .. tostring(r.deaths))
+                    assert(r.h:GetState() == Enum.HumanoidStateType.Dead, 'expected Dead, got ' .. tostring(r.h:GetState()))
                     assert(r.h.Health == 0, 'expected Health == 0, got ' .. tostring(r.h.Health))
-                    assert(r.torso:FindFirstChild("Neck") ~= nil, 'BreakJointsOnDeath=false must keep Neck intact')
+                    assert(r.torso:FindFirstChild("Neck") == r.neck, 'BreakJointsOnDeath=false must keep the original Neck')
+                    assert(r.neck.Enabled, 'the preserved Neck must remain enabled')
                 "#
             ),
             None
         );
+
+        let model = game.doc.find_child(game.doc.workspace().unwrap(), "RagdollNpc").unwrap();
+        let head = game.doc.find_named(model, "Head").unwrap();
+        let torso = game.doc.find_named(model, "Torso").unwrap();
+        let physics = &mut game.play.as_mut().unwrap().physics;
+        assert!(physics.is_humanoid_articulated(model), "dead NPC must remain in articulated physics");
+        physics.set_velocity(head, Vec3::new(12.0, 0.0, 0.0));
+        let head_velocity = physics.part_motion(head).unwrap().0;
+        let torso_velocity = physics.part_motion(torso).unwrap().0;
+        assert!(head_velocity.x > 10.0, "head should have its own dynamic body: {head_velocity:?}");
+        assert!(torso_velocity.x.abs() < 1.0, "torso must not share the head body: {torso_velocity:?}");
+        let start_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
+            - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
+        for _ in 0..15 {
+            game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
+        }
+        let end_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
+            - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
+        assert!((end_dx - start_dx).abs() > 0.25, "head must move independently of torso: start={start_dx} end={end_dx}");
     }
 }
