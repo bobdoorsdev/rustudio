@@ -5068,9 +5068,7 @@ impl Game {
             .unwrap_or_else(Ref::none);
         // StarterCharacter models may not serialize this property. Rustudio's
         // default is false, while an explicitly authored true value is kept.
-        if !humanoid.is_some() {
-            // Ref::none is not a valid instance; leave malformed StarterCharacters alone.
-        } else if self.doc.prop(humanoid, "BreakJointsOnDeath").is_none() {
+        if humanoid.is_some() && self.doc.prop(humanoid, "BreakJointsOnDeath").is_none() {
             self.doc.set_prop_live(humanoid, ustr("BreakJointsOnDeath"), Variant::Bool(false));
         }
         // Which parts collide, as on Studio's spawned character (round 22,
@@ -5799,9 +5797,9 @@ impl Game {
             Some(Variant::Bool(false))
         );
         let break_joints = eval_on
-            && !matches!(
+            && matches!(
                 self.doc.prop(humanoid, "BreakJointsOnDeath"),
-                Some(Variant::Bool(false))
+                Some(Variant::Bool(true))
             );
         let sit_was = matches!(self.doc.prop(humanoid, "Sit"), Some(Variant::Bool(true)));
         let ps_was = matches!(self.doc.prop(humanoid, "PlatformStand"), Some(Variant::Bool(true)));
@@ -5841,7 +5839,34 @@ impl Game {
                     rt.dispatch();
                 });
             }
-            self.npc_remove(model);
+            if eval_on {
+                // BreakJointsOnDeath=false keeps the authored joints, but the
+                // limbs still need separate physics bodies and ragdoll limits.
+                let parts: Vec<Ref> = self.doc.dom.descendants_of(model)
+                    .filter(|i| doc::is_a(&i.class, "BasePart"))
+                    .map(|i| i.referent())
+                    .collect();
+                for r in &parts {
+                    if let Some(inst) = self.doc.dom.get_by_ref_mut(*r) {
+                        inst.properties.insert(ustr("CanCollide"), Variant::Bool(true));
+                    }
+                    self.doc.mark_prop(*r, ustr("CanCollide"));
+                    self.record(RepOp::Prop(*r, "CanCollide".into()));
+                }
+                self.npc_ragdoll_remove(model);
+                if let Some(s) = self.play.as_mut() {
+                    if s.physics.studio.is_some() && s.client.is_some() {
+                        for r in &parts {
+                            s.handover.insert(*r, Default::default());
+                            s.map.buffered.insert(*r);
+                        }
+                    }
+                }
+            } else {
+                // EvaluateStateMachine=false retains the previous non-simulated
+                // removal behavior; it is not a Humanoid ragdoll transition.
+                self.npc_remove(model);
+            }
             return;
         }
         let parts: Vec<Ref> = self
