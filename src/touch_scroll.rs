@@ -142,6 +142,33 @@ impl TouchScroll {
                                 self.last = *pos;
                             }
                         }
+                        TouchPhase::End if self.id == Some(*id) => {
+                            // Android may deliver the real Touch End without a paired
+                            // PointerButton release. Always release the scroll capture here,
+                            // otherwise later PointerMoved events stay pinned to this drag's
+                            // original position and make panels / widgets jump backwards.
+                            let fling = self.mode == Mode::Scrolling && self.velocity.length() > MIN_FLING;
+                            if matches!(self.mode, Mode::Pending | Mode::Passing) {
+                                out.append(&mut self.held);
+                                let has_release = events.iter().any(|e| matches!(
+                                    e,
+                                    Event::PointerButton {
+                                        button: egui::PointerButton::Primary,
+                                        pressed: false,
+                                        ..
+                                    }
+                                ));
+                                if !has_release {
+                                    out.push(Event::PointerButton {
+                                        pos: *pos,
+                                        button: egui::PointerButton::Primary,
+                                        pressed: false,
+                                        modifiers: Modifiers::NONE,
+                                    });
+                                }
+                            }
+                            self.finish(fling);
+                        }
                         TouchPhase::Cancel if self.id == Some(*id) => {
                             if self.mode == Mode::Pending {
                                 out.append(&mut self.held);
@@ -484,6 +511,51 @@ mod tests {
         assert!(emitted_wheel, "10 dp/s vertical drag must engage Mode::Scrolling");
         assert!(!emitted_press, "10 dp/s vertical drag must never emit PointerButton");
         assert!(ts.mode == Mode::Scrolling);
+    }
+
+    #[test]
+    fn touch_end_without_pointer_release_clears_scroll_capture() {
+        let mut ts = TouchScroll::default();
+        let start = Pos2::new(50.0, 200.0);
+        let mut raw = egui::RawInput {
+            events: vec![
+                touch(1, TouchPhase::Start, start.x, start.y),
+                Event::PointerMoved(start),
+                ptr_btn(true, start.x, start.y),
+            ],
+            ..Default::default()
+        };
+        ts.process_with_dt(&mut raw, 0.016, |_| true);
+
+        // Cross the vertical scroll threshold, but keep the speed below fling.
+        let mut raw = egui::RawInput {
+            events: vec![
+                touch(1, TouchPhase::Move, 50.0, 192.0),
+                Event::PointerMoved(Pos2::new(50.0, 192.0)),
+            ],
+            ..Default::default()
+        };
+        ts.process_with_dt(&mut raw, 0.1, |_| true);
+        assert_eq!(ts.mode, Mode::Scrolling);
+
+        // Android can omit the synthetic mouse-up: the actual touch End must
+        // still clear the recognizer and stop pinning the pointer to its origin.
+        let mut raw = egui::RawInput {
+            events: vec![touch(1, TouchPhase::End, 50.0, 192.0)],
+            ..Default::default()
+        };
+        ts.process_with_dt(&mut raw, 0.016, |_| true);
+        assert_eq!(ts.mode, Mode::Idle);
+        assert_eq!(ts.id, None);
+        assert!(!ts.fling);
+
+        let next = Pos2::new(180.0, 140.0);
+        let mut raw = egui::RawInput {
+            events: vec![Event::PointerMoved(next)],
+            ..Default::default()
+        };
+        ts.process_with_dt(&mut raw, 0.016, |_| true);
+        assert!(raw.events.iter().any(|e| matches!(e, Event::PointerMoved(p) if *p == next)));
     }
 
     #[test]
