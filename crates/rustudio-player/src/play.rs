@@ -12212,6 +12212,14 @@ mod respawn_gui_tests {
             }
         };
         tick(&mut game, 30);
+        // The Reset path must use the same default as a newly inserted Humanoid.
+        assert_eq!(
+            game.run_luau(Side::Server, r#"
+                local hum = game:GetService("Players"):GetPlayers()[1].Character.Humanoid
+                assert(hum.BreakJointsOnDeath == false, "default BreakJointsOnDeath must be false")
+            "#),
+            None
+        );
         assert_eq!(
             game.run_luau(
                 Side::Client,
@@ -12225,9 +12233,35 @@ mod respawn_gui_tests {
             game.run_luau(Side::Server, r#"
                 local hum = game:GetService("Players"):GetPlayers()[1].Character.Humanoid
                 assert(hum.Health == 0, "server Health " .. hum.Health)
+                assert(hum.BreakJointsOnDeath == false, "Reset must keep BreakJointsOnDeath false")
             "#),
             None
         );
+
+        // Verify the actual player Reset path produces independently simulated
+        // limbs, not just a Dead state with an intact but rigid Motor6D assembly.
+        game.server_front();
+        let model = game.play.as_ref().and_then(|s| s.character.as_ref()).unwrap().model;
+        let head = game.doc.find_named(model, "Head").expect("player Head");
+        let torso = game.doc.find_named(model, "UpperTorso")
+            .or_else(|| game.doc.find_named(model, "Torso"))
+            .expect("player torso");
+        let physics = &mut game.play.as_mut().unwrap().physics;
+        assert!(physics.is_humanoid_articulated(model), "dead player must be in articulated ragdoll physics");
+        physics.set_velocity(head, glam::Vec3::new(12.0, 0.0, 0.0));
+        let head_velocity = physics.part_motion(head).unwrap().0;
+        let torso_velocity = physics.part_motion(torso).unwrap().0;
+        assert!(head_velocity.x > 10.0, "head should have its own dynamic body: {head_velocity:?}");
+        assert!(torso_velocity.x.abs() < 1.0, "torso must not share the head body: {torso_velocity:?}");
+        let start_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
+            - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
+        game.shown_front();
+        tick(&mut game, 15);
+        game.server_front();
+        let end_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
+            - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
+        assert!((end_dx - start_dx).abs() > 0.25, "Reset ragdoll head must move independently: start={start_dx} end={end_dx}");
+        game.shown_front();
     }
 
     /// The server sees its player's Humanoid as the client drives it: the
