@@ -260,6 +260,11 @@ impl Game {
             self.npc_remove(m);
         }
         for (model, humanoid, root) in found {
+            // Humanoids that do not serialize BreakJointsOnDeath inherit
+            // Rustudio's default false; an explicit true remains untouched.
+            if self.doc.prop(humanoid, "BreakJointsOnDeath").is_none() {
+                self.doc.set_prop_live(humanoid, ustr("BreakJointsOnDeath"), Variant::Bool(false));
+            }
             if self.play.as_ref().is_some_and(|s| s.npcs.by_model.contains_key(&model)) {
                 continue;
             }
@@ -344,6 +349,28 @@ impl Game {
             for r in &live {
                 s.physics.set_velocity(*r, v);
             }
+        }
+    }
+
+    /// Removes the NPC controller but keeps the rig in articulated ragdoll
+    /// physics. Motor6Ds stay in the DataModel and are represented by
+    /// synthetic ball-socket joints in the physics world.
+    pub(super) fn npc_ragdoll_remove(&mut self, model: Ref) {
+        let (root, parts, members) = {
+            let Some(s) = self.play.as_mut() else { return };
+            let Some(n) = s.npcs.by_model.remove(&model) else { return };
+            let members = n.view.map(|v| v.members).unwrap_or_default();
+            (n.root, n.parts, members)
+        };
+        if let Some(s) = self.play.as_mut() {
+            for member in members {
+                s.npcs.member_of.remove(&member);
+            }
+            let _ = s.physics.set_humanoid_articulated(&mut self.doc, model, root, true, true);
+            let live: Vec<Ref> = parts.into_iter().filter(|p| self.doc.exists(*p)).collect();
+            s.physics.skip.retain(|p| !live.contains(p));
+            s.physics.dead_parts.extend(live.iter().copied());
+            s.physics.refresh(live);
         }
     }
 
