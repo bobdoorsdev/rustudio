@@ -2497,7 +2497,7 @@ impl Game {
                     rrs,
                     InstanceBuilder::new("StringValue")
                         .with_name("DeathType")
-                        .with_property("Value", value),
+                        .with_property("Value", Variant::String(value.to_owned())),
                 );
                 server_doc.mark_tree(r);
             }
@@ -12393,9 +12393,9 @@ mod respawn_gui_tests {
         assert_eq!(
             game.run_luau(Side::Client, r#"
                 local rrs = game:GetService("RobloxReplicatedStorage")
-                assert(rrs:FindFirstChild("DeathType"), "PlayerRagdoll requires DeathType")
+                assert(rrs:FindFirstChild("DeathType") and rrs.DeathType:IsA("StringValue"), "PlayerRagdoll requires a StringValue DeathType")
                 assert(rrs.DeathType.Value == "Ragdoll", "ClassicDeath=false must select Ragdoll")
-                assert(rrs:FindFirstChild("OnRagdoll"), "legacy PlayerRagdoll requires OnRagdoll")
+                assert(rrs:FindFirstChild("OnRagdoll") and rrs.OnRagdoll:IsA("RemoteEvent"), "legacy PlayerRagdoll requires an OnRagdoll RemoteEvent")
             "#),
             None
         );
