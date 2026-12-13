@@ -2473,11 +2473,39 @@ impl Game {
                         .insert(root, InstanceBuilder::new("RobloxReplicatedStorage").with_name("RobloxReplicatedStorage"))
                 });
             for rf_name in ["GetServerVersion", "GetServerChannel"] {
-                if server_doc.find_child(rrs, rf_name).is_none() {
-                    server_doc
+                let exists = server_doc
+                    .find_named(rrs, rf_name)
+                    .is_some_and(|r| server_doc.dom.get_by_ref(r).is_some_and(|i| i.class == "RemoteFunction"));
+                if !exists {
+                    let r = server_doc
                         .dom
                         .insert(rrs, InstanceBuilder::new("RemoteFunction").with_name(rf_name));
+                    server_doc.mark_tree(r);
                 }
+            }
+
+            // Roblox's PlayerRagdoll CoreScript requires these replicated objects.
+            // Without DeathType it exits before connecting Humanoid.Died; without
+            // OnRagdoll it exits on legacy Motor6D rigs. ClassicDeath=false selects
+            // the built-in RagdollRigging path; an explicitly authored value wins.
+            let classic_death = server_doc
+                .find_child(root, "StarterPlayer")
+                .is_some_and(|sp| matches!(server_doc.prop(sp, "ClassicDeath"), Some(Variant::Bool(true))));
+            if server_doc.find_named(rrs, "DeathType").is_none() {
+                let value = if classic_death { "Classic" } else { "Ragdoll" };
+                let r = server_doc.dom.insert(
+                    rrs,
+                    InstanceBuilder::new("StringValue")
+                        .with_name("DeathType")
+                        .with_property("Value", value),
+                );
+                server_doc.mark_tree(r);
+            }
+            if server_doc.find_named(rrs, "OnRagdoll").is_none() {
+                let r = server_doc
+                    .dom
+                    .insert(rrs, InstanceBuilder::new("RemoteEvent").with_name("OnRagdoll"));
+                server_doc.mark_tree(r);
             }
         }
         let client_ids: Vec<u64> = if multi_client {
@@ -12362,6 +12390,15 @@ mod respawn_gui_tests {
                 .with_property("Anchored", Variant::Bool(true)),
         );
         game.start_play_joined();
+        assert_eq!(
+            game.run_luau(Side::Client, r#"
+                local rrs = game:GetService("RobloxReplicatedStorage")
+                assert(rrs:FindFirstChild("DeathType"), "PlayerRagdoll requires DeathType")
+                assert(rrs.DeathType.Value == "Ragdoll", "ClassicDeath=false must select Ragdoll")
+                assert(rrs:FindFirstChild("OnRagdoll"), "legacy PlayerRagdoll requires OnRagdoll")
+            "#),
+            None
+        );
         let ctx = egui::Context::default();
         let tick = |game: &mut Game, n: usize| {
             for _ in 0..n {
