@@ -158,14 +158,17 @@ impl TouchScroll {
                             let fling = self.mode == Mode::Scrolling && self.velocity.length() > MIN_FLING;
                             if matches!(self.mode, Mode::Pending | Mode::Passing) {
                                 out.append(&mut self.held);
-                                if !has_primary_release {
-                                    out.push(Event::PointerButton {
-                                        pos: *pos,
-                                        button: egui::PointerButton::Primary,
-                                        pressed: false,
-                                        modifiers: Modifiers::NONE,
-                                    });
-                                }
+                            }
+                            // The down event can arrive before Touch Start (or be
+                            // consumed by scroll recognition), so always synthesize an
+                            // up when the platform did not include one in this frame.
+                            if !has_primary_release {
+                                out.push(Event::PointerButton {
+                                    pos: *pos,
+                                    button: egui::PointerButton::Primary,
+                                    pressed: false,
+                                    modifiers: Modifiers::NONE,
+                                });
                             }
                             self.finish(fling);
                         }
