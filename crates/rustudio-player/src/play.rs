@@ -5754,8 +5754,8 @@ impl Game {
     }
 
     /// NPC Humanoid death: emits `StateChanged(_, Dead)`, records `Dead` for
-    /// `GetState()`, and breaks the model's joints when `BreakJointsOnDeath`
-    /// is enabled (Roblox default: `true`).
+    /// `GetState()`, and either ragdolls the connected rig or detaches its joints
+    /// when BreakJointsOnDeath is explicitly enabled.
     pub(super) fn kill_npc(&mut self, humanoid: Ref) {
         if !self.doc.exists(humanoid) {
             return;
