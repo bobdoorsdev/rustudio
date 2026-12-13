@@ -95,6 +95,50 @@ fn configured_network_lag() -> (f64, f64) {
     (incoming_lag + inbound_ms / 1000.0, outbound_ms / 1000.0)
 }
 
+/// Returns the upgraded-rig animation joints that have a matching ragdoll
+/// BallSocketConstraint. Roblox's RagdollRigging disables these joints on
+/// death, but deliberately leaves the joint connected to HumanoidRootPart on.
+fn upgraded_ragdoll_animation_joints(doc: &Document, model: Ref, root: Ref) -> Vec<Ref> {
+    let sockets: Vec<(Ref, Ref)> = doc
+        .dom
+        .descendants_of(model)
+        .filter(|i| i.class == "BallSocketConstraint")
+        .filter_map(|i| {
+            let socket = i.referent();
+            let attachment = |key| match doc.prop(socket, key) {
+                Some(Variant::Ref(a)) if a.is_some() => Some(a),
+                _ => None,
+            };
+            let p0 = rustudio_core::body::attachment_part(doc, attachment("Attachment0")?)?;
+            let p1 = rustudio_core::body::attachment_part(doc, attachment("Attachment1")?)?;
+            rustudio_core::body::joint_enabled(doc, socket).then_some((p0, p1))
+        })
+        .collect();
+
+    doc.dom
+        .descendants_of(model)
+        .filter(|i| i.class == "AnimationConstraint")
+        .filter_map(|i| {
+            let joint = i.referent();
+            if !rustudio_core::body::joint_enabled(doc, joint)
+                || !rustudio_core::body::is_rigid_joint_inst(doc, joint)
+            {
+                return None;
+            }
+            let (p0, p1) = rustudio_core::body::joint_parts(doc, joint)?;
+            // Preserve the root joint so the character's assembly root and
+            // network-ownership unit remain stable during the transition.
+            if p0 == root || p1 == root {
+                return None;
+            }
+            sockets
+                .iter()
+                .any(|(a, b)| (*a == p0 && *b == p1) || (*a == p1 && *b == p0))
+                .then_some(joint)
+        })
+        .collect()
+}
+
 /// The player's character (refs are server-side).
 pub struct Character {
     pub model: Ref,
@@ -5699,6 +5743,24 @@ impl Game {
                 _ => None,
             }
         });
+        if !break_joints {
+            if let Some(root) = ragdoll_root {
+                for joint in upgraded_ragdoll_animation_joints(&self.doc, model, root) {
+                    if let Some(inst) = self.doc.dom.get_by_ref_mut(joint) {
+                        inst.properties.insert(ustr("Enabled"), Variant::Bool(false));
+                    }
+                    self.doc.mark_prop(joint, ustr("Enabled"));
+                    self.record(RepOp::Prop(joint, "Enabled".into()));
+                }
+                // Match Roblox's RagdollRigging: the root part must not become
+                // a floor collider after the animation joints are released.
+                if let Some(inst) = self.doc.dom.get_by_ref_mut(root) {
+                    inst.properties.insert(ustr("CanCollide"), Variant::Bool(false));
+                }
+                self.doc.mark_prop(root, ustr("CanCollide"));
+                self.record(RepOp::Prop(root, "CanCollide".into()));
+            }
+        }
         if let Some(s) = self.play.as_mut() {
             if break_joints {
                 // BreakJointsOnDeath=true: detach each joint and let the parts
@@ -12246,6 +12308,27 @@ mod respawn_gui_tests {
         let torso = game.doc.find_named(model, "UpperTorso")
             .or_else(|| game.doc.find_named(model, "Torso"))
             .expect("player torso");
+        // The default R15 Avatar Joint Upgrade uses paired
+        // AnimationConstraints + BallSocketConstraints. The non-root
+        // AnimationConstraints must be disabled so the sockets can ragdoll.
+        let animation_joints: Vec<Ref> = game.doc.dom.descendants_of(model)
+            .filter(|i| i.class == "AnimationConstraint")
+            .map(|i| i.referent())
+            .collect();
+        assert!(!animation_joints.is_empty(), "default R15 should use upgraded AnimationConstraints");
+        let root_joint = animation_joints.iter().find(|j| {
+            game.doc.dom.get_by_ref(**j).is_some_and(|i| i.name == "Root")
+        }).copied().expect("upgraded rig root AnimationConstraint");
+        assert!(rustudio_core::body::joint_enabled(&game.doc, root_joint), "root AnimationConstraint must stay enabled");
+        let disabled_ragdoll_joints = animation_joints.iter().filter(|j| {
+            game.doc.dom.get_by_ref(**j).is_some_and(|i| i.name != "Root")
+                && !rustudio_core::body::joint_enabled(&game.doc, **j)
+        }).count();
+        assert!(disabled_ragdoll_joints > 0, "non-root AnimationConstraints must be disabled on death");
+        let sockets = rig::ball_sockets(&game.doc, model);
+        assert!(!sockets.is_empty(), "upgraded R15 rig must retain its ragdoll BallSocketConstraints");
+        assert!(sockets.iter().all(|j| rustudio_core::body::joint_enabled(&game.doc, *j)), "ragdoll BallSocketConstraints must remain enabled");
+
         let physics = &mut game.play.as_mut().unwrap().physics;
         assert!(physics.is_humanoid_articulated(model), "dead player must be in articulated ragdoll physics");
         physics.set_velocity(head, glam::Vec3::new(12.0, 0.0, 0.0));
