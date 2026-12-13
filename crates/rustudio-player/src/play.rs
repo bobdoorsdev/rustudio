@@ -12347,6 +12347,86 @@ mod respawn_gui_tests {
         game.shown_front();
     }
 
+    /// AvatarAbilities drives death through the Dead ability's Health
+    /// property while EvaluateStateMachine is false. That path must still
+    /// release the upgraded R15 animation joints into ragdoll physics.
+    #[test]
+    fn avatar_abilities_health_death_ragdolls_upgraded_character() {
+        let mut game = Game::new(None);
+        let ws = game.doc.workspace().unwrap();
+        game.doc.dom.insert(
+            ws,
+            InstanceBuilder::new("Part")
+                .with_name("Floor")
+                .with_property("Size", Variant::Vector3(rbx_types::Vector3::new(200.0, 2.0, 200.0)))
+                .with_property("Anchored", Variant::Bool(true)),
+        );
+        game.start_play_joined();
+        let ctx = egui::Context::default();
+        let tick = |game: &mut Game, n: usize| {
+            for _ in 0..n {
+                game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
+            }
+        };
+        tick(&mut game, 30);
+        assert_eq!(
+            game.run_luau(Side::Client, r#"
+                local hum = game.Players.LocalPlayer.Character.Humanoid
+                hum.EvaluateStateMachine = false
+                hum.Health = 0
+            "#),
+            None
+        );
+        tick(&mut game, 5);
+        assert!(game.play.as_ref().and_then(|s| s.character.as_ref()).is_some_and(|c| c.dead), "CCL Health=0 must kill the player character");
+
+        game.server_front();
+        let model = game.play.as_ref().and_then(|s| s.character.as_ref()).unwrap().model;
+        let root = game.doc.find_named(model, "HumanoidRootPart").expect("R15 root");
+        let head = game.doc.find_named(model, "Head").expect("R15 head");
+        let torso = game.doc.find_named(model, "UpperTorso").expect("R15 torso");
+        assert_eq!(
+            game.run_luau(Side::Server, r#"
+                local hum = game:GetService("Players"):GetPlayers()[1].Character.Humanoid
+                assert(hum.Health == 0, "CCL death must replicate Health=0")
+                assert(hum.BreakJointsOnDeath == false, "CCL Dead ability must preserve joints for ragdoll")
+            "#),
+            None
+        );
+        let joints: Vec<Ref> = game.doc.dom.descendants_of(model)
+            .filter(|i| i.class == "AnimationConstraint")
+            .map(|i| i.referent())
+            .collect();
+        assert!(!joints.is_empty(), "upgraded R15 AnimationConstraints must exist");
+        assert!(joints.iter().any(|j| {
+            game.doc.dom.get_by_ref(*j).is_some_and(|i| i.name == "Root")
+                && rustudio_core::body::joint_enabled(&game.doc, *j)
+        }), "root AnimationConstraint must stay enabled");
+        assert!(joints.iter().any(|j| {
+            game.doc.dom.get_by_ref(*j).is_some_and(|i| i.name != "Root")
+                && !rustudio_core::body::joint_enabled(&game.doc, *j)
+        }), "CCL death must disable non-root AnimationConstraints");
+        assert!(rig::ball_sockets(&game.doc, model).iter().all(|j| rustudio_core::body::joint_enabled(&game.doc, *j)), "ragdoll BallSocketConstraints must stay enabled");
+
+        let physics = &mut game.play.as_mut().unwrap().physics;
+        assert!(physics.is_humanoid_articulated(model), "CCL death must use articulated physics");
+        physics.set_velocity(head, glam::Vec3::new(12.0, 0.0, 0.0));
+        let head_velocity = physics.part_motion(head).unwrap().0;
+        let torso_velocity = physics.part_motion(torso).unwrap().0;
+        assert!(head_velocity.x > 10.0, "head must have its own dynamic body: {head_velocity:?}");
+        assert!(torso_velocity.x.abs() < 1.0, "torso must not share the head body: {torso_velocity:?}");
+        assert!(!matches!(game.doc.prop(root, "CanCollide"), Some(Variant::Bool(true))), "ragdoll root must not collide with the floor");
+        let start_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
+            - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
+        game.shown_front();
+        tick(&mut game, 15);
+        game.server_front();
+        let end_dx = rustudio_render::scene::xform_of(&game.doc, head).unwrap().pos.x
+            - rustudio_render::scene::xform_of(&game.doc, torso).unwrap().pos.x;
+        assert!((end_dx - start_dx).abs() > 0.25, "CCL death ragdoll head must move independently: start={start_dx} end={end_dx}");
+        game.shown_front();
+    }
+
     /// The server sees its player's Humanoid as the client drives it: the
     /// client's MoveDirection and Jump reach the server's Humanoid, with
     /// Changed there (MoveDirectionInternal / JumpReplicate), and the client
