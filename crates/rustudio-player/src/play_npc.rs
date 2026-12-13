@@ -353,8 +353,8 @@ impl Game {
     }
 
     /// Removes the NPC controller but keeps the rig in articulated ragdoll
-    /// physics. Motor6Ds stay in the DataModel and are represented by
-    /// synthetic ball-socket joints in the physics world.
+    /// physics. Legacy Motor6Ds use synthetic ball-socket joints; upgraded
+    /// AnimationConstraints are disabled so their existing BallSockets simulate.
     pub(super) fn npc_ragdoll_remove(&mut self, model: Ref) {
         let (root, parts, members) = {
             let Some(s) = self.play.as_mut() else { return };
@@ -362,6 +362,19 @@ impl Game {
             let members = n.view.map(|v| v.members).unwrap_or_default();
             (n.root, n.parts, members)
         };
+        for joint in super::upgraded_ragdoll_animation_joints(&self.doc, model, root) {
+            if let Some(inst) = self.doc.dom.get_by_ref_mut(joint) {
+                inst.properties.insert(ustr("Enabled"), Variant::Bool(false));
+            }
+            self.doc.mark_prop(joint, ustr("Enabled"));
+            self.record(RepOp::Prop(joint, "Enabled".into()));
+        }
+        // Keep the mechanism root non-colliding once the body is released.
+        if let Some(inst) = self.doc.dom.get_by_ref_mut(root) {
+            inst.properties.insert(ustr("CanCollide"), Variant::Bool(false));
+        }
+        self.doc.mark_prop(root, ustr("CanCollide"));
+        self.record(RepOp::Prop(root, "CanCollide".into()));
         if let Some(s) = self.play.as_mut() {
             for member in members {
                 s.npcs.member_of.remove(&member);
