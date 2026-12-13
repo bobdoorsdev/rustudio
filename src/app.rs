@@ -5441,9 +5441,11 @@ impl eframe::App for RustudioApp {
                     || mcp_no_scroll_rects
                         .as_ref()
                         .is_some_and(|rs| rs.iter().any(|r| r.contains(pos)))
-                    || (desktop_dock
-                        && (dock_separator_contains(&self.dock, pos)
-                            || dock_tab_bar_contains(&self.dock, pos)))
+                    // Never let touch-scroll steal a drag that started on
+                    // a dock separator or tab bar: these are draggable controls on
+                    // both desktop and mobile layouts.
+                    || dock_separator_contains(&self.dock, pos)
+                    || dock_tab_bar_contains(&self.dock, pos)
                     || (desktop_dock && ribbon.is_some_and(|r| pos.y <= r.max.y))
                 {
                     return false;
