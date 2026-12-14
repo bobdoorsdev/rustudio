@@ -309,6 +309,11 @@ const WEB_BUNDLED_PLUGINS: &[(&str, &[(&str, &str)])] = &[
     ("CollisionGroups", &[("init.server.luau", include_str!("../../plugins/CollisionGroups/init.server.luau"))]),
     ("EventEmulator", &[("init.server.luau", include_str!("../../plugins/EventEmulator/init.server.luau"))]),
     ("FindInPlace", &[("init.server.luau", include_str!("../../plugins/FindInPlace/init.server.luau"))]),
+    ("GPUComputeStudio", &[("init.server.luau", include_str!("../../plugins/GPUComputeStudio/init.server.luau"))]),
+    ("LiveMemoryExplorer", &[("init.server.luau", include_str!("../../plugins/LiveMemoryExplorer/init.server.luau"))]),
+    ("RemoteEventInspector", &[("init.server.luau", include_str!("../../plugins/RemoteEventInspector/init.server.luau"))]),
+    ("ScriptPerformanceProfiler", &[("init.server.luau", include_str!("../../plugins/ScriptPerformanceProfiler/init.server.luau"))]),
+    ("SessionReplayDebugger", &[("init.server.luau", include_str!("../../plugins/SessionReplayDebugger/init.server.luau"))]),
     (
         "ForceVisualizationControl",
         &[("init.server.luau", include_str!("../../plugins/ForceVisualizationControl/init.server.luau"))],
