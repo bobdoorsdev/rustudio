@@ -432,7 +432,8 @@ fn export_material(doc:&Document, r:Ref, sp:&scene::ScenePart, color:[f32;3], al
     m
 }
 fn export_material_key(mat: &ExportMaterial) -> String {
-    format!("{:?}", (
+    format!(
+        "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
         mat.color.map(f32::to_bits),
         mat.alpha.to_bits(),
         mat.roughness.to_bits(),
@@ -449,7 +450,7 @@ fn export_material_key(mat: &ExportMaterial) -> String {
         mat.name.as_str(),
         mat.variant_tiles.map(f32::to_bits),
         mat.native_tile.map(f32::to_bits),
-    ))
+    )
 }
 
 #[derive(Default)]
