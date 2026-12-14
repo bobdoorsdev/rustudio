@@ -3935,6 +3935,8 @@ impl Editor {
                         cur_caret_line,
                         cur_caret_band_y,
                         &script_theme.decor,
+                        crate::studio_settings::flag("Studio", "Highlight Current Line", true),
+                        crate::studio_settings::flag("Studio", "Enable Indentation Rulers", true),
                     );
 
                     // Paint Team Create remote collaborator selections, carets, and name pills.
@@ -4247,6 +4249,7 @@ impl Editor {
             content_h,
             viewport_h,
             &script_theme.decor,
+            crate::studio_settings::flag("Studio", "Enable Scrollbar Markers", true),
         ) {
             if web_dom_mode {
                 dom_scroll_top_line = Some(target_y / row_h.max(1.0));
