@@ -32,13 +32,11 @@ blake3 = "1"
 # (agent(), PLACE_CONTEXT), the same way assets does; core already depends on
 # account, so this adds no crate to the build.
 rustudio-account = { path = "../rustudio-account" }
+# The script compute bridge initializes and submits a small offscreen WGPU device.
+pollster = "1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4"
 
 [dev-dependencies]
 rustudio-core = { path = "../rustudio-core", features = ["test-support"] }
-# render.rs's `gpu_tests` module builds a device on the machine's adapter,
-# and examples/dof_regression.rs runs a compute pass (an example builds with
-# the dev-dependencies).
-pollster = "1"
