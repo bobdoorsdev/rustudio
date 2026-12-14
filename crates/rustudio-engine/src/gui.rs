@@ -196,6 +196,9 @@ pub struct GuiShare {
     pub fullscreen_req: Option<bool>,
     /// Pending MicroProfiler toggle requested by `UserGameSettings.OnScreenProfilerEnabled`.
     pub microprofiler_req: Option<bool>,
+    /// Studio's RenderSettings.EditQualityLevel (0 = Automatic, 1..=21 = Manual).
+    /// The editor setting is also mapped to the client's 10-step quality selector.
+    pub editor_quality: Option<u8>,
     /// Client `UserGameSettings.SavedQualityLevel` (0 = Automatic, 1..=10 = Manual).
     pub saved_quality: Option<u8>,
     /// Fallback TopBar Roblox logo clicked: toggle the in-game pause menu.
