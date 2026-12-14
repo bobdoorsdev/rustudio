@@ -2180,6 +2180,12 @@ mod tests {
             assert_eq!(share.editor_quality, Some(15));
             assert_eq!(share.saved_quality, Some(8));
         }
+        set("RenderSettings", "EditQualityLevel", Val::Enum(21));
+        {
+            let share = rustudio_engine::gui::share();
+            assert_eq!(share.editor_quality, Some(21));
+            assert_eq!(share.saved_quality, Some(10));
+        }
         set("RenderSettings", "EditQualityLevel", previous_value);
         let mut share = rustudio_engine::gui::share();
         share.editor_quality = previous_share.0;
