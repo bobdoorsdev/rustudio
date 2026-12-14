@@ -290,7 +290,7 @@ fn max_auto_level() -> u8 {
 
 impl Default for Automatic {
     fn default() -> Self {
-        let starting_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed).clamp(1, MAX_LEVEL);
+        let starting_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed).clamp(1, max_auto_level());
         Self {
             level: starting_level,
             times: History::default(),
@@ -344,7 +344,7 @@ impl Automatic {
 
     /// Applies a new AutoFRMLevel as the starting level when the setting changes.
     fn sync_start_level(&mut self) {
-        let start = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed).clamp(1, MAX_LEVEL);
+        let start = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed).clamp(1, max_auto_level());
         if start == self.configured_start_level { return; }
         self.configured_start_level = start;
         self.level = start;
