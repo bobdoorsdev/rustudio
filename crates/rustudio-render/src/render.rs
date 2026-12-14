@@ -3512,6 +3512,10 @@ impl Mesh {
             MeshFidelity::Performance => offsets.len() - 1,
         };
         let mut coarsest = (limit - 1).min(offsets.len() - 2).min(MESH_LOD_DISTANCES.len());
+        let selected = crate::quality::mesh_part_detail_level();
+        if selected > 0 {
+            return usize::from(selected - 1).min(coarsest);
+        }
         for instance in instances {
             if coarsest == 0 {
                 break;
@@ -3534,6 +3538,10 @@ impl Mesh {
             MeshFidelity::Performance => offsets.len() - 1,
         };
         let max_level = (limit - 1).min(offsets.len() - 2).min(MESH_LOD_DISTANCES.len());
+        let selected = crate::quality::mesh_part_detail_level();
+        if selected > 0 {
+            return usize::from(selected - 1).min(max_level);
+        }
         if max_level == 0 {
             return 0;
         }
