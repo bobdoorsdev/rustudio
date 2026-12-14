@@ -2917,59 +2917,65 @@ impl Editor {
                     )
                 };
                 let mut rendered_nav_labels = std::collections::HashSet::<String>::new();
-                if show_nav_mesh || show_nav_labels {
+                if show_nav_mesh {
+                    let mut mesh = egui::Mesh::default();
+                    mesh.vertices.reserve(cache.data.surfaces.len() * 4);
+                    mesh.indices.reserve(cache.data.surfaces.len() * 6);
                     for surface in &cache.data.surfaces {
                         let water = surface.label.eq_ignore_ascii_case("Water");
-                        if show_nav_mesh {
-                            let half = 0.96;
-                            let corners = [
-                                (-half, -half),
-                                (-half, half),
-                                (half, half),
-                                (half, -half),
-                            ];
-                            let points: Option<Vec<Pos2>> = corners.into_iter().map(|(dx, dz)| {
+                        let half = 0.98;
+                        let corners = [
+                            (-half, -half),
+                            (-half, half),
+                            (half, half),
+                            (half, -half),
+                        ];
+                        let points: Option<[Pos2; 4]> = corners
+                            .into_iter()
+                            .map(|(dx, dz)| {
                                 let point = Vec3::new(
                                     surface.center.x + dx,
                                     surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.045,
                                     surface.center.z + dz,
                                 );
                                 self.game.cam.project(rect, point)
-                            }).collect();
-                            if let Some(points) = points {
-                                let (fill, edge) = if water {
-                                    (
-                                        Color32::from_rgba_unmultiplied(65, 150, 245, 78),
-                                        Color32::from_rgba_unmultiplied(40, 120, 225, 150),
-                                    )
-                                } else {
-                                    (
-                                        Color32::from_rgba_unmultiplied(122, 98, 194, 68),
-                                        Color32::from_rgba_unmultiplied(91, 71, 158, 138),
-                                    )
-                                };
-                                nav_painter.add(egui::Shape::convex_polygon(
-                                    points,
-                                    fill,
-                                    Stroke::new(0.3, edge),
-                                ));
-                            }
+                            })
+                            .collect::<Option<Vec<_>>>()
+                            .and_then(|points| points.try_into().ok());
+                        let Some(points) = points else { continue };
+                        let fill = if water {
+                            Color32::from_rgba_unmultiplied(65, 150, 245, 78)
+                        } else {
+                            Color32::from_rgba_unmultiplied(122, 98, 194, 68)
+                        };
+                        let base = mesh.vertices.len() as u32;
+                        for point in points {
+                            mesh.colored_vertex(point, fill);
                         }
-                        if show_nav_labels
-                            && !surface.label.is_empty()
-                            && !is_default_material(&surface.label)
-                            && rendered_nav_labels.insert(surface.label.clone())
+                        mesh.add_triangle(base, base + 1, base + 2);
+                        mesh.add_triangle(base, base + 2, base + 3);
+                    }
+                    if !mesh.indices.is_empty() {
+                        nav_painter.add(egui::Shape::mesh(mesh));
+                    }
+                }
+                if show_nav_labels {
+                    for surface in &cache.data.surfaces {
+                        if surface.label.is_empty()
+                            || is_default_material(&surface.label)
+                            || !rendered_nav_labels.insert(surface.label.clone())
                         {
-                            if let Some(point) = self.game.cam.project(rect, surface.center + Vec3::Y * 0.16) {
-                                if rect.contains(point) {
-                                    nav_painter.text(
-                                        point,
-                                        egui::Align2::CENTER_CENTER,
-                                        &surface.label,
-                                        egui::FontId::proportional(9.0),
-                                        Color32::from_rgb(255, 211, 120),
-                                    );
-                                }
+                            continue;
+                        }
+                        if let Some(point) = self.game.cam.project(rect, surface.center + Vec3::Y * 0.16) {
+                            if rect.contains(point) {
+                                nav_painter.text(
+                                    point,
+                                    egui::Align2::CENTER_CENTER,
+                                    &surface.label,
+                                    egui::FontId::proportional(9.0),
+                                    Color32::from_rgb(255, 211, 120),
+                                );
                             }
                         }
                     }
