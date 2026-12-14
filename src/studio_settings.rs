@@ -1044,7 +1044,7 @@ impl Dialog {
                     });
                 }
                 if rs::restart_pending(o) {
-                    ui.label(egui::RichText::new("Restart").color(c::warn()));
+                    ui.label(egui::RichText::new("Restart").color(c::text_dim()));
                 }
             });
             if let Some(e) = env {
