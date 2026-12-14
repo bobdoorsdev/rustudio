@@ -65,6 +65,15 @@ pub(crate) fn gizmo_color(axis: usize) -> Color32 {
 
 const HOVER_COLOR: Color32 = Color32::from_rgb(255, 214, 92);
 
+#[derive(Clone)]
+struct NavigationOverlayCache {
+    revision: u64,
+    bucket_x: i64,
+    bucket_y: i64,
+    bucket_z: i64,
+    data: rustudio_engine::runtime::domains::geometry::nav::DebugData,
+}
+
 fn selection_sig(sel: &[Ref]) -> (usize, u64) {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -2834,6 +2843,138 @@ impl Editor {
             self.game.view_render_size = previous;
         } else {
             self.game.draw_world(&ctx, &painter, rect, lines, self.harness.run.started, dt);
+        }
+        if !immersive && !self.clean_view && !self.game.is_playing() {
+            let show_nav_mesh = crate::studio_settings::flag("Studio", "Show Navigation Mesh", false);
+            let show_nav_labels = crate::studio_settings::flag("Studio", "Show Navigation Labels", false);
+            let show_nav_links = crate::studio_settings::flag("Studio", "Show Pathfinding Links", false);
+            if show_nav_mesh || show_nav_labels || show_nav_links {
+                let ray = self.game.cam.ray(rect, rect.center());
+                let target = ray.origin + ray.dir * 64.0;
+                let bucket_x = (target.x / 32.0).floor() as i64;
+                let bucket_y = (self.game.cam.pos.y / 64.0).floor() as i64;
+                let bucket_z = (target.z / 32.0).floor() as i64;
+                let revision = self.game.doc.revision;
+                let cache_id = egui::Id::new("studio_navigation_overlay_cache");
+                let cached = ctx.data(|data| data.get_temp::<NavigationOverlayCache>(cache_id));
+                let cache = if let Some(cache) = cached.filter(|cache| {
+                    cache.revision == revision
+                        && cache.bucket_x == bucket_x
+                        && cache.bucket_y == bucket_y
+                        && cache.bucket_z == bucket_z
+                }) {
+                    cache
+                } else {
+                    let center = Vec3::new(bucket_x as f32 * 32.0 + 16.0, self.game.cam.pos.y, bucket_z as f32 * 32.0 + 16.0);
+                    let ylo = (self.game.cam.pos.y - 256.0).min(-128.0);
+                    let yhi = (self.game.cam.pos.y + 256.0).max(256.0);
+                    let data = rustudio_engine::runtime::domains::geometry::nav::debug_data(
+                        &self.game.doc,
+                        center,
+                        64.0,
+                        ylo,
+                        yhi,
+                    );
+                    let cache = NavigationOverlayCache { revision, bucket_x, bucket_y, bucket_z, data };
+                    ctx.data_mut(|data| data.insert_temp(cache_id, cache.clone()));
+                    cache
+                };
+                let nav_painter = painter.with_clip_rect(rect);
+                let label_color = |label: &str| -> Color32 {
+                    if label.eq_ignore_ascii_case("Water") {
+                        return Color32::from_rgb(55, 145, 245);
+                    }
+                    if label.eq_ignore_ascii_case("Jump") || label.eq_ignore_ascii_case("Climb") {
+                        return Color32::from_rgb(245, 165, 65);
+                    }
+                    let palette = [
+                        [75, 205, 135],
+                        [85, 170, 235],
+                        [220, 185, 75],
+                        [190, 130, 235],
+                        [70, 195, 195],
+                        [230, 125, 105],
+                    ];
+                    let hash = label.bytes().fold(2_166_136_261u32, |h, b| (h ^ b as u32).wrapping_mul(16_777_619));
+                    let c = palette[hash as usize % palette.len()];
+                    Color32::from_rgb(c[0], c[1], c[2])
+                };
+                if show_nav_mesh || show_nav_labels {
+                    for (index, surface) in cache.data.surfaces.iter().enumerate() {
+                        let color = label_color(&surface.label);
+                        if show_nav_mesh {
+                            let half = 0.48;
+                            let corners = [
+                                (-half, -half),
+                                (-half, half),
+                                (half, half),
+                                (half, -half),
+                            ];
+                            let points: Option<Vec<Pos2>> = corners.into_iter().map(|(dx, dz)| {
+                                let point = Vec3::new(
+                                    surface.center.x + dx,
+                                    surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.035,
+                                    surface.center.z + dz,
+                                );
+                                self.game.cam.project(rect, point)
+                            }).collect();
+                            if let Some(points) = points {
+                                nav_painter.add(egui::Shape::convex_polygon(
+                                    points,
+                                    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 62),
+                                    Stroke::new(0.3, Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 150)),
+                                ));
+                            }
+                        }
+                        if show_nav_labels && index % 24 == 0 && !surface.label.is_empty() {
+                            if let Some(point) = self.game.cam.project(rect, surface.center + Vec3::Y * 0.12) {
+                                if rect.contains(point) {
+                                    nav_painter.text(
+                                        point,
+                                        egui::Align2::CENTER_CENTER,
+                                        &surface.label,
+                                        egui::FontId::proportional(8.0),
+                                        color,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                if show_nav_links {
+                    for link in &cache.data.links {
+                        let (Some(a), Some(b)) = (
+                            self.game.cam.project(rect, link.start),
+                            self.game.cam.project(rect, link.end),
+                        ) else { continue };
+                        let color = Color32::from_rgb(255, 174, 72);
+                        nav_painter.line_segment([a, b], Stroke::new(2.0, color));
+                        let direction = b - a;
+                        let length = direction.length();
+                        if length > 4.0 {
+                            let direction = direction / length;
+                            let perpendicular = egui::vec2(-direction.y, direction.x) * 4.0;
+                            let arrow = |tip: Pos2, direction: egui::Vec2| {
+                                nav_painter.line_segment([tip, tip - direction * 10.0 + perpendicular], Stroke::new(2.0, color));
+                                nav_painter.line_segment([tip, tip - direction * 10.0 - perpendicular], Stroke::new(2.0, color));
+                            };
+                            arrow(b, direction);
+                            if link.bidirectional {
+                                arrow(a, -direction);
+                            }
+                        }
+                        if show_nav_labels && !link.label.is_empty() && rect.contains(a.lerp(b, 0.5)) {
+                            nav_painter.text(
+                                a.lerp(b, 0.5),
+                                egui::Align2::CENTER_BOTTOM,
+                                &link.label,
+                                egui::FontId::proportional(9.0),
+                                color,
+                            );
+                        }
+                    }
+                }
+            }
         }
         self.hud.viewport_drawn |= self.game.viewport_drawn;
         self.hud.viewport_layer = Some(resp.layer_id);
