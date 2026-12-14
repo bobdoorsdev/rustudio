@@ -27,7 +27,7 @@ use rustudio_core::time::{Duration, Instant};
 #[cfg(not(target_arch = "wasm32"))]
 use rustudio_core::time::{SystemTime, UNIX_EPOCH};
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     mpsc, Arc, Mutex,
 };
 
@@ -36,6 +36,33 @@ pub(crate) const REP_CONTROL: [u8; 7] = [0x83, 0x23, 0, 0, 0, 0, 0];
 // A smaller radius on later quota reports limits the incremental stream.
 const INITIAL_STREAM_QUOTA: i32 = 10_000;
 const EDITOR_STREAM_REGION_RADIUS: i64 = 65_536;
+
+static INCOMING_REPLICATION_LAG_MS: AtomicU32 = AtomicU32::new(0);
+static INBOUND_NETWORK_MIN_DELAY_MS: AtomicU32 = AtomicU32::new(0);
+static OUTBOUND_NETWORK_MIN_DELAY_MS: AtomicU32 = AtomicU32::new(0);
+
+/// Applies the editor's NetworkSettings simulation values to live Team Create traffic.
+/// The incoming lag is expressed in seconds by Roblox; directional minimum delays are milliseconds.
+pub fn set_network_simulation_settings(incoming_lag_seconds: f64, inbound_min_delay_ms: f64, outbound_min_delay_ms: f64) {
+    let incoming_ms = (incoming_lag_seconds.max(0.0) * 1_000.0).round().clamp(0.0, 10_000.0) as u32;
+    let inbound_ms = inbound_min_delay_ms.round().clamp(0.0, 500.0) as u32;
+    let outbound_ms = outbound_min_delay_ms.round().clamp(0.0, 500.0) as u32;
+    INCOMING_REPLICATION_LAG_MS.store(incoming_ms, Ordering::Relaxed);
+    INBOUND_NETWORK_MIN_DELAY_MS.store(inbound_ms, Ordering::Relaxed);
+    OUTBOUND_NETWORK_MIN_DELAY_MS.store(outbound_ms, Ordering::Relaxed);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn incoming_network_delay() -> Duration {
+    let lag = INCOMING_REPLICATION_LAG_MS.load(Ordering::Relaxed);
+    let minimum = INBOUND_NETWORK_MIN_DELAY_MS.load(Ordering::Relaxed);
+    Duration::from_millis(u64::from(lag.saturating_add(minimum)))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn outgoing_network_delay() -> Duration {
+    Duration::from_millis(u64::from(OUTBOUND_NETWORK_MIN_DELAY_MS.load(Ordering::Relaxed)))
+}
 
 fn stream_credit(instances: i32, radius: i16) -> [u8; 10] {
     let mut frame = [0x83, 0x1c, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -925,6 +952,10 @@ async fn receive_lane(
                         decoder.errors.truncate(prev_errors);
                     }
                     if !ops.is_empty() {
+                        let delay = incoming_network_delay();
+                        if !delay.is_zero() {
+                            tokio::time::sleep(delay).await;
+                        }
                         let remaining = {
                             let state = initial.lock().unwrap();
                             if let Some(btx) = state.builder.as_ref() {
@@ -1165,6 +1196,10 @@ async fn receive_lane(
             state.initial_data_complete = decoder.initial_data_complete;
             if let Some(btx) = state.builder.as_ref() {
                 if !ops.is_empty() {
+                    let delay = incoming_network_delay();
+                    if !delay.is_zero() {
+                        tokio::time::sleep(delay).await;
+                    }
                     let _ = btx.send(BuilderMsg::Ops(ops));
                 }
                 state.delivering = false;
@@ -1533,6 +1568,10 @@ async fn run(
                 for _ in 0..EDITS_PER_TICK {
                     if written >= BYTES_PER_TICK { break; }
                     let Ok(edit) = commands.try_recv() else { break; };
+                    let delay = outgoing_network_delay();
+                    if !delay.is_zero() {
+                        tokio::time::sleep(delay).await;
+                    }
                     if rejected_document_edit && matches!(&edit,LiveEdit::Event {class,name,..} if class=="TeamCreatePublishService" && name=="TeamCreatePlaceUploadRequest") {
                         emit(&tx,&cancel,LiveEvent::EditRejected("Save blocked because a local edit could not be synchronized; retain a local copy and reopen the live place".into())).await;
                         continue;
