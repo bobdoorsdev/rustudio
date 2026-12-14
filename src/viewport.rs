@@ -17,7 +17,13 @@ fn stable_touch_camera_delta(
     viewport: Rect,
 ) -> Option<Vec2> {
     let previous_viewport = previous_viewport?;
-    if !previous.is_finite() || !current.is_finite() || !viewport.is_positive() {
+    if !previous.x.is_finite()
+        || !previous.y.is_finite()
+        || !current.x.is_finite()
+        || !current.y.is_finite()
+        || viewport.width() <= 0.0
+        || viewport.height() <= 0.0
+    {
         return None;
     }
     let moved = (previous_viewport.min - viewport.min).length()
@@ -26,8 +32,8 @@ fn stable_touch_camera_delta(
         return None;
     }
     let delta = current - previous;
-    let max_step = (viewport.size().min_elem() * 0.35).clamp(80.0, 220.0);
-    if !delta.is_finite() || delta.length() > max_step {
+    let max_step = (viewport.width().min(viewport.height()) * 0.35).clamp(80.0, 220.0);
+    if !delta.x.is_finite() || !delta.y.is_finite() || delta.length() > max_step {
         return None;
     }
     Some(delta)
@@ -3649,7 +3655,23 @@ impl Editor {
                                     self.mobile_ui.look_touch_viewport,
                                     rect,
                                 );
-                                let Some(sample_delta) = sample else {
+                                if let Some(sample_delta) = sample {
+                                    let origin = self.mobile_ui.look_touch_origin.unwrap_or(*prev);
+                                    if !self.mobile_ui.look_touch_engaged {
+                                        let offset = pos - origin;
+                                        let dist = offset.length();
+                                        if dist > LOOK_DEADZONE_DP {
+                                            self.mobile_ui.look_touch_engaged = true;
+                                            secondary_look_delta += offset * ((dist - LOOK_DEADZONE_DP) / dist);
+                                            *prev = pos;
+                                            secondary_look_active = true;
+                                        }
+                                    } else {
+                                        secondary_look_delta += sample_delta;
+                                        *prev = pos;
+                                        secondary_look_active = true;
+                                    }
+                                } else {
                                     // Ignore the discontinuity and use this sample as
                                     // the new origin. Do not let a layout jump or a
                                     // stalled-frame event queue teleport the camera.
@@ -3657,22 +3679,6 @@ impl Editor {
                                     self.mobile_ui.look_touch_viewport = Some(rect);
                                     self.mobile_ui.look_touch_origin = Some(pos);
                                     self.mobile_ui.look_touch_engaged = false;
-                                    continue;
-                                };
-                                let origin = self.mobile_ui.look_touch_origin.unwrap_or(*prev);
-                                if !self.mobile_ui.look_touch_engaged {
-                                    let offset = pos - origin;
-                                    let dist = offset.length();
-                                    if dist > LOOK_DEADZONE_DP {
-                                        self.mobile_ui.look_touch_engaged = true;
-                                        secondary_look_delta += offset * ((dist - LOOK_DEADZONE_DP) / dist);
-                                        *prev = pos;
-                                        secondary_look_active = true;
-                                    }
-                                } else {
-                                    secondary_look_delta += sample_delta;
-                                    *prev = pos;
-                                    secondary_look_active = true;
                                 }
                             }
                         }
