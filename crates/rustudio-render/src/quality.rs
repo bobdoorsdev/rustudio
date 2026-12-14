@@ -116,15 +116,14 @@ impl Profile {
         }
     }
     pub fn clouds(self) -> bool {
-        self.0 >= Self::clouds_min_level(cfg!(any(target_os = "ios", target_os = "android")))
+        self.0 >= Self::clouds_min_level()
     }
 
     /// Minimum quality level at which volumetric `Terrain.Clouds` render.
-    /// Desktop matches Studio (`> 10`, i.e. L11+). Native mobile caps
-    /// Automatic quality at L10 (`max_auto_level`), so mobile enables clouds
-    /// from L7+ while keeping struggling/low-end devices at L1..6 cloud-free.
-    fn clouds_min_level(mobile_native: bool) -> u8 {
-        if mobile_native { 7 } else { 11 }
+    /// Desktop and native mobile both match Studio (`> 10`, i.e. L11+).
+    /// Native automatic quality can now reach the full L21 profile.
+    fn clouds_min_level() -> u8 {
+        11
     }
     pub fn depth_of_field(self) -> bool {
         self.post_fx_tier() >= 3
@@ -222,11 +221,11 @@ pub struct Automatic {
 
 const AUTO_QUALITY_KEY: &str = "auto_quality_level";
 
+/// Native automatic quality can use the renderer's full 1..=21 ladder.
+/// Wasm keeps its smaller platform-specific ceiling.
 fn max_auto_level() -> u8 {
     if cfg!(target_arch = "wasm32") {
         if rustudio_core::rustudio_settings::mobile_ui() { 3 } else { 13 }
-    } else if cfg!(any(target_os = "ios", target_os = "android")) {
-        10
     } else {
         MAX_LEVEL
     }
@@ -442,15 +441,26 @@ mod tests {
         assert_eq!(Profile(1).distance(), 500.0);
         assert!(!Profile(1).ssao());
         assert!(!Profile(1).clouds());
-        assert_eq!(Profile::clouds_min_level(false), 11);
-        assert_eq!(Profile::clouds_min_level(true), 7);
-        assert!(Profile::clouds_min_level(true) <= 10, "mobile auto quality cap must allow clouds");
+        assert_eq!(Profile::clouds_min_level(), 11);
+        assert!(!Profile::at(10).clouds());
+        assert!(Profile::at(11).clouds());
         assert_eq!(Profile(21).distance(), 100000.0);
         assert!(Profile(21).ssao());
         assert_eq!(
             Profile(21).particle_budget(),
             rustudio_core::mech::FX_PARTICLES_MAX
         );
+    }
+
+    #[test]
+    fn native_automatic_quality_can_reach_full_profile() {
+        if !cfg!(target_arch = "wasm32") {
+            assert_eq!(max_auto_level(), MAX_LEVEL);
+            let max = Profile::at(max_auto_level());
+            assert!(max.clouds());
+            assert!(max.sun_rays());
+            assert!(max.depth_of_field());
+        }
     }
 
     #[test]
