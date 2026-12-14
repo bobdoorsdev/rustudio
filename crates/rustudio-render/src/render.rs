@@ -13,6 +13,7 @@ pub mod vf;
 mod static_cells;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use rustudio_core::time::Instant;
 
 use bytemuck::{Pod, Zeroable};
@@ -3179,6 +3180,8 @@ pub(crate) struct Slab {
     vbuf: wgpu::Buffer,
     ibuf: wgpu::Buffer,
     id: u64,
+    vertex_bytes: u64,
+    index_bytes: u64,
     /// Free byte ranges (start, length) of the vertex and index buffers.
     free: std::sync::Mutex<[Vec<(u64, u64)>; 2]>,
 }
@@ -3195,6 +3198,19 @@ const SLAB_INDEX_BYTES: u64 = 4 << 20;
 const SLAB_VERTEX_BYTES: u64 = 4 << 20;
 #[cfg(target_arch = "wasm32")]
 const SLAB_INDEX_BYTES: u64 = 2 << 20;
+
+static MESH_CACHE_SIZE_BYTES: AtomicU64 = AtomicU64::new(32 << 20);
+static NEXT_MESH_SLAB_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Sets the GPU mesh-pool budget. Existing in-use slabs are released as meshes
+/// are dropped; unused slabs are trimmed on the next allocation.
+pub fn set_mesh_cache_size(bytes: u64) {
+    MESH_CACHE_SIZE_BYTES.store(bytes.min(1 << 30), Ordering::Relaxed);
+}
+
+pub fn mesh_cache_size() -> u64 {
+    MESH_CACHE_SIZE_BYTES.load(Ordering::Relaxed)
+}
 
 impl Slab {
     fn take(&self, which: usize, len: u64) -> Option<u64> {
@@ -3282,8 +3298,38 @@ impl MeshPool {
         }
     }
 
+    fn allocated_bytes(&self) -> u64 {
+        self.slabs.iter().map(|slab| slab.vertex_bytes + slab.index_bytes).sum()
+    }
+
+    /// Removes slabs with no live mesh allocations until the configured
+    /// budget can be met. A slab still referenced by a mesh is never evicted.
+    fn trim_unused(&mut self, budget: u64) {
+        let mut used = self.allocated_bytes();
+        if used <= budget {
+            return;
+        }
+        self.slabs.retain(|slab| {
+            if used <= budget || std::sync::Arc::strong_count(slab) != 1 {
+                return true;
+            }
+            let free = slab.free.lock().unwrap_or_else(|e| e.into_inner());
+            let empty = free[0].len() == 1
+                && free[0][0] == (0, slab.vertex_bytes)
+                && free[1].len() == 1
+                && free[1][0] == (0, slab.index_bytes);
+            drop(free);
+            if empty {
+                used = used.saturating_sub(slab.vertex_bytes + slab.index_bytes);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
     /// Room for `vlen` vertex bytes and `ilen` index bytes in one slab (a
-    /// new slab when none has it); None when they exceed a slab.
+    /// new slab when none has it); None when the configured budget is full.
     fn place(&mut self, device: &wgpu::Device, vlen: u64, ilen: u64) -> Option<SlabRange> {
         if vlen == 0 || vlen > SLAB_VERTEX_BYTES || ilen > SLAB_INDEX_BYTES {
             return None;
@@ -3299,7 +3345,26 @@ impl MeshPool {
                 slab.give(0, v, vlen);
             }
         }
-        let id = self.slabs.len() as u64 + 1;
+
+        let budget = mesh_cache_size();
+        self.trim_unused(budget);
+        let used = self.allocated_bytes();
+        let remaining = budget.saturating_sub(used);
+        let index_need = ilen.max(4);
+        let needed = vlen.saturating_add(index_need);
+        if needed > remaining {
+            return None;
+        }
+
+        // Reserve the bytes requested first, then split spare room between
+        // vertex and index storage without exceeding their platform ceilings.
+        let spare = remaining - needed;
+        let v_extra = (spare.saturating_mul(2) / 3).min(SLAB_VERTEX_BYTES - vlen);
+        let vertex_bytes = vlen + v_extra;
+        let i_extra = (spare - v_extra).min(SLAB_INDEX_BYTES - index_need);
+        let index_bytes = index_need + i_extra;
+        let id = NEXT_MESH_SLAB_ID.fetch_add(1, Ordering::Relaxed);
+
         // (mapped at creation: wgpu then counts the whole buffer as zeroed,
         // instead of tracking which ranges were written and clearing the
         // rest when a draw first reads the slab)
@@ -3309,10 +3374,12 @@ impl MeshPool {
             b
         };
         let slab = std::sync::Arc::new(Slab {
-            vbuf: buf("mesh slab vertices", SLAB_VERTEX_BYTES, wgpu::BufferUsages::VERTEX),
-            ibuf: buf("mesh slab indices", SLAB_INDEX_BYTES, wgpu::BufferUsages::INDEX),
+            vbuf: buf("mesh slab vertices", vertex_bytes, wgpu::BufferUsages::VERTEX),
+            ibuf: buf("mesh slab indices", index_bytes, wgpu::BufferUsages::INDEX),
             id,
-            free: std::sync::Mutex::new([vec![(0, SLAB_VERTEX_BYTES)], vec![(0, SLAB_INDEX_BYTES)]]),
+            vertex_bytes,
+            index_bytes,
+            free: std::sync::Mutex::new([vec![(0, vertex_bytes)], vec![(0, index_bytes)]]),
         });
         self.slabs.push(slab.clone());
         let v = slab.take(0, vlen)?;
