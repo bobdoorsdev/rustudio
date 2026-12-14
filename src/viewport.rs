@@ -2874,8 +2874,8 @@ impl Editor {
                     let yhi = (self.game.cam.pos.y + 256.0).max(256.0);
                     let mut near_parts = Vec::new();
                     self.game.scene.query_aabb(
-                        Vec3::new(center.x - 80.0, ylo, center.z - 80.0),
-                        Vec3::new(center.x + 80.0, yhi, center.z + 80.0),
+                        Vec3::new(center.x - 260.0, ylo, center.z - 260.0),
+                        Vec3::new(center.x + 260.0, yhi, center.z + 260.0),
                         |_, part| {
                             near_parts.push(part.r);
                             true
@@ -2884,7 +2884,7 @@ impl Editor {
                     let data = rustudio_engine::runtime::domains::geometry::nav::debug_data(
                         &self.game.doc,
                         center,
-                        64.0,
+                        250.0,
                         ylo,
                         yhi,
                         near_parts,
@@ -2904,30 +2904,24 @@ impl Editor {
                     cache
                 };
                 let nav_painter = painter.with_clip_rect(rect);
-                let label_color = |label: &str| -> Color32 {
-                    if label.eq_ignore_ascii_case("Water") {
-                        return Color32::from_rgb(55, 145, 245);
-                    }
-                    if label.eq_ignore_ascii_case("Jump") || label.eq_ignore_ascii_case("Climb") {
-                        return Color32::from_rgb(245, 165, 65);
-                    }
-                    let palette = [
-                        [75, 205, 135],
-                        [85, 170, 235],
-                        [220, 185, 75],
-                        [190, 130, 235],
-                        [70, 195, 195],
-                        [230, 125, 105],
-                    ];
-                    let hash = label.bytes().fold(2_166_136_261u32, |h, b| (h ^ b as u32).wrapping_mul(16_777_619));
-                    let c = palette[hash as usize % palette.len()];
-                    Color32::from_rgb(c[0], c[1], c[2])
+                let is_default_material = |label: &str| {
+                    matches!(
+                        label,
+                        "Plastic" | "SmoothPlastic" | "Neon" | "Concrete" | "Wood" | "WoodPlanks"
+                            | "Grass" | "Sand" | "Slate" | "Metal" | "CorrodedMetal"
+                            | "DiamondPlate" | "Foil" | "Brick" | "Granite" | "Marble"
+                            | "Pebble" | "Cobblestone" | "Rock" | "Ice" | "Glacier"
+                            | "Snow" | "Water" | "Air" | "Asphalt" | "Basalt" | "Limestone"
+                            | "Pavement" | "CrackedLava" | "Ground" | "Mud" | "Salt"
+                            | "LeafyGrass" | "Fabric" | "Glass"
+                    )
                 };
+                let mut rendered_nav_labels = std::collections::HashSet::<String>::new();
                 if show_nav_mesh || show_nav_labels {
-                    for (index, surface) in cache.data.surfaces.iter().enumerate() {
-                        let color = label_color(&surface.label);
+                    for surface in &cache.data.surfaces {
+                        let water = surface.label.eq_ignore_ascii_case("Water");
                         if show_nav_mesh {
-                            let half = 0.48;
+                            let half = 0.96;
                             let corners = [
                                 (-half, -half),
                                 (-half, half),
@@ -2937,28 +2931,43 @@ impl Editor {
                             let points: Option<Vec<Pos2>> = corners.into_iter().map(|(dx, dz)| {
                                 let point = Vec3::new(
                                     surface.center.x + dx,
-                                    surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.035,
+                                    surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.045,
                                     surface.center.z + dz,
                                 );
                                 self.game.cam.project(rect, point)
                             }).collect();
                             if let Some(points) = points {
+                                let (fill, edge) = if water {
+                                    (
+                                        Color32::from_rgba_unmultiplied(65, 150, 245, 78),
+                                        Color32::from_rgba_unmultiplied(40, 120, 225, 150),
+                                    )
+                                } else {
+                                    (
+                                        Color32::from_rgba_unmultiplied(122, 98, 194, 68),
+                                        Color32::from_rgba_unmultiplied(91, 71, 158, 138),
+                                    )
+                                };
                                 nav_painter.add(egui::Shape::convex_polygon(
                                     points,
-                                    Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 62),
-                                    Stroke::new(0.3, Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 150)),
+                                    fill,
+                                    Stroke::new(0.3, edge),
                                 ));
                             }
                         }
-                        if show_nav_labels && index % 24 == 0 && !surface.label.is_empty() {
-                            if let Some(point) = self.game.cam.project(rect, surface.center + Vec3::Y * 0.12) {
+                        if show_nav_labels
+                            && !surface.label.is_empty()
+                            && !is_default_material(&surface.label)
+                            && rendered_nav_labels.insert(surface.label.clone())
+                        {
+                            if let Some(point) = self.game.cam.project(rect, surface.center + Vec3::Y * 0.16) {
                                 if rect.contains(point) {
                                     nav_painter.text(
                                         point,
                                         egui::Align2::CENTER_CENTER,
                                         &surface.label,
-                                        egui::FontId::proportional(8.0),
-                                        color,
+                                        egui::FontId::proportional(9.0),
+                                        Color32::from_rgb(255, 211, 120),
                                     );
                                 }
                             }
