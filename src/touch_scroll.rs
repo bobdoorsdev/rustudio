@@ -80,7 +80,17 @@ impl TouchScroll {
         eligible: impl Fn(Pos2) -> bool,
     ) -> bool {
         let events = std::mem::take(&mut raw.events);
-        let mut out = Vec::with_capacity(events.len() + 2);
+        let has_primary_release = events.iter().any(|event| {
+            matches!(
+                event,
+                Event::PointerButton {
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    ..
+                }
+            )
+        });
+        let mut out = Vec::with_capacity(events.len() + 3);
         let mut moved = Vec2::ZERO;
         let mut started_this_frame = false;
         let mut moved_vertically = false;
@@ -140,6 +150,38 @@ impl TouchScroll {
                             if self.mode == Mode::Scrolling {
                                 moved += *pos - self.last;
                                 self.last = *pos;
+                            }
+                        }
+                        TouchPhase::End if self.id == Some(*id) => {
+                            match self.mode {
+                                Mode::Pending => {
+                                    out.append(&mut self.held);
+                                    if !has_primary_release {
+                                        out.push(Event::PointerButton {
+                                            pos: *pos,
+                                            button: egui::PointerButton::Primary,
+                                            pressed: false,
+                                            modifiers: Modifiers::NONE,
+                                        });
+                                    }
+                                    self.finish(false);
+                                }
+                                Mode::Scrolling => {
+                                    let fling = self.velocity.length() > MIN_FLING;
+                                    self.finish(fling);
+                                }
+                                Mode::Passing => {
+                                    if !has_primary_release {
+                                        out.push(Event::PointerButton {
+                                            pos: *pos,
+                                            button: egui::PointerButton::Primary,
+                                            pressed: false,
+                                            modifiers: Modifiers::NONE,
+                                        });
+                                    }
+                                    self.finish(false);
+                                }
+                                Mode::Idle => self.finish(false),
                             }
                         }
                         TouchPhase::Cancel if self.id == Some(*id) => {
@@ -301,6 +343,59 @@ mod tests {
         assert!(ts.process_with_dt(&mut raw, 0.016, |_| true));
         assert!(!raw.events.iter().any(|e| matches!(e, Event::PointerButton { .. })));
         assert!(raw.events.iter().any(|e| matches!(e, Event::MouseWheel { .. })));
+    }
+
+    #[test]
+    fn touch_end_without_mouse_up_releases_a_tap() {
+        let mut ts = TouchScroll::default();
+        let mut raw = egui::RawInput {
+            events: vec![touch(1, TouchPhase::Start, 50.0, 50.0), ptr_btn(true, 50.0, 50.0)],
+            ..Default::default()
+        };
+        ts.process_with_dt(&mut raw, 0.016, |_| true);
+
+        let mut raw = egui::RawInput {
+            events: vec![touch(1, TouchPhase::End, 50.0, 50.0)],
+            ..Default::default()
+        };
+        ts.process_with_dt(&mut raw, 0.016, |_| true);
+        let buttons: Vec<bool> = raw.events.iter().filter_map(|event| match event {
+            Event::PointerButton { pressed, .. } => Some(*pressed),
+            _ => None,
+        }).collect();
+        assert_eq!(buttons, vec![false]);
+        assert_eq!(ts.mode, Mode::Idle);
+        assert_eq!(ts.id, None);
+    }
+
+    #[test]
+    fn consecutive_swipes_restart_after_touch_end_without_mouse_up() {
+        let mut ts = TouchScroll::default();
+        for (id, start_y, end_y) in [(1, 240.0, 200.0), (2, 240.0, 200.0)] {
+            let mut raw = egui::RawInput {
+                events: vec![
+                    touch(id, TouchPhase::Start, 50.0, start_y),
+                    ptr_btn(true, 50.0, start_y),
+                ],
+                ..Default::default()
+            };
+            ts.process_with_dt(&mut raw, 0.016, |_| true);
+
+            let mut raw = egui::RawInput {
+                events: vec![touch(id, TouchPhase::Move, 50.0, end_y)],
+                ..Default::default()
+            };
+            ts.process_with_dt(&mut raw, 0.016, |_| true);
+            assert!(raw.events.iter().any(|event| matches!(event, Event::MouseWheel { .. })));
+
+            let mut raw = egui::RawInput {
+                events: vec![touch(id, TouchPhase::End, 50.0, end_y)],
+                ..Default::default()
+            };
+            ts.process_with_dt(&mut raw, 0.016, |_| true);
+            assert_eq!(ts.mode, Mode::Idle);
+            assert_eq!(ts.id, None);
+        }
     }
 
     #[test]
