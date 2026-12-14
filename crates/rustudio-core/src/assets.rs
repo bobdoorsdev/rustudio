@@ -465,15 +465,69 @@ pub(crate) fn content_file(content: &Path, rest: &str) -> Option<(PathBuf, PathB
     })
 }
 
-/// Whether a cached rbxasset URI resolves to this exact local content file.
-/// The #novc suffix is the mesh cache's alias for the same source asset.
+/// Whether a cached local-content URI maps to this exact file. Resolve
+/// rbxasset paths directly under content_dir so deleted files are still
+/// matched (the general resolver may fall back to another installed copy).
 pub(crate) fn resolves_to_content_path(id: &str, changed: &Path) -> bool {
     let id = id.strip_suffix("#novc").unwrap_or(id);
-    if !id.starts_with("rbxasset://") { return false; }
-    let Some(resolved) = resolve(id, None) else { return false };
-    let resolved = resolved.canonicalize().unwrap_or(resolved);
     let changed = changed.canonicalize().unwrap_or_else(|_| changed.to_path_buf());
-    resolved == changed
+    let same = |path: PathBuf| {
+        path.canonicalize().unwrap_or(path) == changed
+    };
+    if let Some(rest) = strip_rbxasset_prefix(id) {
+        let rest = normalize_rbxasset(rest);
+        if !Path::new(&rest).components()
+            .all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
+            return false;
+        }
+        return same(content_dir().join(rest));
+    }
+    let Some(rest) = id.strip_prefix("rbxlocaltheme://") else { return false };
+    let name = normalize_rbxasset(rest).trim_end_matches(".png").to_string();
+    if name.is_empty() || !Path::new(&name).components()
+        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
+        return false;
+    }
+    let roots = [
+        content_dir().join("studio_svg_textures/Shared"),
+        content_dir().join("studio_svg_textures/Lua"),
+    ];
+    for root in roots {
+        for theme in ["Dark", "Light"] {
+            let candidates = [
+                format!("WidgetIcons/{theme}/Large/{name}.png"),
+                format!("WidgetIcons/{theme}/Standard/{name}.png"),
+                format!("InsertableObjects/{theme}/Large/{name}.png"),
+                format!("InsertableObjects/{theme}/Standard/{name}.png"),
+                format!("Ribbon/{theme}/Medium/Ribbon{name}.png"),
+                format!("Ribbon/{theme}/Large/Ribbon{name}.png"),
+                format!("Ribbon/{theme}/Standard/Ribbon{name}.png"),
+                format!("Ribbon/{theme}/Standard/Ribbon{name}Small.png"),
+                format!("Ribbon/{theme}/Medium/{name}.png"),
+                format!("Ribbon/{theme}/Large/{name}.png"),
+                format!("Ribbon/{theme}/Standard/{name}.png"),
+            ];
+            if candidates.iter().any(|rel| same(root.join(rel))) {
+                return true;
+            }
+            if let Ok(entries) = std::fs::read_dir(&root) {
+                for entry in entries.flatten().filter(|e| e.path().is_dir()) {
+                    for size in ["Large", "Medium", "Standard"] {
+                        for file in [
+                            format!("{name}.png"),
+                            format!("Ribbon{name}.png"),
+                            format!("Ribbon{name}Small.png"),
+                        ] {
+                            if same(entry.path().join(theme).join(size).join(file)) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 /// A local file for a non-cloud content id.
