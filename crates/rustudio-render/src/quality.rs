@@ -137,7 +137,7 @@ impl Profile {
         }
     }
     pub fn clouds(self) -> bool {
-        self.0 >= Self::clouds_min_level(cfg!(any(target_os = "ios", target_os = "android")))
+        Self::clouds_at_level(self.0, cfg!(any(target_os = "ios", target_os = "android")))
     }
 
     /// Minimum quality level at which volumetric `Terrain.Clouds` render.
@@ -145,6 +145,9 @@ impl Profile {
     /// Roblox documents that effect availability can vary by device/platform.
     fn clouds_min_level(mobile_native: bool) -> u8 {
         if mobile_native { CLOUDS_MOBILE_START_LEVEL } else { CLOUDS_DESKTOP_START_LEVEL }
+    }
+    fn clouds_at_level(level: u8, mobile_native: bool) -> bool {
+        level >= Self::clouds_min_level(mobile_native)
     }
     pub fn depth_of_field(self) -> bool {
         self.0 >= POST_FX_TIER_3_START
@@ -464,8 +467,10 @@ mod tests {
         assert!(!Profile(1).clouds());
         assert_eq!(Profile::clouds_min_level(false), CLOUDS_DESKTOP_START_LEVEL);
         assert_eq!(Profile::clouds_min_level(true), CLOUDS_MOBILE_START_LEVEL);
-        assert!(!Profile::at(10).clouds());
-        assert!(Profile::at(11).clouds());
+        assert!(!Profile::clouds_at_level(10, false));
+        assert!(Profile::clouds_at_level(11, false));
+        assert!(!Profile::clouds_at_level(6, true));
+        assert!(Profile::clouds_at_level(7, true));
         assert_eq!(Profile(21).distance(), 100000.0);
         assert!(Profile(21).ssao());
         assert_eq!(
