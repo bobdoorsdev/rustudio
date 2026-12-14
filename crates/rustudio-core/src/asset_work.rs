@@ -158,6 +158,15 @@ impl<T: Send + 'static> Jobs<T> {
         self.done.remove(key);
     }
 
+    /// Drops jobs/results whose keys match a changed source. Running workers
+    /// may finish, but their removed tickets make the results get discarded.
+    pub fn forget_matching(&mut self, mut matches: impl FnMut(&str) -> bool) -> usize {
+        let before = self.running.len() + self.done.len();
+        self.running.retain(|key, _| !matches(key));
+        self.done.retain(|key, _| !matches(key));
+        before - self.running.len() - self.done.len()
+    }
+
     /// Keys running or finished and not taken.
     pub fn len(&self) -> usize {
         self.running.len() + self.done.len()
