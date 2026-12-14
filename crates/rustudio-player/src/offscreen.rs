@@ -300,7 +300,7 @@ pub fn graphics_mode_supported(mode: u32) -> bool {
         2 | 9 => false,
         4 => !cfg!(any(target_os = "android", target_os = "ios")),
         5 => cfg!(any(target_os = "macos", target_os = "ios")),
-        6 => !cfg!(target_os = "ios"),
+        6 => !cfg!(any(target_os = "ios", target_arch = "wasm32")),
         _ => false,
     }
 }
@@ -311,7 +311,7 @@ pub fn graphics_mode_unsupported_reason(mode: u32) -> &'static str {
         2 => "Direct3D 11 is not implemented by Rustudio's WGPU renderer.",
         4 if cfg!(any(target_os = "android", target_os = "ios")) => "OpenGL cannot be selected on Android or iOS by the current native-surface path.",
         5 if !cfg!(any(target_os = "macos", target_os = "ios")) => "Metal is only available on Apple platforms.",
-        6 if cfg!(target_os = "ios") => "Vulkan is not available in this iOS build.",
+        6 if cfg!(any(target_os = "ios", target_arch = "wasm32")) => "Vulkan is not available in iOS or browser builds.",
         9 => "NoGraphics is not a viewport rendering backend.",
         _ => "This graphics mode is not supported by the current build.",
     }
@@ -322,16 +322,17 @@ pub fn graphics_mode_overridden_by_environment() -> bool {
     egui_wgpu::wgpu::Backends::from_env().is_some()
 }
 
+/// Normalizes unsupported or unknown persisted enum values to Automatic.
+pub fn validated_graphics_mode(mode: u32) -> u32 {
+    if graphics_mode_supported(mode) { mode } else { 1 }
+}
+
 /// Creates the renderer configuration for RenderSettings.GraphicsMode.
 /// 1 = Automatic, 4 = OpenGL, 5 = Metal, 6 = Vulkan. Unsupported enum values
 /// deliberately retain the safe platform default rather than forcing an API
 /// the current build cannot create (Direct3D 11 and NoGraphics).
 pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> egui_wgpu::WgpuConfiguration {
-    let graphics_mode = if graphics_mode_supported(graphics_mode) {
-        graphics_mode
-    } else {
-        1
-    };
+    let graphics_mode = validated_graphics_mode(graphics_mode);
     egui_wgpu::WgpuConfiguration {
         wgpu_setup: {
             let mut setup = egui_wgpu::WgpuSetupCreateNew::without_display_handle();
@@ -483,8 +484,11 @@ mod tests {
         );
         assert_eq!(
             super::graphics_mode_supported(6),
-            !cfg!(target_os = "ios")
+            !cfg!(any(target_os = "ios", target_arch = "wasm32"))
         );
+        assert_eq!(super::validated_graphics_mode(1), 1);
+        assert_eq!(super::validated_graphics_mode(2), 1);
+        assert_eq!(super::validated_graphics_mode(9), 1);
         assert!(!super::graphics_mode_supported(9));
         assert!(!super::graphics_mode_supported(u32::MAX));
     }
