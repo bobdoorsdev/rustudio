@@ -169,6 +169,7 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("RenderSettings", "ReloadAssets"),
     ("RenderSettings", "MeshCacheSize"),
     ("RenderSettings", "GraphicsMode"),
+    ("RenderSettings", "FrameRateManager"),
     ("RenderSettings", "ExportMergeByMaterial"),
 ];
 
@@ -197,7 +198,6 @@ fn grid_visible(d: &Def, page: &str) -> bool {
     d.page == page
         && (page != "Rendering"
             || (d.class == "RenderSettings"
-                && d.prop != "FrameRateManager"
                 && d.prop != "Enable VR Mode"))
 }
 
@@ -2166,11 +2166,10 @@ mod tests {
         assert_eq!(DEFS.iter().filter(|d| d.page == "Rendering").count(), 11);
         let visible: Vec<_> = DEFS.iter().filter(|d| grid_visible(d, "Rendering")).collect();
         let props: std::collections::HashSet<_> = visible.iter().map(|d| d.prop).collect();
-        assert_eq!(visible.len(), 9);
-        for prop in ["EditQualityLevel", "MeshPartDetailLevel", "RenderCSGTrianglesDebug", "ShowBoundingBoxes", "AutoFRMLevel", "ReloadAssets", "GraphicsMode", "ExportMergeByMaterial", "MeshCacheSize"] {
+        assert_eq!(visible.len(), 10);
+        for prop in ["EditQualityLevel", "MeshPartDetailLevel", "RenderCSGTrianglesDebug", "ShowBoundingBoxes", "AutoFRMLevel", "ReloadAssets", "GraphicsMode", "ExportMergeByMaterial", "MeshCacheSize", "FrameRateManager"] {
             assert!(props.contains(prop), "missing Rendering setting {prop}");
         }
-        assert!(!props.contains("FrameRateManager"));
         assert!(!props.contains("Enable VR Mode"));
         let categories: std::collections::HashSet<_> = visible.iter().map(|d| d.cat).collect();
         assert_eq!(categories, ["Performance", "Debug", "General", "Cache"].into_iter().collect());
