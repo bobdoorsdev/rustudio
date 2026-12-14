@@ -8,6 +8,7 @@ use rustudio_engine::theme;
 use rustudio_render::{render::{Frame, LineVertex, PartDraw, vf::Request}, scene};
 
 use crate::game::Game;
+use crate::touch::coalesce_touch_moves;
 
 // Glass has a dedicated render kind, but GlassTransparentFS still needs
 // its built-in colour alpha, normal and roughness maps. ForceField shares
@@ -6925,31 +6926,6 @@ pub(crate) fn touch_targets_game_viewport(
         None => true,
         Some(l) => l == vp_layer,
     }
-}
-
-/// Collapse multiple `TouchPhase::Move` samples for the same finger within a
-/// single UI frame (e.g. 120Hz iOS touch digitizer vs 44-60 FPS frames) into a
-/// single `Move` at the finger's latest position, preserving `Start`/`End`/`Cancel`
-/// ordering and interleaved multi-touch fingers.
-fn coalesce_touch_moves(
-    touches: Vec<(egui::TouchId, egui::TouchPhase, Pos2)>,
-) -> Vec<(egui::TouchId, egui::TouchPhase, Pos2)> {
-    let mut out: Vec<(egui::TouchId, egui::TouchPhase, Pos2)> = Vec::with_capacity(touches.len());
-    let mut last_move: std::collections::HashMap<u64, usize> =
-        std::collections::HashMap::new();
-    for (id, phase, pos) in touches {
-        if matches!(phase, egui::TouchPhase::Move) {
-            if let Some(&idx) = last_move.get(&id.0) {
-                out[idx].2 = pos;
-                continue;
-            }
-            last_move.insert(id.0, out.len());
-        } else {
-            last_move.remove(&id.0);
-        }
-        out.push((id, phase, pos));
-    }
-    out
 }
 
 #[cfg(test)]
