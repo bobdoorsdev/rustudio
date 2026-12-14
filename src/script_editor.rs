@@ -4989,6 +4989,7 @@ impl Editor {
         // Paint floating Signature Help pill above caret when inside a call (and autocomplete isn't open).
         // Skip on tiny compact mobile typing viewports so it never covers the visible code lines.
         if focused
+            && crate::studio_settings::flag("Studio", "Enable Signature Help", true)
             && !buf.autocomplete.open
             && !(compact_mobile && code_rect.height() < 120.0)
         {
