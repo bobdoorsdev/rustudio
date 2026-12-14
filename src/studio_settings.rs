@@ -111,6 +111,9 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("Studio", "Show Hidden Objects in Explorer"),
     ("Studio", "Show Core GUI in Explorer while Playing"),
     ("Studio", "Show Plugin GUI Service in Explorer"),
+    ("Studio", "Show Navigation Mesh"),
+    ("Studio", "Show Navigation Labels"),
+    ("Studio", "Show Pathfinding Links"),
     ("Studio", "Show Light Guides"),
     ("Studio", "Select/Hover Color"),
     ("Studio", "Line Thickness"),
@@ -906,6 +909,9 @@ impl Dialog {
     }
 
     fn matches(&self, d: &Def) -> bool {
+        if !has_effect(d) {
+            return false;
+        }
         let q = self.search.trim().to_lowercase();
         q.is_empty() || d.label.to_lowercase().contains(&q)
     }
@@ -1745,6 +1751,22 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn unsupported_rows_are_hidden_and_navigation_visualizers_are_enabled() {
+        for prop in ["Show Navigation Mesh", "Show Navigation Labels", "Show Pathfinding Links"] {
+            let d = &DEFS[index("Studio", prop).unwrap()];
+            assert!(has_effect(d), "Studio.{prop} should be active");
+        }
+        for (class, prop) in [
+            ("RenderSettings", "Enable VR Mode"),
+            ("PhysicsSettings", "ShowDecompositionGeometry"),
+        ] {
+            let d = &DEFS[index(class, prop).unwrap()];
+            assert!(!has_effect(d), "{class}.{prop} must not appear as a working setting");
+        }
+        assert!(has_effect(&DEFS[index("RenderSettings", "EditQualityLevel").unwrap()]));
+    }
 
     #[test]
     fn schema_is_consistent() {
