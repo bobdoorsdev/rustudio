@@ -3194,18 +3194,21 @@ impl Game {
         } else {
             editor_profile()
         };
-        // On WASM:
-        // - Mobile caps automatic quality at level 3 to stay under iOS Safari's
-        //   per-tab Jetsam memory limit.
-        // - Desktop web caps automatic quality at level 13 so Automatic never
-        //   oscillates across the MSAA (L17/18) or SSAO (L20) tiers, which
-        //   trigger full-screen target reallocations and shader recompiles on
-        //   WebGL2/WebGPU every ~10 seconds.
+        // Keep the web memory/stability ceilings for Automatic only. An
+        // explicit Editor Quality Level (or in-game manual bar) must be able
+        // to select the full 1..=21 renderer range on every platform.
         #[cfg(target_arch = "wasm32")]
         {
-            let cap = if rustudio_core::rustudio_settings::mobile_ui() { 3 } else { 13 };
-            let lvl = prof.map_or(cap, |p| p.level().min(cap));
-            prof = Some(rustudio_render::quality::Profile::at(lvl));
+            let automatic = if self.is_playing() {
+                saved_quality == Some(0) || (saved_quality.is_none() && editor_level == 0)
+            } else {
+                editor_level == 0
+            };
+            if automatic {
+                let cap = if rustudio_core::rustudio_settings::mobile_ui() { 3 } else { 13 };
+                let lvl = prof.map_or(cap, |p| p.level().min(cap));
+                prof = Some(rustudio_render::quality::Profile::at(lvl));
+            }
         }
         prof
     }
