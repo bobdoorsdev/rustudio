@@ -1147,7 +1147,7 @@ impl Dialog {
         let status_tip = if stored_only {
             "This value is editable, saved and available through settings(), but Rustudio does not yet emulate its native Studio behavior."
         } else {
-            no_effect_tip,
+            no_effect_tip
         };
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
         let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
