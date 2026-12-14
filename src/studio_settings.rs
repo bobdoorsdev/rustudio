@@ -1238,13 +1238,11 @@ impl Dialog {
     /// overrides shows that and can't be changed.
     fn rustudio_grid(&mut self, ui: &mut egui::Ui) {
         use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
-        // Renderer-quality controls live in Studio Settings > Rendering now.
-        // Keep the Rustudio page for scheduling and other editor-specific options.
-        const RENDER_OPTIONS: &[&str] = &[
-            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
-        ];
+        // Rendering and frame-pacing controls are no longer duplicated on
+        // the Rustudio page. The actual graphics level lives in Studio
+        // Settings > Rendering > Editor Quality Level.
         let rows: Vec<usize> = (0..OPTS.len())
-            .filter(|&i| !RENDER_OPTIONS.contains(&OPTS[i].key) && self.matches_opt(&OPTS[i]))
+            .filter(|&i| OPTS[i].cat != "Performance" && self.matches_opt(&OPTS[i]))
             .collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
@@ -2161,6 +2159,29 @@ mod tests {
         assert_eq!(shown(d, &d.default_val()), "Default Auto");
         let d = &DEFS[index("Studio", "Line Thickness").unwrap()];
         assert_eq!(shown(d, &d.default_val()), "0.04");
+    }
+
+    #[test]
+    fn editor_quality_level_is_active_and_drives_renderer_and_play_bar() {
+        let i = index("RenderSettings", "EditQualityLevel").unwrap();
+        let d = &DEFS[i];
+        assert!(has_effect(d), "Editor Quality Level must not be disabled");
+
+        let previous_value = get("RenderSettings", "EditQualityLevel").unwrap();
+        let previous_share = {
+            let share = rustudio_engine::gui::share();
+            (share.editor_quality, share.saved_quality)
+        };
+        set("RenderSettings", "EditQualityLevel", Val::Enum(15));
+        {
+            let share = rustudio_engine::gui::share();
+            assert_eq!(share.editor_quality, Some(15));
+            assert_eq!(share.saved_quality, Some(7));
+        }
+        set("RenderSettings", "EditQualityLevel", previous_value);
+        let mut share = rustudio_engine::gui::share();
+        share.editor_quality = previous_share.0;
+        share.saved_quality = previous_share.1;
     }
 
     #[test]
