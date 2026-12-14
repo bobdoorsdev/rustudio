@@ -53,9 +53,24 @@ pub struct CloudsLook {
 /// Clouds.Cover / Density / Color defaults (the class's).
 const DEFAULT_COVER: f32 = 0.5;
 const DEFAULT_DENSITY: f32 = 0.7;
-/// CoverDensityQuality.z / .w at Studio's top quality levels (RenderDoc).
-const QUALITY_STEPS: f32 = 18.0;
+/// Cloud-specific quality is independent from the 1..=21 scene ladder:
+/// Level 1 starts with a cheap march and Level 7 reaches the current maximum.
+const CLOUD_QUALITY_MAX_LEVEL: u8 = 7;
+const CLOUD_STEPS_MIN: u32 = 6;
+const CLOUD_STEPS_MAX: u32 = 18;
+/// CoverDensityQuality.w at Studio's top quality levels (RenderDoc).
 const QUALITY_W: f32 = 17.0;
+
+fn cloud_quality(level: u8) -> (f32, u32) {
+    let level = level.clamp(1, CLOUD_QUALITY_MAX_LEVEL);
+    let steps = CLOUD_STEPS_MIN + u32::from(level - 1) * 2;
+    let march_divisor = match level {
+        1..=2 => 8,
+        3..=5 => 4,
+        _ => 2,
+    };
+    (steps.min(CLOUD_STEPS_MAX) as f32, march_divisor)
+}
 /// DetailScale (RenderDoc, CloudsParams[4]).
 const DETAIL_SCALE: [f32; 2] = [0.25, 0.25];
 /// The wind offset per stud/s of GlobalWind per second, in km ([Studio]),
@@ -305,6 +320,7 @@ struct Sized {
     full: [u32; 2],
     quarter: [u32; 2],
     half: [u32; 2],
+    march_divisor: u32,
     quarter_view: wgpu::TextureView,
     half_view: wgpu::TextureView,
 }
@@ -568,12 +584,17 @@ impl CloudsGpu {
         })
     }
 
-    fn ensure_size(&mut self, device: &wgpu::Device, full: [u32; 2]) {
-        if self.sized.as_ref().is_some_and(|s| s.full == full) {
+    fn ensure_size(&mut self, device: &wgpu::Device, full: [u32; 2], march_divisor: u32) {
+        if self.sized.as_ref().is_some_and(|s| s.full == full && s.march_divisor == march_divisor) {
             return;
         }
-        // (W + 1) >> 2 and >> 1, as Studio sizes them.
-        let quarter = [((full[0] + 1) >> 2).max(1), ((full[1] + 1) >> 2).max(1)];
+        // Cloud ray-march resolution rises from 1/8 at L1-L2, to 1/4 at
+        // L3-L5, to the final 1/2-resolution target at L6-L7.
+        let divisor = march_divisor.max(2);
+        let quarter = [
+            ((full[0] + divisor - 1) / divisor).max(1),
+            ((full[1] + divisor - 1) / divisor).max(1),
+        ];
         let half = [((full[0] + 1) >> 1).max(1), ((full[1] + 1) >> 1).max(1)];
         let make = |label: &str, s: [u32; 2]| {
             device
@@ -589,7 +610,7 @@ impl CloudsGpu {
                 })
                 .create_view(&Default::default())
         };
-        self.sized = Some(Sized { full, quarter, half, quarter_view: make("clouds quarter", quarter), half_view: make("clouds half", half) });
+        self.sized = Some(Sized { full, quarter, half, march_divisor: divisor, quarter_view: make("clouds march", quarter), half_view: make("clouds half", half) });
     }
 
     /// The sun cover read back (if it has arrived), smoothed by dt.
@@ -686,6 +707,7 @@ impl CloudsGpu {
         look: &CloudsLook,
         sun_y: f32,
         full: [u32; 2],
+        quality_level: u8,
     ) {
         let now = rustudio_core::sim_clock::now();
         let dt = now.duration_since(self.last).as_secs_f32().min(1.0);
@@ -701,10 +723,11 @@ impl CloudsGpu {
         // fmodf: the sign follows the dividend.
         self.offset.x = (self.offset.x - WIND_KM * wind.x * dt) % WIND_WRAP;
         self.offset.z = (self.offset.z - WIND_KM * wind.z * dt) % WIND_WRAP;
-        self.ensure_size(device, full);
+        let (quality_steps, march_divisor) = cloud_quality(quality_level);
+        self.ensure_size(device, full, march_divisor);
         let s = self.sized.as_ref().unwrap();
         let v = |a: [u32; 2]| [a[0] as f32, a[1] as f32, 1.0 / a[0] as f32, 1.0 / a[1] as f32];
-        let cdq = [look.cover * look.cover, look.density, QUALITY_STEPS, QUALITY_W];
+        let cdq = [look.cover * look.cover, look.density, quality_steps, QUALITY_W];
         let raw = CloudsRaw {
             dir_dist: [self.offset.x, 0.0, self.offset.z, time / 1000.0],
             cdq,
@@ -839,6 +862,24 @@ mod tests {
         assert_eq!(sample(-10.0, 300.0), (0.0, 300.0));
         assert_eq!(sample(50.0, 300.0), (50.0, 300.0));
         assert_eq!(sample(1_500_000.0, 2_000_000.0), (99_999.9, 100_000.0));
+    }
+
+    #[test]
+    fn cloud_quality_reaches_maximum_at_level_seven() {
+        let expected = [
+            (6.0, 8),
+            (8.0, 8),
+            (10.0, 4),
+            (12.0, 4),
+            (14.0, 4),
+            (16.0, 2),
+            (18.0, 2),
+        ];
+        for (index, expected_quality) in expected.into_iter().enumerate() {
+            assert_eq!(cloud_quality(index as u8 + 1), expected_quality);
+        }
+        assert_eq!(cloud_quality(0), cloud_quality(1));
+        assert_eq!(cloud_quality(21), cloud_quality(7));
     }
 
     #[test]
