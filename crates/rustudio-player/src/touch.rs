@@ -7,6 +7,29 @@
 use egui::{pos2, Pos2, Rect, Vec2};
 use rustudio_core::mech;
 
+/// Collapse redundant movement samples from each finger to its newest position
+/// per frame. A touch lifecycle edge (Start, End or Cancel) is a hard boundary:
+/// moves on either side must not be reordered across a finger being added or removed.
+pub fn coalesce_touch_moves(
+    touches: Vec<(egui::TouchId, egui::TouchPhase, Pos2)>,
+) -> Vec<(egui::TouchId, egui::TouchPhase, Pos2)> {
+    let mut out: Vec<(egui::TouchId, egui::TouchPhase, Pos2)> = Vec::with_capacity(touches.len());
+    let mut last_move: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();
+    for (id, phase, pos) in touches {
+        if matches!(phase, egui::TouchPhase::Move) {
+            if let Some(&idx) = last_move.get(&id.0) {
+                out[idx].2 = pos;
+                continue;
+            }
+            last_move.insert(id.0, out.len());
+        } else {
+            last_move.clear();
+        }
+        out.push((id, phase, pos));
+    }
+    out
+}
+
 /// One frame of the pointer over the device screen.
 #[derive(Clone, Copy, Debug)]
 pub struct PointerSample {
@@ -551,6 +574,35 @@ impl MultiTouchTracker {
 mod tests {
     use super::*;
     use egui::vec2;
+
+    #[test]
+    fn coalesce_touch_moves_keeps_latest_sample_and_respects_lifecycle_edges() {
+        let a = egui::TouchId(1);
+        let b = egui::TouchId(2);
+        let input = vec![
+            (a, egui::TouchPhase::Start, pos2(10.0, 10.0)),
+            (a, egui::TouchPhase::Move, pos2(15.0, 10.0)),
+            (a, egui::TouchPhase::Move, pos2(20.0, 10.0)),
+            (b, egui::TouchPhase::Start, pos2(100.0, 20.0)),
+            (a, egui::TouchPhase::Move, pos2(25.0, 10.0)),
+            (a, egui::TouchPhase::Cancel, pos2(25.0, 10.0)),
+            (b, egui::TouchPhase::Move, pos2(110.0, 20.0)),
+            (b, egui::TouchPhase::Move, pos2(120.0, 20.0)),
+            (b, egui::TouchPhase::End, pos2(120.0, 20.0)),
+        ];
+        assert_eq!(
+            coalesce_touch_moves(input),
+            vec![
+                (a, egui::TouchPhase::Start, pos2(10.0, 10.0)),
+                (a, egui::TouchPhase::Move, pos2(20.0, 10.0)),
+                (b, egui::TouchPhase::Start, pos2(100.0, 20.0)),
+                (a, egui::TouchPhase::Move, pos2(25.0, 10.0)),
+                (a, egui::TouchPhase::Cancel, pos2(25.0, 10.0)),
+                (b, egui::TouchPhase::Move, pos2(120.0, 20.0)),
+                (b, egui::TouchPhase::End, pos2(120.0, 20.0)),
+            ]
+        );
+    }
 
     // iPhone 14 landscape, GUI coordinates (measured centre)
     fn sample(t: f64, p: Option<(f32, f32)>, down: bool, alt: bool, shift: bool) -> PointerSample {
