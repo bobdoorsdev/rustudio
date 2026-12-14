@@ -173,6 +173,8 @@ const DEFAULTS: &[(&str, &str, SettingVal)] = &[
     ("NetworkSettings", "HttpProxyEnabled", Bool(false)),
     ("NetworkSettings", "HttpProxyURL", Str("")),
     ("NetworkSettings", "IncomingReplicationLag", Num(0.0)),
+    ("NetworkSettings", "InboundNetworkMinDelayMs", Num(0.0)),
+    ("NetworkSettings", "OutboundNetworkMinDelayMs", Num(0.0)),
     ("NetworkSettings", "PrintJoinSizeBreakdown", Bool(false)),
     ("NetworkSettings", "PrintPhysicsErrors", Bool(false)),
     ("NetworkSettings", "PrintStreamInstanceQuota", Bool(false)),
