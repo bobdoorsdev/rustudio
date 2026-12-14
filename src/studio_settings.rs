@@ -88,6 +88,7 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("Studio", "LargeFileLineCountThreshold"),
     ("Studio", "LargeFileThreshold"),
     ("Studio", "DraggerMaxSoftSnaps"),
+    ("Studio", "DraggerSummonMarginFactor"),
     ("Studio", "Rulers"),
     ("Studio", "ScriptEditorShouldShowPluginMethods"),
     ("Studio", "Enable Script Analysis"),
