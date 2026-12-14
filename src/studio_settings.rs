@@ -192,8 +192,8 @@ pub struct Def {
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
 /// Only expose settings whose behavior Rustudio can actually emulate. The
-/// Rendering page keeps its real Debug, General and Cache controls, while the
-/// unsupported FRM mode switch and headset-only VR mode stay out of the UI.
+/// Rendering page keeps its supported Performance, Debug, General and Cache
+/// controls; headset-only VR mode stays out of the UI.
 fn grid_visible(d: &Def, page: &str) -> bool {
     d.page == page
         && (page != "Rendering"
@@ -248,7 +248,7 @@ fn scan_content_files(root: &Path) -> BTreeMap<PathBuf, ContentStamp> {
 fn changed_content_files(root: &Path) -> Vec<PathBuf> {
     let watch = CONTENT_WATCH.get_or_init(|| Mutex::new(None));
     let Ok(mut slot) = watch.lock() else { return Vec::new() };
-    if slot.as_ref().is_none_or(|w| w.root != root) {
+    if slot.as_ref().is_none_or(|w| w.root.as_path() != root) {
         *slot = Some(ContentWatch {
             root: root.to_path_buf(),
             seen: scan_content_files(root),
