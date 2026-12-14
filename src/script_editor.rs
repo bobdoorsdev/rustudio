@@ -1290,6 +1290,21 @@ pub fn highlight_with_theme(
 /// it). Individual lines longer than `MAX_HIGHLIGHT_LINE_BYTES` (e.g. minified
 /// or embedded data lines) are emitted as plain text without disabling syntax
 /// highlighting for the rest of the file.
+fn configured_ruler_columns() -> Vec<usize> {
+    let text = match crate::studio_settings::get("Studio", "Rulers") {
+        Some(crate::studio_settings::Val::Str(text)) => text,
+        _ => return Vec::new(),
+    };
+    let mut columns: Vec<usize> = text
+        .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
+        .filter_map(|part| part.trim().parse::<usize>().ok())
+        .filter(|column| (1..=512).contains(column))
+        .collect();
+    columns.sort_unstable();
+    columns.dedup();
+    columns
+}
+
 fn is_large_script(src: &str) -> bool {
     let character_limit = crate::studio_settings::num("Studio", "LargeFileThreshold", 1_000_000.0)
         .round()
@@ -3946,6 +3961,22 @@ impl Editor {
                         crate::studio_settings::flag("Studio", "Highlight Current Line", true),
                         crate::studio_settings::flag("Studio", "Enable Indentation Rulers", true),
                     );
+                    let ruler_columns = configured_ruler_columns();
+                    if !ruler_columns.is_empty() {
+                        let painter = ui.painter().with_clip_rect(guide_rect);
+                        for column in ruler_columns {
+                            let x = out.galley_pos.x + column as f32 * char_w;
+                            if x > guide_rect.min.x && x < guide_rect.max.x {
+                                painter.line_segment(
+                                    [
+                                        egui::pos2(x.round() + 0.5, guide_rect.min.y),
+                                        egui::pos2(x.round() + 0.5, guide_rect.max.y),
+                                    ],
+                                    Stroke::new(1.0, script_theme.decor.indent_guide),
+                                );
+                            }
+                        }
+                    }
 
                     // Paint Team Create remote collaborator selections, carets, and name pills.
                     if !remote_cursors.is_empty() {
