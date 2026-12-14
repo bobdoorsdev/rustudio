@@ -154,11 +154,8 @@ end
 ]]
 end
 
-local function copySnippet()
-	local ok = pcall(function()
-		game:GetService("StudioService"):CopyToClipboard(profilingSnippet())
-	end)
-	summary(if ok then "Profiling snippet copied." else "Clipboard API is unavailable in this context; use the snippet below.")
+local function showSnippet()
+	summary("Timing wrapper shown below. Copy it into the script you want to instrument.")
 	report(profilingSnippet())
 end
 
@@ -216,8 +213,8 @@ local unmount = Vide.mount(function()
 				Font = Enum.Font.SourceSans,
 				TextSize = 13,
 				TextColor3 = C_TEXT(),
-				Text = "Show / copy timing wrapper",
-				Activated = copySnippet,
+				Text = "Show timing wrapper",
+				Activated = showSnippet,
 				{ create "UICorner" { CornerRadius = UDim.new(0, 4) } },
 			},
 			create "TextLabel" {
