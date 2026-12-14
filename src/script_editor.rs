@@ -2973,7 +2973,11 @@ impl Editor {
             buf.find.focus_query = true;
         }
 
-        let mut all_diags = buf.analysis.diags.clone();
+        let mut all_diags = if crate::studio_settings::flag("Studio", "Enable Script Analysis", true) {
+            buf.analysis.diags.clone()
+        } else {
+            Vec::new()
+        };
         for (line, msg) in &buf.plugin_diags {
             let ln = (*line).max(1) as usize;
             all_diags.push(runtime::ScriptDiag {
@@ -4122,7 +4126,9 @@ impl Editor {
                                 .char_indices()
                                 .nth(ccursor.index.0)
                                 .map_or(buf.text.len(), |(idx, _)| idx);
-                            let hover = buf.analysis.hover_at(byte_idx).cloned();
+                            let hover = crate::studio_settings::flag("Studio", "Enable Type Hover", true)
+                .then(|| buf.analysis.hover_at(byte_idx).cloned())
+                .flatten();
                             let starts = line_starts(&buf.text);
                             let hit_diags: Vec<runtime::ScriptDiag> = all_diags
                                 .iter()
@@ -4892,7 +4898,11 @@ impl Editor {
 
         // Paint floating Signature Help pill above caret when inside a call (and autocomplete isn't open).
         // Skip on tiny compact mobile typing viewports so it never covers the visible code lines.
-        if focused && !buf.autocomplete.open && !(compact_mobile && code_rect.height() < 120.0) {
+        if focused
+            && crate::studio_settings::flag("Studio", "Enable Signature Help", true)
+            && !buf.autocomplete.open
+            && !(compact_mobile && code_rect.height() < 120.0)
+        {
             if let (Some(cb), Some(cr)) = (cursor_byte, caret_rect) {
                 let text_len = buf.text.len();
                 let text_hash = hash_str_u64(&buf.text);
