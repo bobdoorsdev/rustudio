@@ -1,7 +1,9 @@
 name: Android APK
 
-# Android APK builds are manual so source-only changes do not consume build minutes.
+# One-off Android-only build for this branch; no desktop or web jobs are triggered.
 on:
+  push:
+    branches: [android-build-2026-12-14]
   workflow_dispatch:
     inputs:
       abi:
