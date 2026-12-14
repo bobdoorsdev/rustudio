@@ -2,6 +2,10 @@ name: Android APK
 
 # Android APK builds are manual so source-only changes do not consume build minutes.
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android.yml
   workflow_dispatch:
     inputs:
       abi:
