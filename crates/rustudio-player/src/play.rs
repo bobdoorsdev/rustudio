@@ -2213,7 +2213,8 @@ impl Game {
             sh.ui_nav_toggle_disabled = false;
             sh.fullscreen_req = None;
             sh.microprofiler_req = None;
-            sh.saved_quality = None;
+            sh.saved_quality = sh.editor_quality
+                .map(rustudio_render::quality::saved_quality_setting_for_level);
         }
         // Enable (or disable) disk-persisted UserGameSettings BEFORE creating
         // the Server/Client runtimes so `domains::services::install` hydrates
