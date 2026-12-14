@@ -2872,12 +2872,22 @@ impl Editor {
                     let center = Vec3::new(bucket_x as f32 * 32.0 + 16.0, self.game.cam.pos.y, bucket_z as f32 * 32.0 + 16.0);
                     let ylo = (self.game.cam.pos.y - 256.0).min(-128.0);
                     let yhi = (self.game.cam.pos.y + 256.0).max(256.0);
+                    let mut near_parts = Vec::new();
+                    self.game.scene.query_aabb(
+                        Vec3::new(center.x - 80.0, ylo, center.z - 80.0),
+                        Vec3::new(center.x + 80.0, yhi, center.z + 80.0),
+                        |_, part| {
+                            near_parts.push(part.r);
+                            true
+                        },
+                    );
                     let data = rustudio_engine::runtime::domains::geometry::nav::debug_data(
                         &self.game.doc,
                         center,
                         64.0,
                         ylo,
                         yhi,
+                        near_parts,
                         show_nav_mesh || show_nav_labels,
                         show_nav_links,
                     );
