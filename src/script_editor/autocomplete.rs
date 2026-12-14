@@ -4786,6 +4786,7 @@ pub fn show_popup(
     ac: &mut State,
     font: &FontId,
     colors: &ThemeColors,
+    show_detail: bool,
 ) -> Option<usize> {
     if !ac.open || ac.items.is_empty() {
         ac.popup_rect = None;
@@ -4909,7 +4910,7 @@ pub fn show_popup(
                             );
 
                             // Secondary detail (right-aligned).
-                            if !item.detail.is_empty() {
+                            if show_detail && !item.detail.is_empty() {
                                 let detail_color = if is_sel {
                                     colors.selected_text.gamma_multiply(0.75)
                                 } else {
