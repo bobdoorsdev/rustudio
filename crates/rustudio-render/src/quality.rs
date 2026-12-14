@@ -4,6 +4,20 @@
 const MAX_LEVEL: u8 = 21;
 const START_LEVEL: u8 = 5;
 const HISTORY: usize = 32;
+
+// Studio 0.748's internal quality-level boundaries for the desktop renderer.
+const BLOOM_START_LEVEL: u8 = 6;
+const POST_FX_TIER_1_START: u8 = 8;
+const POST_FX_TIER_2_START: u8 = 12;
+const POST_FX_TIER_3_START: u8 = 16;
+const MSAA_2X_START_LEVEL: u8 = 17;
+const MSAA_4X_START_LEVEL: u8 = 18;
+const SSAO_START_LEVEL: u8 = 20;
+
+// Roblox's feature cutoffs are platform/device-specific. Keep the existing
+// lower mobile cloud threshold as a mobile adaptation, not a universal rule.
+const CLOUDS_MOBILE_START_LEVEL: u8 = 7;
+const CLOUDS_DESKTOP_START_LEVEL: u8 = 11;
 // The Windows stepped profile is 34 ms through level 13, then
 // ramps to the 19 ms endpoint at level 16.
 const TARGET_MS: [f32; 21] = [
@@ -53,21 +67,25 @@ impl Profile {
         0.5 * (8.0 + (2.0 - 8.0) * f32::from(self.0) / f32::from(MAX_LEVEL)).max(0.05)
     }
     pub fn detail(self) -> f32 {
-        match self.0 {
-            1..=6 => 0.0,
-            7..=14 => 1.0,
-            _ => 2.0,
+        if self.0 < 7 {
+            0.0
+        } else if self.0 < 15 {
+            1.0
+        } else {
+            2.0
         }
     }
     pub fn samples(self) -> u32 {
-        match self.0 {
-            1..=16 => 1,
-            17 => 2,
-            _ => 4,
+        if self.0 >= MSAA_4X_START_LEVEL {
+            4
+        } else if self.0 >= MSAA_2X_START_LEVEL {
+            2
+        } else {
+            1
         }
     }
     pub fn ssao(self) -> bool {
-        self.0 >= 20
+        self.0 >= SSAO_START_LEVEL
     }
     pub fn shadow_tile_divisor(self) -> u32 {
         #[cfg(target_arch = "wasm32")]
@@ -103,33 +121,36 @@ impl Profile {
         }
     }
     pub fn bloom(self) -> bool {
-        self.0 >= 6
+        self.0 >= BLOOM_START_LEVEL
     }
     /// Studio post-FX quality tier:
     /// L1..7 = 0, L8..11 = 1, L12..15 = 2, L16..21 = 3.
     pub fn post_fx_tier(self) -> u8 {
-        match self.0 {
-            1..=7 => 0,
-            8..=11 => 1,
-            12..=15 => 2,
-            _ => 3,
+        if self.0 >= POST_FX_TIER_3_START {
+            3
+        } else if self.0 >= POST_FX_TIER_2_START {
+            2
+        } else if self.0 >= POST_FX_TIER_1_START {
+            1
+        } else {
+            0
         }
     }
     pub fn clouds(self) -> bool {
-        self.0 >= Self::clouds_min_level()
+        self.0 >= Self::clouds_min_level(cfg!(any(target_os = "ios", target_os = "android")))
     }
 
     /// Minimum quality level at which volumetric `Terrain.Clouds` render.
-    /// Desktop and native mobile both match Studio (`> 10`, i.e. L11+).
-    /// Native automatic quality can now reach the full L21 profile.
-    fn clouds_min_level() -> u8 {
-        11
+    /// Desktop uses L11; native mobile retains its separate L7 adaptation.
+    /// Roblox documents that effect availability can vary by device/platform.
+    fn clouds_min_level(mobile_native: bool) -> u8 {
+        if mobile_native { CLOUDS_MOBILE_START_LEVEL } else { CLOUDS_DESKTOP_START_LEVEL }
     }
     pub fn depth_of_field(self) -> bool {
-        self.post_fx_tier() >= 3
+        self.0 >= POST_FX_TIER_3_START
     }
     pub fn sun_rays(self) -> bool {
-        self.post_fx_tier() >= 3
+        self.0 >= POST_FX_TIER_3_START
     }
     pub fn particle_budget(self) -> usize {
         let sprite = usize::from(SPRITE_QUALITY[usize::from(self.0 - 1)]);
@@ -441,7 +462,8 @@ mod tests {
         assert_eq!(Profile(1).distance(), 500.0);
         assert!(!Profile(1).ssao());
         assert!(!Profile(1).clouds());
-        assert_eq!(Profile::clouds_min_level(), 11);
+        assert_eq!(Profile::clouds_min_level(false), CLOUDS_DESKTOP_START_LEVEL);
+        assert_eq!(Profile::clouds_min_level(true), CLOUDS_MOBILE_START_LEVEL);
         assert!(!Profile::at(10).clouds());
         assert!(Profile::at(11).clouds());
         assert_eq!(Profile(21).distance(), 100000.0);
@@ -450,6 +472,27 @@ mod tests {
             Profile(21).particle_budget(),
             rustudio_core::mech::FX_PARTICLES_MAX
         );
+    }
+
+    #[test]
+    fn rendering_feature_boundaries_match_studio_profile() {
+        assert!(!Profile::at(5).bloom());
+        assert!(Profile::at(6).bloom());
+        assert_eq!(Profile::at(7).post_fx_tier(), 0);
+        assert_eq!(Profile::at(8).post_fx_tier(), 1);
+        assert_eq!(Profile::at(11).post_fx_tier(), 1);
+        assert_eq!(Profile::at(12).post_fx_tier(), 2);
+        assert_eq!(Profile::at(15).post_fx_tier(), 2);
+        assert_eq!(Profile::at(16).post_fx_tier(), 3);
+        assert_eq!(Profile::at(16).samples(), 1);
+        assert_eq!(Profile::at(17).samples(), 2);
+        assert_eq!(Profile::at(18).samples(), 4);
+        assert!(!Profile::at(19).ssao());
+        assert!(Profile::at(20).ssao());
+        assert!(!Profile::at(15).depth_of_field());
+        assert!(Profile::at(16).depth_of_field());
+        assert!(!Profile::at(15).sun_rays());
+        assert!(Profile::at(16).sun_rays());
     }
 
     #[test]
