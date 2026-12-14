@@ -940,7 +940,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
                     let (vertices,material)=terrain_bake(batch,&faces,tile,&format!("{r:?}:{page}"),gltf.is_some())?;
                     page+=1;
                     match extra_mesh(doc,r,&roots,&label,&group,Xform{pos:Vec3::ZERO,rot:glam::Mat3::IDENTITY},Vec3::ONE,scale,
-                        &vertices,material,index,gltf.as_deref_mut(),obj_images.as_deref_mut()){
+                        &vertices,material,index,gltf.as_deref_mut(),obj_images.as_deref_mut(),merge_by_material.then_some(&mut obj_merge)){
                         Ok((o,m,next))=>{obj.push_str(&o);mtl.push_str(&m);index=next;exported=true;},
                         Err(e)=>warnings.push(format!("{label}: {e}")),
                     }
@@ -955,7 +955,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
                     let result=terrain_corners(&mesh,indices).and_then(|vertices|{
                         let material=terrain_material(doc,r,mesh.material);
                         extra_mesh(doc,r,&roots,&label,&group,Xform{pos:Vec3::ZERO,rot:glam::Mat3::IDENTITY},Vec3::ONE,scale,
-                            &vertices,material,index,gltf.as_deref_mut(),obj_images.as_deref_mut())
+                            &vertices,material,index,gltf.as_deref_mut(),obj_images.as_deref_mut(),merge_by_material.then_some(&mut obj_merge))
                     });
                     match result{Ok((o,m,next))=>{obj.push_str(&o);mtl.push_str(&m);index=next;exported=true;},Err(e)=>warnings.push(format!("{label}: {e}"))}
                 }
