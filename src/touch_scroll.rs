@@ -363,7 +363,7 @@ mod tests {
             Event::PointerButton { pressed, .. } => Some(*pressed),
             _ => None,
         }).collect();
-        assert_eq!(buttons, vec![false]);
+        assert_eq!(buttons, vec![true, false]);
         assert_eq!(ts.mode, Mode::Idle);
         assert_eq!(ts.id, None);
     }
