@@ -3173,17 +3173,33 @@ impl Game {
             (share.saved_quality, share.editor_quality)
         };
         let editor_level = editor_quality.unwrap_or(21);
+        let frame_rate_manager =
+            rustudio_engine::runtime::domains::settings_host::num("RenderSettings", "FrameRateManager", 0.0)
+                .round()
+                .clamp(0.0, 2.0) as u8;
+        let force_auto = frame_rate_manager == 1;
+        let performance_auto = rustudio_core::rustudio_settings::performance_value("quality") == "automatic";
+        let automatic_requested = if self.is_playing() {
+            saved_quality == Some(0) || (saved_quality.is_none() && editor_level == 0)
+        } else {
+            editor_level == 0 || performance_auto
+        };
+        let automatic = force_auto || (frame_rate_manager != 2 && automatic_requested);
         let editor_profile = || {
-            if editor_level == 0 {
+            if automatic {
                 Some(self.automatic_quality.profile())
             } else {
-                Some(rustudio_render::quality::Profile::at(editor_level))
+                Some(rustudio_render::quality::Profile::at(if editor_level == 0 { 21 } else { editor_level }))
             }
         };
-        let prof = if self.is_playing() {
+        let prof = if self.is_playing() && !force_auto {
             if let Some(level) = saved_quality {
                 if level == 0 {
-                    Some(self.automatic_quality.profile())
+                    if frame_rate_manager == 2 {
+                        Some(rustudio_render::quality::Profile::at(21))
+                    } else {
+                        Some(self.automatic_quality.profile())
+                    }
                 } else {
                     Some(rustudio_render::quality::Profile::at(
                         rustudio_render::quality::profile_level_for_saved_quality(level),
@@ -3195,16 +3211,10 @@ impl Game {
         } else {
             editor_profile()
         };
-        // Keep the web memory/stability ceilings for Automatic only. An
-        // explicit Editor Quality Level (or in-game manual bar) must be able
-        // to select the full 1..=21 renderer range on every platform.
+        // Keep the web memory/stability ceilings for Automatic only. Explicit
+        // quality levels remain unrestricted by this automatic-only cap.
         #[cfg(target_arch = "wasm32")]
         let prof = {
-            let automatic = if self.is_playing() {
-                saved_quality == Some(0) || (saved_quality.is_none() && editor_level == 0)
-            } else {
-                editor_level == 0
-            };
             if automatic {
                 let cap = if rustudio_core::rustudio_settings::mobile_ui() { 3 } else { 13 };
                 Some(rustudio_render::quality::Profile::at(
