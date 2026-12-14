@@ -8,6 +8,13 @@ on:
     branches: [main]
     paths:
       - crates/rustudio-render/src/quality.rs
+      - crates/rustudio-render/src/render.rs
+      - crates/rustudio-engine/src/gui.rs
+      - crates/rustudio-engine/src/domains/services.rs
+      - crates/rustudio-player/src/game_view.rs
+      - crates/rustudio-player/src/play.rs
+      - crates/rustudio-player/tests/saved_quality.rs
+      - src/studio_settings.rs
   workflow_dispatch:
     inputs:
       abi:
