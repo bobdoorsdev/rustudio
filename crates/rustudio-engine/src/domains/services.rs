@@ -4672,11 +4672,11 @@ fn apply_editor_quality_to_ugs(lua: &Lua, fire_changed: bool) -> mlua::Result<()
 
 fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
     let Some(path) = ugs_settings_path() else { return apply_editor_quality_to_ugs(lua, false) };
-    let Ok(text) = std::fs::read_to_string(&path) else { return apply_editor_quality_to_ugs(lua) };
+    let Ok(text) = std::fs::read_to_string(&path) else { return apply_editor_quality_to_ugs(lua, false) };
     let Ok(map) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text) else {
-        return apply_editor_quality_to_ugs(lua);
+        return apply_editor_quality_to_ugs(lua, false);
     };
-    let Ok(t) = ugs(lua) else { return apply_editor_quality_to_ugs(lua) };
+    let Ok(t) = ugs(lua) else { return apply_editor_quality_to_ugs(lua, false) };
     for (k, val) in map {
         if !PERSISTED_UGS_KEYS.contains(&k.as_str()) {
             continue;
