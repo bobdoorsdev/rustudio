@@ -5335,9 +5335,10 @@ impl Editor {
                 if remaining_triangles == 0 {
                     break;
                 }
-                if !self.game.doc.class_of(sp.r).is_some_and(|class| {
-                    matches!(class, "UnionOperation" | "IntersectOperation" | "NegateOperation" | "PartOperation")
-                }) {
+                let is_csg = self.game.doc.class_of(sp.r).is_some_and(|class| {
+                    matches!(class.as_str(), "UnionOperation" | "IntersectOperation" | "NegateOperation" | "PartOperation")
+                });
+                if !is_csg {
                     continue;
                 }
                 let Some(asset) = sp.mesh_asset.as_ref() else { continue };
