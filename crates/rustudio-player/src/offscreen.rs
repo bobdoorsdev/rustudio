@@ -292,16 +292,45 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
     wgpu_options_for_graphics_mode(bench_mode, 1)
 }
 
+/// Whether this target can initialize the requested WGPU backend.
+/// 1 = platform Automatic; 4 = OpenGL; 5 = Metal; 6 = Vulkan.
+pub fn graphics_mode_supported(mode: u32) -> bool {
+    match mode {
+        1 => true,
+        2 | 9 => false,
+        4 => !cfg!(any(target_os = "android", target_os = "ios")),
+        5 => cfg!(any(target_os = "macos", target_os = "ios")),
+        6 => !cfg!(target_os = "ios"),
+        _ => false,
+    }
+}
+
+/// Explains why an enum value is not selectable on this target.
+pub fn graphics_mode_unsupported_reason(mode: u32) -> &'static str {
+    match mode {
+        2 => "Direct3D 11 is not implemented by Rustudio's WGPU renderer.",
+        4 if cfg!(any(target_os = "android", target_os = "ios")) => "OpenGL cannot be selected on Android or iOS by the current native-surface path.",
+        5 if !cfg!(any(target_os = "macos", target_os = "ios")) => "Metal is only available on Apple platforms.",
+        6 if cfg!(target_os = "ios") => "Vulkan is not available in this iOS build.",
+        9 => "NoGraphics is not a viewport rendering backend.",
+        _ => "This graphics mode is not supported by the current build.",
+    }
+}
+
+/// True when WGPU_BACKEND overrides RenderSettings.GraphicsMode.
+pub fn graphics_mode_overridden_by_environment() -> bool {
+    egui_wgpu::wgpu::Backends::from_env().is_some()
+}
+
 /// Creates the renderer configuration for RenderSettings.GraphicsMode.
 /// 1 = Automatic, 4 = OpenGL, 5 = Metal, 6 = Vulkan. Unsupported enum values
 /// deliberately retain the safe platform default rather than forcing an API
 /// the current build cannot create (Direct3D 11 and NoGraphics).
 pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> egui_wgpu::WgpuConfiguration {
-    let graphics_mode = match graphics_mode {
-        1 | 6 => graphics_mode,
-        4 if !cfg!(any(target_os = "android", target_os = "ios")) => 4,
-        5 if cfg!(any(target_os = "macos", target_os = "ios")) => 5,
-        _ => 1,
+    let graphics_mode = if graphics_mode_supported(graphics_mode) {
+        graphics_mode
+    } else {
+        1
     };
     egui_wgpu::WgpuConfiguration {
         wgpu_setup: {
@@ -436,6 +465,49 @@ pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> e
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn graphics_mode_validation_matches_platform_backend_support() {
+        assert!(super::graphics_mode_supported(1));
+        assert!(!super::graphics_mode_supported(2));
+        assert_eq!(
+            super::graphics_mode_unsupported_reason(2),
+            "Direct3D 11 is not implemented by Rustudio's WGPU renderer."
+        );
+        assert_eq!(
+            super::graphics_mode_supported(4),
+            !cfg!(any(target_os = "android", target_os = "ios"))
+        );
+        assert_eq!(
+            super::graphics_mode_supported(5),
+            cfg!(any(target_os = "macos", target_os = "ios"))
+        );
+        assert_eq!(
+            super::graphics_mode_supported(6),
+            !cfg!(target_os = "ios")
+        );
+        assert!(!super::graphics_mode_supported(9));
+        assert!(!super::graphics_mode_supported(u32::MAX));
+    }
+
+    #[test]
+    fn unsupported_graphics_modes_use_automatic_backend_configuration() {
+        if egui_wgpu::wgpu::Backends::from_env().is_some() {
+            return;
+        }
+        let automatic = super::wgpu_options_for_graphics_mode(false, 1);
+        let unsupported = super::wgpu_options_for_graphics_mode(false, 2);
+        let egui_wgpu::WgpuSetup::CreateNew(automatic) = automatic.wgpu_setup else {
+            panic!("the player creates its own GPU instance");
+        };
+        let egui_wgpu::WgpuSetup::CreateNew(unsupported) = unsupported.wgpu_setup else {
+            panic!("the player creates its own GPU instance");
+        };
+        assert_eq!(
+            unsupported.instance_descriptor.backends,
+            automatic.instance_descriptor.backends
+        );
+    }
+
     /// A debug-assertions build (the dev profile, these tests) creates its
     /// GPU instance without the validation layer and debug labels; only
     /// WGPU_VALIDATION / WGPU_DEBUG turn them on.
