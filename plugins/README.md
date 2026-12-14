@@ -58,3 +58,20 @@ plugin.Unloading:Connect(unmount)
 ```
 
 Toggle or reload any plugin in this folder live via **Plugins → Manage Plugins → Built-in Suite**.
+
+## Rustudio advanced tools
+
+These are bundled add-ons in addition to the Roblox-inspired editor tools:
+
+- **GPU Compute Studio** — dispatches bounded, allowlisted element-wise kernels through `plugin:RunGpuCompute(operation, values, scalar?)`. Supported operations: `add`, `subtract`, `multiply`, `divide`, `square`, `sqrt`, `abs`, `sin`, `cos`, and `clamp01`. Inputs are finite-number arrays with device-dependent size limits; arbitrary WGSL and raw GPU handles are not exposed. Native builds with compute support are required; the Web build reports the feature unavailable.
+- **Script Performance Profiler** — source-level indicators for loops, descendant scans, allocations, waits, connections and remote calls, plus a timing-wrapper snippet. It does not claim to measure actual VM execution time.
+- **Remote Event Inspector** — inventories remotes in ReplicatedStorage and records incoming client RemoteEvent payloads visible to its VM. It does not intercept outgoing calls or RemoteFunction invocation traffic.
+- **Live Memory Explorer** — counts DataModel Instances and reads engine Stats memory tags when the active runtime exposes them. It cannot attribute exact GPU VRAM to individual Instances.
+- **Deterministic Replay & Debugger** — records camera CFrame/FOV and input events, then replays the camera trace. It does not rewind physics, scripts, or the whole DataModel.
+
+GPU script API example:
+
+```lua
+local result = plugin:RunGpuCompute("multiply", {1, 2, 3, 4}, 2)
+-- {2, 4, 6, 8}
+```
