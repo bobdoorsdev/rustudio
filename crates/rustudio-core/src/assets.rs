@@ -467,7 +467,7 @@ pub(crate) fn content_file(content: &Path, rest: &str) -> Option<(PathBuf, PathB
 
 /// Whether a cached rbxasset URI resolves to this exact local content file.
 /// The #novc suffix is the mesh cache's alias for the same source asset.
-fn resolves_to_content_path(id: &str, changed: &Path) -> bool {
+pub(crate) fn resolves_to_content_path(id: &str, changed: &Path) -> bool {
     let id = id.strip_suffix("#novc").unwrap_or(id);
     if !id.starts_with("rbxasset://") { return false; }
     let Some(resolved) = resolve(id, None) else { return false };
