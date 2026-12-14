@@ -235,6 +235,16 @@ pub fn init(persist: bool) {
         load_into(&mut s, &f);
         s.file = Some(f);
     }
+    if let Some(i) = index("RenderSettings", "GraphicsMode") {
+        let mode = match s.vals.get(i) {
+            Some(Val::Enum(mode)) => *mode,
+            _ => 1,
+        };
+        if !crate::offscreen::graphics_mode_supported(mode) {
+            s.vals[i] = Val::Enum(1);
+            s.dirty = Some(Instant::now());
+        }
+    }
     drop(s);
     apply_all();
 }
@@ -377,6 +387,12 @@ pub fn get(class: &str, prop: &str) -> Option<Val> {
 /// Sets a value (the dialog, settings() from Luau). Returns whether it changed.
 pub fn set(class: &str, prop: &str, v: Val) -> bool {
     let Some(i) = index(class, prop) else { return false };
+    if class == "RenderSettings" && prop == "GraphicsMode" {
+        let Val::Enum(mode) = v else { return false };
+        if !crate::offscreen::graphics_mode_supported(mode) {
+            return false;
+        }
+    }
     {
         let mut s = store().write().unwrap();
         if s.vals[i] == v {
@@ -1282,15 +1298,12 @@ impl Dialog {
                         ui.spacing_mut().item_spacing = Vec2::ZERO;
                         egui::ScrollArea::vertical().max_height(19.0 * 12.0).auto_shrink([false, true]).show(ui, |ui| {
                             for (_, n, s) in items.iter() {
-                                let supported = !graphics_mode || match *n {
-                                    1 => true,
-                                    4 => !cfg!(any(target_os = "android", target_os = "ios")),
-                                    5 => cfg!(any(target_os = "macos", target_os = "ios")),
-                                    6 => !cfg!(target_os = "ios"),
-                                    _ => false,
-                                };
+                                let supported = !graphics_mode || crate::offscreen::graphics_mode_supported(*n);
+                                let env_override = graphics_mode
+                                    && crate::offscreen::graphics_mode_overridden_by_environment();
+                                let selectable = supported && !env_override;
                                 let (ir, iresp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 19.0), Sense::click());
-                                if *n == *e || (supported && iresp.hovered()) {
+                                if *n == *e || (selectable && iresp.hovered()) {
                                     ui.painter().rect_filled(ir, 0.0, if *n == *e { c::list_sel() } else { c::list_hover() });
                                 }
                                 ui.painter().text(
@@ -1298,18 +1311,12 @@ impl Dialog {
                                     egui::Align2::LEFT_CENTER,
                                     *s,
                                     FontId::proportional(FONT),
-                                    if supported { c::text() } else { c::text_dim() },
+                                    if selectable { c::text() } else { c::text_dim() },
                                 );
                                 if !supported {
-                                    let reason = match *n {
-                                        2 => "Direct3D 11 is not supported by the current WGPU renderer.",
-                                        4 => "OpenGL is unavailable on this platform.",
-                                        5 => "Metal is available only on Apple platforms.",
-                                        6 => "Vulkan is unavailable on iOS.",
-                                        9 => "NoGraphics is not a viewport rendering backend.",
-                                        _ => "This graphics mode is not supported.",
-                                    };
-                                    iresp.on_hover_text(reason);
+                                    iresp.on_hover_text(crate::offscreen::graphics_mode_unsupported_reason(*n));
+                                } else if env_override {
+                                    iresp.on_hover_text("WGPU_BACKEND is set, so it overrides this setting.");
                                 } else if iresp.clicked() {
                                     picked = Some(*n);
                                 }
@@ -1717,6 +1724,14 @@ pub fn lua_set(class: &str, key: &str, value: &mlua::Value) -> mlua::Result<Opti
             })?;
             if !items.iter().any(|x| x.1 == e) {
                 return Err(bad(&format!("Enum.{en}")));
+            }
+            if d.class == "RenderSettings" && d.prop == "GraphicsMode"
+                && !crate::offscreen::graphics_mode_supported(e)
+            {
+                return Err(mlua::Error::RuntimeError(format!(
+                    "Unable to assign property {key}. {}",
+                    crate::offscreen::graphics_mode_unsupported_reason(e)
+                )));
             }
             Val::Enum(e)
         }
