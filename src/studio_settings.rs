@@ -79,6 +79,7 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("Studio", "Clear Output On Start"),
     ("Studio", "Output Font"),
     ("Studio", "Maximum Output Lines"),
+    ("Studio", "Output Layout Mode"),
     ("Studio", "Auto Closing Brackets"),
     ("Studio", "Auto Closing Quotes"),
     ("Studio", "Auto Delete Closing Brackets and Quotes"),
