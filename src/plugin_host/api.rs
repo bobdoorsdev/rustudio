@@ -72,6 +72,7 @@ pub const METHODS: &[(&str, &str)] = &[
     ("Deactivate", "Plugin"),
     ("GetMouse", "Plugin"),
     ("GetJoinMode", "Plugin"),
+    ("RunGpuCompute", "Plugin"),
     // Selection's base (this file)
     ("Get", "Selection"),
     ("Set", "Selection"),
@@ -860,6 +861,41 @@ fn core_call(lua: &Lua, class: &str, name: &str, this: Ref, args: &MultiValue) -
             ret0()
         })(),
         ("Plugin", "GetStudioUserId") => ret1(Value::Number(crate::plugin_host::settings::user_id() as f64)),
+        ("Plugin", "RunGpuCompute") => (|| {
+            let operation = arg_string(args, 1)?;
+            let values = match argv(args, 2) {
+                Value::Table(table) => {
+                    let mut numbers = Vec::new();
+                    for value in table.sequence_values::<Value>() {
+                        let value = value?;
+                        let n = match value {
+                            Value::Integer(i) => i as f32,
+                            Value::Number(n) if n.is_finite() => n as f32,
+                            _ => return Err(rt_err("GPU input must be a dense array of finite numbers")),
+                        };
+                        if !n.is_finite() {
+                            return Err(rt_err("GPU input values must fit in finite f32 values"));
+                        }
+                        numbers.push(n);
+                    }
+                    numbers
+                }
+                Value::Nil => return Err(rt_err("Argument 2 missing or nil (expected an array of numbers)")),
+                value => return Err(rt_err(format!("Expected table argument, got {}", value.type_name()))),
+            };
+            let scalar = match argv(args, 3) {
+                Value::Nil => 1.0,
+                Value::Integer(i) => i as f32,
+                Value::Number(n) if n.is_finite() => n as f32,
+                _ => return Err(rt_err("GPU scalar must be a finite number")),
+            };
+            if !scalar.is_finite() {
+                return Err(rt_err("GPU scalar must fit in a finite f32 value"));
+            }
+            let result = rustudio_render::script_compute::dispatch_f32(&operation, &values, scalar)
+                .map_err(rt_err)?;
+            ret1(Value::Table(lua.create_sequence_from(result)?))
+        })(),
         ("Plugin", "IsActivated") => (|| {
             let v = vm::vm(lua).and_then(|v| v.by_root(this).map(|p| p.activated)).unwrap_or(false);
             ret1(Value::Boolean(v))
