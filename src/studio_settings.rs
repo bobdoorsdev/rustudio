@@ -19,9 +19,10 @@
 //! never write. `RUSTUDIO_STUDIO_SETTINGS=<file>` picks the file for any
 //! run (the persistence test uses it).
 
-use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::{atomic::{AtomicBool, Ordering}, OnceLock, RwLock};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock, RwLock};
+use std::time::SystemTime;
 use rustudio_core::time::Instant;
 
 use egui::{Color32, FontId, Pos2, Rect, Sense, Vec2};
@@ -166,7 +167,6 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("RenderSettings", "RenderCSGTrianglesDebug"),
     ("RenderSettings", "AutoFRMLevel"),
     ("RenderSettings", "ReloadAssets"),
-    ("RenderSettings", "FrameRateManager"),
     ("RenderSettings", "MeshCacheSize"),
     ("RenderSettings", "GraphicsMode"),
     ("RenderSettings", "ExportMergeByMaterial"),
@@ -190,19 +190,118 @@ pub struct Def {
 /// The dialog's pages in order.
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
-/// Settings shown in the native Studio Settings grid. Rendering intentionally
-/// exposes only the editor quality level; the other RenderSettings members
-/// remain available to scripts through settings().
+/// Only expose settings whose behavior Rustudio can actually emulate. The
+/// Rendering page keeps its real Debug, General and Cache controls, while the
+/// unsupported FRM mode switch and headset-only VR mode stay out of the UI.
 fn grid_visible(d: &Def, page: &str) -> bool {
     d.page == page
         && (page != "Rendering"
-            || (d.class == "RenderSettings" && d.prop == "EditQualityLevel"))
+            || (d.class == "RenderSettings"
+                && d.prop != "FrameRateManager"
+                && d.prop != "Enable VR Mode"))
 }
 
-static RELOAD_ASSETS_REQUESTED: AtomicBool = AtomicBool::new(false);
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ContentStamp {
+    modified: Option<SystemTime>,
+    bytes: u64,
+}
 
-pub fn take_reload_assets_request() -> bool {
-    RELOAD_ASSETS_REQUESTED.swap(false, Ordering::AcqRel)
+#[cfg(not(target_arch = "wasm32"))]
+struct ContentWatch {
+    root: PathBuf,
+    seen: BTreeMap<PathBuf, ContentStamp>,
+    pending: BTreeMap<PathBuf, ContentStamp>,
+    last_scan: Instant,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static CONTENT_WATCH: OnceLock<Mutex<Option<ContentWatch>>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+fn scan_content_files(root: &Path) -> BTreeMap<PathBuf, ContentStamp> {
+    let mut files = BTreeMap::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                dirs.push(path);
+            } else if kind.is_file() {
+                let Ok(meta) = entry.metadata() else { continue };
+                files.insert(path, ContentStamp {
+                    modified: meta.modified().ok(),
+                    bytes: meta.len(),
+                });
+            }
+        }
+    }
+    files
+}
+
+/// Starts with a baseline when enabled, then reports only files that have
+/// settled after a write. Deleted files are invalidated immediately.
+#[cfg(not(target_arch = "wasm32"))]
+fn changed_content_files(root: &Path) -> Vec<PathBuf> {
+    let watch = CONTENT_WATCH.get_or_init(|| Mutex::new(None));
+    let Ok(mut slot) = watch.lock() else { return Vec::new() };
+    if slot.as_ref().is_none_or(|w| w.root != root) {
+        *slot = Some(ContentWatch {
+            root: root.to_path_buf(),
+            seen: scan_content_files(root),
+            pending: BTreeMap::new(),
+            last_scan: Instant::now(),
+        });
+        return Vec::new();
+    }
+    let Some(w) = slot.as_mut() else { return Vec::new() };
+    if w.last_scan.elapsed().as_secs_f32() < 1.0 { return Vec::new(); }
+    w.last_scan = Instant::now();
+    let now = scan_content_files(root);
+    let mut changed = Vec::new();
+    let removed: Vec<PathBuf> = w.seen.keys().filter(|p| !now.contains_key(*p)).cloned().collect();
+    for path in removed {
+        w.pending.remove(&path);
+        changed.push(path);
+    }
+    for (path, stamp) in &now {
+        if w.seen.get(path) == Some(stamp) {
+            if w.pending.get(path) == Some(stamp) {
+                w.pending.remove(path);
+                changed.push(path.clone());
+            }
+        } else {
+            w.pending.insert(path.clone(), *stamp);
+        }
+    }
+    w.seen = now;
+    changed
+}
+
+/// Implements RenderSettings.ReloadAssets: watch Studio's local content folder
+/// and invalidate only the cached mesh/texture data backed by each changed file.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn tick_reload_assets(game: &mut rustudio_player::game::Game) {
+    if !flag("RenderSettings", "ReloadAssets", false) {
+        if let Some(watch) = CONTENT_WATCH.get() {
+            if let Ok(mut slot) = watch.lock() { *slot = None; }
+        }
+        return;
+    }
+    let root = rustudio_core::assets::content_dir();
+    for path in changed_content_files(&root) {
+        let changed = game.meshes.forget_content_path(&path)
+            | game.textures.forget_content_path(&path)
+            | rustudio_core::assets::forget_mesh_triangles_for_content_path(&path)
+            | rustudio_core::mesh_bvh::forget_content_path(&path);
+        if changed {
+            game.asset_gen = game.asset_gen.wrapping_add(1);
+            log::info!("ReloadAssets: refreshed cached content file {}", path.display());
+        }
+    }
 }
 
 /// Applies the rendering-related options that remain in rustudio's shared performance store.
@@ -525,16 +624,9 @@ fn apply(i: usize) {
                 let bytes = num(d.class, d.prop, 33_554_432.0).round().clamp(0.0, 1_073_741_824.0) as u64;
                 rustudio_render::render::set_mesh_cache_size(bytes);
             }
-            "ReloadAssets" => {
-                if flag(d.class, d.prop, false) {
-                    RELOAD_ASSETS_REQUESTED.store(true, std::sync::atomic::Ordering::Release);
-                    if let Some(i) = index(d.class, d.prop) {
-                        let mut state = store().write().unwrap();
-                        state.vals[i] = Val::Bool(false);
-                        state.dirty = Some(Instant::now());
-                    }
-                }
-            }
+            // ReloadAssets is a persistent watcher toggle. The frame loop
+            // observes it and watches the content directory for file changes.
+            "ReloadAssets" => {}
             _ => {}
         }
     }
@@ -2073,8 +2165,15 @@ mod tests {
         assert!(DEFS.iter().filter(|d| d.page == "Rendering").all(|d| d.class == "RenderSettings"));
         assert_eq!(DEFS.iter().filter(|d| d.page == "Rendering").count(), 11);
         let visible: Vec<_> = DEFS.iter().filter(|d| grid_visible(d, "Rendering")).collect();
-        assert_eq!(visible.len(), 1);
-        assert_eq!(visible[0].prop, "EditQualityLevel");
+        let props: std::collections::HashSet<_> = visible.iter().map(|d| d.prop).collect();
+        assert_eq!(visible.len(), 9);
+        for prop in ["EditQualityLevel", "MeshPartDetailLevel", "RenderCSGTrianglesDebug", "ShowBoundingBoxes", "AutoFRMLevel", "ReloadAssets", "GraphicsMode", "ExportMergeByMaterial", "MeshCacheSize"] {
+            assert!(props.contains(prop), "missing Rendering setting {prop}");
+        }
+        assert!(!props.contains("FrameRateManager"));
+        assert!(!props.contains("Enable VR Mode"));
+        let categories: std::collections::HashSet<_> = visible.iter().map(|d| d.cat).collect();
+        assert_eq!(categories, ["Performance", "Debug", "General", "Cache"].into_iter().collect());
     }
 
     #[test]
