@@ -3959,7 +3959,7 @@ impl Editor {
                         cur_caret_band_y,
                         &script_theme.decor,
                         crate::studio_settings::flag("Studio", "Highlight Current Line", true),
-                        crate::studio_settings::flag("Studio", "Enable Indentation Rulers", true),
+                        crate::studio_settings::flag("Studio", "EnableIndentationRulers", true),
                     );
                     let ruler_columns = configured_ruler_columns();
                     if !ruler_columns.is_empty() {
@@ -4941,7 +4941,6 @@ impl Editor {
         // Paint floating Signature Help pill above caret when inside a call (and autocomplete isn't open).
         // Skip on tiny compact mobile typing viewports so it never covers the visible code lines.
         if focused
-            && crate::studio_settings::flag("Studio", "Enable Signature Help", true)
             && !buf.autocomplete.open
             && !(compact_mobile && code_rect.height() < 120.0)
         {
@@ -5320,7 +5319,7 @@ impl Editor {
                 &mut b.autocomplete,
                 &font,
                 &ac_colors,
-                crate::studio_settings::flag("Studio", "Enable Autocomplete Documentation", true),
+                crate::studio_settings::flag("Studio", "Enable Autocomplete Doc View", true),
             )
             } else {
                 None
