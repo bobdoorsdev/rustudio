@@ -3195,10 +3195,10 @@ impl Game {
             let lvl = prof.map_or(cap, |p| p.level().min(cap));
             prof = Some(rustudio_render::quality::Profile::at(lvl));
         }
-        // On native iOS/Android, unconditionally cap quality at level 10 (keeps
-        // full PBR materials, per-pixel local lights, sun shadows, and bloom
-        // while preventing volumetric clouds [L11+], 6-face CPU-raycast env
-        // probes [L15+], DoF/SunRays [L16+], MSAA [L17+], and 5-pass SSAO [L20+]).
+        // On native iOS/Android, cap the overall scene profile at level 10.
+        // Volumetric clouds remain visible from L1 and reach their dedicated
+        // maximum quality at L7; the cap still limits higher-cost scene features
+        // such as environment probes, DoF/SunRays, MSAA, and SSAO.
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
             const CAP: u8 = 10;
