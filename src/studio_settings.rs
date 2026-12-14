@@ -880,20 +880,6 @@ impl Dialog {
         q.is_empty() || d.label.to_lowercase().contains(&q)
     }
 
-    fn matches_rendering_opt(&self, o: &rustudio_core::rustudio_settings::Opt) -> bool {
-        const RENDERING_OPTIONS: &[&str] = &[
-            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
-            "fps", "present", "idle",
-        ];
-        if !RENDERING_OPTIONS.contains(&o.key) {
-            return false;
-        }
-        let q = self.search.trim().to_lowercase();
-        q.is_empty()
-            || (o.key == "resolution" && "quality preset".contains(&q))
-            || o.cat.to_lowercase().contains(&q)
-            || o.label.to_lowercase().contains(&q)
-    }
 
     pub fn ui(&mut self, ctx: &egui::Context) {
         if !self.open {
@@ -967,10 +953,6 @@ impl Dialog {
         let mut visible: Vec<usize> = (0..PAGES.len())
             .filter(|&i| {
                 DEFS.iter().any(|d| d.page == PAGES[i] && self.matches(d))
-                    || (PAGES[i] == "Rendering"
-                        && rustudio_core::rustudio_settings::OPTS
-                            .iter()
-                            .any(|o| self.matches_rendering_opt(o)))
             })
             .collect();
         if !visible.contains(&self.page) {
@@ -1063,109 +1045,11 @@ impl Dialog {
         });
     }
 
-    /// The page's property grid.
-    fn rendering_performance_grid(&mut self, ui: &mut egui::Ui) {
-        use rustudio_core::rustudio_settings::{self as rs, OptKind};
-        const OPTIONS: &[&str] = &[
-            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
-            "fps", "present", "idle",
-        ];
-        let options: Vec<_> = rs::OPTS
-            .iter()
-            .filter(|o| OPTIONS.contains(&o.key) && self.matches_rendering_opt(o))
-            .collect();
-        let quality_index = index("RenderSettings", "EditQualityLevel").unwrap();
-        let show_quality_level = self.matches(&DEFS[quality_index]);
-        if options.is_empty() && !show_quality_level {
-            return;
-        }
-
-        let w = ui.available_width();
-        let font = FontId::proportional(FONT);
-        let label_w = options
-            .iter()
-            .map(|o| ui.fonts_mut(|f| f.layout_no_wrap(o.label.to_string(), font.clone(), c::text()).size().x))
-            .chain(show_quality_level.then(|| {
-                ui.fonts_mut(|f| f.layout_no_wrap(DEFS[quality_index].label.to_string(), font.clone(), c::text()).size().x)
-            }))
-            .fold(0.0f32, f32::max);
-        let col = (22.0 + label_w + 8.0).min((w * 0.55).max(120.0));
-        let (header, response) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
-        let open = !self.collapsed.contains(&(self.page, "Performance"));
-        paint_category(ui, header, "Performance", open);
-        if response.clicked() {
-            if open {
-                self.collapsed.insert((self.page, "Performance"));
-            } else {
-                self.collapsed.remove(&(self.page, "Performance"));
-            }
-        }
-        if !open {
-            return;
-        }
-
-        for o in options {
-            let env = rs::overridden_by(o);
-            let inactive = rs::inactive(o);
-            let disabled = env.is_some() || inactive.is_some();
-            let mut row = ui.horizontal(|ui| {
-                ui.set_min_height(ROW_H);
-                ui.add_sized(Vec2::new(col, ROW_H), egui::Label::new(o.label));
-                if let OptKind::Choice(items) = o.kind {
-                    let selected = rs::performance_choice(o.key);
-                    let selected_text = items.get(selected).map_or("Default", |item| item.1);
-                    ui.add_enabled_ui(!disabled, |ui| {
-                        egui::ComboBox::from_id_salt(("rendering_performance", o.key))
-                            .selected_text(selected_text)
-                            .width((w - col - 8.0).max(72.0))
-                            .show_ui(ui, |ui| {
-                                for (choice, (value, label)) in items.iter().enumerate() {
-                                    if ui.selectable_label(selected == choice, *label).clicked() {
-                                        let default = items.first().map_or("", |item| item.0);
-                                        rs::set_choice(o.key, value, default);
-                                        apply_performance_settings();
-                                    }
-                                }
-                            });
-                    });
-                }
-                if rs::restart_pending(o) {
-                    ui.label(egui::RichText::new("Restart").color(c::text_dim()));
-                }
-            });
-            if let Some(e) = env {
-                row.response.on_hover_text(format!("Set by {e}; the environment overrides this setting. {}", o.desc));
-            } else if let Some(reason) = inactive {
-                row.response.on_hover_text(format!("{reason} {}", o.desc));
-            } else {
-                row.response.on_hover_text(o.desc);
-            }
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(o.desc)
-                        .size(DESC_FONT)
-                        .color(c::text_dim()),
-                )
-                .wrap(),
-            );
-            ui.add_space(5.0);
-        }
-
-        if show_quality_level {
-            self.row(ui, quality_index, w, col);
-        }
-    }
-
     fn grid(&mut self, ui: &mut egui::Ui) {
         let page = PAGES[self.page];
-        if page == "Rendering" {
-            self.rendering_performance_grid(ui);
-        }
         let rows: Vec<usize> = (0..DEFS.len())
             .filter(|&i| {
-                DEFS[i].page == page
-                    && self.matches(&DEFS[i])
-                    && !(page == "Rendering" && DEFS[i].cat == "Performance")
+                DEFS[i].page == page && self.matches(&DEFS[i])
             })
             .collect();
         let w = ui.available_width();
@@ -2130,15 +2014,12 @@ mod tests {
     }
 
     #[test]
-    fn search_finds_rendering_performance_options() {
-        let mut dlg = Dialog::default();
-        dlg.search = "resolution".to_string();
-        let hits: Vec<&str> = rustudio_core::rustudio_settings::OPTS
-            .iter()
-            .filter(|o| dlg.matches_rendering_opt(o))
-            .map(|o| o.key)
-            .collect();
-        assert_eq!(hits, vec!["resolution"]);
+    fn rendering_page_contains_only_schema_settings_and_editor_quality_is_present() {
+        let quality = index("RenderSettings", "EditQualityLevel").unwrap();
+        assert_eq!(DEFS[quality].page, "Rendering");
+        assert_eq!(DEFS[quality].label, "Editor Quality Level");
+        assert!(DEFS.iter().filter(|d| d.page == "Rendering").all(|d| d.class == "RenderSettings"));
+        assert_eq!(DEFS.iter().filter(|d| d.page == "Rendering").count(), 11);
     }
 
     #[test]
