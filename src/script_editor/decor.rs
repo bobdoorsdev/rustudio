@@ -391,11 +391,14 @@ pub fn paint_editor_guides(
     caret_line: Option<usize>,
     caret_band_y: Option<(f32, f32)>,
     colors: &DecorColors,
+    highlight_current_line: bool,
+    show_indent_guides: bool,
 ) {
     let tab_w = tab_width.max(1) as f32;
     // 1. Active-line highlight (prefer exact galley cursor row bounds to avoid
     //    any cumulative subpixel row-height drift on lower lines).
-    if let Some((y0, y1)) = caret_band_y.or_else(|| {
+    if highlight_current_line {
+        if let Some((y0, y1)) = caret_band_y.or_else(|| {
         caret_line.map(|cl| {
             let y = galley_pos.y + cl.saturating_sub(1) as f32 * row_h;
             (y, y + row_h)
@@ -406,9 +409,13 @@ pub fn paint_editor_guides(
             Pos2::new(editor_rect.max.x, y1),
         );
         painter.rect_filled(band, 0.0, colors.active_line_bg);
+        }
     }
 
     // 2. Vertical indent guides
+    if !show_indent_guides {
+        return;
+    }
     let guide_col = colors.indent_guide;
     let active_guide_col = colors.indent_guide_active;
     let clip = painter.clip_rect();
@@ -516,6 +523,7 @@ pub fn paint_overview_ruler(
     content_h: f32,
     viewport_h: f32,
     colors: &DecorColors,
+    show_markers: bool,
 ) -> Option<f32> {
     let id = ui.id().with("script_overview_ruler");
     let resp = ui.interact(rect, id, Sense::click_and_drag());
@@ -569,6 +577,7 @@ pub fn paint_overview_ruler(
         rect.min.y + frac * track_h
     };
 
+    if show_markers {
     // Draft diff markers (left 3px)
     for (&ln, &kind) in diff {
         let y = y_of(ln);
@@ -614,6 +623,9 @@ pub fn paint_overview_ruler(
             0.5,
             colors.overview_caret,
         );
+    }
+
+
     }
 
     if resp.hovered() || resp.dragged() {
