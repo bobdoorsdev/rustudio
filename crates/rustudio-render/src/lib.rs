@@ -19,6 +19,7 @@ pub mod render_thread;
 pub mod gpu_timing;
 pub mod gpu_health;
 pub mod gpu_caps;
+pub mod script_compute;
 pub mod pixel_probe;
 pub mod pipeline_cache;
 pub mod world_gui;
