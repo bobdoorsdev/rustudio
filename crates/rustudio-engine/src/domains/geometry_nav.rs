@@ -828,6 +828,7 @@ pub fn debug_data(
     radius: f32,
     ylo: f32,
     yhi: f32,
+    near_parts: Vec<Ref>,
     include_surfaces: bool,
     include_links: bool,
 ) -> DebugData {
@@ -840,7 +841,8 @@ pub fn debug_data(
     let (ylo, yhi) = (ylo.min(yhi), ylo.max(yhi));
     let agent = Agent::default();
     let surfaces = if include_surfaces {
-        let input = FieldInput::gather(doc, &NavWorld::default(), lo, hi);
+        let world = NavWorld { parts: Some(near_parts.clone()), voxels: None };
+        let input = FieldInput::gather(doc, &world, lo, hi);
         let field = Field::rasterise(&input, lo, hi, 1.0, ylo, yhi, &agent);
         let mut surfaces = Vec::new();
         for (index, nodes) in field.cells.iter().enumerate() {
