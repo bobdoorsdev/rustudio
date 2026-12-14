@@ -1173,6 +1173,10 @@ async fn receive_lane(
         reserve_seen_ids(&next_id, &ops);
         let new_instances = ops.iter().filter(|op| matches!(op, RepOp::NewInstance { .. })).count();
         let instances = new_instances > 0;
+        let incoming_delay = if ops.is_empty() { Duration::ZERO } else { incoming_network_delay() };
+        if !incoming_delay.is_zero() {
+            tokio::time::sleep(incoming_delay).await;
+        }
         let remaining_ops = {
             let mut state = initial.lock().unwrap();
             if state.local_player.is_none() {
@@ -1196,10 +1200,6 @@ async fn receive_lane(
             state.initial_data_complete = decoder.initial_data_complete;
             if let Some(btx) = state.builder.as_ref() {
                 if !ops.is_empty() {
-                    let delay = incoming_network_delay();
-                    if !delay.is_zero() {
-                        tokio::time::sleep(delay).await;
-                    }
                     let _ = btx.send(BuilderMsg::Ops(ops));
                 }
                 state.delivering = false;
