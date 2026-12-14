@@ -125,6 +125,12 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("PhysicsSettings", "AreAnchorsShown"),
     ("RenderSettings", "ShowBoundingBoxes"),
     ("RenderSettings", "EditQualityLevel"),
+    ("RenderSettings", "MeshPartDetailLevel"),
+    ("RenderSettings", "RenderCSGTrianglesDebug"),
+    ("RenderSettings", "AutoFRMLevel"),
+    ("RenderSettings", "ReloadAssets"),
+    ("RenderSettings", "FrameRateManager"),
+    ("RenderSettings", "MeshCacheSize"),
 ];
 
 pub fn has_effect(d: &Def) -> bool {
