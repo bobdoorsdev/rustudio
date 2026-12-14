@@ -298,7 +298,7 @@ pub fn graphics_mode_supported(mode: u32) -> bool {
     match mode {
         1 => true,
         2 | 9 => false,
-        4 => !cfg!(any(target_os = "android", target_os = "ios")),
+        4 => !cfg!(target_os = "ios"),
         5 => cfg!(any(target_os = "macos", target_os = "ios")),
         6 => !cfg!(any(target_os = "ios", target_arch = "wasm32")),
         _ => false,
@@ -309,7 +309,7 @@ pub fn graphics_mode_supported(mode: u32) -> bool {
 pub fn graphics_mode_unsupported_reason(mode: u32) -> &'static str {
     match mode {
         2 => "Direct3D 11 is not implemented by Rustudio's WGPU renderer.",
-        4 if cfg!(any(target_os = "android", target_os = "ios")) => "OpenGL cannot be selected on Android or iOS by the current native-surface path.",
+        4 if cfg!(target_os = "ios") => "OpenGL is not enabled in the current iOS surface build.",
         5 if !cfg!(any(target_os = "macos", target_os = "ios")) => "Metal is only available on Apple platforms.",
         6 if cfg!(any(target_os = "ios", target_arch = "wasm32")) => "Vulkan is not available in iOS or browser builds.",
         9 => "NoGraphics is not a viewport rendering backend.",
@@ -380,10 +380,11 @@ pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> e
             // OpenGL (gpu_caps::rank_adapters): on Windows an HD 4600's GL
             // driver before WARP, its only DX12 adapter. The vendored
             // egui-wgpu tries the next one when a device can't be made.
-            setup.native_adapter_selector = Some(std::sync::Arc::new(|adapters, surface| {
+            let android_vulkan_backend = graphics_mode != 4;
+            setup.native_adapter_selector = Some(std::sync::Arc::new(move |adapters, surface| {
                 let ranked = rustudio_render::gpu_caps::rank_adapters(adapters, surface);
                 #[cfg(target_os = "android")]
-                if egui_wgpu::wgpu::Backends::from_env().is_none() {
+                if android_vulkan_backend && egui_wgpu::wgpu::Backends::from_env().is_none() {
                     let mut skipped: Option<(String, &'static str)> = None;
                     for adapter in ranked {
                         let info = adapter.get_info();
@@ -476,7 +477,7 @@ mod tests {
         );
         assert_eq!(
             super::graphics_mode_supported(4),
-            !cfg!(any(target_os = "android", target_os = "ios"))
+            !cfg!(target_os = "ios")
         );
         assert_eq!(
             super::graphics_mode_supported(5),
@@ -500,12 +501,17 @@ mod tests {
         }
         let automatic = super::wgpu_options_for_graphics_mode(false, 1);
         let unsupported = super::wgpu_options_for_graphics_mode(false, 2);
+        let open_gl = super::wgpu_options_for_graphics_mode(false, 4);
         let egui_wgpu::WgpuSetup::CreateNew(automatic) = automatic.wgpu_setup else {
             panic!("the player creates its own GPU instance");
         };
         let egui_wgpu::WgpuSetup::CreateNew(unsupported) = unsupported.wgpu_setup else {
             panic!("the player creates its own GPU instance");
         };
+        let egui_wgpu::WgpuSetup::CreateNew(open_gl) = open_gl.wgpu_setup else {
+            panic!("the player creates its own GPU instance");
+        };
+        assert_eq!(open_gl.instance_descriptor.backends, egui_wgpu::wgpu::Backends::GL);
         assert_eq!(
             unsupported.instance_descriptor.backends,
             automatic.instance_descriptor.backends
