@@ -1,7 +1,9 @@
 name: Android APK
 
-# Android APK builds are manual so source-only changes do not consume build minutes.
+# Build this feature branch with the Android-only workflow; other platforms are not triggered.
 on:
+  push:
+    branches: [feat/navmesh-500-physics-network-backends]
   workflow_dispatch:
     inputs:
       abi:
