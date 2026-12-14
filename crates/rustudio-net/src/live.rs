@@ -40,10 +40,12 @@ const EDITOR_STREAM_REGION_RADIUS: i64 = 65_536;
 static INCOMING_REPLICATION_LAG_MS: AtomicU32 = AtomicU32::new(0);
 static INBOUND_NETWORK_MIN_DELAY_MS: AtomicU32 = AtomicU32::new(0);
 static OUTBOUND_NETWORK_MIN_DELAY_MS: AtomicU32 = AtomicU32::new(0);
+static PRINT_STREAM_INSTANCE_QUOTA: AtomicBool = AtomicBool::new(false);
 
 /// Applies the editor's NetworkSettings simulation values to live Team Create traffic.
 /// The incoming lag is expressed in seconds by Roblox; directional minimum delays are milliseconds.
-pub fn set_network_simulation_settings(incoming_lag_seconds: f64, inbound_min_delay_ms: f64, outbound_min_delay_ms: f64) {
+pub fn set_network_simulation_settings(incoming_lag_seconds: f64, inbound_min_delay_ms: f64, outbound_min_delay_ms: f64, print_stream_instance_quota: bool) {
+    PRINT_STREAM_INSTANCE_QUOTA.store(print_stream_instance_quota, Ordering::Relaxed);
     let incoming_ms = (incoming_lag_seconds.max(0.0) * 1_000.0).round().clamp(0.0, 10_000.0) as u32;
     let inbound_ms = inbound_min_delay_ms.round().clamp(0.0, 500.0) as u32;
     let outbound_ms = outbound_min_delay_ms.round().clamp(0.0, 500.0) as u32;
@@ -65,6 +67,9 @@ fn outgoing_network_delay() -> Duration {
 }
 
 fn stream_credit(instances: i32, radius: i16) -> [u8; 10] {
+    if PRINT_STREAM_INSTANCE_QUOTA.load(Ordering::Relaxed) {
+        log::info!(target: "rustudio::network", "Team Create stream instance quota granted: {instances} instances, radius {radius}");
+    }
     let mut frame = [0x83, 0x1c, 0, 0, 0, 0, 0, 0, 0, 0];
     frame[3..7].copy_from_slice(&instances.to_le_bytes());
     frame[7..9].copy_from_slice(&radius.to_le_bytes());
@@ -1557,6 +1562,9 @@ async fn run(
                     }
                 };
                 if quota_delta > 0 {
+                    if PRINT_STREAM_INSTANCE_QUOTA.load(Ordering::Relaxed) {
+                        log::info!(target: "rustudio::network", "Team Create stream instance quota replenished: +{quota_delta} instances");
+                    }
                     let _ = rtcio::send(&mut replication, &crate::writer::stream_quota(quota_delta, i16::MAX)).await;
                 }
                 // Publish QUIC's measured RTT for the UI status indicator.
