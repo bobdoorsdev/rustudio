@@ -5531,8 +5531,10 @@ impl Editor {
     pub(crate) fn append_debug_gizmo_lines(&self, lines: &mut Vec<LineVertex>) {
         let show_bboxes = crate::studio_settings::flag("RenderSettings", "ShowBoundingBoxes", false);
         let show_anchors = crate::studio_settings::flag("PhysicsSettings", "AreAnchorsShown", false);
+        let show_non_anchors = crate::studio_settings::flag("PhysicsSettings", "AreNonAnchorsShown", false);
+        let show_unaligned = crate::studio_settings::flag("PhysicsSettings", "AreUnalignedPartsShown", false);
         let show_csg_triangles = crate::studio_settings::flag("RenderSettings", "RenderCSGTrianglesDebug", false);
-        if !show_bboxes && !show_anchors && !show_csg_triangles {
+        if !show_bboxes && !show_anchors && !show_non_anchors && !show_unaligned && !show_csg_triangles {
             return;
         }
         let push_seg = |lines: &mut Vec<LineVertex>, a: Vec3, b: Vec3, color: [f32; 4]| {
@@ -5624,6 +5626,77 @@ impl Editor {
                     (px, pz), (pz, nx), (nx, nz), (nz, px),
                 ] {
                     push_seg(lines, a, b, ANCHOR_COL);
+                }
+            }
+        }
+        if show_non_anchors {
+            const NON_ANCHOR_COL: [f32; 4] = [0.22, 0.94, 0.55, 0.88];
+            const EDGES: [(usize, usize); 12] = [
+                (0, 1), (1, 3), (3, 2), (2, 0),
+                (4, 5), (5, 7), (7, 6), (6, 4),
+                (0, 4), (1, 5), (2, 6), (3, 7),
+            ];
+            for sp in self.game.scene.parts.iter().take(2048) {
+                if matches!(self.game.doc.prop(sp.r, "Anchored"), Some(Variant::Bool(true))) {
+                    continue;
+                }
+                let h = sp.size * 0.5;
+                let local = [
+                    Vec3::new(-h.x, -h.y, -h.z),
+                    Vec3::new(h.x, -h.y, -h.z),
+                    Vec3::new(-h.x, h.y, -h.z),
+                    Vec3::new(h.x, h.y, -h.z),
+                    Vec3::new(-h.x, -h.y, h.z),
+                    Vec3::new(h.x, -h.y, h.z),
+                    Vec3::new(-h.x, h.y, h.z),
+                    Vec3::new(h.x, h.y, h.z),
+                ];
+                let world = local.map(|p| sp.xf.pos + sp.xf.rot * p);
+                for &(a, b) in &EDGES {
+                    push_seg(lines, world[a], world[b], NON_ANCHOR_COL);
+                }
+            }
+        }
+        if show_unaligned {
+            const UNALIGNED_COL: [f32; 4] = [1.0, 0.84, 0.16, 0.96];
+            const EDGES: [(usize, usize); 12] = [
+                (0, 1), (1, 3), (3, 2), (2, 0),
+                (4, 5), (5, 7), (7, 6), (6, 4),
+                (0, 4), (1, 5), (2, 6), (3, 7),
+            ];
+            for sp in self.game.scene.parts.iter().take(2048) {
+                let axes = [sp.xf.rot.x_axis.abs(), sp.xf.rot.y_axis.abs(), sp.xf.rot.z_axis.abs()];
+                let mut used = [false; 3];
+                let rotation_aligned = axes.into_iter().all(|axis| {
+                    let a = axis.to_array();
+                    let major = (0..3).max_by(|&i, &j| a[i].total_cmp(&a[j])).unwrap_or(0);
+                    if used[major] || a[major] < 0.999 || (0..3).any(|i| i != major && a[i] > 0.001) {
+                        false
+                    } else {
+                        used[major] = true;
+                        true
+                    }
+                });
+                let h = sp.size * 0.5;
+                let min = (sp.xf.pos - h).to_array();
+                let max = (sp.xf.pos + h).to_array();
+                let grid_aligned = min.into_iter().chain(max).all(|v| v.is_finite() && (v - v.round()).abs() <= 0.01);
+                if rotation_aligned && grid_aligned {
+                    continue;
+                }
+                let local = [
+                    Vec3::new(-h.x, -h.y, -h.z),
+                    Vec3::new(h.x, -h.y, -h.z),
+                    Vec3::new(-h.x, h.y, -h.z),
+                    Vec3::new(h.x, h.y, -h.z),
+                    Vec3::new(-h.x, -h.y, h.z),
+                    Vec3::new(h.x, -h.y, h.z),
+                    Vec3::new(-h.x, h.y, h.z),
+                    Vec3::new(h.x, h.y, h.z),
+                ];
+                let world = local.map(|p| sp.xf.pos + sp.xf.rot * p);
+                for &(a, b) in &EDGES {
+                    push_seg(lines, world[a], world[b], UNALIGNED_COL);
                 }
             }
         }
