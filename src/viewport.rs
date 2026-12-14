@@ -2874,6 +2874,8 @@ impl Editor {
                         64.0,
                         ylo,
                         yhi,
+                        show_nav_mesh || show_nav_labels,
+                        show_nav_links,
                     );
                     let cache = NavigationOverlayCache { revision, bucket_x, bucket_y, bucket_z, data };
                     ctx.data_mut(|data| data.insert_temp(cache_id, cache.clone()));
