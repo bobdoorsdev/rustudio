@@ -30,7 +30,13 @@ pub const PLUGIN_ID: &str = "rustudio_CommandBar";
 /// Shell capability / ribbon action id owned by this plugin.
 pub const CAPABILITY: &str = "command_bar";
 
-const MAX_HISTORY: usize = 100;
+const MAX_HISTORY: usize = 50;
+
+fn configured_history_limit() -> usize {
+    crate::studio_settings::num("Studio", "CommandBarHistoryLen", MAX_HISTORY as f64)
+        .round()
+        .clamp(1.0, 5_000.0) as usize
+}
 const DEFAULT_HEIGHT: f32 = 36.0;
 const MIN_HEIGHT: f32 = 36.0;
 const MAX_HEIGHT: f32 = 220.0;
@@ -215,6 +221,10 @@ impl CommandBarPlugin {
             let loaded = load_state(&path);
             self.open = loaded.open;
             self.history = loaded.history;
+            let limit = configured_history_limit();
+            if self.history.len() > limit {
+                self.history.drain(0..self.history.len() - limit);
+            }
             self.bookmarks = loaded.bookmarks;
             self.state_path = Some(path);
         }
@@ -249,8 +259,9 @@ impl CommandBarPlugin {
             self.history.remove(pos);
         }
         self.history.push(cmd.clone());
-        if self.history.len() > MAX_HISTORY {
-            let drop_n = self.history.len() - MAX_HISTORY;
+        let limit = configured_history_limit();
+        if self.history.len() > limit {
+            let drop_n = self.history.len() - limit;
             self.history.drain(0..drop_n);
         }
         self.history_idx = None;
@@ -732,6 +743,7 @@ impl NativePlugin for CommandBarPlugin {
                             || i.consume_key(egui::Modifiers::CTRL, Key::Enter)
                     });
                     let plain_enter = !is_multiline
+                        && crate::studio_settings::flag("Studio", "CommandBarEnterExec", false)
                         && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
                     if ctrl_enter || plain_enter {
                         run_clicked = true;
@@ -777,8 +789,10 @@ impl NativePlugin for CommandBarPlugin {
                 let inner_input = input_rect.shrink2(Vec2::new(6.0, 4.0));
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner_input));
                 child.set_clip_rect(inner_input);
+                let command_font_size = crate::studio_settings::font_px("Studio", "CommandBarFont");
+                let command_font = FontId::monospace(command_font_size);
                 let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
-                    let font = FontId::monospace(13.0);
+                    let font = command_font.clone();
                     let mut job = crate::script_editor::highlight(text.as_str(), None, font);
                     job.wrap.max_width = wrap_width;
                     ui.fonts_mut(|f| f.layout_job(job))
@@ -793,12 +807,12 @@ impl NativePlugin for CommandBarPlugin {
                                 .frame(egui::Frame::NONE)
                                 .desired_width(inner_input.width())
                                 .desired_rows(1)
-                                .font(FontId::monospace(13.0))
+                                .font(command_font.clone())
                                 .hint_text(
                                     RichText::new(
-                                        "Execute a command with Ctrl+Enter or use Ctrl+Up/Down for history",
+                                        "Execute with Ctrl+Enter, or Enter when enabled; use Ctrl+Up/Down for history",
                                     )
-                                    .font(FontId::monospace(12.5))
+                                    .font(FontId::monospace((command_font_size - 0.5).max(9.0)))
                                     .color(placeholder_fg()),
                                 )
                                 .layouter(&mut layouter),
