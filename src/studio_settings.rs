@@ -97,6 +97,11 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("Studio", "Highlight Current Line"),
     ("Studio", "EnableIndentationRulers"),
     ("Studio", "Enable Scrollbar Markers"),
+    ("Studio", "Highlight Occurances"),
+    ("Studio", "EnableCodeAssist"),
+    ("Studio", "Automatically trigger AI Code Completion"),
+    ("Studio", "Enable Signature Help"),
+    ("Studio", "Show plus button on hover in Explorer"),
     ("Studio", "AutocompleteAcceptanceBehavior"),
     ("Studio", "Menu Item Background Color"),
     ("Studio", "Selected Menu Item Background Color"),
@@ -1131,10 +1136,16 @@ impl Dialog {
     fn row_inner(&mut self, ui: &mut egui::Ui, i: usize, w: f32, col: f32) {
         const NO_EFFECT_TIP: &str = "No effect in rustudio yet (scripts can still read it through settings())";
         let d = &DEFS[i];
-        let no_effect = !has_effect(d);
+        let stored_only = !has_effect(d) && !(d.class == "RenderSettings" && d.prop == "Enable VR Mode") && !matches!(d.kind, Kind::ReadOnly);
+        let no_effect = d.class == "RenderSettings" && d.prop == "Enable VR Mode";
         let no_effect_tip = match (d.class, d.prop) {
             ("RenderSettings", "Enable VR Mode") => "VR input, stereo rendering and headset presentation are not supported by the current renderer.",
             _ => NO_EFFECT_TIP,
+        };
+        let status_tip = if stored_only {
+            "This value is editable, saved and available through settings(), but Rustudio does not yet emulate its native Studio behavior.",
+        } else {
+            no_effect_tip,
         };
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
         let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
@@ -1153,7 +1164,7 @@ impl Dialog {
         // The column divider.
         p.vline(r.min.x + col - 4.0, inner.y_range(), egui::Stroke::new(1.0, c::col_divider()));
         let ro = matches!(d.kind, Kind::ReadOnly);
-        let dim = ro || no_effect;
+        let dim = ro || no_effect || stored_only;
         let tc = if dim { c::text_dim() } else { c::text() };
         let font = FontId::proportional(FONT);
         let label_rect = Rect::from_min_max(
@@ -1161,12 +1172,12 @@ impl Dialog {
             Pos2::new((r.min.x + col - 6.0).max(r.min.x + 22.0), inner.max.y),
         );
         let label_elided = paint_elided_text(ui, &p, label_rect, d.label, &font, tc);
-        if label_elided && no_effect {
-            resp.on_hover_text(format!("{}\n\n{no_effect_tip}", d.label));
+        if label_elided && (no_effect || stored_only) {
+            resp.on_hover_text(format!("{}\n\n{status_tip}", d.label));
         } else if label_elided {
             resp.on_hover_text(d.label);
-        } else if no_effect {
-            resp.on_hover_text(no_effect_tip);
+        } else if no_effect || stored_only {
+            resp.on_hover_text(status_tip);
         }
         let v = store().read().unwrap().vals[i].clone();
         let vx = r.min.x + col;
@@ -1342,9 +1353,9 @@ impl Dialog {
                 }
             }
         }
-        match (value_tip, no_effect) {
+        match (value_tip, no_effect || stored_only) {
             (Some(val), true) if !val.is_empty() => {
-                vresp.on_hover_text(format!("{val}\n\n{no_effect_tip}"));
+                vresp.on_hover_text(format!("{val}\n\n{status_tip}"));
             }
             (Some(val), false) if !val.is_empty() => {
                 let tip = if d.class == "RenderSettings" && d.prop == "GraphicsMode" {
@@ -1355,7 +1366,7 @@ impl Dialog {
                 vresp.on_hover_text(tip);
             }
             (_, true) => {
-                vresp.on_hover_text(no_effect_tip);
+                vresp.on_hover_text(status_tip);
             }
             _ => {
                 if d.class == "RenderSettings" && d.prop == "GraphicsMode" {
