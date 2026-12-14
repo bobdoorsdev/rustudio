@@ -388,8 +388,8 @@ pub fn get(class: &str, prop: &str) -> Option<Val> {
 pub fn set(class: &str, prop: &str, v: Val) -> bool {
     let Some(i) = index(class, prop) else { return false };
     if class == "RenderSettings" && prop == "GraphicsMode" {
-        let Val::Enum(mode) = v else { return false };
-        if !crate::offscreen::graphics_mode_supported(mode) {
+        let Val::Enum(mode) = &v else { return false };
+        if !crate::offscreen::graphics_mode_supported(*mode) {
             return false;
         }
     }
@@ -2067,6 +2067,21 @@ mod tests {
         // Game scripts can't reach settings() at all.
         let out = run(GAME, "return tostring(select(2, pcall(settings)))");
         assert!(out.contains("lacking capability Plugin"), "{out}");
+    }
+
+    #[test]
+    fn unsupported_graphics_mode_cannot_be_saved() {
+        let before = get("RenderSettings", "GraphicsMode").unwrap();
+        assert!(!set("RenderSettings", "GraphicsMode", Val::Enum(2)));
+        assert_eq!(get("RenderSettings", "GraphicsMode"), Some(before));
+    }
+
+    #[test]
+    fn luau_cannot_assign_an_unsupported_graphics_mode() {
+        let value = mlua::Value::Integer(2);
+        let result = lua_set("RenderSettings", "GraphicsMode", &value);
+        assert!(result.is_err());
+        assert!(!result.unwrap_or(Some(false)).unwrap_or(false));
     }
 
     #[test]
