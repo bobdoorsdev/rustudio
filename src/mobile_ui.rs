@@ -1417,6 +1417,8 @@ pub struct MobileUiState {
     pub altitude_touch: Option<(egui::TouchId, f32)>,
     /// Secondary touch finger looking around the viewport while the fly pad is held.
     pub look_touch: Option<(egui::TouchId, Pos2)>,
+    /// Viewport rectangle associated with the active look gesture; rebases on layout/resize changes.
+    pub look_touch_viewport: Option<Rect>,
     /// Touch-down origin for `look_touch`, used for a 10dp camera-look deadzone
     /// so slight thumb jitter during a tap never shifts the camera.
     pub look_touch_origin: Option<Pos2>,
@@ -1592,6 +1594,7 @@ impl Default for MobileUiState {
             virtual_keyboard,
             altitude_touch: None,
             look_touch: None,
+            look_touch_viewport: None,
             look_touch_origin: None,
             look_touch_engaged: false,
             touch_tap_origin: None,
