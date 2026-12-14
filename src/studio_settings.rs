@@ -491,6 +491,7 @@ fn apply(i: usize) {
             num("NetworkSettings", "IncomingReplicationLag", 0.0),
             num("NetworkSettings", "InboundNetworkMinDelayMs", 0.0),
             num("NetworkSettings", "OutboundNetworkMinDelayMs", 0.0),
+            flag("NetworkSettings", "PrintStreamInstanceQuota", false),
         );
     }
     if d.class == "RenderSettings" {
