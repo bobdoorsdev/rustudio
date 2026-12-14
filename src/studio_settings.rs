@@ -1238,11 +1238,13 @@ impl Dialog {
     /// overrides shows that and can't be changed.
     fn rustudio_grid(&mut self, ui: &mut egui::Ui) {
         use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
-        // Rendering and frame-pacing controls are no longer duplicated on
-        // the Rustudio page. The actual graphics level lives in Studio
-        // Settings > Rendering > Editor Quality Level.
+        // Graphics-quality controls live in Studio Settings > Rendering.
+        // Keep independent frame pacing and background-window controls here.
+        const RENDER_OPTIONS: &[&str] = &[
+            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
+        ];
         let rows: Vec<usize> = (0..OPTS.len())
-            .filter(|&i| OPTS[i].cat != "Performance" && self.matches_opt(&OPTS[i]))
+            .filter(|&i| !RENDER_OPTIONS.contains(&OPTS[i].key) && self.matches_opt(&OPTS[i]))
             .collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
