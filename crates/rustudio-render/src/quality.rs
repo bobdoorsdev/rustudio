@@ -134,6 +134,8 @@ impl Profile {
     }
     /// Volumetric Terrain.Clouds render at every graphics level; their own
     /// ray-march and render-target quality scales independently through L7.
+    /// Keeping visibility separate from cloud fidelity prevents the L1 profile
+    /// from suppressing clouds entirely on lower-end devices.
     pub fn clouds(self) -> bool {
         self.0 >= 1
     }
