@@ -131,6 +131,8 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("RenderSettings", "ReloadAssets"),
     ("RenderSettings", "FrameRateManager"),
     ("RenderSettings", "MeshCacheSize"),
+    ("RenderSettings", "GraphicsMode"),
+    ("RenderSettings", "ExportMergeByMaterial"),
 ];
 
 pub fn has_effect(d: &Def) -> bool {
