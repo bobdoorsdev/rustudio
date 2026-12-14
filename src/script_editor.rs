@@ -5271,7 +5271,15 @@ impl Editor {
                 )
             });
             let clicked = if !web_dom_mode && ac_cfg.enabled {
-                autocomplete::show_popup(ui.ctx(), editor_id, popup_caret, &mut b.autocomplete, &font, &ac_colors)
+                autocomplete::show_popup(
+                ui.ctx(),
+                editor_id,
+                popup_caret,
+                &mut b.autocomplete,
+                &font,
+                &ac_colors,
+                crate::studio_settings::flag("Studio", "Enable Autocomplete Documentation", true),
+            )
             } else {
                 None
             };
