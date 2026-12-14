@@ -37,7 +37,6 @@ pub fn set_performance_overrides(detail: u8, ssao: bool, shadows: u8, grass: u8,
     PERFORMANCE_GRASS.store(grass.min(2), Ordering::Relaxed);
     PERFORMANCE_BLOOM.store(bloom, Ordering::Relaxed);
 }
-const START_LEVEL: u8 = 5;
 
 /// The in-game graphics slider has ten manual steps. Its top step is the
 /// renderer's Level 21; the earlier steps cover the even-numbered levels.
@@ -483,44 +482,49 @@ mod tests {
 
     #[test]
     fn fast_backoff_and_slow_recovery() {
+        let start_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed);
         let mut automatic = Automatic::default();
+        assert_eq!(automatic.level, start_level);
         for _ in 0..5 {
             automatic.observe(80.0, None);
         }
-        assert_eq!(automatic.level, START_LEVEL - 1);
+        assert_eq!(automatic.level, start_level - 1);
         for _ in 0..149 {
             automatic.observe(16.0, None);
         }
-        assert_eq!(automatic.level, START_LEVEL - 1);
+        assert_eq!(automatic.level, start_level - 1);
         automatic.observe(16.0, None);
-        assert_eq!(automatic.level, START_LEVEL);
+        assert_eq!(automatic.level, start_level);
     }
 
     #[test]
     fn non_render_work_does_not_trigger_a_normal_downshift() {
+        let start_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed);
         let mut automatic = Automatic::default();
         for _ in 0..100 {
             automatic.observe(50.0, Some(12.0));
         }
-        assert_ne!(automatic.level, START_LEVEL - 1);
+        assert_ne!(automatic.level, start_level - 1);
     }
 
     #[test]
     fn sustained_non_render_work_does_not_trigger_fast_backoff() {
+        let start_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed);
         let mut automatic = Automatic::default();
         for _ in 0..32 {
             automatic.observe(90.0, Some(14.0));
         }
-        assert_eq!(automatic.level, START_LEVEL);
+        assert_eq!(automatic.level, start_level);
     }
 
     #[test]
     fn a_long_idle_gap_does_not_lower_quality() {
+        let start_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed);
         let mut automatic = Automatic::default();
         for _ in 0..200 {
             automatic.observe(1000.0, None);
         }
-        assert_eq!(automatic.level, START_LEVEL);
+        assert_eq!(automatic.level, start_level);
     }
 
     #[test]
@@ -628,21 +632,22 @@ mod tests {
     #[test]
     fn automatic_persists_and_restores_learned_level_per_gpu() {
         rustudio_core::rustudio_settings::set(AUTO_QUALITY_KEY, None);
+        let start_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed);
         let mut first = Automatic::for_gpu("TestGPU-Alpha");
-        assert_eq!(first.level, START_LEVEL);
-        // Trigger a fast downshift so the ladder learns START_LEVEL - 1.
+        assert_eq!(first.level, start_level);
+        // Trigger a fast downshift so the ladder learns the previous level.
         for _ in 0..5 {
             first.observe(80.0, None);
         }
-        assert_eq!(first.level, START_LEVEL - 1);
+        assert_eq!(first.level, start_level - 1);
 
         // Next session on the same GPU starts at the learned level.
         let restored = Automatic::for_gpu("TestGPU-Alpha");
-        assert_eq!(restored.level, START_LEVEL - 1);
+        assert_eq!(restored.level, start_level - 1);
 
         // A different GPU ignores the saved level and starts at the default.
         let other = Automatic::for_gpu("TestGPU-Beta");
-        assert_eq!(other.level, START_LEVEL);
+        assert_eq!(other.level, start_level);
 
         // Clean up global in-memory setting.
         rustudio_core::rustudio_settings::set(AUTO_QUALITY_KEY, None);
