@@ -5539,8 +5539,10 @@ impl Editor {
         let show_anchors = crate::studio_settings::flag("PhysicsSettings", "AreAnchorsShown", false);
         let show_non_anchors = crate::studio_settings::flag("PhysicsSettings", "AreNonAnchorsShown", false);
         let show_unaligned = crate::studio_settings::flag("PhysicsSettings", "AreUnalignedPartsShown", false);
+        let show_part_coords = crate::studio_settings::flag("PhysicsSettings", "ArePartCoordsShown", false);
+        let show_world_coords = crate::studio_settings::flag("PhysicsSettings", "AreWorldCoordsShown", false);
         let show_csg_triangles = crate::studio_settings::flag("RenderSettings", "RenderCSGTrianglesDebug", false);
-        if !show_bboxes && !show_anchors && !show_non_anchors && !show_unaligned && !show_csg_triangles {
+        if !show_bboxes && !show_anchors && !show_non_anchors && !show_unaligned && !show_part_coords && !show_world_coords && !show_csg_triangles {
             return;
         }
         let push_seg = |lines: &mut Vec<LineVertex>, a: Vec3, b: Vec3, color: [f32; 4]| {
@@ -5632,6 +5634,33 @@ impl Editor {
                     (px, pz), (pz, nx), (nx, nz), (nz, px),
                 ] {
                     push_seg(lines, a, b, ANCHOR_COL);
+                }
+            }
+        }
+        if show_world_coords {
+            const AXIS_COLORS: [[f32; 4]; 3] = [
+                [0.95, 0.25, 0.25, 0.96],
+                [0.25, 0.92, 0.38, 0.96],
+                [0.25, 0.52, 1.0, 0.96],
+            ];
+            let origin = Vec3::ZERO;
+            let axes = [Vec3::X, Vec3::Y, Vec3::Z];
+            for (axis, color) in axes.into_iter().zip(AXIS_COLORS) {
+                push_seg(lines, origin, origin + axis * 12.0, color);
+            }
+        }
+        if show_part_coords {
+            const AXIS_COLORS: [[f32; 4]; 3] = [
+                [0.95, 0.25, 0.25, 0.88],
+                [0.25, 0.92, 0.38, 0.88],
+                [0.25, 0.52, 1.0, 0.88],
+            ];
+            for sp in self.game.scene.parts.iter().take(1024) {
+                let origin = sp.xf.pos;
+                let length = (sp.size.min_element() * 0.45).clamp(0.5, 3.0);
+                let axes = [sp.xf.rot.x_axis, sp.xf.rot.y_axis, sp.xf.rot.z_axis];
+                for ((axis, color), _) in axes.into_iter().zip(AXIS_COLORS).zip(0..3) {
+                    push_seg(lines, origin, origin + axis * length, color);
                 }
             }
         }
