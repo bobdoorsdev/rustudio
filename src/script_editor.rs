@@ -1290,7 +1290,15 @@ pub fn highlight_with_theme(
 /// it). Individual lines longer than `MAX_HIGHLIGHT_LINE_BYTES` (e.g. minified
 /// or embedded data lines) are emitted as plain text without disabling syntax
 /// highlighting for the rest of the file.
-const LARGE_SCRIPT_HIGHLIGHT_BYTES: usize = 64 * 1024;
+fn is_large_script(src: &str) -> bool {
+    let character_limit = crate::studio_settings::num("Studio", "LargeFileThreshold", 1_000_000.0)
+        .round()
+        .clamp(1_000.0, 64.0 * 1024.0 * 1024.0) as usize;
+    let line_limit = crate::studio_settings::num("Studio", "LargeFileLineCountThreshold", 5_000.0)
+        .round()
+        .clamp(100.0, 1_000_000.0) as usize;
+    src.len() > character_limit || src.bytes().filter(|byte| *byte == b'\n').count() + 1 > line_limit
+}
 const MAX_HIGHLIGHT_LINE_BYTES: usize = 4 * 1024;
 
 /// Fast O(1) pre-check before calling `decor::matching_pair`: returns `true`
@@ -1495,7 +1503,7 @@ fn highlight_with_theme_and_swatches_windowed(
             end_byte: w.end_byte.min(src.len()),
             ..w
         }
-    } else if src.len() > LARGE_SCRIPT_HIGHLIGHT_BYTES {
+    } else if is_large_script(src) {
         // Default top-of-file viewport window when caller does not supply scroll info.
         let max_lines = HIGHLIGHT_CHUNK_LINES * 4;
         let mut end_byte = src.len();
@@ -3531,7 +3539,7 @@ impl Editor {
                         }
                     }
 
-                    let is_large_script = buf.text.len() > LARGE_SCRIPT_HIGHLIGHT_BYTES;
+                    let is_large_script = is_large_script(&buf.text);
                     if is_large_script {
                         buf.color_swatches.clear();
                         buf.color_swatches_for = None;
@@ -3598,7 +3606,7 @@ impl Editor {
                         let s = text.as_str();
                         let s_hash = hash_str_u64(s);
                         let same_as_pre = s.len() == pre_text_len && s_hash == pre_text_hash;
-                        let s_large = s.len() > LARGE_SCRIPT_HIGHLIGHT_BYTES;
+                        let s_large = is_large_script(s);
                         let dynamic_starts;
                         let starts: &[usize] = if s_large {
                             &[]
@@ -4033,7 +4041,7 @@ impl Editor {
                     }
 
                     // Inline clickable Color3 swatches aligned directly inside each call's galley slot.
-                    if buf.text.len() > LARGE_SCRIPT_HIGHLIGHT_BYTES {
+                    if is_large_script(&buf.text) {
                         buf.color_swatches.clear();
                         buf.color_swatches_for = None;
                     } else if buf.color_swatches_for.as_deref() != Some(buf.text.as_str()) {
