@@ -27,6 +27,9 @@ pub trait StudioSettingsHost: Sync {
     fn lua_set(&self, class: &str, key: &str, value: &Value) -> mlua::Result<Option<bool>>;
     /// A number from one of the store's pages, `or` when it has none.
     fn num(&self, class: &str, prop: &str, or: f64) -> f64;
+    /// The active Play client's SavedQualityLevel changed. Studio mirrors the
+    /// nearest equivalent 1..=21 value into RenderSettings.EditQualityLevel.
+    fn set_editor_quality_level(&self, _level: u8) {}
 }
 
 static HOST: OnceLock<&'static dyn StudioSettingsHost> = OnceLock::new();
@@ -60,5 +63,12 @@ pub fn num(class: &str, prop: &str, or: f64) -> f64 {
     match HOST.get() {
         Some(host) => host.num(class, prop, or),
         None => or,
+    }
+}
+
+/// Mirrors an in-game quality-bar change into Studio's Editor Quality Level.
+pub fn set_editor_quality_level(level: u8) {
+    if let Some(host) = HOST.get() {
+        host.set_editor_quality_level(level.min(21));
     }
 }
