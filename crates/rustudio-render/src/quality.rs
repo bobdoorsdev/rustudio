@@ -3,6 +3,39 @@
 
 const MAX_LEVEL: u8 = 21;
 const START_LEVEL: u8 = 5;
+
+/// The in-game graphics slider has ten manual steps. Its top step is the
+/// renderer's Level 21; the earlier steps cover the even-numbered levels.
+const SAVED_QUALITY_PROFILE_LEVELS: [u8; 10] = [2, 4, 6, 8, 10, 12, 14, 16, 18, 21];
+
+/// Convert the in-game SavedQualitySetting (0 = Automatic, 1..=10 = bars)
+/// into the renderer's 1..=21 quality level. Automatic stays zero.
+pub fn profile_level_for_saved_quality(level: u8) -> u8 {
+    if level == 0 {
+        0
+    } else {
+        SAVED_QUALITY_PROFILE_LEVELS[usize::from(level.min(10) - 1)]
+    }
+}
+
+/// Convert an Editor Quality Level into the nearest of the in-game slider's
+/// ten steps. Ties choose the higher step; Level 21 maps to the top bar.
+pub fn saved_quality_setting_for_level(level: u8) -> u8 {
+    if level == 0 {
+        return 0;
+    }
+    let level = level.min(MAX_LEVEL);
+    let mut best_bar = 1u8;
+    let mut best_distance = u8::MAX;
+    for (i, profile_level) in SAVED_QUALITY_PROFILE_LEVELS.iter().copied().enumerate() {
+        let distance = level.abs_diff(profile_level);
+        if distance <= best_distance {
+            best_distance = distance;
+            best_bar = i as u8 + 1;
+        }
+    }
+    best_bar
+}
 const HISTORY: usize = 32;
 
 // Studio 0.748's internal quality-level boundaries for the desktop renderer.
@@ -411,6 +444,24 @@ impl Automatic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editor_quality_maps_to_the_ten_ingame_quality_bars() {
+        assert_eq!(profile_level_for_saved_quality(0), 0);
+        assert_eq!(profile_level_for_saved_quality(1), 2);
+        assert_eq!(profile_level_for_saved_quality(9), 18);
+        assert_eq!(profile_level_for_saved_quality(10), 21);
+        assert_eq!(saved_quality_setting_for_level(0), 0);
+        assert_eq!(saved_quality_setting_for_level(1), 1);
+        assert_eq!(saved_quality_setting_for_level(13), 7);
+        assert_eq!(saved_quality_setting_for_level(21), 10);
+        for bar in 1..=10 {
+            assert_eq!(
+                saved_quality_setting_for_level(profile_level_for_saved_quality(bar)),
+                bar
+            );
+        }
+    }
 
     #[test]
     fn fast_backoff_and_slow_recovery() {
