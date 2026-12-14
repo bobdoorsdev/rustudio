@@ -485,6 +485,13 @@ fn apply(i: usize) {
     if (d.class, d.prop) == ("Studio", "Main Volume") {
         rustudio_engine::audio::set_studio_main(num("Studio", "Main Volume", 1.0) as f32);
     }
+    if d.class == "NetworkSettings" {
+        rustudio_net::live::set_network_simulation_settings(
+            num("NetworkSettings", "IncomingReplicationLag", 0.0),
+            num("NetworkSettings", "InboundNetworkMinDelayMs", 0.0),
+            num("NetworkSettings", "OutboundNetworkMinDelayMs", 0.0),
+        );
+    }
     if d.class == "RenderSettings" {
         match d.prop {
             "EditQualityLevel" => {
