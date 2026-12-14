@@ -835,7 +835,7 @@ pub fn debug_data(
     if !center.is_finite() || !radius.is_finite() || !ylo.is_finite() || !yhi.is_finite() {
         return DebugData::default();
     }
-    let radius = radius.clamp(8.0, 64.0);
+    let radius = radius.clamp(8.0, 250.0);
     let lo = Vec2::new(center.x - radius, center.z - radius);
     let hi = Vec2::new(center.x + radius, center.z + radius);
     let (ylo, yhi) = (ylo.min(yhi), ylo.max(yhi));
@@ -843,7 +843,7 @@ pub fn debug_data(
     let surfaces = if include_surfaces {
         let world = NavWorld { parts: Some(near_parts.clone()), voxels: None };
         let input = FieldInput::gather(doc, &world, lo, hi);
-        let field = Field::rasterise(&input, lo, hi, 1.0, ylo, yhi, &agent);
+        let field = Field::rasterise(&input, lo, hi, 2.0, ylo, yhi, &agent);
         let mut surfaces = Vec::new();
         for (index, nodes) in field.cells.iter().enumerate() {
             if nodes.is_empty() {
