@@ -87,6 +87,8 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("Studio", "EnableOnTypeAutocomplete"),
     ("Studio", "LargeFileLineCountThreshold"),
     ("Studio", "LargeFileThreshold"),
+    ("Studio", "DraggerMaxSoftSnaps"),
+    ("Studio", "Rulers"),
     ("Studio", "ScriptEditorShouldShowPluginMethods"),
     ("Studio", "Enable Script Analysis"),
     ("Studio", "Enable Type Hover"),
