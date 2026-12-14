@@ -1658,7 +1658,7 @@ pub fn paint_ghost_and_tooltip(
 
     // 3. Floating Studio-style action tooltip (`[Tab] Accept  ·  [Esc] Dismiss`).
     // Hidden while the standard autocomplete popup is visible so the two overlays never collide.
-    if autocomplete_open {
+    if autocomplete_open || !crate::studio_settings::flag("Studio", "EnableSelectionTooltips", true) {
         state.tooltip_rect = None;
         return TooltipAction::None;
     }
