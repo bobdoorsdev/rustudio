@@ -1145,7 +1145,7 @@ impl Dialog {
             _ => NO_EFFECT_TIP,
         };
         let status_tip = if stored_only {
-            "This value is editable, saved and available through settings(), but Rustudio does not yet emulate its native Studio behavior.",
+            "This value is editable, saved and available through settings(), but Rustudio does not yet emulate its native Studio behavior."
         } else {
             no_effect_tip,
         };
