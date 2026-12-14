@@ -3167,20 +3167,32 @@ impl Game {
     }
 
     fn quality_profile(&self) -> Option<rustudio_render::quality::Profile> {
-        let mut prof = if self.is_playing() {
-            if let Some(level) = rustudio_engine::gui::share().saved_quality {
-                Some(match level {
-                    0 => self.automatic_quality.profile(),
-                    1..=9 => rustudio_render::quality::Profile::at(level * 2),
-                    _ => rustudio_render::quality::Profile::at(21),
-                })
+        let (saved_quality, editor_quality) = {
+            let share = rustudio_engine::gui::share();
+            (share.saved_quality, share.editor_quality)
+        };
+        let editor_level = editor_quality.unwrap_or(21);
+        let editor_profile = || {
+            if editor_level == 0 {
+                Some(self.automatic_quality.profile())
             } else {
-                (rustudio_core::rustudio_settings::performance_value("quality") == "automatic")
-                    .then(|| self.automatic_quality.profile())
+                Some(rustudio_render::quality::Profile::at(editor_level))
+            }
+        };
+        let mut prof = if self.is_playing() {
+            if let Some(level) = saved_quality {
+                if level == 0 {
+                    Some(self.automatic_quality.profile())
+                } else {
+                    Some(rustudio_render::quality::Profile::at(
+                        rustudio_render::quality::profile_level_for_saved_quality(level),
+                    ))
+                }
+            } else {
+                editor_profile()
             }
         } else {
-            (rustudio_core::rustudio_settings::performance_value("quality") == "automatic")
-                .then(|| self.automatic_quality.profile())
+            editor_profile()
         };
         // On WASM:
         // - Mobile caps automatic quality at level 3 to stay under iOS Safari's
@@ -3193,16 +3205,6 @@ impl Game {
         {
             let cap = if rustudio_core::rustudio_settings::mobile_ui() { 3 } else { 13 };
             let lvl = prof.map_or(cap, |p| p.level().min(cap));
-            prof = Some(rustudio_render::quality::Profile::at(lvl));
-        }
-        // On native iOS/Android, cap the overall scene profile at level 10.
-        // Volumetric clouds remain visible from L1 and reach their dedicated
-        // maximum quality at L7; the cap still limits higher-cost scene features
-        // such as environment probes, DoF/SunRays, MSAA, and SSAO.
-        #[cfg(any(target_os = "ios", target_os = "android"))]
-        {
-            const CAP: u8 = 10;
-            let lvl = prof.map_or(CAP, |p| p.level().min(CAP));
             prof = Some(rustudio_render::quality::Profile::at(lvl));
         }
         prof
