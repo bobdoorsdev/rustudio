@@ -145,12 +145,8 @@ pub struct Def {
 /// The dialog's pages in order.
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
-/// The page after Studio's: rustudio's own options (crates/rustudio-core/src/rustudio_settings.rs).
-pub const RUSTUDIO_PAGE: usize = PAGES.len();
-const RUSTUDIO_PAGE_NAME: &str = "rustudio";
-
 fn page_name(i: usize) -> &'static str {
-    PAGES.get(i).copied().unwrap_or(RUSTUDIO_PAGE_NAME)
+    PAGES.get(i).copied().unwrap_or("Rendering")
 }
 
 
@@ -791,8 +787,6 @@ impl Dialog {
         self.scroll_to = scroll.parse().ok();
         if let Some(i) = PAGES.iter().position(|p| p.eq_ignore_ascii_case(page)) {
             self.page = i;
-        } else if page.eq_ignore_ascii_case(RUSTUDIO_PAGE_NAME) {
-            self.page = RUSTUDIO_PAGE;
         }
     }
 
@@ -801,14 +795,19 @@ impl Dialog {
         q.is_empty() || d.label.to_lowercase().contains(&q)
     }
 
-    fn matches_opt(&self, o: &rustudio_core::rustudio_settings::Opt) -> bool {
+    fn matches_rendering_opt(&self, o: &rustudio_core::rustudio_settings::Opt) -> bool {
+        const RENDERING_OPTIONS: &[&str] = &[
+            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
+            "fps", "present", "idle",
+        ];
+        if !RENDERING_OPTIONS.contains(&o.key) {
+            return false;
+        }
         let q = self.search.trim().to_lowercase();
         q.is_empty()
             || (o.key == "resolution" && "quality preset".contains(&q))
-            || (o.key == "rotation_lock" && "screen orientation".contains(&q))
             || o.cat.to_lowercase().contains(&q)
             || o.label.to_lowercase().contains(&q)
-            || RUSTUDIO_PAGE_NAME.contains(&q)
     }
 
     pub fn ui(&mut self, ctx: &egui::Context) {
@@ -881,11 +880,14 @@ impl Dialog {
 
         // Pages that have a matching row; the shown page stays one of them.
         let mut visible: Vec<usize> = (0..PAGES.len())
-            .filter(|&i| DEFS.iter().any(|d| d.page == PAGES[i] && self.matches(d)))
+            .filter(|&i| {
+                DEFS.iter().any(|d| d.page == PAGES[i] && self.matches(d))
+                    || (PAGES[i] == "Rendering"
+                        && rustudio_core::rustudio_settings::OPTS
+                            .iter()
+                            .any(|o| self.matches_rendering_opt(o)))
+            })
             .collect();
-        if rustudio_core::rustudio_settings::OPTS.iter().any(|o| self.matches_opt(o)) {
-            visible.push(RUSTUDIO_PAGE);
-        }
         if !visible.contains(&self.page) {
             if let Some(&f) = visible.first() {
                 self.page = f;
@@ -898,12 +900,7 @@ impl Dialog {
         let list = Rect::from_min_max(Pos2::new(full.min.x, top), Pos2::new(full.min.x + list_w, bottom));
         p.rect_filled(list, 0.0, c::list());
         for (n, &i) in visible.iter().enumerate() {
-            // (rustudio's page sits apart from Studio's, below a rule.)
-            let gap = if i == RUSTUDIO_PAGE && n > 0 { 9.0 } else { 0.0 };
-            let r = Rect::from_min_size(Pos2::new(list.min.x, list.min.y + n as f32 * LIST_ROW_H + gap), Vec2::new(list_w, LIST_ROW_H));
-            if gap > 0.0 {
-                p.hline(list.min.x + 4.0..=list.max.x - 4.0, r.min.y - gap / 2.0, egui::Stroke::new(1.0, c::divider()));
-            }
+            let r = Rect::from_min_size(Pos2::new(list.min.x, list.min.y + n as f32 * LIST_ROW_H), Vec2::new(list_w, LIST_ROW_H));
             let resp = ui.interact(r, egui::Id::new(("studio_settings_page", i)), Sense::click());
             self.hits.push((Hit::Page(i), r));
             if i == self.page {
@@ -982,12 +979,109 @@ impl Dialog {
     }
 
     /// The page's property grid.
-    fn grid(&mut self, ui: &mut egui::Ui) {
-        if self.page == RUSTUDIO_PAGE {
-            return self.rustudio_grid(ui);
+    fn rendering_performance_grid(&mut self, ui: &mut egui::Ui) {
+        use rustudio_core::rustudio_settings::{self as rs, OptKind};
+        const OPTIONS: &[&str] = &[
+            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
+            "fps", "present", "idle",
+        ];
+        let options: Vec<_> = rs::OPTS
+            .iter()
+            .filter(|o| OPTIONS.contains(&o.key) && self.matches_rendering_opt(o))
+            .collect();
+        let quality_index = index("RenderSettings", "EditQualityLevel").unwrap();
+        let show_quality_level = self.matches(&DEFS[quality_index]);
+        if options.is_empty() && !show_quality_level {
+            return;
         }
+
+        let w = ui.available_width();
+        let font = FontId::proportional(FONT);
+        let label_w = options
+            .iter()
+            .map(|o| ui.fonts_mut(|f| f.layout_no_wrap(o.label.to_string(), font.clone(), c::text()).size().x))
+            .chain(show_quality_level.then(|| {
+                ui.fonts_mut(|f| f.layout_no_wrap(DEFS[quality_index].label.to_string(), font.clone(), c::text()).size().x)
+            }))
+            .fold(0.0f32, f32::max);
+        let col = (22.0 + label_w + 8.0).min((w * 0.55).max(120.0));
+        let (header, response) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
+        let open = !self.collapsed.contains(&(self.page, "Performance"));
+        paint_category(ui, header, "Performance", open);
+        if response.clicked() {
+            if open {
+                self.collapsed.insert((self.page, "Performance"));
+            } else {
+                self.collapsed.remove(&(self.page, "Performance"));
+            }
+        }
+        if !open {
+            return;
+        }
+
+        for o in options {
+            let env = rs::overridden_by(o);
+            let inactive = rs::inactive(o);
+            let disabled = env.is_some() || inactive.is_some();
+            let mut row = ui.horizontal(|ui| {
+                ui.set_min_height(ROW_H);
+                ui.add_sized(Vec2::new(col, ROW_H), egui::Label::new(o.label));
+                if let OptKind::Choice(items) = o.kind {
+                    let selected = rs::performance_choice(o.key);
+                    let selected_text = items.get(selected).map_or("Default", |item| item.1);
+                    ui.add_enabled_ui(!disabled, |ui| {
+                        egui::ComboBox::from_id_salt(("rendering_performance", o.key))
+                            .selected_text(selected_text)
+                            .width((w - col - 8.0).max(72.0))
+                            .show_ui(ui, |ui| {
+                                for (choice, (value, label)) in items.iter().enumerate() {
+                                    if ui.selectable_label(selected == choice, *label).clicked() {
+                                        let default = items.first().map_or("", |item| item.0);
+                                        rs::set_choice(o.key, value, default);
+                                    }
+                                }
+                            });
+                    });
+                }
+                if rs::restart_pending(o) {
+                    ui.label(egui::RichText::new("Restart").color(c::warn()));
+                }
+            });
+            if let Some(e) = env {
+                row.response.on_hover_text(format!("Set by {e}; the environment overrides this setting. {}", o.desc));
+            } else if let Some(reason) = inactive {
+                row.response.on_hover_text(format!("{reason} {}", o.desc));
+            } else {
+                row.response.on_hover_text(o.desc);
+            }
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(o.desc)
+                        .size(DESC_FONT)
+                        .color(c::text_dim()),
+                )
+                .wrap(),
+            );
+            ui.add_space(5.0);
+        }
+
+        if show_quality_level {
+            self.row(ui, quality_index, w, col);
+        }
+    }
+
+    fn grid(&mut self, ui: &mut egui::Ui) {
         let page = PAGES[self.page];
-        let rows: Vec<usize> = (0..DEFS.len()).filter(|&i| DEFS[i].page == page && self.matches(&DEFS[i])).collect();
+        if page == "Rendering" {
+            self.rendering_performance_grid(ui);
+        }
+        let rows: Vec<usize> = (0..DEFS.len())
+            .filter(|&i| {
+                DEFS[i].page == page
+                    && self.matches(&DEFS[i])
+                    && !(page == "Rendering" && DEFS[i].cat == "Performance")
+            })
+            .collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
         // The value column starts after the page's widest label (Qt sizes
@@ -1236,536 +1330,6 @@ impl Dialog {
     /// rustudio's own options (crates/rustudio-core/src/rustudio_settings.rs): the grid's look,
     /// each row followed by its description; a row an environment variable
     /// overrides shows that and can't be changed.
-    fn rustudio_grid(&mut self, ui: &mut egui::Ui) {
-        use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
-        // Graphics-quality controls live in Studio Settings > Rendering.
-        // Keep independent frame pacing and background-window controls here.
-        const RENDER_OPTIONS: &[&str] = &[
-            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
-        ];
-        let rows: Vec<usize> = (0..OPTS.len())
-            .filter(|&i| !RENDER_OPTIONS.contains(&OPTS[i].key) && self.matches_opt(&OPTS[i]))
-            .collect();
-        let w = ui.available_width();
-        let font = FontId::proportional(FONT);
-        let label_w = rows
-            .iter()
-            .map(|&i| ui.fonts_mut(|f| f.layout_no_wrap(OPTS[i].label.to_string(), font.clone(), c::text()).size().x))
-            .fold(0.0f32, f32::max);
-        let col = (22.0 + label_w + 8.0).min((w * 0.55).max(120.0));
-        ui.spacing_mut().item_spacing = Vec2::ZERO;
-        let mut cat = "";
-        for &i in &rows {
-            let o = &OPTS[i];
-            if o.cat != cat {
-                cat = o.cat;
-                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
-                let open = !self.collapsed.contains(&(self.page, cat));
-                paint_category(ui, r, cat, open);
-                if resp.clicked() {
-                    if open {
-                        self.collapsed.insert((self.page, cat));
-                    } else {
-                        self.collapsed.remove(&(self.page, cat));
-                    }
-                }
-            }
-            if o.key == "resolution" && !self.collapsed.contains(&(self.page, o.cat)) {
-                // Each row lists its Low, Medium, and High values. Frame pacing is independent.
-                let qualities = [
-                    ("resolution", ["50", "75", "100"]),
-                    ("detail", ["low", "medium", "high"]),
-                    ("ssao", ["off", "on", "on"]),
-                    ("shadows", ["reduced", "reduced", "full"]),
-                    ("grass", ["reduced", "reduced", "full"]),
-                    ("bloom", ["off", "on", "on"]),
-                    ("idle", ["pause", "animate", "animate"]),
-                ];
-                let labels = ["Low", "Medium", "High"];
-                let selected = (rs::performance_value("quality") == "manual").then(|| (0..labels.len()).find(|&level| qualities.iter().all(|(key, values)| {
-                    let OptKind::Choice(items) = rs::opt(key).kind else { return false };
-                    items[rs::performance_choice(key)].0 == values[level]
-                }))).flatten();
-                ui.horizontal(|ui| {
-                    ui.label("Quality preset");
-                    egui::ComboBox::from_id_salt("performance_quality_preset")
-                        .selected_text(selected.map_or("Custom", |level| labels[level]))
-                        .show_ui(ui, |ui| {
-                            for (level, label) in labels.iter().enumerate() {
-                                if ui.selectable_label(selected == Some(level), *label).clicked() {
-                                    rs::set_choice("quality", "manual", "manual");
-                                    for (key, values) in qualities {
-                                        let option = rs::opt(key);
-                                        if rs::overridden_by(option).is_some() { continue; }
-                                        if let OptKind::Choice(items) = option.kind {
-                                            rs::set_choice(key, values[level], items[0].0);
-                                        }
-                                    }
-                                }
-                            }
-                        });
-                });
-            }
-            if self.collapsed.contains(&(self.page, o.cat)) {
-                continue;
-            }
-            let env = rs::overridden_by(o);
-            let inactive = rs::inactive(o);
-            let locked = env.is_some();
-            let disabled = locked || inactive.is_some();
-            let mut note = o.desc.to_string();
-            if let Some(e) = env {
-                note = format!("Set by {e} (the environment wins over this setting). {note}");
-            } else if let Some(reason) = inactive {
-                note = format!("{reason} {note}");
-            }
-            let galley = ui.fonts_mut(|f| {
-                f.layout(note, FontId::proportional(DESC_FONT), c::text_dim(), (w - 22.0 - 8.0).max(80.0))
-            });
-            let h = ROW_H + galley.size().y + 5.0;
-            let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
-            let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
-            let p = ui.painter().clone();
-            let row_bg = if disabled {
-                if resp.hovered() { c::row_disabled_hover() } else { c::row_disabled() }
-            } else if resp.hovered() {
-                c::row_hover()
-            } else {
-                c::row()
-            };
-            p.rect_filled(inner, 0.0, row_bg);
-            if !rustudio_engine::theme::is_dark() {
-                p.hline(inner.x_range(), inner.max.y, egui::Stroke::new(1.0, c::col_divider().gamma_multiply(0.55)));
-            }
-            let top = Rect::from_min_size(r.min, Vec2::new(w, ROW_H));
-            p.vline(r.min.x + col - 4.0, top.y_range(), egui::Stroke::new(1.0, c::col_divider()));
-            let dim = disabled;
-            let tc = if dim { c::text_dim() } else { c::text() };
-            let label = p.text(Pos2::new(r.min.x + 22.0, top.center().y), egui::Align2::LEFT_CENTER, o.label, font.clone(), tc);
-            if rs::restart_pending(o) {
-                p.text(
-                    Pos2::new(label.max.x + 8.0, top.center().y),
-                    egui::Align2::LEFT_CENTER,
-                    "Restart",
-                    font.clone(),
-                    c::warn(),
-                );
-            }
-            p.galley(Pos2::new(r.min.x + 22.0, top.max.y + 1.0), galley, c::text_dim());
-            let vx = r.min.x + col;
-            let vr = Rect::from_min_max(Pos2::new(vx, top.min.y), Pos2::new(top.max.x, top.max.y - 1.0));
-            let vresp = ui.interact(
-                vr,
-                egui::Id::new(("rustudio_option_value", i)),
-                if disabled || matches!(o.kind, OptKind::Float { .. } | OptKind::IntRange { .. } | OptKind::Action { .. }) {
-                    Sense::hover()
-                } else {
-                    Sense::click()
-                },
-            );
-            if ui.clip_rect().intersects(vr) {
-                self.hits.push((Hit::Opt(i), vr.intersect(ui.clip_rect())));
-            }
-            match (o.kind, rs::shown(o)) {
-                (OptKind::Bool, Shown::Bool(b)) => {
-                    let effective_b = if o.key == "debug_logging" {
-                        crate::debug_report::is_debug_logging_enabled()
-                    } else {
-                        b
-                    };
-                    let br = Rect::from_center_size(Pos2::new(vx + 10.0, top.center().y), Vec2::splat(15.0));
-                    let on = if dim { c::text_dim() } else { c::check_on() };
-                    if effective_b {
-                        p.rect_filled(br, 2.0, on);
-                        rustudio_engine::ti::paint(&p, br.shrink(1.0), "check", c::check_mark());
-                    } else {
-                        p.rect(br, 2.0, c::check_off(), egui::Stroke::new(1.0, c::divider()), egui::StrokeKind::Inside);
-                    }
-                    if vresp.clicked() {
-                        if o.key == "debug_logging" {
-                            #[cfg(target_arch = "wasm32")]
-                            let tag = self.web_debug_tag.as_deref();
-                            #[cfg(not(target_arch = "wasm32"))]
-                            let tag: Option<&str> = None;
-                            crate::debug_report::set_debug_logging_enabled(!effective_b, tag);
-                        } else {
-                            rs::set_bool(o.key, !b);
-                        }
-                    }
-                }
-                (OptKind::Float { default, min, max, slider_min, slider_max, log }, Shown::Float(current)) => {
-                    let mut val = current;
-                    let is_default = (val - default).abs() <= 1e-4;
-                    let mut reset = false;
-                    let mut child = ui.new_child(
-                        egui::UiBuilder::new()
-                            .max_rect(vr.shrink2(Vec2::new(4.0, 1.0)))
-                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                    );
-                    child.spacing_mut().item_spacing.x = 6.0;
-                    let reset_w = if !is_default && !disabled { 42.0 } else { 0.0 };
-                    let slider_w = (child.available_width() - 64.0 - reset_w).clamp(60.0, 180.0);
-                    child.spacing_mut().slider_width = slider_w;
-                    let slider = egui::Slider::new(&mut val, slider_min..=slider_max)
-                        .logarithmic(log)
-                        .clamping(egui::SliderClamping::Never)
-                        .custom_formatter(|n, _| rs::format_float(n as f32))
-                        .custom_parser(|s| rs::parse_float(s, min, max).map(f64::from));
-                    let resp = child.add_enabled(!disabled, slider);
-                    if resp.changed() {
-                        rs::set_float(o.key, val, default, min, max);
-                    }
-                    if !is_default && !disabled
-                        && child
-                            .add(egui::Button::new(egui::RichText::new("Reset").size(11.0).color(c::text_dim())).frame(false))
-                            .clicked()
-                    {
-                        reset = true;
-                    }
-                    if reset {
-                        rs::set_float(o.key, default, default, min, max);
-                    }
-                }
-                (OptKind::IntRange { min, max, suffix }, Shown::Int(current)) => {
-                    let mut val = current;
-                    let mut child = ui.new_child(
-                        egui::UiBuilder::new()
-                            .max_rect(vr.shrink2(Vec2::new(4.0, 1.0)))
-                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                    );
-                    child.spacing_mut().item_spacing.x = 6.0;
-                    let slider_w = (child.available_width() - 64.0).clamp(60.0, 180.0);
-                    child.spacing_mut().slider_width = slider_w;
-                    let slider = egui::Slider::new(&mut val, min..=max)
-                        .suffix(suffix)
-                        .clamping(egui::SliderClamping::Always);
-                    let resp = child.add_enabled(!disabled, slider);
-                    if resp.changed() {
-                        rs::set_int(o.key, val);
-                    }
-                }
-                (OptKind::Action { button }, Shown::Action) => {
-                    let mut child = ui.new_child(
-                        egui::UiBuilder::new()
-                            .max_rect(vr.shrink2(Vec2::new(4.0, 1.0)))
-                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                    );
-                    if child
-                        .add_enabled(
-                            !disabled,
-                            egui::Button::new(egui::RichText::new(button).size(FONT).color(tc)),
-                        )
-                        .clicked()
-                    {
-                        if o.key == "virtual_mouse_reset_layout" {
-                            rs::request_virtual_mouse_reset();
-                        }
-                    }
-                }
-                // Editor frame limit: type any number, or pick a preset from ▾.
-                (OptKind::Choice(items), Shown::Choice(_)) if o.key == "fps" => {
-                    let ei = DEFS.len() + i;
-                    let fmt = |f: f32| if f.fract() == 0.0 { format!("{}", f as u32) } else { format!("{f}") };
-                    let current = rs::fps_limit();
-                    let arrow = Rect::from_min_max(Pos2::new(top.max.x - 20.0, top.min.y + 1.0), Pos2::new(top.max.x - 2.0, top.max.y - 2.0));
-                    let id = egui::Id::new(("rustudio_option_choice", i));
-                    let editing = self.editing.as_ref().is_some_and(|(e, _)| *e == ei);
-                    if editing && !disabled {
-                        let er = Rect::from_min_max(Pos2::new(vx + 1.0, top.min.y + 1.0), Pos2::new(arrow.min.x - 2.0, top.max.y - 2.0));
-                        let mut text = self.editing.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
-                        let te = ui.put(
-                            er,
-                            egui::TextEdit::singleline(&mut text)
-                                .id(egui::Id::new(("rustudio_option_edit", i)))
-                                .hint_text("FPS (empty: Unlimited)")
-                                .font(font.clone())
-                                .margin(egui::Margin::symmetric(2, 1)),
-                        );
-                        if !te.has_focus() && !te.lost_focus() {
-                            te.request_focus();
-                        }
-                        let enter = ui.input(|inp| inp.key_pressed(egui::Key::Enter));
-                        let esc = ui.input(|inp| inp.key_pressed(egui::Key::Escape));
-                        if esc {
-                            self.editing = None;
-                        } else if te.lost_focus() || enter {
-                            let t = text.trim();
-                            if t.is_empty() || t.eq_ignore_ascii_case("unlimited") {
-                                rs::set_choice(o.key, "unlimited", items[0].0);
-                            } else if let Some(f) = rs::parse_fps(t) {
-                                rs::set_choice(o.key, &fmt(f), items[0].0);
-                            }
-                            self.editing = None;
-                        } else {
-                            self.editing = Some((ei, text));
-                        }
-                    } else {
-                        let label = current.map_or_else(|| "Unlimited".to_string(), |f| format!("{} FPS", fmt(f)));
-                        p.text(Pos2::new(vx + 3.0, top.center().y), egui::Align2::LEFT_CENTER, label, font.clone(), tc);
-                        let on_arrow = ui.input(|inp| inp.pointer.interact_pos()).is_some_and(|q| arrow.contains(q));
-                        if vresp.clicked() && !on_arrow && !disabled {
-                            self.editing = Some((ei, current.map(fmt).unwrap_or_default()));
-                        }
-                        if vresp.clicked() && on_arrow && !disabled {
-                            egui::Popup::open_id(ui.ctx(), id);
-                        }
-                    }
-                    rustudio_engine::ti::paint(&p, arrow.shrink(3.0), "caret-down-filled", if disabled { c::text_dim() } else { tc });
-                    let width = vr.width().clamp(140.0, 320.0);
-                    let mut picked = None;
-                    egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
-                        .kind(egui::PopupKind::Menu)
-                        .open_memory(None)
-                        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-                        .width(width)
-                        .frame(egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(2)).corner_radius(0))
-                        .show(|ui| {
-                            ui.set_width(width - 4.0);
-                            ui.spacing_mut().item_spacing = Vec2::ZERO;
-                            for (n, (v, s)) in items.iter().enumerate() {
-                                let sel = rs::parse_fps(v) == current;
-                                let (ir, iresp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 19.0), Sense::click());
-                                if sel || iresp.hovered() {
-                                    ui.painter().rect_filled(ir, 0.0, if sel { c::list_sel() } else { c::list_hover() });
-                                }
-                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(FONT), c::text());
-                                if iresp.clicked() {
-                                    picked = Some(n);
-                                }
-                            }
-                        });
-                    if let Some(n) = picked {
-                        rs::set_choice(o.key, items[n].0, items[0].0);
-                        self.editing = None;
-                    }
-                }
-                (OptKind::Choice(items), Shown::Choice(sel)) => {
-                    let text = items.get(sel).map(|x| x.1).unwrap_or("");
-                    let text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, top.min.y), Pos2::new(top.max.x - 2.0, top.max.y));
-                    if paint_elided_text(ui, &p, text_rect, text, &font, tc) {
-                        vresp.clone().on_hover_text(text);
-                    }
-                    let id = egui::Id::new(("rustudio_option_choice", i));
-                    if vresp.clicked() {
-                        egui::Popup::open_id(ui.ctx(), id);
-                    }
-                    let width = vr.width().clamp(140.0, 320.0);
-                    let mut picked = None;
-                    egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
-                        .kind(egui::PopupKind::Menu)
-                        .open_memory(None)
-                        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-                        .width(width)
-                        .frame(egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(2)).corner_radius(0))
-                        .show(|ui| {
-                            ui.set_width(width - 4.0);
-                            ui.spacing_mut().item_spacing = Vec2::ZERO;
-                            for (n, (_, s)) in items.iter().enumerate() {
-                                let (ir, iresp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 19.0), Sense::click());
-                                if n == sel || iresp.hovered() {
-                                    ui.painter().rect_filled(ir, 0.0, if n == sel { c::list_sel() } else { c::list_hover() });
-                                }
-                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(FONT), c::text());
-                                if iresp.clicked() {
-                                    picked = Some(n);
-                                }
-                            }
-                        });
-                    if let Some(n) = picked {
-                        rs::set_choice(o.key, items[n].0, items[0].0);
-                        if o.key == "rotation_lock" {
-                            crate::android_bridge::set_orientation(rs::rotation_lock_mode());
-                            rs::flush();
-                        }
-                    }
-                }
-                (OptKind::UiTheme, Shown::Text(current_id)) => {
-                    let choices = crate::addons::ui_theme_choices();
-                    let label = choices
-                        .iter()
-                        .find(|(id, _, _)| *id == current_id)
-                        .map(|(_, name, app)| format!("{name} ({})", app.label()))
-                        .unwrap_or_else(|| current_id.clone());
-                    let arrow = Rect::from_min_max(
-                        Pos2::new(top.max.x - 20.0, top.min.y + 1.0),
-                        Pos2::new(top.max.x - 2.0, top.max.y - 2.0),
-                    );
-                    let text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, top.min.y), Pos2::new(arrow.min.x - 2.0, top.max.y));
-                    if paint_elided_text(ui, &p, text_rect, &label, &font, tc) {
-                        vresp.clone().on_hover_text(&label);
-                    }
-                    rustudio_engine::ti::paint(
-                        &p,
-                        arrow.shrink(3.0),
-                        "caret-down-filled",
-                        if disabled { c::text_dim() } else { tc },
-                    );
-                    let id = egui::Id::new(("rustudio_option_ui_theme", i));
-                    if vresp.clicked() && !disabled {
-                        egui::Popup::open_id(ui.ctx(), id);
-                    }
-                    let width = vr.width().clamp(160.0, 320.0);
-                    let mut picked: Option<String> = None;
-                    egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
-                        .kind(egui::PopupKind::Menu)
-                        .open_memory(None)
-                        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-                        .width(width)
-                        .frame(egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(2)).corner_radius(0))
-                        .show(|ui| {
-                            ui.set_width(width - 4.0);
-                            ui.spacing_mut().item_spacing = Vec2::ZERO;
-                            for (tid, name, app) in &choices {
-                                let sel = *tid == current_id;
-                                let (ir, iresp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 19.0), Sense::click());
-                                if sel || iresp.hovered() {
-                                    ui.painter().rect_filled(ir, 0.0, if sel { c::list_sel() } else { c::list_hover() });
-                                }
-                                let item_label = format!("{name} ({})", app.label());
-                                ui.painter().text(
-                                    Pos2::new(ir.min.x + 6.0, ir.center().y),
-                                    egui::Align2::LEFT_CENTER,
-                                    item_label,
-                                    FontId::proportional(FONT),
-                                    c::text(),
-                                );
-                                if iresp.clicked() {
-                                    picked = Some(tid.clone());
-                                }
-                            }
-                        });
-                    if let Some(tid) = picked {
-                        crate::addons::select_ui_theme(&tid);
-                        ui.ctx().request_repaint();
-                    }
-                }
-                (
-                    OptKind::ScriptTheme
-                    | OptKind::IconPack
-                    | OptKind::FontPack
-                    | OptKind::KeymapPreset,
-                    Shown::Text(current_id),
-                ) => {
-                    let choices: Vec<(String, String)> = match o.kind {
-                        OptKind::ScriptTheme => crate::addons::script_theme_choices(),
-                        OptKind::IconPack => crate::addons::icon_pack_choices(),
-                        OptKind::FontPack => crate::addons::font_pack_choices(),
-                        OptKind::KeymapPreset => crate::addons::keymap_choices(),
-                        _ => Vec::new(),
-                    };
-                    let label = choices
-                        .iter()
-                        .find(|(id, _)| *id == current_id)
-                        .map(|(_, name)| name.clone())
-                        .unwrap_or_else(|| current_id.clone());
-                    let arrow = Rect::from_min_max(
-                        Pos2::new(top.max.x - 20.0, top.min.y + 1.0),
-                        Pos2::new(top.max.x - 2.0, top.max.y - 2.0),
-                    );
-                    let text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, top.min.y), Pos2::new(arrow.min.x - 2.0, top.max.y));
-                    if paint_elided_text(ui, &p, text_rect, &label, &font, tc) {
-                        vresp.clone().on_hover_text(&label);
-                    }
-                    rustudio_engine::ti::paint(
-                        &p,
-                        arrow.shrink(3.0),
-                        "caret-down-filled",
-                        if disabled { c::text_dim() } else { tc },
-                    );
-                    let id = egui::Id::new(("rustudio_option_addon_choice", i));
-                    if vresp.clicked() && !disabled {
-                        egui::Popup::open_id(ui.ctx(), id);
-                    }
-                    let width = vr.width().clamp(160.0, 320.0);
-                    let mut picked: Option<String> = None;
-                    egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
-                        .kind(egui::PopupKind::Menu)
-                        .open_memory(None)
-                        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-                        .width(width)
-                        .frame(egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(2)).corner_radius(0))
-                        .show(|ui| {
-                            ui.set_width(width - 4.0);
-                            ui.spacing_mut().item_spacing = Vec2::ZERO;
-                            for (cid, name) in &choices {
-                                let sel = *cid == current_id;
-                                let (ir, iresp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 19.0), Sense::click());
-                                if sel || iresp.hovered() {
-                                    ui.painter().rect_filled(ir, 0.0, if sel { c::list_sel() } else { c::list_hover() });
-                                }
-                                ui.painter().text(
-                                    Pos2::new(ir.min.x + 6.0, ir.center().y),
-                                    egui::Align2::LEFT_CENTER,
-                                    name,
-                                    FontId::proportional(FONT),
-                                    c::text(),
-                                );
-                                if iresp.clicked() {
-                                    picked = Some(cid.clone());
-                                }
-                            }
-                        });
-                    if let Some(cid) = picked {
-                        match o.kind {
-                            OptKind::ScriptTheme => { crate::addons::select_script_theme(&cid); }
-                            OptKind::IconPack => { crate::addons::select_icon_pack(&cid); }
-                            OptKind::FontPack => { crate::addons::select_font_pack(&cid); }
-                            OptKind::KeymapPreset => { crate::addons::select_keymap(&cid); }
-                            _ => {}
-                        }
-                        ui.ctx().request_repaint();
-                    }
-                }
-                (OptKind::Path, Shown::Path(path)) => {
-                    // Index past DEFS so it never shares Studio's rows' edit state.
-                    let ei = DEFS.len() + i;
-                    let editing = self.editing.as_ref().is_some_and(|(e, _)| *e == ei);
-                    if editing && !disabled {
-                        let er = Rect::from_min_max(Pos2::new(vx + 1.0, top.min.y + 1.0), Pos2::new(top.max.x - 2.0, top.max.y - 2.0));
-                        let mut text = self.editing.as_ref().map(|(_, t)| t.clone()).unwrap_or_default();
-                        let te = ui.put(
-                            er,
-                            egui::TextEdit::singleline(&mut text)
-                                .id(egui::Id::new(("rustudio_option_edit", i)))
-                                .font(font.clone())
-                                .margin(egui::Margin::symmetric(2, 1)),
-                        );
-                        if !te.has_focus() && !te.lost_focus() {
-                            te.request_focus();
-                        }
-                        let enter = ui.input(|inp| inp.key_pressed(egui::Key::Enter));
-                        let esc = ui.input(|inp| inp.key_pressed(egui::Key::Escape));
-                        if esc {
-                            self.editing = None;
-                        } else if te.lost_focus() || enter {
-                            rs::set_path(o.key, &text);
-                            self.editing = None;
-                        } else {
-                            self.editing = Some((ei, text));
-                        }
-                    } else {
-                        let (t, col_c) = if path.is_empty() { ("(off)".to_string(), c::text_dim()) } else { (path.clone(), tc) };
-                        let text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, top.min.y), Pos2::new(top.max.x - 2.0, top.max.y));
-                        let elided = paint_elided_text(ui, &p, text_rect, &t, &font, col_c);
-                        if !path.is_empty() && elided {
-                            vresp.clone().on_hover_text(&path);
-                        }
-                        if vresp.clicked() {
-                            self.editing = Some((ei, path));
-                        }
-                    }
-                }
-                _ => {}
-            }
-            if o.key == "addon_ui_theme" {
-                self.addons_extras(ui, w);
-            }
-            if o.key == "debug_logging" {
-                self.debug_logging_extras(ui, w);
-            }
-        }
-    }
-
     fn addons_extras(&mut self, ui: &mut egui::Ui, w: f32) {
         let frame = egui::Frame::new()
             .fill(c::row())
@@ -2423,22 +1987,15 @@ mod tests {
     }
 
     #[test]
-    fn search_finds_camera_sensitivity_options() {
+    fn search_finds_rendering_performance_options() {
         let mut dlg = Dialog::default();
-        dlg.search = "sens".to_string();
+        dlg.search = "resolution".to_string();
         let hits: Vec<&str> = rustudio_core::rustudio_settings::OPTS
             .iter()
-            .filter(|o| dlg.matches_opt(o))
+            .filter(|o| dlg.matches_rendering_opt(o))
             .map(|o| o.key)
             .collect();
-        assert_eq!(
-            hits,
-            vec![
-                "camera_sensitivity",
-                "play_mouse_sensitivity",
-                "virtual_mouse_sensitivity",
-            ]
-        );
+        assert_eq!(hits, vec!["resolution"]);
     }
 
     #[test]
