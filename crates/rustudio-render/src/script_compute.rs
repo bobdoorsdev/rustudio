@@ -157,12 +157,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {{
                 compilation_options: Default::default(),
                 cache: None,
             });
-            let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
-            if let Some(error) = pollster::block_on(self.device.pop_error_scope()) {
+            if let Some(error) = crate::gpu_caps::pop_error_scope(scope) {
                 return Err(format!("GPU kernel validation failed: {error}"));
             }
             self.pipelines.insert(operation, pipeline.clone());
-            drop(scope);
             Ok(pipeline)
         }
 
