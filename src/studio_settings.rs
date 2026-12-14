@@ -2105,6 +2105,10 @@ impl rustudio_engine::runtime::domains::settings_host::StudioSettingsHost for Ho
     fn num(&self, class: &str, prop: &str, or: f64) -> f64 {
         num(class, prop, or)
     }
+
+    fn set_editor_quality_level(&self, level: u8) {
+        set("RenderSettings", "EditQualityLevel", Val::Enum(u32::from(level.min(21))));
+    }
 }
 
 /// An EnumItem of `en`, its number, or an item's name.
