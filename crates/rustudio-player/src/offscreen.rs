@@ -297,6 +297,12 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
 /// deliberately retain the safe platform default rather than forcing an API
 /// the current build cannot create (Direct3D 11 and NoGraphics).
 pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> egui_wgpu::WgpuConfiguration {
+    let graphics_mode = match graphics_mode {
+        1 | 6 => graphics_mode,
+        4 if !cfg!(any(target_os = "android", target_os = "ios")) => 4,
+        5 if cfg!(any(target_os = "macos", target_os = "ios")) => 5,
+        _ => 1,
+    };
     egui_wgpu::WgpuConfiguration {
         wgpu_setup: {
             let mut setup = egui_wgpu::WgpuSetupCreateNew::without_display_handle();
@@ -319,7 +325,7 @@ pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> e
                 }
             }
             #[cfg(target_os = "android")]
-            if graphics_mode == 1 && egui_wgpu::wgpu::Backends::from_env().is_none() {
+            if matches!(graphics_mode, 1 | 6) && egui_wgpu::wgpu::Backends::from_env().is_none() {
                 // Start with a Vulkan-only instance on Android so `create_surface`
                 // never registers both Vulkan (`vkCreateAndroidSurfaceKHR`) and
                 // EGL (`ANativeWindow_setBuffersGeometry`) on the same
