@@ -1290,6 +1290,44 @@ pub fn highlight_with_theme(
 /// it). Individual lines longer than `MAX_HIGHLIGHT_LINE_BYTES` (e.g. minified
 /// or embedded data lines) are emitted as plain text without disabling syntax
 /// highlighting for the rest of the file.
+fn current_word_occurrences(src: &str, caret_byte: usize) -> Vec<std::ops::Range<usize>> {
+    let caret = caret_byte.min(src.len());
+    if !src.is_char_boundary(caret) {
+        return Vec::new();
+    }
+    let is_word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+    let mut pivot = caret;
+    if pivot == src.len() || !src.as_bytes().get(pivot).is_some_and(|b| is_word(*b)) {
+        if pivot == 0 || !is_word(src.as_bytes()[pivot - 1]) {
+            return Vec::new();
+        }
+        pivot -= 1;
+    }
+    let bytes = src.as_bytes();
+    let mut start = pivot;
+    while start > 0 && is_word(bytes[start - 1]) {
+        start -= 1;
+    }
+    let mut end = pivot + 1;
+    while end < bytes.len() && is_word(bytes[end]) {
+        end += 1;
+    }
+    if start == end {
+        return Vec::new();
+    }
+    let word = &src[start..end];
+    let mut ranges = Vec::new();
+    for (at, _) in src.match_indices(word) {
+        let finish = at + word.len();
+        let left_ok = at == 0 || !is_word(bytes[at - 1]);
+        let right_ok = finish == bytes.len() || !is_word(bytes[finish]);
+        if left_ok && right_ok {
+            ranges.push(at..finish);
+        }
+    }
+    ranges
+}
+
 fn configured_ruler_columns() -> Vec<usize> {
     let text = match crate::studio_settings::get("Studio", "Rulers") {
         Some(crate::studio_settings::Val::Str(text)) => text,
@@ -3220,6 +3258,16 @@ impl Editor {
                     .nth(cr.primary.index.0)
                     .map_or(buf.text.len(), |(idx, _)| idx)
             });
+        let mut highlight_ranges = search_matches.clone();
+        if crate::studio_settings::flag("Studio", "Highlight Occurances", true) {
+            if let Some(caret) = pre_cursor_byte {
+                for range in current_word_occurrences(&buf.text, caret) {
+                    if !highlight_ranges.contains(&range) {
+                        highlight_ranges.push(range);
+                    }
+                }
+            }
+        }
         let bracket_pair = if let Some((len, hash, cb, ref cached)) = buf.cached_bracket_pair {
             if len == pre_text_len && hash == pre_text_hash && cb == pre_cursor_byte {
                 cached.clone()
@@ -3679,7 +3727,7 @@ impl Editor {
                             s,
                             &all_diags,
                             bracket_pair.as_ref(),
-                            &search_matches,
+                            &highlight_ranges,
                             active_match,
                             starts,
                             swatch_slot_w,
