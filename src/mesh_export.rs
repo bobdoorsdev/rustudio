@@ -885,6 +885,9 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
     let mut material_notes = Vec::new();
     let mut texture_cache = ExportImageCache::default();
     let merge_by_material = crate::studio_settings::flag("RenderSettings", "ExportMergeByMaterial", false);
+    if let Some(scene) = gltf.as_deref_mut() {
+        scene.writer.merge_materials = merge_by_material;
+    }
     let mut obj_merge = ObjMergeState::default();
     let mut count = 0usize;
     let mut index = 1usize;
@@ -1475,6 +1478,8 @@ struct GltfWriter {
     motor_membership: HashMap<Ref,(usize,usize)>,
     images: Vec<Value>, textures: Vec<Value>, image_ids: HashMap<String,usize>,
     material_notes: Vec<String>, emissive_strength: bool,
+    merge_materials: bool,
+    material_ids: HashMap<String, usize>,
 }
 impl GltfWriter {
     fn image_texture(&mut self,img:&ExportImage)->Option<usize>{
@@ -1486,6 +1491,12 @@ impl GltfWriter {
         let i=self.textures.len();self.textures.push(json!({"source":source}));self.image_ids.insert(img.key.clone(),i);Some(i)
     }
     fn material(&mut self,name:&str,m:&ExportMaterial)->usize {
+        let key = export_material_key(m);
+        if self.merge_materials {
+            if let Some(&index) = self.material_ids.get(&key) {
+                return index;
+            }
+        }
         let [r,g,b]=m.color.map(srgb_linear);
         let mut value=json!({"name":name,"pbrMetallicRoughness":{"baseColorFactor":[r,g,b,m.alpha],"metallicFactor":m.metallic,"roughnessFactor":m.roughness},"alphaMode":if m.alpha<1.0||m.texture_alpha{"BLEND"}else{"OPAQUE"},"extras":{"robloxMaterial":m.name}});
         for (field,img) in [("baseColorTexture",&m.base),("metallicRoughnessTexture",&m.packed)] {if let Some(i)=img.as_ref().and_then(|img|self.image_texture(img)){value["pbrMetallicRoughness"][field]=json!({"index":i});}}
@@ -1493,7 +1504,11 @@ impl GltfWriter {
         if let Some(i)=m.emissive.as_ref().and_then(|img|self.image_texture(img)){value["emissiveTexture"]=json!({"index":i});}
         let strength=m.emission.into_iter().fold(1.0f32,f32::max);
         if m.emission.iter().any(|&v|v>0.0){value["emissiveFactor"]=json!(m.emission.map(|v|v/strength));if strength>1.0{value["extensions"]=json!({"KHR_materials_emissive_strength":{"emissiveStrength":strength}});self.emissive_strength=true;}}
-        let i=self.materials.len();self.materials.push(value);i
+        let i=self.materials.len();self.materials.push(value);
+        if self.merge_materials {
+            self.material_ids.insert(key, i);
+        }
+        i
     }
     fn accessor(&mut self, bytes: &[u8], component: u32, kind: &str, count: usize, target: Option<u32>, bounds: Option<([f32;3],[f32;3])>) -> usize {
         while self.bin.len()%4!=0 {self.bin.push(0);}
