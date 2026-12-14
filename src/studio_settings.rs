@@ -101,6 +101,7 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("Studio", "EnableCodeAssist"),
     ("Studio", "Automatically trigger AI Code Completion"),
     ("Studio", "Enable Signature Help"),
+    ("Studio", "EnableSelectionTooltips"),
     ("Studio", "Show plus button on hover in Explorer"),
     ("Studio", "AutocompleteAcceptanceBehavior"),
     ("Studio", "Menu Item Background Color"),
