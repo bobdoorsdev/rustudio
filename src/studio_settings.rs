@@ -1266,6 +1266,10 @@ impl Dialog {
                     egui::Popup::open_id(ui.ctx(), id);
                 }
                 let width = vr.width().clamp(140.0, 320.0);
+                let graphics_mode = d.class == "RenderSettings" && d.prop == "GraphicsMode";
+                if graphics_mode {
+                    value_tip = Some(format!("{full_val} — restart required"));
+                }
                 let mut picked = None;
                 egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
                     .kind(egui::PopupKind::Menu)
@@ -1278,12 +1282,35 @@ impl Dialog {
                         ui.spacing_mut().item_spacing = Vec2::ZERO;
                         egui::ScrollArea::vertical().max_height(19.0 * 12.0).auto_shrink([false, true]).show(ui, |ui| {
                             for (_, n, s) in items.iter() {
+                                let supported = !graphics_mode || match *n {
+                                    1 => true,
+                                    4 => !cfg!(any(target_os = "android", target_os = "ios")),
+                                    5 => cfg!(any(target_os = "macos", target_os = "ios")),
+                                    6 => !cfg!(target_os = "ios"),
+                                    _ => false,
+                                };
                                 let (ir, iresp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 19.0), Sense::click());
-                                if *n == *e || iresp.hovered() {
+                                if *n == *e || (supported && iresp.hovered()) {
                                     ui.painter().rect_filled(ir, 0.0, if *n == *e { c::list_sel() } else { c::list_hover() });
                                 }
-                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(FONT), c::text());
-                                if iresp.clicked() {
+                                ui.painter().text(
+                                    Pos2::new(ir.min.x + 6.0, ir.center().y),
+                                    egui::Align2::LEFT_CENTER,
+                                    *s,
+                                    FontId::proportional(FONT),
+                                    if supported { c::text() } else { c::text_dim() },
+                                );
+                                if !supported {
+                                    let reason = match *n {
+                                        2 => "Direct3D 11 is not supported by the current WGPU renderer.",
+                                        4 => "OpenGL is unavailable on this platform.",
+                                        5 => "Metal is available only on Apple platforms.",
+                                        6 => "Vulkan is unavailable on iOS.",
+                                        9 => "NoGraphics is not a viewport rendering backend.",
+                                        _ => "This graphics mode is not supported.",
+                                    };
+                                    iresp.on_hover_text(reason);
+                                } else if iresp.clicked() {
                                     picked = Some(*n);
                                 }
                             }
@@ -1352,15 +1379,24 @@ impl Dialog {
         }
         match (value_tip, no_effect) {
             (Some(val), true) if !val.is_empty() => {
-                vresp.on_hover_text(format!("{val}\n\n{NO_EFFECT_TIP}"));
+                vresp.on_hover_text(format!("{val}\n\n{no_effect_tip}"));
             }
             (Some(val), false) if !val.is_empty() => {
-                vresp.on_hover_text(val);
+                let tip = if d.class == "RenderSettings" && d.prop == "GraphicsMode" {
+                    format!("{val}\nChanges take effect after restarting Rustudio.")
+                } else {
+                    val
+                };
+                vresp.on_hover_text(tip);
             }
             (_, true) => {
-                vresp.on_hover_text(NO_EFFECT_TIP);
+                vresp.on_hover_text(no_effect_tip);
             }
-            _ => {}
+            _ => {
+                if d.class == "RenderSettings" && d.prop == "GraphicsMode" {
+                    vresp.on_hover_text("Graphics backend changes take effect after restarting Rustudio.");
+                }
+            }
         }
     }
 }
