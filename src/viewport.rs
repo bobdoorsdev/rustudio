@@ -7,6 +7,32 @@ use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::ustr;
 
 use crate::app::{Editor, Tool};
+/// Rejects one-frame touch-coordinate discontinuities instead of turning them
+/// into a large camera rotation. Viewport relayouts (for example during a
+/// streamed-asset resize) rebase the active gesture on the new rectangle.
+fn stable_touch_camera_delta(
+    previous: Pos2,
+    current: Pos2,
+    previous_viewport: Option<Rect>,
+    viewport: Rect,
+) -> Option<Vec2> {
+    let previous_viewport = previous_viewport?;
+    if !previous.is_finite() || !current.is_finite() || !viewport.is_positive() {
+        return None;
+    }
+    let moved = (previous_viewport.min - viewport.min).length()
+        + (previous_viewport.size() - viewport.size()).length();
+    if moved > 2.0 {
+        return None;
+    }
+    let delta = current - previous;
+    let max_step = (viewport.size().min_elem() * 0.35).clamp(80.0, 220.0);
+    if !delta.is_finite() || delta.length() > max_step {
+        return None;
+    }
+    Some(delta)
+}
+
 use rustudio_core::math::{snap, Xform};
 use rustudio_core::mech;
 use rustudio_render::render::LineVertex;
@@ -3125,6 +3151,7 @@ impl Editor {
                         if let Some(h) = hit_handle.filter(|_| !pad_busy && (is_viewport_layer(self, pos) || in_pad_zone(pos))) {
                             self.mobile_ui.context_popover = None;
                             self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                             self.mobile_ui.long_press = None;
                             self.start_drag_with_touch(rect, h, pos, Some(id));
                             gizmo_touch_ids_used.push(id);
@@ -3137,6 +3164,7 @@ impl Editor {
                             if let Some(h) = hit_handle {
                                 self.mobile_ui.context_popover = None;
                                 self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                                 self.mobile_ui.long_press = None;
                                 self.start_drag_with_touch(rect, h, pos, Some(id));
                                 gizmo_touch_ids_used.push(id);
@@ -3153,6 +3181,7 @@ impl Editor {
                                 {
                                     self.mobile_ui.context_popover = None;
                                     self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                                     self.mobile_ui.long_press = None;
                                     self.attach_second_gizmo(rect, h2, id, pos);
                                     gizmo_touch_ids_used.push(id);
@@ -3293,6 +3322,7 @@ impl Editor {
                     if can_touch_drag_part && self.start_part_drag(rect, p, false) {
                         self.mobile_ui.context_popover = None;
                         self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                         self.mobile_ui.long_press = None;
                         crate::android_bridge::haptic(crate::android_bridge::HapticKind::Tick);
                     }
@@ -3354,6 +3384,7 @@ impl Editor {
             || self.gui_gizmo.is_editing_text()
         {
             self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
             self.mobile_ui.look_touch_origin = None;
             self.mobile_ui.look_touch_engaged = false;
             self.mobile_ui.touch_tap_origin = None;
@@ -3445,6 +3476,7 @@ impl Editor {
                                 *phase = LongPressPhase::Fired;
                                 let pos = cur_pos.unwrap_or(origin);
                                 self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                                 self.mobile_ui.suppress_look_until_no_touches = true;
                                 crate::android_bridge::haptic(crate::android_bridge::HapticKind::Heavy);
                                 let hit = self.pick(rect, pos, false);
@@ -3597,6 +3629,7 @@ impl Editor {
                                 && !self.plugin_ui.adorn_or_gui_taken
                             {
                                 self.mobile_ui.look_touch = Some((id, pos));
+                                self.mobile_ui.look_touch_viewport = Some(rect);
                                 self.mobile_ui.look_touch_origin = Some(pos);
                                 self.mobile_ui.look_touch_engaged = false;
                             }
@@ -3610,6 +3643,22 @@ impl Editor {
                         if let Some((lid, prev)) = &mut self.mobile_ui.look_touch {
                             if *lid == id {
                                 const LOOK_DEADZONE_DP: f32 = 10.0;
+                                let sample = stable_touch_camera_delta(
+                                    *prev,
+                                    pos,
+                                    self.mobile_ui.look_touch_viewport,
+                                    rect,
+                                );
+                                let Some(sample_delta) = sample else {
+                                    // Ignore the discontinuity and use this sample as
+                                    // the new origin. Do not let a layout jump or a
+                                    // stalled-frame event queue teleport the camera.
+                                    *prev = pos;
+                                    self.mobile_ui.look_touch_viewport = Some(rect);
+                                    self.mobile_ui.look_touch_origin = Some(pos);
+                                    self.mobile_ui.look_touch_engaged = false;
+                                    continue;
+                                };
                                 let origin = self.mobile_ui.look_touch_origin.unwrap_or(*prev);
                                 if !self.mobile_ui.look_touch_engaged {
                                     let offset = pos - origin;
@@ -3621,7 +3670,7 @@ impl Editor {
                                         secondary_look_active = true;
                                     }
                                 } else {
-                                    secondary_look_delta += pos - *prev;
+                                    secondary_look_delta += sample_delta;
                                     *prev = pos;
                                     secondary_look_active = true;
                                 }
@@ -3646,6 +3695,7 @@ impl Editor {
                         self.mobile_ui.viewport_touches.retain(|(tid, _)| *tid != id);
                         if self.mobile_ui.look_touch.is_some_and(|(lid, _)| lid == id) {
                             self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                             self.mobile_ui.look_touch_origin = None;
                             self.mobile_ui.look_touch_engaged = false;
                         }
@@ -3684,6 +3734,7 @@ impl Editor {
                 }
                 let _ = vp_focus_lost;
                 self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                 self.mobile_ui.look_touch_origin = None;
                 self.mobile_ui.look_touch_engaged = false;
                 self.mobile_ui.touch_tap_origin = None;
@@ -3710,12 +3761,14 @@ impl Editor {
             if self.drag.is_some() || self.part_drag.is_some() {
                 // Active gizmo drag or touch free-part drag locks camera orbit & pinch-scale.
                 self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                 self.finish_pinch_scale();
             } else if !split_cam && raw_two_fingers {
                 // Main editing: 2-finger pinch scales selected parts ONLY when the
                 // Scale tool is active; otherwise 2-finger pinch zooms the camera
                 // normally and parallel 2-finger drag pans.
                 self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                 self.mobile_ui.long_press = None;
                 self.mobile_ui.context_popover = None;
                 let t1 = self.mobile_ui.viewport_touches[0];
@@ -3755,6 +3808,7 @@ impl Editor {
                     if !self.mobile_ui.viewport_touches.is_empty() {
                         self.mobile_ui.suppress_look_until_no_touches = true;
                         self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                     }
                 }
                 if two_finger_viewport_gesture {
@@ -3856,6 +3910,7 @@ impl Editor {
                 if !self.mobile_ui.viewport_touches.is_empty() {
                     self.mobile_ui.suppress_look_until_no_touches = true;
                     self.mobile_ui.look_touch = None;
+            self.mobile_ui.look_touch_viewport = None;
                 }
             }
             if let Some(start) = self.marquee.take() {
@@ -10746,5 +10801,39 @@ pub(crate) mod gizmo_tests {
             .filter(|(lvl, _)| *lvl == rustudio_core::log::Level::Error)
             .collect();
         assert!(errs.is_empty(), "unexpected plugin errors: {errs:?}");
+    }
+}
+
+
+#[cfg(test)]
+mod camera_touch_discontinuity_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_small_touch_motion() {
+        let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 800.0));
+        assert_eq!(
+            stable_touch_camera_delta(Pos2::new(100.0, 100.0), Pos2::new(112.0, 108.0), Some(rect), rect),
+            Some(Vec2::new(12.0, 8.0))
+        );
+    }
+
+    #[test]
+    fn rejects_large_single_frame_touch_jump() {
+        let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 800.0));
+        assert_eq!(
+            stable_touch_camera_delta(Pos2::new(100.0, 100.0), Pos2::new(310.0, 100.0), Some(rect), rect),
+            None
+        );
+    }
+
+    #[test]
+    fn rebases_when_viewport_changes() {
+        let before = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 800.0));
+        let after = Rect::from_min_size(Pos2::new(0.0, 24.0), Vec2::new(400.0, 776.0));
+        assert_eq!(
+            stable_touch_camera_delta(Pos2::new(100.0, 100.0), Pos2::new(105.0, 100.0), Some(before), after),
+            None
+        );
     }
 }
