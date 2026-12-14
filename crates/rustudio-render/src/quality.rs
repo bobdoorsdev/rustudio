@@ -512,6 +512,18 @@ mod tests {
     }
 
     #[test]
+    fn maximum_profile_is_level_21_with_highest_optional_features() {
+        let max = Profile::at(u8::MAX);
+        assert_eq!(max.level(), MAX_LEVEL);
+        assert!(max.bloom());
+        assert!(max.clouds());
+        assert!(max.depth_of_field());
+        assert!(max.sun_rays());
+        assert!(max.ssao());
+        assert_eq!(max.samples(), 4);
+    }
+
+    #[test]
     fn small_part_cull_cutoff_matches_studio_endpoints() {
         // At 1080p, diameter cutoff interpolates linearly from 8.0 px (L0) to
         // 1.0 px (L21), with radius = half diameter.

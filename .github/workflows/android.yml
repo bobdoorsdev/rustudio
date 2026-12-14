@@ -1,6 +1,6 @@
 name: Android APK
 
-# Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
+# Manual dispatch supports alternate ABIs; renderer-quality pushes build ARM64.
 on:
   # Build an ARM64 APK whenever the renderer quality ladder changes.
   # Manual dispatch remains available for other ABIs.
