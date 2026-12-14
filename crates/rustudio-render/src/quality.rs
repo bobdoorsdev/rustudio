@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 const MAX_LEVEL: u8 = 21;
 
-static AUTO_FRM_LEVEL: AtomicU8 = AtomicU8::new(21);
+static AUTO_FRM_START_LEVEL: AtomicU8 = AtomicU8::new(21);
 static MESH_PART_DETAIL_LEVEL: AtomicU8 = AtomicU8::new(0);
 static PERFORMANCE_DETAIL: AtomicU8 = AtomicU8::new(2);
 static PERFORMANCE_SSAO: AtomicBool = AtomicBool::new(true);
@@ -13,9 +13,9 @@ static PERFORMANCE_SHADOWS: AtomicU8 = AtomicU8::new(1);
 static PERFORMANCE_GRASS: AtomicU8 = AtomicU8::new(0);
 static PERFORMANCE_BLOOM: AtomicBool = AtomicBool::new(true);
 
-/// Limits the automatic renderer quality level (1..=21).
+/// Sets the starting quality level used when the frame-rate manager begins.
 pub fn set_auto_frm_level(level: u8) {
-    AUTO_FRM_LEVEL.store(level.clamp(1, MAX_LEVEL), Ordering::Relaxed);
+    AUTO_FRM_START_LEVEL.store(level.clamp(1, MAX_LEVEL), Ordering::Relaxed);
 }
 
 /// Current mesh LOD selector: 0 is distance-based, 1..=10 selects Level00..Level09.
@@ -274,6 +274,7 @@ pub struct Automatic {
     last_up: bool,
     step_hill: [f32; 21],
     gpu_key: Option<String>,
+    configured_start_level: u8,
 }
 
 const AUTO_QUALITY_KEY: &str = "auto_quality_level";
@@ -288,16 +289,11 @@ fn max_auto_level() -> u8 {
     }
 }
 
-/// Weak-GPU mode's first level: the lowest, with HBAO, sun and light
-/// shadows, clouds, depth of field, bloom and the scene probe off, and
-/// (weak GPUs only) no grass, so the first frames stay far below a Windows
-/// TDR (2 s) on an HD 4600 or WARP. Automatic raises it as frame times allow.
-const WEAK_START_LEVEL: u8 = 1;
-
 impl Default for Automatic {
     fn default() -> Self {
+        let starting_level = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed).clamp(1, MAX_LEVEL);
         Self {
-            level: if rustudio_core::rustudio_settings::weak_gpu() { WEAK_START_LEVEL } else { START_LEVEL },
+            level: starting_level,
             times: History::default(),
             averages: History::default(),
             render_times: History::default(),
@@ -308,6 +304,7 @@ impl Default for Automatic {
             last_up: false,
             step_hill: [1.0; 21],
             gpu_key: None,
+            configured_start_level: starting_level,
         }
     }
 }
@@ -343,14 +340,28 @@ impl Automatic {
                 .ok()
                 .filter(|level| (1..=MAX_LEVEL).contains(level))
         });
-        let ceiling = AUTO_FRM_LEVEL.load(Ordering::Relaxed);
-        Profile::at(fixed.unwrap_or(self.level).min(ceiling))
+        Profile::at(fixed.unwrap_or(self.level))
+    }
+
+    /// Applies a new AutoFRMLevel as the starting level when the setting changes.
+    fn sync_start_level(&mut self) {
+        let start = AUTO_FRM_START_LEVEL.load(Ordering::Relaxed).clamp(1, MAX_LEVEL);
+        if start == self.configured_start_level { return; }
+        self.configured_start_level = start;
+        self.level = start;
+        self.times = History::default();
+        self.averages = History::default();
+        self.render_times = History::default();
+        self.over_budget = 0;
+        self.up_delay = 100;
+        self.down_delay = 100;
     }
 
     /// Feed the interval between consecutive rendered frames in milliseconds.
     /// An edit viewport can sleep until input arrives, so idle gaps must not
     /// become render-pressure samples.
     pub fn observe(&mut self, ms: f32, render_ms: Option<f32>) {
+        self.sync_start_level();
         if !ms.is_finite() || !(0.1..=500.0).contains(&ms) {
             self.times = History::default();
             self.averages = History::default();
