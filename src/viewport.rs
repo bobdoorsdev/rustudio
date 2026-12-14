@@ -5659,7 +5659,7 @@ impl Editor {
                 let origin = sp.xf.pos;
                 let length = (sp.size.min_element() * 0.45).clamp(0.5, 3.0);
                 let axes = [sp.xf.rot.x_axis, sp.xf.rot.y_axis, sp.xf.rot.z_axis];
-                for ((axis, color), _) in axes.into_iter().zip(AXIS_COLORS).zip(0..3) {
+                for (axis, color) in axes.into_iter().zip(AXIS_COLORS) {
                     push_seg(lines, origin, origin + axis * length, color);
                 }
             }
