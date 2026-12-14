@@ -3179,7 +3179,7 @@ impl Game {
                 Some(rustudio_render::quality::Profile::at(editor_level))
             }
         };
-        let mut prof = if self.is_playing() {
+        let prof = if self.is_playing() {
             if let Some(level) = saved_quality {
                 if level == 0 {
                     Some(self.automatic_quality.profile())
@@ -3198,7 +3198,7 @@ impl Game {
         // explicit Editor Quality Level (or in-game manual bar) must be able
         // to select the full 1..=21 renderer range on every platform.
         #[cfg(target_arch = "wasm32")]
-        {
+        let prof = {
             let automatic = if self.is_playing() {
                 saved_quality == Some(0) || (saved_quality.is_none() && editor_level == 0)
             } else {
@@ -3206,10 +3206,13 @@ impl Game {
             };
             if automatic {
                 let cap = if rustudio_core::rustudio_settings::mobile_ui() { 3 } else { 13 };
-                let lvl = prof.map_or(cap, |p| p.level().min(cap));
-                prof = Some(rustudio_render::quality::Profile::at(lvl));
+                Some(rustudio_render::quality::Profile::at(
+                    prof.map_or(cap, |p| p.level().min(cap)),
+                ))
+            } else {
+                prof
             }
-        }
+        };
         prof
     }
 
