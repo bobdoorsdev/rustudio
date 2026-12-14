@@ -282,13 +282,21 @@ pub fn run<A: eframe::App>(
     }
 }
 
-/// The interactive window presents in mailbox mode (Settings > rustudio >
+/// The interactive window presents in mailbox mode (Settings > Rendering >
 /// Performance > Presentation, `RUSTUDIO_PERF_PRESENT=fifo` forces Fifo).
 pub fn interactive_mailbox() -> bool {
     rustudio_core::rustudio_settings::performance_value("present") != "fifo"
 }
 
 pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
+    wgpu_options_for_graphics_mode(bench_mode, 1)
+}
+
+/// Creates the renderer configuration for RenderSettings.GraphicsMode.
+/// 1 = Automatic, 4 = OpenGL, 5 = Metal, 6 = Vulkan. Unsupported enum values
+/// deliberately retain the safe platform default rather than forcing an API
+/// the current build cannot create (Direct3D 11 and NoGraphics).
+pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> egui_wgpu::WgpuConfiguration {
     egui_wgpu::WgpuConfiguration {
         wgpu_setup: {
             let mut setup = egui_wgpu::WgpuSetupCreateNew::without_display_handle();
@@ -299,8 +307,19 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
             // while the render thread freed a buffer).
             // WGPU_VALIDATION=1 / WGPU_DEBUG=1 still turn them on.
             setup.instance_descriptor.flags = egui_wgpu::wgpu::InstanceFlags::empty().with_env();
-            #[cfg(target_os = "android")]
             if egui_wgpu::wgpu::Backends::from_env().is_none() {
+                let requested = match graphics_mode {
+                    4 => Some(egui_wgpu::wgpu::Backends::GL),
+                    5 if cfg!(any(target_os = "macos", target_os = "ios")) => Some(egui_wgpu::wgpu::Backends::METAL),
+                    6 => Some(egui_wgpu::wgpu::Backends::VULKAN),
+                    _ => None,
+                };
+                if let Some(backends) = requested {
+                    setup.instance_descriptor.backends = backends;
+                }
+            }
+            #[cfg(target_os = "android")]
+            if graphics_mode == 1 && egui_wgpu::wgpu::Backends::from_env().is_none() {
                 // Start with a Vulkan-only instance on Android so `create_surface`
                 // never registers both Vulkan (`vkCreateAndroidSurfaceKHR`) and
                 // EGL (`ANativeWindow_setBuffersGeometry`) on the same
@@ -311,7 +330,7 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
                 setup.instance_descriptor.backends = egui_wgpu::wgpu::Backends::VULKAN;
             }
             #[cfg(target_os = "windows")]
-            if egui_wgpu::wgpu::Backends::from_env().is_none() {
+            if graphics_mode == 1 && egui_wgpu::wgpu::Backends::from_env().is_none() {
                 // Start with a DX12-only instance on Windows so `wgpu::Instance::new()`
                 // never eagerly initializes OpenGL/WGL (whose `wgpu-hal WGL Instance
                 // Thread` uses a 256 KiB stack that overflows on Windows 11 with modern
