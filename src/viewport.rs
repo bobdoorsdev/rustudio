@@ -71,6 +71,8 @@ struct NavigationOverlayCache {
     bucket_x: i64,
     bucket_y: i64,
     bucket_z: i64,
+    include_surfaces: bool,
+    include_links: bool,
     data: rustudio_engine::runtime::domains::geometry::nav::DebugData,
 }
 
@@ -2862,6 +2864,8 @@ impl Editor {
                         && cache.bucket_x == bucket_x
                         && cache.bucket_y == bucket_y
                         && cache.bucket_z == bucket_z
+                        && cache.include_surfaces == (show_nav_mesh || show_nav_labels)
+                        && cache.include_links == show_nav_links
                 }) {
                     cache
                 } else {
@@ -2877,7 +2881,15 @@ impl Editor {
                         show_nav_mesh || show_nav_labels,
                         show_nav_links,
                     );
-                    let cache = NavigationOverlayCache { revision, bucket_x, bucket_y, bucket_z, data };
+                    let cache = NavigationOverlayCache {
+                        revision,
+                        bucket_x,
+                        bucket_y,
+                        bucket_z,
+                        include_surfaces: show_nav_mesh || show_nav_labels,
+                        include_links: show_nav_links,
+                        data,
+                    };
                     ctx.data_mut(|data| data.insert_temp(cache_id, cache.clone()));
                     cache
                 };
