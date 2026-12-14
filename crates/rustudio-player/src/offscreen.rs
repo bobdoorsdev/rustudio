@@ -380,6 +380,7 @@ pub fn wgpu_options_for_graphics_mode(bench_mode: bool, graphics_mode: u32) -> e
             // OpenGL (gpu_caps::rank_adapters): on Windows an HD 4600's GL
             // driver before WARP, its only DX12 adapter. The vendored
             // egui-wgpu tries the next one when a device can't be made.
+            #[cfg(target_os = "android")]
             let android_vulkan_backend = graphics_mode != 4;
             setup.native_adapter_selector = Some(std::sync::Arc::new(move |adapters, surface| {
                 let ranked = rustudio_render::gpu_caps::rank_adapters(adapters, surface);
