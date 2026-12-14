@@ -183,6 +183,15 @@ pub struct Def {
 /// The dialog's pages in order.
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
+/// Settings shown in the native Studio Settings grid. Rendering intentionally
+/// exposes only the editor quality level; the other RenderSettings members
+/// remain available to scripts through settings().
+fn grid_visible(d: &Def, page: &str) -> bool {
+    d.page == page
+        && (page != "Rendering"
+            || (d.class == "RenderSettings" && d.prop == "EditQualityLevel"))
+}
+
 static RELOAD_ASSETS_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 pub fn take_reload_assets_request() -> bool {
@@ -1079,7 +1088,7 @@ impl Dialog {
         let page = PAGES[self.page];
         let rows: Vec<usize> = (0..DEFS.len())
             .filter(|&i| {
-                DEFS[i].page == page && self.matches(&DEFS[i])
+                grid_visible(&DEFS[i], page) && self.matches(&DEFS[i])
             })
             .collect();
         let w = ui.available_width();
@@ -2050,6 +2059,9 @@ mod tests {
         assert_eq!(DEFS[quality].label, "Editor Quality Level");
         assert!(DEFS.iter().filter(|d| d.page == "Rendering").all(|d| d.class == "RenderSettings"));
         assert_eq!(DEFS.iter().filter(|d| d.page == "Rendering").count(), 11);
+        let visible: Vec<_> = DEFS.iter().filter(|d| grid_visible(d, "Rendering")).collect();
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].prop, "EditQualityLevel");
     }
 
     #[test]
