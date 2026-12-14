@@ -4841,6 +4841,8 @@ pub struct TextureCache {
     decoded: HashMap<String, (texture::Decoded, u64)>,
     /// GPU texture slots whose local content file changed; reused on reload.
     reload_slots: HashMap<String, u32>,
+    /// In-flight decodes that must be discarded after their source file changes.
+    reload_decoding: HashSet<String>,
     decode_frame: u64,
     /// Upload time spent this frame (mip chain + GPU copy), and whether a
     /// decoded texture was held back for the next frame by that budget.
@@ -5191,6 +5193,12 @@ impl TextureCache {
         let Some((_, rx)) = &self.decode_chan else { return any };
         while let Ok((id, r)) = rx.try_recv() {
             self.decoding.remove(&id);
+            if self.reload_decoding.remove(&id) {
+                // The worker read the old bytes before ReloadAssets noticed the
+                // file change. Drop that result so the next draw reads disk again.
+                any = true;
+                continue;
+            }
             self.decoded.insert(id, (r, self.decode_frame));
             any = true;
         }
@@ -5399,13 +5407,20 @@ impl TextureCache {
     /// Invalidates only texture entries resolved from one changed local content file.
     /// The GPU slot is retained so the next upload can replace it in place.
     pub fn forget_content_path(&mut self, path: &Path) -> bool {
-        let ids: Vec<String> = self.entries.keys()
+        let ids: HashSet<String> = self.entries.keys()
+            .chain(self.decoding.iter())
+            .chain(self.decoded.keys())
+            .chain(self.pixels.keys())
+            .chain(self.reasons.keys())
             .filter(|id| resolves_to_content_path(id, path))
             .cloned().collect();
         if ids.is_empty() { return false; }
         for id in ids {
             if let Some(Some(loaded)) = self.entries.remove(&id) {
                 self.reload_slots.insert(id.clone(), loaded.index);
+            }
+            if self.decoding.contains(&id) {
+                self.reload_decoding.insert(id.clone());
             }
             self.reasons.remove(&id);
             self.decoded.remove(&id);
