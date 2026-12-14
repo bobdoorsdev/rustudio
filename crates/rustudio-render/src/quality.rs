@@ -1,7 +1,42 @@
 //! Frame-time driven viewport quality: Studio's automatic graphics level as
 //! observed on Windows, mapped to this renderer's passes.
 
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+
 const MAX_LEVEL: u8 = 21;
+
+static AUTO_FRM_LEVEL: AtomicU8 = AtomicU8::new(21);
+static MESH_PART_DETAIL_LEVEL: AtomicU8 = AtomicU8::new(0);
+static PERFORMANCE_DETAIL: AtomicU8 = AtomicU8::new(2);
+static PERFORMANCE_SSAO: AtomicBool = AtomicBool::new(true);
+static PERFORMANCE_SHADOWS: AtomicU8 = AtomicU8::new(1);
+static PERFORMANCE_GRASS: AtomicU8 = AtomicU8::new(0);
+static PERFORMANCE_BLOOM: AtomicBool = AtomicBool::new(true);
+
+/// Limits the automatic renderer quality level (1..=21).
+pub fn set_auto_frm_level(level: u8) {
+    AUTO_FRM_LEVEL.store(level.clamp(1, MAX_LEVEL), Ordering::Relaxed);
+}
+
+/// Current mesh LOD selector: 0 is distance-based, 1..=10 selects Level00..Level09.
+pub fn set_mesh_part_detail_level(level: u8) {
+    MESH_PART_DETAIL_LEVEL.store(level.min(10), Ordering::Relaxed);
+}
+
+pub fn mesh_part_detail_level() -> u8 {
+    MESH_PART_DETAIL_LEVEL.load(Ordering::Relaxed)
+}
+
+/// Updates the five rendering-performance overrides from the settings UI.
+/// detail: 0 low / 1 medium / 2 high; shadows: 0 off / 1 full / 2 reduced;
+/// grass: 0 full / 1 reduced / 2 off.
+pub fn set_performance_overrides(detail: u8, ssao: bool, shadows: u8, grass: u8, bloom: bool) {
+    PERFORMANCE_DETAIL.store(detail.min(2), Ordering::Relaxed);
+    PERFORMANCE_SSAO.store(ssao, Ordering::Relaxed);
+    PERFORMANCE_SHADOWS.store(shadows.min(2), Ordering::Relaxed);
+    PERFORMANCE_GRASS.store(grass.min(2), Ordering::Relaxed);
+    PERFORMANCE_BLOOM.store(bloom, Ordering::Relaxed);
+}
 const START_LEVEL: u8 = 5;
 
 /// The in-game graphics slider has ten manual steps. Its top step is the
@@ -96,13 +131,7 @@ impl Profile {
         0.5 * (8.0 + (2.0 - 8.0) * f32::from(self.0) / f32::from(MAX_LEVEL)).max(0.05)
     }
     pub fn detail(self) -> f32 {
-        if self.0 < 7 {
-            0.0
-        } else if self.0 < 15 {
-            1.0
-        } else {
-            2.0
-        }
+        PERFORMANCE_DETAIL.load(Ordering::Relaxed) as f32
     }
     pub fn samples(self) -> u32 {
         if self.0 >= MSAA_4X_START_LEVEL {
@@ -114,43 +143,20 @@ impl Profile {
         }
     }
     pub fn ssao(self) -> bool {
-        self.0 >= SSAO_START_LEVEL
+        PERFORMANCE_SSAO.load(Ordering::Relaxed)
     }
     pub fn shadow_tile_divisor(self) -> u32 {
-        #[cfg(target_arch = "wasm32")]
-        {
-            return match self.0 {
-                1..=3 => 0,
-                4..=13 => 2,
-                _ => 1,
-            };
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        match self.0 {
-            1..=3 => 0,
-            4..=5 => 4,
-            6..=13 => 2,
-            _ => 1,
+        match PERFORMANCE_SHADOWS.load(Ordering::Relaxed) {
+            0 => 0,
+            1 => 1,
+            _ => 2,
         }
     }
     pub fn grass(self) -> usize {
-        // (weak-GPU mode: off below level 4, where sun shadows start)
-        if self.0 <= 3 && rustudio_core::rustudio_settings::weak_gpu() {
-            2
-        } else if cfg!(target_arch = "wasm32") {
-            // Keep grass density constant across automatic levels on wasm32 so
-            // stepping across L6 <-> L7 never tears down and rebuilds every
-            // grass chunk on the main thread (which caused ~10s oscillation
-            // spikes and visible grass popping on terrain places like Castle).
-            if rustudio_core::rustudio_settings::mobile_ui() { 1 } else { 0 }
-        } else if self.0 <= 6 {
-            1
-        } else {
-            0
-        }
+        PERFORMANCE_GRASS.load(Ordering::Relaxed) as usize
     }
     pub fn bloom(self) -> bool {
-        self.0 >= BLOOM_START_LEVEL
+        PERFORMANCE_BLOOM.load(Ordering::Relaxed)
     }
     /// Studio post-FX quality tier:
     /// L1..7 = 0, L8..11 = 1, L12..15 = 2, L16..21 = 3.
@@ -337,7 +343,8 @@ impl Automatic {
                 .ok()
                 .filter(|level| (1..=MAX_LEVEL).contains(level))
         });
-        Profile(fixed.unwrap_or(self.level))
+        let ceiling = AUTO_FRM_LEVEL.load(Ordering::Relaxed);
+        Profile::at(fixed.unwrap_or(self.level).min(ceiling))
     }
 
     /// Feed the interval between consecutive rendered frames in milliseconds.
