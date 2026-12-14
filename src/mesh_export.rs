@@ -431,6 +431,45 @@ fn export_material(doc:&Document, r:Ref, sp:&scene::ScenePart, color:[f32;3], al
     }
     m
 }
+fn export_material_key(mat: &ExportMaterial) -> String {
+    format!("{:?}", (
+        mat.color.map(f32::to_bits),
+        mat.alpha.to_bits(),
+        mat.roughness.to_bits(),
+        mat.metallic.to_bits(),
+        mat.base.as_ref().map(|i| i.key.as_str()),
+        mat.normal.as_ref().map(|i| i.key.as_str()),
+        mat.rough.as_ref().map(|i| i.key.as_str()),
+        mat.metal.as_ref().map(|i| i.key.as_str()),
+        mat.packed.as_ref().map(|i| i.key.as_str()),
+        mat.opacity.as_ref().map(|i| i.key.as_str()),
+        mat.emissive.as_ref().map(|i| i.key.as_str()),
+        mat.emission.map(f32::to_bits),
+        mat.texture_alpha,
+        mat.name.as_str(),
+        mat.variant_tiles.map(f32::to_bits),
+        mat.native_tile.map(f32::to_bits),
+    ))
+}
+
+#[derive(Default)]
+struct ObjMergeState {
+    materials: HashMap<String, usize>,
+    object_started: bool,
+}
+impl ObjMergeState {
+    fn register(&mut self, material: &ExportMaterial, fallback: usize) -> (usize, bool, bool) {
+        let key = export_material_key(material);
+        if let Some(&index) = self.materials.get(&key) {
+            return (index, false, false);
+        }
+        let first_object = !self.object_started;
+        self.object_started = true;
+        self.materials.insert(key, fallback);
+        (fallback, true, first_object)
+    }
+}
+
 #[derive(Default)]
 struct ObjImages { folder:String, files:Vec<Vec<u8>>, ids:HashMap<String,usize> }
 impl ObjImages {
@@ -533,12 +572,26 @@ fn decal_material(cache:&mut ExportImageCache,img:ExportImage,d:&scene::DecalDes
 }
 
 fn obj_geometry(corners:&[Corner], xf:Xform, size:Vec3, scale:f32, name:&str, group:&str,
-    material:&ExportMaterial, start_index:usize, mut obj_images:Option<&mut ObjImages>)
+    material:&ExportMaterial, start_index:usize, mut obj_images:Option<&mut ObjImages>,
+    mut merge:Option<&mut ObjMergeState>)
     -> Result<(String,String,usize),String> {
     let mut obj=String::new(); let mut mtl=String::new(); let mut index=start_index;
-        if let Some(images)=obj_images.as_deref_mut(){images.material(&mut mtl,material,start_index)?;}
-        else {writeln!(mtl,"newmtl mat_{start_index}\nKd {} {} {}\nd {}\nillum 1\n",material.color[0],material.color[1],material.color[2],material.alpha).unwrap();}
-        writeln!(obj,"o {start_index}_{name}\ng {group}\nusemtl mat_{start_index}").unwrap();
+        let (material_index, write_material, first_object) = if let Some(state) = merge.as_deref_mut() {
+            let (material_index, is_new, first_object) = state.register(material, start_index);
+            (material_index, is_new, first_object)
+        } else {
+            (start_index, true, true)
+        };
+        if write_material {
+            if let Some(images)=obj_images.as_deref_mut(){images.material(&mut mtl,material,material_index)?;}
+            else {writeln!(mtl,"newmtl mat_{material_index}\nKd {} {} {}\nd {}\nillum 1\n",material.color[0],material.color[1],material.color[2],material.alpha).unwrap();}
+        }
+        if merge.is_some() {
+            if first_object { writeln!(obj,"o merged_by_material").unwrap(); }
+            writeln!(obj,"g mat_{material_index}\nusemtl mat_{material_index}").unwrap();
+        } else {
+            writeln!(obj,"o {start_index}_{name}\ng {group}\nusemtl mat_{material_index}").unwrap();
+        }
         for t in corners.chunks_exact(3) {
             let p = [t[0],t[1],t[2]].map(|v|xf.apply(v.p*size)*scale);
             let mut n = [t[0],t[1],t[2]].map(|v|(xf.rot*(v.n/size)).normalize_or_zero());
@@ -560,14 +613,15 @@ fn obj_geometry(corners:&[Corner], xf:Xform, size:Vec3, scale:f32, name:&str, gr
 // Extra static surfaces (decals/terrain). Rigid decals reuse their host's Motor6D.
 fn extra_mesh(doc:&Document, r:Ref, roots:&[Ref], name:&str, group:&str, xf:Xform, size:Vec3,
     unit:f32, corners:&[Corner], material:ExportMaterial, index:usize,
-    gltf:Option<&mut GltfScene>, images:Option<&mut ObjImages>) -> Result<(String,String,usize),String> {
+    gltf:Option<&mut GltfScene>, images:Option<&mut ObjImages>,
+    merge:Option<&mut ObjMergeState>) -> Result<(String,String,usize),String> {
     if let Some(scene)=gltf {
         let mut object=GltfObject::new(doc,r,roots,name,xf,size,unit,corners,material.color,material.alpha,None)?;
         object.material=Some(material);
         let next=index.checked_add(object.vertices.len()).ok_or("Too many vertices")?;
         if let Some(note)=scene.writer.object(doc,object,Some(r)){scene.notes.push(note);}
         Ok((String::new(),String::new(),next))
-    } else { obj_geometry(corners,xf,size,unit,name,group,&material,index,images) }
+    } else { obj_geometry(corners,xf,size,unit,name,group,&material,index,images,merge) }
 }
 
 fn terrain_corners(mesh:&rustudio_core::terrain::MaterialMesh, indices:&[u32])->Result<Vec<Corner>,String>{
@@ -830,6 +884,8 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
     let mut warnings = Vec::new();
     let mut material_notes = Vec::new();
     let mut texture_cache = ExportImageCache::default();
+    let merge_by_material = crate::studio_settings::flag("RenderSettings", "ExportMergeByMaterial", false);
+    let mut obj_merge = ObjMergeState::default();
     let mut count = 0usize;
     let mut index = 1usize;
     while let Some((r, parent)) = stack.pop() {
@@ -1045,13 +1101,14 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
             }
             index=next;
         } else {
-        let (o,m,next)=obj_geometry(&corners,xf,size,scale,&name,&group,&material,index,obj_images.as_deref_mut())?;
+        let merge = merge_by_material.then_some(&mut obj_merge);
+        let (o,m,next)=obj_geometry(&corners,xf,size,scale,&name,&group,&material,index,obj_images.as_deref_mut(),merge)?;
         obj.push_str(&o);mtl.push_str(&m);index=next;
         }
         for (layer,vertices,mat) in overlays {
             progress::check()?;
             let label=format!("{name}_Decal_{layer}");
-            match extra_mesh(doc,r,&roots,&label,&group,xf,size,scale,&vertices,mat,index,gltf.as_deref_mut(),obj_images.as_deref_mut()) {
+            match extra_mesh(doc,r,&roots,&label,&group,xf,size,scale,&vertices,mat,index,gltf.as_deref_mut(),obj_images.as_deref_mut(),merge_by_material.then_some(&mut obj_merge)) {
                 Ok((o,m,next))=>{obj.push_str(&o);mtl.push_str(&m);index=next;},
                 Err(e)=>material_notes.push(format!("{}: decal: {e}",inst.name)),
             }
