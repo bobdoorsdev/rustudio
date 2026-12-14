@@ -509,7 +509,10 @@ impl Default for OutputState {
             show_timestamp: false,
             show_context: false,
             show_source: true,
-            wrap_text: true,
+            wrap_text: match crate::studio_settings::get("Studio", "Output Layout Mode") {
+                Some(crate::studio_settings::Val::Enum(0)) => false,
+                _ => true,
+            },
             touch_select: false,
             last_log_rect: None,
             sel: OutputSelection::default(),
@@ -765,7 +768,14 @@ impl OutputState {
                         ui.checkbox(&mut self.show_timestamp, "Show Timestamp");
                         ui.checkbox(&mut self.show_context, "Show Context");
                         ui.checkbox(&mut self.show_source, "Show Source");
-                        ui.checkbox(&mut self.wrap_text, "Wrap Text");
+                        if ui.checkbox(&mut self.wrap_text, "Wrap Text").changed() {
+                            crate::studio_settings::set(
+                                "Studio",
+                                "Output Layout Mode",
+                                crate::studio_settings::Val::Enum(if self.wrap_text { 1 } else { 0 }),
+                            );
+                            crate::studio_settings::flush();
+                        }
                         let mut clear =
                             crate::studio_settings::flag("Studio", "Clear Output On Start", true);
                         if ui.checkbox(&mut clear, "Clear On Play").changed() {
@@ -1100,6 +1110,10 @@ struct DrawnRow {
 
 /// The lines, drawn and selectable as one text; returns how many were drawn.
 pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usize {
+    st.wrap_text = match crate::studio_settings::get("Studio", "Output Layout Mode") {
+        Some(crate::studio_settings::Val::Enum(0)) => false,
+        _ => true,
+    };
     let row_height = line_h();
     let mut index = std::mem::take(&mut st.rows);
     let text_of = |st: &OutputState, i: usize| line_job(st, &log[i], &parse(&log[i])).text;
