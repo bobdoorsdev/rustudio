@@ -1387,7 +1387,7 @@ impl Editor {
                 mob_drag = Some(g);
             }
             plus_resp
-        } else if !renaming {
+        } else if !renaming && crate::studio_settings::flag("Studio", "Show plus button on hover in Explorer", true) {
             let plus_x = (text_pos.x + name_w + 6.0 + 8.0).min(rect.max.x - right_pad);
             let plus_rect = Rect::from_center_size(Pos2::new(plus_x, rect.center().y), Vec2::splat(16.0));
             let row_hot = ui.rect_contains_pointer(rect) && !egui::DragAndDrop::has_any_payload(ui.ctx());
