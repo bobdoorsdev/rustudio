@@ -2767,6 +2767,9 @@ impl Editor {
             None
         };
 
+        if crate::studio_settings::take_reload_assets_request() {
+            self.game.reset_place_caches();
+        }
         self.game.sync_view_draws(&ctx);
         self.sync_bee_preview(immersive);
         let mut lines: Vec<LineVertex> = Vec::new();
@@ -5293,7 +5296,8 @@ impl Editor {
     pub(crate) fn append_debug_gizmo_lines(&self, lines: &mut Vec<LineVertex>) {
         let show_bboxes = crate::studio_settings::flag("RenderSettings", "ShowBoundingBoxes", false);
         let show_anchors = crate::studio_settings::flag("PhysicsSettings", "AreAnchorsShown", false);
-        if !show_bboxes && !show_anchors {
+        let show_csg_triangles = crate::studio_settings::flag("RenderSettings", "RenderCSGTrianglesDebug", false);
+        if !show_bboxes && !show_anchors && !show_csg_triangles {
             return;
         }
         let push_seg = |lines: &mut Vec<LineVertex>, a: Vec3, b: Vec3, color: [f32; 4]| {
@@ -5322,6 +5326,45 @@ impl Editor {
                 for &(a, b) in &EDGES {
                     push_seg(lines, c[a], c[b], BBOX_COL);
                 }
+            }
+        }
+        if show_csg_triangles {
+            const CSG_COL: [f32; 4] = [1.0, 0.28, 0.04, 0.9];
+            let mut remaining_triangles = 8_000usize;
+            for sp in self.game.scene.parts.iter().take(2_048) {
+                if remaining_triangles == 0 {
+                    break;
+                }
+                if !self.game.doc.class_of(sp.r).is_some_and(|class| {
+                    matches!(class, "UnionOperation" | "IntersectOperation" | "NegateOperation" | "PartOperation")
+                }) {
+                    continue;
+                }
+                let Some(asset) = sp.mesh_asset.as_ref() else { continue };
+                let Some(triangles) = rustudio_core::assets::mesh_triangles(&asset.id) else { continue };
+                let mut mesh_size = if asset.fit_to_part {
+                    let extent = rustudio_core::assets::mesh_extent(&asset.id).unwrap_or(Vec3::ONE);
+                    let initial = rustudio_render::skin::initial_size_of(&self.game.doc, sp.r)
+                        .unwrap_or(sp.size)
+                        .max(Vec3::splat(1e-4));
+                    sp.size * extent / initial
+                } else {
+                    asset.scale
+                };
+                if !mesh_size.is_finite() {
+                    mesh_size = sp.size;
+                }
+                let origin = sp.xf.pos + sp.xf.rot * sp.draw_offset;
+                for tri in triangles.iter().take(remaining_triangles) {
+                    let a = |p: Vec3| origin + sp.xf.rot * (p * mesh_size);
+                    let p0 = a(tri[0]);
+                    let p1 = a(tri[1]);
+                    let p2 = a(tri[2]);
+                    push_seg(lines, p0, p1, CSG_COL);
+                    push_seg(lines, p1, p2, CSG_COL);
+                    push_seg(lines, p2, p0, CSG_COL);
+                }
+                remaining_triangles = remaining_triangles.saturating_sub(triangles.len().min(remaining_triangles));
             }
         }
         if show_anchors {
