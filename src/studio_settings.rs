@@ -21,7 +21,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{OnceLock, RwLock};
+use std::sync::{atomic::{AtomicBool, Ordering}, OnceLock, RwLock};
 use rustudio_core::time::Instant;
 
 use egui::{Color32, FontId, Pos2, Rect, Sense, Vec2};
@@ -152,6 +152,36 @@ pub struct Def {
 
 /// The dialog's pages in order.
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
+
+static RELOAD_ASSETS_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+pub fn take_reload_assets_request() -> bool {
+    RELOAD_ASSETS_REQUESTED.swap(false, Ordering::AcqRel)
+}
+
+/// Applies the rendering-related options that remain in rustudio's shared performance store.
+pub fn apply_performance_settings() {
+    use rustudio_core::rustudio_settings::performance_value as value;
+    let detail = match value("detail") {
+        "low" => 0,
+        "medium" => 1,
+        _ => 2,
+    };
+    let ssao = value("ssao") != "off";
+    let shadows = match value("shadows") {
+        "off" => 0,
+        "reduced" => 2,
+        _ => 1,
+    };
+    let grass = match value("grass") {
+        "off" => 2,
+        "reduced" => 1,
+        _ => 0,
+    };
+    let bloom = value("bloom") != "off";
+    rustudio_render::quality::set_performance_overrides(detail, ssao, shadows, grass, bloom);
+}
+
 
 fn page_name(i: usize) -> &'static str {
     PAGES.get(i).copied().unwrap_or("Rendering")
@@ -1276,7 +1306,7 @@ impl Dialog {
                 let full_val = shown(d, &v);
                 let text_rect = Rect::from_min_max(Pos2::new(vx + 3.0, inner.min.y), Pos2::new(inner.max.x - 2.0, inner.max.y));
                 if paint_elided_text(ui, &p, text_rect, &full_val, &font, tc) {
-                    value_tip = Some(full_val);
+                    value_tip = Some(full_val.clone());
                 }
                 let id = egui::Id::new(("studio_settings_enum", i));
                 if vresp.clicked() && !no_effect {
