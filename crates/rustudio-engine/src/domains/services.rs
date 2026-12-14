@@ -4662,19 +4662,11 @@ fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
                     crate::gui::share().ui_nav_toggle_disabled = !matches!(lv, Value::Boolean(true));
                 }
                 "SavedQualityLevel" => {
-                    let editor_quality = crate::gui::share().editor_quality;
-                    let level = if let Some(editor_level) = editor_quality {
-                        let bar = rustudio_render::quality::saved_quality_setting_for_level(editor_level);
-                        let setting = enum_val(lua, "SavedQualitySetting", u32::from(bar))?;
-                        t.raw_set("SavedQualityLevel", setting)?;
-                        Some(bar)
-                    } else {
-                        match &lv {
-                            Value::UserData(u) => u.borrow::<crate::ltypes::LEnumItem>().ok().map(|e| e.value as u8),
-                            Value::Integer(i) => Some((*i).clamp(0, 10) as u8),
-                            Value::Number(f) => Some((*f as i64).clamp(0, 10) as u8),
-                            _ => None,
-                        }
+                    let level = match &lv {
+                        Value::UserData(u) => u.borrow::<crate::ltypes::LEnumItem>().ok().map(|e| e.value as u8),
+                        Value::Integer(i) => Some((*i).clamp(0, 10) as u8),
+                        Value::Number(f) => Some((*f as i64).clamp(0, 10) as u8),
+                        _ => None,
                     };
                     if let Some(level) = level {
                         crate::gui::share().saved_quality = Some(level.min(10));
@@ -4683,6 +4675,17 @@ fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
                 _ => {}
             }
         }
+    }
+    // The Studio Editor Quality Level is the source of truth for the initial
+    // Play-session slider value, even when no saved UGS setting exists or an
+    // older SavedQualityLevel was persisted. CoreScripts and the renderer both
+    // see the same ten-step value; an in-game slider change can replace it.
+    let editor_quality = { crate::gui::share().editor_quality };
+    if let Some(editor_level) = editor_quality {
+        let bar = rustudio_render::quality::saved_quality_setting_for_level(editor_level);
+        let setting = enum_val(lua, "SavedQualitySetting", u32::from(bar))?;
+        t.raw_set("SavedQualityLevel", setting)?;
+        crate::gui::share().saved_quality = Some(bar);
     }
     Ok(())
 }
