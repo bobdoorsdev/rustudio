@@ -1,7 +1,10 @@
 name: Android APK
 
-# Android APK builds are manual so source-only changes do not consume build minutes.
+# Build arm64 APKs on the focused settings branch; keep other branches manual.
 on:
+  push:
+    branches:
+      - feat/settings-parity-audit
   workflow_dispatch:
     inputs:
       abi:
