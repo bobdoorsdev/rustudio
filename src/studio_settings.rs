@@ -124,6 +124,7 @@ const HAS_EFFECT: &[(&str, &str)] = &[
     ("PhysicsSettings", "AllowSleep"),
     ("PhysicsSettings", "AreAnchorsShown"),
     ("RenderSettings", "ShowBoundingBoxes"),
+    ("RenderSettings", "EditQualityLevel"),
 ];
 
 pub fn has_effect(d: &Def) -> bool {
@@ -399,6 +400,16 @@ fn apply(i: usize) {
     let d = &DEFS[i];
     if (d.class, d.prop) == ("Studio", "Main Volume") {
         rustudio_engine::audio::set_studio_main(num("Studio", "Main Volume", 1.0) as f32);
+    }
+    if (d.class, d.prop) == ("RenderSettings", "EditQualityLevel") {
+        let level = match get(d.class, d.prop) {
+            Some(Val::Enum(level)) => level.min(21) as u8,
+            _ => 21,
+        };
+        let saved_level = rustudio_render::quality::saved_quality_setting_for_level(level);
+        let mut share = rustudio_engine::gui::share();
+        share.editor_quality = Some(level);
+        share.saved_quality = Some(saved_level);
     }
 }
 
@@ -1227,7 +1238,14 @@ impl Dialog {
     /// overrides shows that and can't be changed.
     fn rustudio_grid(&mut self, ui: &mut egui::Ui) {
         use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
-        let rows: Vec<usize> = (0..OPTS.len()).filter(|&i| self.matches_opt(&OPTS[i])).collect();
+        // Renderer-quality controls live in Studio Settings > Rendering now.
+        // Keep the Rustudio page for scheduling and other editor-specific options.
+        const RENDER_OPTIONS: &[&str] = &[
+            "quality", "resolution", "detail", "ssao", "shadows", "grass", "bloom",
+        ];
+        let rows: Vec<usize> = (0..OPTS.len())
+            .filter(|&i| !RENDER_OPTIONS.contains(&OPTS[i].key) && self.matches_opt(&OPTS[i]))
+            .collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
         let label_w = rows
