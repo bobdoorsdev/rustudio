@@ -2197,6 +2197,88 @@ mod tests {
     }
 
     #[test]
+    fn editor_and_play_quality_stay_synchronized_live() {
+        use rustudio_core::doc::Document;
+        use rustudio_engine::runtime::{security::{with_main_identity, COMMAND, CORE}, RunMode, Side, World};
+
+        crate::studio_hooks::install();
+        let previous_value = get("RenderSettings", "EditQualityLevel").unwrap();
+        let previous_share = {
+            let share = rustudio_engine::gui::share();
+            (share.editor_quality, share.saved_quality)
+        };
+
+        set("RenderSettings", "EditQualityLevel", Val::Enum(15));
+        let rt = crate::studio_hooks::new_runtime().unwrap();
+        let mut world = World::new(Document::new_place(), RunMode::Play);
+        world.side = Side::Client;
+        rt.enter(world);
+        rt.bind_globals().unwrap();
+
+        let assert_luau = |identity: u8, code: &str| {
+            with_main_identity(&rt.lua, identity, || rt.lua.load(code).set_name("=quality-sync-test").exec())
+                .unwrap();
+        };
+
+        assert_luau(
+            COMMAND,
+            r#"
+            assert(
+                UserSettings():GetService("UserGameSettings").SavedQualityLevel
+                    == Enum.SavedQualitySetting.QualityLevel8,
+                "Studio Level 15 should initialize the in-game slider at bar 8"
+            )
+            "#,
+        );
+
+        // Changing Studio while Play is active is applied to the live UGS
+        // object on its next service step, including its property signals.
+        set("RenderSettings", "EditQualityLevel", Val::Enum(21));
+        rustudio_engine::runtime::domains::services::step(&rt.lua, 1.0 / 60.0).unwrap();
+        assert_luau(
+            COMMAND,
+            r#"
+            assert(
+                UserSettings():GetService("UserGameSettings").SavedQualityLevel
+                    == Enum.SavedQualitySetting.QualityLevel10,
+                "Studio Level 21 should update the live in-game slider to bar 10"
+            )
+            "#,
+        );
+
+        // The reverse path updates the Studio settings store immediately.
+        assert_luau(
+            CORE,
+            r#"
+            UserSettings():GetService("UserGameSettings").SavedQualityLevel =
+                Enum.SavedQualitySetting.QualityLevel7
+            "#,
+        );
+        assert_eq!(get("RenderSettings", "EditQualityLevel"), Some(Val::Enum(14)));
+        {
+            let share = rustudio_engine::gui::share();
+            assert_eq!(share.editor_quality, Some(14));
+            assert_eq!(share.saved_quality, Some(7));
+        }
+
+        // Automatic is bidirectional too, not silently converted to Level 1.
+        assert_luau(
+            CORE,
+            r#"
+            UserSettings():GetService("UserGameSettings").SavedQualityLevel =
+                Enum.SavedQualitySetting.Automatic
+            "#,
+        );
+        assert_eq!(get("RenderSettings", "EditQualityLevel"), Some(Val::Enum(0)));
+
+        rt.leave();
+        set("RenderSettings", "EditQualityLevel", previous_value);
+        let mut share = rustudio_engine::gui::share();
+        share.editor_quality = previous_share.0;
+        share.saved_quality = previous_share.1;
+    }
+
+    #[test]
     fn json_round_trip() {
         for d in DEFS {
             if matches!(d.kind, Kind::ReadOnly) {
