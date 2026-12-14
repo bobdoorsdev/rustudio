@@ -240,8 +240,9 @@ pub fn init(persist: bool) {
             Some(Val::Enum(mode)) => *mode,
             _ => 1,
         };
-        if !crate::offscreen::graphics_mode_supported(mode) {
-            s.vals[i] = Val::Enum(1);
+        let normalized = crate::offscreen::validated_graphics_mode(mode);
+        if normalized != mode {
+            s.vals[i] = Val::Enum(normalized);
             s.dirty = Some(Instant::now());
         }
     }
