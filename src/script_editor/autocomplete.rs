@@ -6267,7 +6267,7 @@ mod tests {
                 if let Some(rect) = caret {
                     paint_inline_ghost(ui.painter(), text, rect, ac, &font, &colors);
                 }
-                let _ = show_popup(ui.ctx(), id, caret, ac, &font, &colors);
+                let _ = show_popup(ui.ctx(), id, caret, ac, &font, &colors, true);
             });
             out.textures_delta.clear();
         };
