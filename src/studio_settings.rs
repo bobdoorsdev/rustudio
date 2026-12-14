@@ -1284,7 +1284,11 @@ impl Dialog {
                 let width = vr.width().clamp(140.0, 320.0);
                 let graphics_mode = d.class == "RenderSettings" && d.prop == "GraphicsMode";
                 if graphics_mode {
-                    value_tip = Some(format!("{full_val} — restart required"));
+                    value_tip = Some(if crate::offscreen::graphics_mode_overridden_by_environment() {
+                        format!("{full_val} — overridden by WGPU_BACKEND")
+                    } else {
+                        format!("{full_val} — restart required")
+                    });
                 }
                 let mut picked = None;
                 egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
@@ -2081,7 +2085,6 @@ mod tests {
         let value = mlua::Value::Integer(2);
         let result = lua_set("RenderSettings", "GraphicsMode", &value);
         assert!(result.is_err());
-        assert!(!result.unwrap_or(Some(false)).unwrap_or(false));
     }
 
     #[test]
