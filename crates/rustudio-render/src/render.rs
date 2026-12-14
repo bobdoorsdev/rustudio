@@ -10096,7 +10096,16 @@ impl Renderer {
                         )
                     })
                 });
-                clouds.encode(device, queue, &mut encoder, globals_bg, look, -frame.globals.sun_dir[1], target.size);
+                clouds.encode(
+                    device,
+                    queue,
+                    &mut encoder,
+                    globals_bg,
+                    look,
+                    -frame.globals.sun_dir[1],
+                    target.size,
+                    frame.quality.map_or(21, |profile| profile.level()),
+                );
             }
             None => {
                 if let Some(c) = self.clouds[cloud_slot].as_mut() {
