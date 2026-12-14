@@ -270,6 +270,15 @@ pub fn clear_cache() {
     }
 }
 
+/// Removes only cached BVHs whose source mesh resolves to the changed content file.
+pub fn forget_content_path(path: &std::path::Path) -> bool {
+    let Ok(mut guard) = BVH_CACHE.lock() else { return false };
+    let Some(map) = guard.as_mut() else { return false };
+    let before = map.len();
+    map.retain(|id, _| !crate::assets::resolves_to_content_path(id, path));
+    map.len() != before
+}
+
 /// Lookup only. Never reads an asset or constructs a tree.
 pub fn cached(id: &str) -> Option<Arc<MeshBvh>> {
     BVH_CACHE.lock().ok()?.as_ref()?.get(id)?.clone()
