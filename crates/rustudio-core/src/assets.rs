@@ -4612,10 +4612,15 @@ impl MeshCache {
 
     /// Invalidates only mesh entries resolved from one changed local content file.
     pub fn forget_content_path(&mut self, path: &Path) -> bool {
-        let ids: Vec<String> = self.entries.keys()
+        let jobs = self.parses.forget_matching(|id| resolves_to_content_path(id, path));
+        let ids: HashSet<String> = self.entries.keys()
+            .chain(self.reasons.keys())
+            .chain(self.roblox_format.keys())
+            .chain(self.uvless.iter())
+            .chain(self.skinned.iter())
             .filter(|id| resolves_to_content_path(id, path))
             .cloned().collect();
-        if ids.is_empty() { return false; }
+        if ids.is_empty() && jobs == 0 { return false; }
         for key in ids {
             let id = key.strip_suffix("#novc").unwrap_or(&key).to_owned();
             self.entries.remove(&key);
@@ -4831,7 +4836,7 @@ pub struct TextureCache {
     composing: crate::asset_work::Jobs<Option<Composite>>,
     /// The assets each composite is made from: one downloaded again is made
     /// again (`retry`), into the same slot (`stale`, shown meanwhile).
-    composite_inputs: HashMap<String, Vec<AssetRef>>,
+    composite_inputs: HashMap<String, Vec<String>>,
     stale: HashMap<String, u32>,
     /// Composites with nothing to make from their inputs.
     composite_failed: std::collections::HashSet<String>,
@@ -5313,7 +5318,7 @@ impl TextureCache {
             }
             None => {
                 if !self.composing.running(key) {
-                    self.composite_inputs.insert(key.to_string(), inputs.iter().filter_map(|id| asset_ref(id)).collect());
+                    self.composite_inputs.insert(key.to_string(), inputs.iter().map(|id| (*id).to_string()).collect());
                     self.composing.start(key, build);
                 }
                 Composed::Pending(stale)
@@ -5344,7 +5349,7 @@ impl TextureCache {
         let redo: Vec<String> = self
             .composite_inputs
             .iter()
-            .filter(|(_, inputs)| inputs.iter().any(|a| done.contains(a)))
+            .filter(|(_, inputs)| inputs.iter().any(|id| asset_ref(id).is_some_and(|a| done.contains(&a))))
             .map(|(k, _)| k.clone())
             .collect();
         for key in redo {
@@ -5378,7 +5383,7 @@ impl TextureCache {
             .filter(|k| {
                 self.composite_inputs
                     .get(*k)
-                    .is_some_and(|ins| ins.iter().any(|a| set.contains(&a.id)))
+                    .is_some_and(|ins| ins.iter().any(|id| asset_ref(id).is_some_and(|a| set.contains(&a.id))))
                     || k.strip_prefix("surface-pack|")
                         .and_then(|rest| rest.split('|').next())
                         .and_then(|p| p.parse::<u64>().ok())
@@ -5414,7 +5419,10 @@ impl TextureCache {
             .chain(self.reasons.keys())
             .filter(|id| resolves_to_content_path(id, path))
             .cloned().collect();
-        if ids.is_empty() { return false; }
+        let redo: Vec<String> = self.composite_inputs.iter()
+            .filter(|(_, inputs)| inputs.iter().any(|id| resolves_to_content_path(id, path)))
+            .map(|(key, _)| key.clone()).collect();
+        if ids.is_empty() && redo.is_empty() { return false; }
         for id in ids {
             if let Some(Some(loaded)) = self.entries.remove(&id) {
                 self.reload_slots.insert(id.clone(), loaded.index);
@@ -5433,6 +5441,14 @@ impl TextureCache {
         self.loose_bytes = self.loose.iter()
             .filter_map(|id| self.pixels.get(id))
             .map(|pixels| pixels.pixels.len()).sum();
+        for key in redo {
+            if let Some(slot) = self.composites.remove(&key) {
+                self.stale.insert(key.clone(), slot);
+            }
+            self.composite_failed.remove(&key);
+            self.composing.forget(&key);
+            self.composite_inputs.remove(&key);
+        }
         true
     }
 
