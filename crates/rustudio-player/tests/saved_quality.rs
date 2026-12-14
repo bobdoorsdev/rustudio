@@ -33,7 +33,7 @@ fn first_play_hydrates_persisted_saved_quality_level() {
     ));
     std::fs::write(
         &path,
-        r#"{"SavedQualityLevel":{"enum":"SavedQualitySetting","value":10}}"#,
+        r#"{"SavedQualityLevel":{"enum":"SavedQualitySetting","value":3}}"#,
     )
     .unwrap();
     let previous_editor_quality = {
