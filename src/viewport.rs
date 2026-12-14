@@ -2799,9 +2799,6 @@ impl Editor {
             None
         };
 
-        if crate::studio_settings::take_reload_assets_request() {
-            self.game.reset_place_caches();
-        }
         self.game.sync_view_draws(&ctx);
         self.sync_bee_preview(immersive);
         let mut lines: Vec<LineVertex> = Vec::new();
