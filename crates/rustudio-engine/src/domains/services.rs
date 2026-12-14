@@ -4459,14 +4459,25 @@ fn sync_ugs_side_effects(lua: &Lua, r: Ref, key: &str, v: &Value) -> mlua::Resul
             crate::gui::share().ui_nav_toggle_disabled = !on;
         }
         "SavedQualityLevel" => {
-            let level = match v {
-                Value::UserData(u) => u.borrow::<crate::ltypes::LEnumItem>().ok().map(|e| e.value as u8),
+            let bar = match v {
+                Value::UserData(u) => u.borrow::<crate::ltypes::LEnumItem>().ok()
+                    .filter(|e| e.enum_type == "SavedQualitySetting")
+                    .map(|e| e.value as u8),
                 Value::Integer(i) => Some((*i).clamp(0, 10) as u8),
                 Value::Number(f) => Some((*f as i64).clamp(0, 10) as u8),
                 _ => None,
             };
-            if let Some(level) = level {
-                crate::gui::share().saved_quality = Some(level.min(10));
+            if let Some(bar) = bar {
+                let bar = bar.min(10);
+                let editor_level = rustudio_render::quality::profile_level_for_saved_quality(bar);
+                {
+                    let mut share = crate::gui::share();
+                    share.saved_quality = Some(bar);
+                    share.editor_quality = Some(editor_level);
+                }
+                // Studio owns the settings store. Its host callback persists
+                // the matching level and updates the editor's settings panel.
+                crate::runtime::domains::settings_host::set_editor_quality_level(editor_level);
             }
         }
         "ReducedMotion" | "PreferredTransparency" | "PreferredTextSize" => {
@@ -4625,18 +4636,42 @@ fn persist_ugs_prop(key: &str, v: &Value) {
     }
 }
 
-fn apply_editor_quality_to_ugs(lua: &Lua) -> mlua::Result<()> {
+fn apply_editor_quality_to_ugs(lua: &Lua, fire_changed: bool) -> mlua::Result<()> {
     let editor_quality = { crate::gui::share().editor_quality };
     let Some(editor_level) = editor_quality else { return Ok(()) };
     let bar = rustudio_render::quality::saved_quality_setting_for_level(editor_level);
     let setting = enum_val(lua, "SavedQualitySetting", u32::from(bar))?;
-    ugs(lua)?.raw_set("SavedQualityLevel", setting)?;
+    let values = ugs(lua)?;
+    let current = values.raw_get::<Value>("SavedQualityLevel")?;
+    let current_bar = match &current {
+        Value::UserData(u) => u.borrow::<crate::ltypes::LEnumItem>().ok()
+            .filter(|e| e.enum_type == "SavedQualitySetting")
+            .map(|e| e.value as u8),
+        _ => None,
+    };
+    if current_bar == Some(bar) {
+        crate::gui::share().saved_quality = Some(bar);
+        return Ok(());
+    }
+    values.raw_set("SavedQualityLevel", setting.clone())?;
     crate::gui::share().saved_quality = Some(bar);
+    persist_ugs_prop("SavedQualityLevel", &setting);
+    if fire_changed {
+        let instance = lua
+            .load(r#"return UserSettings():GetService("UserGameSettings")"#)
+            .set_name("=rustudio.sync_editor_quality")
+            .eval::<Value>()?;
+        if let Some(r) = opt_inst(&instance) {
+            let mut w = world(lua)?;
+            w.fire(r, "Changed", vec![Value::String(lua.create_string("SavedQualityLevel")?)]);
+            w.fire(r, "Changed:SavedQualityLevel", vec![]);
+        }
+    }
     Ok(())
 }
 
 fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
-    let Some(path) = ugs_settings_path() else { return apply_editor_quality_to_ugs(lua) };
+    let Some(path) = ugs_settings_path() else { return apply_editor_quality_to_ugs(lua, false) };
     let Ok(text) = std::fs::read_to_string(&path) else { return apply_editor_quality_to_ugs(lua) };
     let Ok(map) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text) else {
         return apply_editor_quality_to_ugs(lua);
@@ -4689,7 +4724,7 @@ fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
     // The Studio Editor Quality Level overrides any older saved UGS value
     // for the initial Play session. CoreScripts and the renderer receive the
     // same ten-step value; an in-game slider change can replace it.
-    apply_editor_quality_to_ugs(lua)
+    apply_editor_quality_to_ugs(lua, false)
 }
 
 /// Fires `name` on `r` now, each handler in its own thread, as Roblox does
@@ -4720,6 +4755,12 @@ fn fire_sync(lua: &Lua, r: Ref, name: &str, args: Vec<Value>) {
 }
 
 pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
+    // Studio's Editor Quality Level can change while Play is running. Reconcile
+    // this VM's UserGameSettings every step; in-game writes flow back through
+    // sync_ugs_side_effects and update the Studio settings store.
+    if world(lua).is_ok_and(|w| w.mode == RunMode::Play && w.side == Side::Client) {
+        apply_editor_quality_to_ugs(lua, true)?;
+    }
     // (RunService.FrameTime: simulated under --fixed-dt)
     let edit = world(lua).is_ok_and(|w| w.mode == RunMode::Edit);
     let now = rustudio_core::sim_clock::now();
