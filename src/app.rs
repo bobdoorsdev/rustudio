@@ -5987,6 +5987,7 @@ impl RustudioApp {
         self.watchdog.begin(ctx.input(|i| !i.viewport().minimized.unwrap_or(false)) && (self.ed.game.play.is_some() || self.ed.harness.run.screenshot.is_some()));
         let ed = &mut self.ed;
         crate::studio_settings::tick();
+        #[cfg(not(target_arch = "wasm32"))]
         crate::studio_settings::tick_reload_assets(&mut ed.game);
         // Files opened from Finder (double-click, Open With, the Dock icon).
         #[cfg(target_os = "macos")]
