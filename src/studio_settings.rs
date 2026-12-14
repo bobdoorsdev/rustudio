@@ -397,15 +397,45 @@ fn apply(i: usize) {
     if (d.class, d.prop) == ("Studio", "Main Volume") {
         rustudio_engine::audio::set_studio_main(num("Studio", "Main Volume", 1.0) as f32);
     }
-    if (d.class, d.prop) == ("RenderSettings", "EditQualityLevel") {
-        let level = match get(d.class, d.prop) {
-            Some(Val::Enum(level)) => level.min(21) as u8,
-            _ => 21,
-        };
-        let saved_level = rustudio_render::quality::saved_quality_setting_for_level(level);
-        let mut share = rustudio_engine::gui::share();
-        share.editor_quality = Some(level);
-        share.saved_quality = Some(saved_level);
+    if d.class == "RenderSettings" {
+        match d.prop {
+            "EditQualityLevel" => {
+                let level = match get(d.class, d.prop) {
+                    Some(Val::Enum(level)) => level.min(21) as u8,
+                    _ => 21,
+                };
+                let saved_level = rustudio_render::quality::saved_quality_setting_for_level(level);
+                let mut share = rustudio_engine::gui::share();
+                share.editor_quality = Some(level);
+                share.saved_quality = Some(saved_level);
+            }
+            "MeshPartDetailLevel" => {
+                let level = match get(d.class, d.prop) {
+                    Some(Val::Enum(level)) => level.min(10) as u8,
+                    _ => 0,
+                };
+                rustudio_render::quality::set_mesh_part_detail_level(level);
+            }
+            "AutoFRMLevel" => {
+                let level = num(d.class, d.prop, 21.0).round().clamp(1.0, 21.0) as u8;
+                rustudio_render::quality::set_auto_frm_level(level);
+            }
+            "MeshCacheSize" => {
+                let bytes = num(d.class, d.prop, 33_554_432.0).round().clamp(0.0, 1_073_741_824.0) as u64;
+                rustudio_render::render::set_mesh_cache_size(bytes);
+            }
+            "ReloadAssets" => {
+                if flag(d.class, d.prop, false) {
+                    RELOAD_ASSETS_REQUESTED.store(true, std::sync::atomic::Ordering::Release);
+                    if let Some(i) = index(d.class, d.prop) {
+                        let mut state = store().write().unwrap();
+                        state.vals[i] = Val::Bool(false);
+                        state.dirty = Some(Instant::now());
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -1038,6 +1068,7 @@ impl Dialog {
                                     if ui.selectable_label(selected == choice, *label).clicked() {
                                         let default = items.first().map_or("", |item| item.0);
                                         rs::set_choice(o.key, value, default);
+                                        apply_performance_settings();
                                     }
                                 }
                             });
@@ -1123,6 +1154,10 @@ impl Dialog {
         const NO_EFFECT_TIP: &str = "No effect in rustudio yet (scripts can still read it through settings())";
         let d = &DEFS[i];
         let no_effect = !has_effect(d);
+        let no_effect_tip = match (d.class, d.prop) {
+            ("RenderSettings", "Enable VR Mode") => "VR input, stereo rendering and headset presentation are not supported by the current renderer.",
+            _ => NO_EFFECT_TIP,
+        };
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
         let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
         let p = ui.painter().clone();
@@ -1149,11 +1184,11 @@ impl Dialog {
         );
         let label_elided = paint_elided_text(ui, &p, label_rect, d.label, &font, tc);
         if label_elided && no_effect {
-            resp.on_hover_text(format!("{}\n\n{NO_EFFECT_TIP}", d.label));
+            resp.on_hover_text(format!("{}\n\n{no_effect_tip}", d.label));
         } else if label_elided {
             resp.on_hover_text(d.label);
         } else if no_effect {
-            resp.on_hover_text(NO_EFFECT_TIP);
+            resp.on_hover_text(no_effect_tip);
         }
         let v = store().read().unwrap().vals[i].clone();
         let vx = r.min.x + col;
@@ -1208,7 +1243,7 @@ impl Dialog {
                 } else {
                     p.rect(br, 2.0, c::check_off(), egui::Stroke::new(1.0, c::divider()), egui::StrokeKind::Inside);
                 }
-                if vresp.clicked() {
+                if vresp.clicked() && !no_effect {
                     set(d.class, d.prop, Val::Bool(!b));
                 }
             }
@@ -1219,7 +1254,7 @@ impl Dialog {
                     value_tip = Some(full_val);
                 }
                 let id = egui::Id::new(("studio_settings_enum", i));
-                if vresp.clicked() {
+                if vresp.clicked() && !no_effect {
                     egui::Popup::open_id(ui.ctx(), id);
                 }
                 let width = vr.width().clamp(140.0, 320.0);
@@ -1296,7 +1331,7 @@ impl Dialog {
                     if elided || matches!(d.kind, Kind::Dir) {
                         value_tip = Some(full_val);
                     }
-                    if vresp.clicked() {
+                    if vresp.clicked() && !no_effect {
                         let start = match &v {
                             Val::Num(_) | Val::Color(_) | Val::Font(..) => shown(d, &v),
                             Val::Str(s) => s.clone(),
