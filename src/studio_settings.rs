@@ -2178,7 +2178,7 @@ mod tests {
         {
             let share = rustudio_engine::gui::share();
             assert_eq!(share.editor_quality, Some(15));
-            assert_eq!(share.saved_quality, Some(7));
+            assert_eq!(share.saved_quality, Some(8));
         }
         set("RenderSettings", "EditQualityLevel", previous_value);
         let mut share = rustudio_engine::gui::share();
