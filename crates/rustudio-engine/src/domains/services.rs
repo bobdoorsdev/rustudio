@@ -4625,13 +4625,23 @@ fn persist_ugs_prop(key: &str, v: &Value) {
     }
 }
 
+fn apply_editor_quality_to_ugs(lua: &Lua) -> mlua::Result<()> {
+    let editor_quality = { crate::gui::share().editor_quality };
+    let Some(editor_level) = editor_quality else { return Ok(()) };
+    let bar = rustudio_render::quality::saved_quality_setting_for_level(editor_level);
+    let setting = enum_val(lua, "SavedQualitySetting", u32::from(bar))?;
+    ugs(lua)?.raw_set("SavedQualityLevel", setting)?;
+    crate::gui::share().saved_quality = Some(bar);
+    Ok(())
+}
+
 fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
-    let Some(path) = ugs_settings_path() else { return Ok(()) };
-    let Ok(text) = std::fs::read_to_string(&path) else { return Ok(()) };
+    let Some(path) = ugs_settings_path() else { return apply_editor_quality_to_ugs(lua) };
+    let Ok(text) = std::fs::read_to_string(&path) else { return apply_editor_quality_to_ugs(lua) };
     let Ok(map) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text) else {
-        return Ok(());
+        return apply_editor_quality_to_ugs(lua);
     };
-    let Ok(t) = ugs(lua) else { return Ok(()) };
+    let Ok(t) = ugs(lua) else { return apply_editor_quality_to_ugs(lua) };
     for (k, val) in map {
         if !PERSISTED_UGS_KEYS.contains(&k.as_str()) {
             continue;
@@ -4676,18 +4686,10 @@ fn hydrate_persisted_ugs(lua: &Lua) -> mlua::Result<()> {
             }
         }
     }
-    // The Studio Editor Quality Level is the source of truth for the initial
-    // Play-session slider value, even when no saved UGS setting exists or an
-    // older SavedQualityLevel was persisted. CoreScripts and the renderer both
-    // see the same ten-step value; an in-game slider change can replace it.
-    let editor_quality = { crate::gui::share().editor_quality };
-    if let Some(editor_level) = editor_quality {
-        let bar = rustudio_render::quality::saved_quality_setting_for_level(editor_level);
-        let setting = enum_val(lua, "SavedQualitySetting", u32::from(bar))?;
-        t.raw_set("SavedQualityLevel", setting)?;
-        crate::gui::share().saved_quality = Some(bar);
-    }
-    Ok(())
+    // The Studio Editor Quality Level overrides any older saved UGS value
+    // for the initial Play session. CoreScripts and the renderer receive the
+    // same ten-step value; an in-game slider change can replace it.
+    apply_editor_quality_to_ugs(lua)
 }
 
 /// Fires `name` on `r` now, each handler in its own thread, as Roblox does
