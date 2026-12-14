@@ -2426,14 +2426,13 @@ impl Editor {
                 touch_p,
             )
         });
-        // On iOS/Android `Event::PointerGone` is stripped so `ptr_hover` stays
-        // pinned to the last tapped Ribbon/Explorer button until overwritten.
-        // Prefer live press/touch positions over stale hover so touching the 3D
-        // viewport after clicking Move/Scale/Rotate never locks into `Sense::hover()`.
-        let active_ptr = ptr_press_origin
-            .or(raw_touch_pos)
+        // On iOS/Android `Event::PointerGone` is stripped so `ptr_hover` can
+        // remain pinned to an earlier UI hit. Prefer this frame's latest touch
+        // or interaction position; `press_origin` is only the original down point.
+        let active_ptr = raw_touch_pos
             .or(ptr_interact)
-            .or(ptr_hover);
+            .or(ptr_hover)
+            .or(ptr_press_origin);
         let vp_drag_active = self.drag.is_some()
             || self.pinch_scale.is_some()
             || self.part_drag.is_some()
@@ -3065,7 +3064,7 @@ impl Editor {
         // Copy touch events out of `ctx.input` first — calling `ctx.layer_id_at`
         // inside `ctx.input` deadlocks egui's RwLock.
         let raw_touch_events: Vec<(egui::TouchId, egui::TouchPhase, Pos2)> = if touch_look_mode {
-            ctx.input(|i| {
+            rustudio_player::touch::coalesce_touch_moves(ctx.input(|i| {
                 i.events
                     .iter()
                     .filter_map(|ev| match *ev {
@@ -3073,7 +3072,7 @@ impl Editor {
                         _ => None,
                     })
                     .collect()
-            })
+            }))
         } else {
             Vec::new()
         };
