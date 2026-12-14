@@ -465,6 +465,17 @@ pub(crate) fn content_file(content: &Path, rest: &str) -> Option<(PathBuf, PathB
     })
 }
 
+/// Whether a cached rbxasset URI resolves to this exact local content file.
+/// The #novc suffix is the mesh cache's alias for the same source asset.
+fn resolves_to_content_path(id: &str, changed: &Path) -> bool {
+    let id = id.strip_suffix("#novc").unwrap_or(id);
+    if !id.starts_with("rbxasset://") { return false; }
+    let Some(resolved) = resolve(id, None) else { return false };
+    let resolved = resolved.canonicalize().unwrap_or(resolved);
+    let changed = changed.canonicalize().unwrap_or_else(|_| changed.to_path_buf());
+    resolved == changed
+}
+
 /// A local file for a non-cloud content id.
 pub fn resolve(id: &str, doc_dir: Option<&Path>) -> Option<PathBuf> {
     let id = id.trim();
@@ -4588,13 +4599,35 @@ impl MeshCache {
         self.entries.get(id).copied().flatten()
     }
 
-    /// Drops `id` so it loads again (a parse of its old bytes still running
-    /// is dropped when it finishes).
+    /// Drops id so it loads again (a parse of its old bytes is discarded when it finishes).
     pub fn forget(&mut self, id: &str) {
         self.entries.remove(id);
         self.parses.forget(id);
-        bump_mesh_generation();
+        self.reasons.remove(id);
+        self.roblox_format.remove(id);
         self.uvless.remove(id);
+        self.skinned.remove(id);
+        bump_mesh_generation();
+    }
+
+    /// Invalidates only mesh entries resolved from one changed local content file.
+    pub fn forget_content_path(&mut self, path: &Path) -> bool {
+        let ids: Vec<String> = self.entries.keys()
+            .filter(|id| resolves_to_content_path(id, path))
+            .cloned().collect();
+        if ids.is_empty() { return false; }
+        for key in ids {
+            let id = key.strip_suffix("#novc").unwrap_or(&key).to_owned();
+            self.entries.remove(&key);
+            self.parses.forget(&key);
+            self.reasons.remove(&key);
+            self.reasons.remove(&id);
+            self.roblox_format.remove(&id);
+            self.uvless.remove(&id);
+            self.skinned.remove(&id);
+        }
+        bump_mesh_generation();
+        true
     }
 
     /// Forget entries for assets that just finished downloading.
@@ -4806,6 +4839,8 @@ pub struct TextureCache {
     /// Decodes running on worker threads, and finished ones not yet uploaded.
     decoding: std::collections::HashSet<String>,
     decoded: HashMap<String, (texture::Decoded, u64)>,
+    /// GPU texture slots whose local content file changed; reused on reload.
+    reload_slots: HashMap<String, u32>,
     decode_frame: u64,
     /// Upload time spent this frame (mip chain + GPU copy), and whether a
     /// decoded texture was held back for the next frame by that budget.
@@ -4932,7 +4967,8 @@ impl TextureCache {
                     let t0 = crate::time::Instant::now();
                     // (the chain holds level 0 too; made in add_texture otherwise)
                     self.upload_bytes += mips.as_ref().map_or(img.pixels.len() * 4 / 3, |m| m.len());
-                    let index = crate::texture::with_mips(&img.pixels, mips, || upload(&img, None));
+                    let reuse = self.reload_slots.remove(id);
+                    let index = crate::texture::with_mips(&img.pixels, mips, || upload(&img, reuse));
                     self.upload_ms += t0.elapsed().as_secs_f32() * 1000.0;
                     let t = LoadedTexture { index, width: img.width, height: img.height };
                     if self.pinned.contains(id) {
@@ -5358,6 +5394,31 @@ impl TextureCache {
         self.entries
             .iter()
             .any(|(uri, v)| v.is_none() && asset_ref(uri).is_some_and(|a| a.id == id))
+    }
+
+    /// Invalidates only texture entries resolved from one changed local content file.
+    /// The GPU slot is retained so the next upload can replace it in place.
+    pub fn forget_content_path(&mut self, path: &Path) -> bool {
+        let ids: Vec<String> = self.entries.keys()
+            .filter(|id| resolves_to_content_path(id, path))
+            .cloned().collect();
+        if ids.is_empty() { return false; }
+        for id in ids {
+            if let Some(Some(loaded)) = self.entries.remove(&id) {
+                self.reload_slots.insert(id.clone(), loaded.index);
+            }
+            self.reasons.remove(&id);
+            self.decoded.remove(&id);
+            self.pixels.remove(&id);
+            self.pinned.remove(&id);
+            self.last_wanted.remove(&id);
+            self.loose_set.remove(&id);
+        }
+        self.loose.retain(|id| !self.reload_slots.contains_key(id));
+        self.loose_bytes = self.loose.iter()
+            .filter_map(|id| self.pixels.get(id))
+            .map(|pixels| pixels.pixels.len()).sum();
+        true
     }
 
     /// Forgets failed `rbxasset://` / `rbxlocaltheme://` entries once new files
@@ -7190,6 +7251,15 @@ pub fn clear_mesh_triangles_cache() {
             map.clear();
         }
     }
+}
+
+/// Removes parsed triangles only for meshes backed by the changed local file.
+pub fn forget_mesh_triangles_for_content_path(path: &Path) -> bool {
+    let Ok(mut guard) = MESH_TRIANGLES_CACHE.lock() else { return false };
+    let Some(map) = guard.as_mut() else { return false };
+    let before = map.len();
+    map.retain(|id, _| !resolves_to_content_path(id, path));
+    map.len() != before
 }
 
 pub fn mesh_triangles(id: &str) -> Option<Arc<Vec<[Vec3; 3]>>> {
