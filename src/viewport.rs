@@ -5713,8 +5713,11 @@ impl Editor {
                     }
                 });
                 let h = sp.size * 0.5;
-                let min = (sp.xf.pos - h).to_array();
-                let max = (sp.xf.pos + h).to_array();
+                let world_half = sp.xf.rot.x_axis.abs() * h.x
+                    + sp.xf.rot.y_axis.abs() * h.y
+                    + sp.xf.rot.z_axis.abs() * h.z;
+                let min = (sp.xf.pos - world_half).to_array();
+                let max = (sp.xf.pos + world_half).to_array();
                 let grid_aligned = min.into_iter().chain(max).all(|v| v.is_finite() && (v - v.round()).abs() <= 0.01);
                 if rotation_aligned && grid_aligned {
                     continue;
