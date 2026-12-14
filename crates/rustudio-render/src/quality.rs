@@ -14,10 +14,6 @@ const MSAA_2X_START_LEVEL: u8 = 17;
 const MSAA_4X_START_LEVEL: u8 = 18;
 const SSAO_START_LEVEL: u8 = 20;
 
-// Roblox's feature cutoffs are platform/device-specific. Keep the existing
-// lower mobile cloud threshold as a mobile adaptation, not a universal rule.
-const CLOUDS_MOBILE_START_LEVEL: u8 = 7;
-const CLOUDS_DESKTOP_START_LEVEL: u8 = 11;
 // The Windows stepped profile is 34 ms through level 13, then
 // ramps to the 19 ms endpoint at level 16.
 const TARGET_MS: [f32; 21] = [
@@ -136,18 +132,14 @@ impl Profile {
             0
         }
     }
+    /// Volumetric Terrain.Clouds render at every graphics level; their own
+    /// ray-march and render-target quality scales independently through L7.
     pub fn clouds(self) -> bool {
-        Self::clouds_at_level(self.0, cfg!(any(target_os = "ios", target_os = "android")))
+        self.0 >= 1
     }
 
-    /// Minimum quality level at which volumetric `Terrain.Clouds` render.
-    /// Desktop uses L11; native mobile retains its separate L7 adaptation.
-    /// Roblox documents that effect availability can vary by device/platform.
-    fn clouds_min_level(mobile_native: bool) -> u8 {
-        if mobile_native { CLOUDS_MOBILE_START_LEVEL } else { CLOUDS_DESKTOP_START_LEVEL }
-    }
-    fn clouds_at_level(level: u8, mobile_native: bool) -> bool {
-        level >= Self::clouds_min_level(mobile_native)
+    fn clouds_at_level(level: u8, _mobile_native: bool) -> bool {
+        level >= 1
     }
     pub fn depth_of_field(self) -> bool {
         self.0 >= POST_FX_TIER_3_START
@@ -464,13 +456,12 @@ mod tests {
     fn lower_levels_reduce_draw_distance_and_optional_passes() {
         assert_eq!(Profile(1).distance(), 500.0);
         assert!(!Profile(1).ssao());
-        assert!(!Profile(1).clouds());
-        assert_eq!(Profile::clouds_min_level(false), CLOUDS_DESKTOP_START_LEVEL);
-        assert_eq!(Profile::clouds_min_level(true), CLOUDS_MOBILE_START_LEVEL);
-        assert!(!Profile::clouds_at_level(10, false));
-        assert!(Profile::clouds_at_level(11, false));
-        assert!(!Profile::clouds_at_level(6, true));
+        assert!(Profile(1).clouds());
+        assert!(Profile::clouds_at_level(1, false));
+        assert!(Profile::clouds_at_level(1, true));
+        assert!(Profile::clouds_at_level(7, false));
         assert!(Profile::clouds_at_level(7, true));
+        assert!(!Profile::clouds_at_level(0, false));
         assert_eq!(Profile(21).distance(), 100000.0);
         assert!(Profile(21).ssao());
         assert_eq!(
