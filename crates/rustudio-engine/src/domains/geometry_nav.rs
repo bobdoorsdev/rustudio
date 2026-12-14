@@ -798,6 +798,87 @@ impl Field {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct DebugSurface {
+    pub center: Vec3,
+    pub gradient: Vec2,
+    pub label: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct DebugLink {
+    pub start: Vec3,
+    pub end: Vec3,
+    pub label: String,
+    pub bidirectional: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct DebugData {
+    pub surfaces: Vec<DebugSurface>,
+    pub links: Vec<DebugLink>,
+}
+
+/// Builds a bounded visualization from the same rasterized walkable surfaces
+/// used by PathfindingService. This is editor-only debug data; it does not
+/// replace or fork the runtime path solver.
+pub fn debug_data(
+    doc: &Document,
+    center: Vec3,
+    radius: f32,
+    ylo: f32,
+    yhi: f32,
+) -> DebugData {
+    if !center.is_finite() || !radius.is_finite() || !ylo.is_finite() || !yhi.is_finite() {
+        return DebugData::default();
+    }
+    let radius = radius.clamp(8.0, 64.0);
+    let lo = Vec2::new(center.x - radius, center.z - radius);
+    let hi = Vec2::new(center.x + radius, center.z + radius);
+    let ylo = ylo.min(yhi);
+    let yhi = ylo.max(yhi);
+    let agent = Agent::default();
+    let input = FieldInput::gather(doc, &NavWorld::default(), lo, hi);
+    let field = Field::rasterise(&input, lo, hi, 1.0, ylo, yhi, &agent);
+    let mut surfaces = Vec::new();
+
+    for (index, nodes) in field.cells.iter().enumerate() {
+        if nodes.is_empty() {
+            continue;
+        }
+        let x = (index % field.nx) as i64;
+        let z = (index / field.nx) as i64;
+        let center_xz = field.center(x, z);
+        for node in nodes {
+            if node.clear + 1e-3 < agent.radius {
+                continue;
+            }
+            surfaces.push(DebugSurface {
+                center: Vec3::new(center_xz.x, node.h, center_xz.y),
+                gradient: node.gradient,
+                label: field.labels.get(node.label as usize).cloned().unwrap_or_default(),
+            });
+        }
+    }
+
+    let links = links(doc)
+        .into_iter()
+        .filter(|(link, _)| {
+            let inside = |p: Vec3| p.x >= lo.x - 8.0 && p.x <= hi.x + 8.0
+                && p.z >= lo.y - 8.0 && p.z <= hi.y + 8.0;
+            inside(link.a) || inside(link.b)
+        })
+        .map(|(link, bidirectional)| DebugLink {
+            start: link.a,
+            end: link.b,
+            label: link.label,
+            bidirectional,
+        })
+        .collect();
+
+    DebugData { surfaces, links }
+}
+
 const DIRS: [(i64, i64); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)];
 
 fn delta(dx: i64, dz: i64) -> Vec2 {
