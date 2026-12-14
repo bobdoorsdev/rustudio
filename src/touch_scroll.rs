@@ -371,7 +371,7 @@ mod tests {
     #[test]
     fn consecutive_swipes_restart_after_touch_end_without_mouse_up() {
         let mut ts = TouchScroll::default();
-        for (id, start_y, end_y) in [(1, 240.0, 200.0), (2, 240.0, 200.0)] {
+        for (id, start_y, end_y) in [(1, 240.0, 200.0), (1, 240.0, 200.0)] {
             let mut raw = egui::RawInput {
                 events: vec![
                     touch(id, TouchPhase::Start, 50.0, start_y),
