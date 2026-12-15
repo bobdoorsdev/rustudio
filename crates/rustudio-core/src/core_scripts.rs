@@ -2,8 +2,9 @@
 //! `ExtraContent/models/DataModelPatch/DataModelPatch.rbxm` (also in the CDN
 //! package `extracontent-models.zip` that studio_content.rs downloads).
 //!
-//! The patch is one binary model (version-8d7a1009c17e4ff8: 17 MB, 4082
-//! Folders, 47181 ModuleScripts, 2 LocalizationTables, 5 StringValues):
+//! Each Studio release ships a versioned binary model. Its file size,
+//! instance counts, compiled Luau version, and script layout can change
+//! between releases; historical counts are not compatibility requirements.
 //!
 //! - `PatchRoot.DataModelInstances.CoreGui.RobloxGui.Modules`: the CoreGui
 //!   modules (TopBar, Settings, PlayerList, Chrome, Flags…),
@@ -92,7 +93,9 @@ fn intern_bytecode_in(map: &mut BytecodeInternMap, bytes: &[u8]) -> Bytecode {
     arc
 }
 
-/// The patch file of the Studio install default_scripts reads, when there.
+/// Finds the official DataModelPatch shipped with the same Studio content
+/// sources that rustudio supports. Do not let a partial external Studio
+/// directory hide a complete CDN-installed copy.
 pub fn patch_path() -> Option<PathBuf> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -106,9 +109,17 @@ pub fn patch_path() -> Option<PathBuf> {
         return None;
     }
     #[cfg(not(target_arch = "wasm32"))]
-    crate::default_scripts::studio_dir()
-        .map(|d| d.join(PATCH))
-        .filter(|p| p.is_file())
+    {
+        let explicit = std::env::var_os("RUSTUDIO_STUDIO_DIR").map(PathBuf::from);
+        explicit
+            .into_iter()
+            .chain(crate::default_scripts::studio_dir())
+            .chain(crate::studio_content::installed())
+            .chain(crate::paths::installed_studio())
+            .chain(crate::paths::windows_studio_install())
+            .map(|root| root.join(PATCH))
+            .find(|path| path.is_file())
+    }
 }
 
 /// Studio's BuiltInPlugins/Optimized_Embedded_Signature directory, when present
@@ -145,7 +156,7 @@ pub struct Installed {
 }
 
 /// Cached decoded patch keyed by (path, mtime, file size) so repeated Play
-/// sessions skip reading and decoding the 17 MB DataModelPatch.rbxm.
+/// sessions skip decoding the release-specific DataModelPatch.rbxm.
 struct CachedPatch {
     path: PathBuf,
     mtime: Option<SystemTime>,
