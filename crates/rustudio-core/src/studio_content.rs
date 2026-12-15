@@ -110,13 +110,37 @@ fn core_patch_is_current(root: &Path, version: &str) -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn replace_file(tmp: &Path, dest: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let backup = dest.with_extension(format!("backup-{}", std::process::id()));
+        let _ = std::fs::remove_file(&backup);
+        if dest.exists() {
+            std::fs::rename(dest, &backup).map_err(|e| format!("{}: {e}", dest.display()))?;
+        }
+        if let Err(e) = std::fs::rename(tmp, dest) {
+            if backup.exists() {
+                let _ = std::fs::rename(&backup, dest);
+            }
+            return Err(format!("{}: {e}", dest.display()));
+        }
+        let _ = std::fs::remove_file(backup);
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::rename(tmp, dest).map_err(|e| format!("{}: {e}", dest.display()))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn mark_core_patch_version(root: &Path, version: &str) -> Result<(), String> {
     let marker = root.join(CORE_PATCH_VERSION_MARKER);
     let tmp = root.join(format!(".{CORE_PATCH_VERSION_MARKER}.{}.tmp", std::process::id()));
     std::fs::write(&tmp, format!("{version}\\n")).map_err(|e| e.to_string())?;
-    if let Err(e) = std::fs::rename(&tmp, &marker) {
+    if let Err(e) = replace_file(&tmp, &marker) {
         let _ = std::fs::remove_file(&tmp);
-        return Err(format!("{}: {e}", marker.display()));
+        return Err(e);
     }
     Ok(())
 }
@@ -153,8 +177,7 @@ fn install_core_patch(agent: &ureq::Agent, version: &str, root: &Path) -> Result
     }
     // Rename within the same directory so an interrupted download never
     // truncates the previously working DataModelPatch.
-    std::fs::rename(&tmp_patch, &dest)
-        .map_err(|e| format!("{}: {e}", dest.display()))?;
+    replace_file(&tmp_patch, &dest)?;
     mark_core_patch_version(root, version)?;
     Ok(())
 }
@@ -172,8 +195,6 @@ static BG_INSTALL_LAST_ATTEMPT: Mutex<Option<std::time::Instant>> = Mutex::new(N
 const BG_INSTALL_RETRY_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(20);
 #[cfg(not(target_arch = "wasm32"))]
 static CORE_PATCH_UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
-#[cfg(not(target_arch = "wasm32"))]
-static CORE_PATCH_LAST_CHECK: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 #[cfg(not(target_arch = "wasm32"))]
 const CORE_PATCH_CHECK_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
@@ -207,28 +228,21 @@ fn update_core_patch_if_needed(agent: &ureq::Agent, root: &Path) -> Result<Optio
 fn spawn_background_core_patch_update() {
     if std::env::var_os("RUSTUDIO_NO_STUDIO_FETCH").is_some()
         || std::env::var_os("RUSTUDIO_DATAMODELPATCH_FILE").is_some()
-        || CORE_PATCH_UPDATE_IN_FLIGHT.load(Ordering::Acquire)
+        || CORE_PATCH_UPDATE_IN_FLIGHT.swap(true, Ordering::AcqRel)
     {
-        return;
-    }
-    if let Ok(mut last) = CORE_PATCH_LAST_CHECK.lock() {
-        if last.is_some_and(|t| t.elapsed() < CORE_PATCH_CHECK_COOLDOWN) {
-            return;
-        }
-        *last = Some(std::time::Instant::now());
-    }
-    if CORE_PATCH_UPDATE_IN_FLIGHT.swap(true, Ordering::AcqRel) {
         return;
     }
     let spawned = std::thread::Builder::new().name("datamodelpatch-update".into()).spawn(|| {
         let root = install_dir();
-        let result = update_core_patch_if_needed(&agent(), &root);
-        match result {
-            Ok(Some(version)) => post(false, format!("Updated Roblox DataModelPatch.rbxm to {version}.")),
-            Ok(None) => {}
-            Err(e) => post(true, format!("Couldn't check/update Roblox DataModelPatch.rbxm: {e}")),
+        loop {
+            let result = update_core_patch_if_needed(&agent(), &root);
+            match result {
+                Ok(Some(version)) => post(false, format!("Updated Roblox DataModelPatch.rbxm to {version}.")),
+                Ok(None) => {}
+                Err(e) => post(true, format!("Couldn't check/update Roblox DataModelPatch.rbxm: {e}")),
+            }
+            std::thread::sleep(CORE_PATCH_CHECK_COOLDOWN);
         }
-        CORE_PATCH_UPDATE_IN_FLIGHT.store(false, Ordering::Release);
     });
     if spawned.is_err() {
         CORE_PATCH_UPDATE_IN_FLIGHT.store(false, Ordering::Release);
