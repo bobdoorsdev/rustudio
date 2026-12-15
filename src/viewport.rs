@@ -2904,26 +2904,38 @@ impl Editor {
                     cache
                 };
                 let nav_painter = painter.with_clip_rect(rect);
-                let is_default_material = |label: &str| {
-                    matches!(
-                        label,
-                        "Plastic" | "SmoothPlastic" | "Neon" | "Concrete" | "Wood" | "WoodPlanks"
-                            | "Grass" | "Sand" | "Slate" | "Metal" | "CorrodedMetal"
-                            | "DiamondPlate" | "Foil" | "Brick" | "Granite" | "Marble"
-                            | "Pebble" | "Cobblestone" | "Rock" | "Ice" | "Glacier"
-                            | "Snow" | "Water" | "Air" | "Asphalt" | "Basalt" | "Limestone"
-                            | "Pavement" | "CrackedLava" | "Ground" | "Mud" | "Salt"
-                            | "LeafyGrass" | "Fabric" | "Glass"
-                    )
+                let nav_fill_color = |label: &str| -> Color32 {
+                    let name = label.to_ascii_lowercase();
+                    let (r, g, b) = match name.as_str() {
+                        "water" => (54, 139, 226),
+                        "grass" | "leafygrass" => (76, 205, 111),
+                        "plastic" | "smoothplastic" => (150, 105, 218),
+                        "wood" | "woodplanks" => (214, 168, 85),
+                        "concrete" | "slate" | "rock" | "basalt" | "granite" => (75, 176, 194),
+                        "sand" | "ground" | "mud" => (190, 178, 89),
+                        _ => {
+                            let palette = [
+                                (141, 104, 213),
+                                (72, 190, 131),
+                                (67, 158, 218),
+                                (211, 154, 75),
+                                (83, 190, 190),
+                                (207, 111, 151),
+                            ];
+                            let hash = label.bytes().fold(2_166_136_261u32, |h, b| {
+                                (h ^ b as u32).wrapping_mul(16_777_619)
+                            });
+                            palette[hash as usize % palette.len()]
+                        }
+                    };
+                    Color32::from_rgba_unmultiplied(r, g, b, 112)
                 };
-                let mut rendered_nav_labels = std::collections::HashSet::<String>::new();
                 if show_nav_mesh {
                     let mut mesh = egui::Mesh::default();
-                    mesh.vertices.reserve(cache.data.surfaces.len() * 4);
-                    mesh.indices.reserve(cache.data.surfaces.len() * 6);
+                    mesh.vertices.reserve(cache.data.surfaces.len().saturating_mul(4));
+                    mesh.indices.reserve(cache.data.surfaces.len().saturating_mul(6));
                     for surface in &cache.data.surfaces {
-                        let water = surface.label.eq_ignore_ascii_case("Water");
-                        let half = 0.98;
+                        let half = surface.cell_size * 0.5;
                         let corners = [
                             (-half, -half),
                             (-half, half),
@@ -2935,7 +2947,7 @@ impl Editor {
                             .map(|(dx, dz)| {
                                 let point = Vec3::new(
                                     surface.center.x + dx,
-                                    surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.045,
+                                    surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.035,
                                     surface.center.z + dz,
                                 );
                                 self.game.cam.project(rect, point)
@@ -2943,11 +2955,7 @@ impl Editor {
                             .collect::<Option<Vec<_>>>()
                             .and_then(|points| points.try_into().ok());
                         let Some(points) = points else { continue };
-                        let fill = if water {
-                            Color32::from_rgba_unmultiplied(65, 150, 245, 78)
-                        } else {
-                            Color32::from_rgba_unmultiplied(122, 98, 194, 68)
-                        };
+                        let fill = nav_fill_color(&surface.label);
                         let base = mesh.vertices.len() as u32;
                         for point in points {
                             mesh.colored_vertex(point, fill);
@@ -2958,25 +2966,101 @@ impl Editor {
                     if !mesh.indices.is_empty() {
                         nav_painter.add(egui::Shape::mesh(mesh));
                     }
-                }
-                if show_nav_labels {
+
+                    // Outline only exposed region edges, not every raster cell,
+                    // so flat walkable areas read as one continuous mesh.
+                    const NAV_EDGES: [(usize, usize, usize); 4] = [
+                        (0, 1, 1),
+                        (3, 2, 0),
+                        (1, 2, 2),
+                        (0, 3, 3),
+                    ];
+                    let edge_color = Color32::from_rgba_unmultiplied(16, 20, 34, 190);
                     for surface in &cache.data.surfaces {
-                        if surface.label.is_empty()
-                            || is_default_material(&surface.label)
-                            || !rendered_nav_labels.insert(surface.label.clone())
-                        {
+                        if surface.edge_mask == 0 {
                             continue;
                         }
-                        if let Some(point) = self.game.cam.project(rect, surface.center + Vec3::Y * 0.16) {
-                            if rect.contains(point) {
-                                nav_painter.text(
-                                    point,
-                                    egui::Align2::CENTER_CENTER,
-                                    &surface.label,
-                                    egui::FontId::proportional(9.0),
-                                    Color32::from_rgb(255, 211, 120),
-                                );
+                        let half = surface.cell_size * 0.5;
+                        for (a, b, bit) in NAV_EDGES {
+                            if surface.edge_mask & (1 << bit) == 0 {
+                                continue;
                             }
+                            let corner = |which: usize| -> (f32, f32) {
+                                match which {
+                                    0 => (-half, -half),
+                                    1 => (-half, half),
+                                    2 => (half, half),
+                                    _ => (half, -half),
+                                }
+                            };
+                            let (adx, adz) = corner(a);
+                            let (bdx, bdz) = corner(b);
+                            let project = |dx: f32, dz: f32| {
+                                self.game.cam.project(
+                                    rect,
+                                    Vec3::new(
+                                        surface.center.x + dx,
+                                        surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.055,
+                                        surface.center.z + dz,
+                                    ),
+                                )
+                            };
+                            if let (Some(a), Some(b)) = (project(adx, adz), project(bdx, bdz)) {
+                                nav_painter.line_segment([a, b], Stroke::new(0.75, edge_color));
+                            }
+                        }
+                    }
+
+                    // Jump transitions are separate from PathfindingLink links.
+                    let jump_color = Color32::from_rgb(25, 98, 48);
+                    for jump in &cache.data.jumps {
+                        let (Some(a), Some(b)) = (
+                            self.game.cam.project(rect, jump.start),
+                            self.game.cam.project(rect, jump.end),
+                        ) else { continue };
+                        if !rect.expand(12.0).intersects(Rect::from_two_pos(a, b)) {
+                            continue;
+                        }
+                        let direction = b - a;
+                        let length = direction.length();
+                        if length < 4.0 {
+                            continue;
+                        }
+                        let direction = direction / length;
+                        let perpendicular = egui::vec2(-direction.y, direction.x);
+                        let tip = a.lerp(b, 0.72);
+                        nav_painter.line_segment([a, tip], Stroke::new(1.4, jump_color));
+                        nav_painter.line_segment([tip, tip - direction * 5.0 + perpendicular * 2.8], Stroke::new(1.4, jump_color));
+                        nav_painter.line_segment([tip, tip - direction * 5.0 - perpendicular * 2.8], Stroke::new(1.4, jump_color));
+                    }
+                }
+                if show_nav_labels {
+                    let label_font = egui::FontId::proportional(10.0);
+                    let mut drawn_labels = 0usize;
+                    for label in &cache.data.region_labels {
+                        let Some(point) = self.game.cam.project(rect, label.position + Vec3::Y * 0.18) else {
+                            continue;
+                        };
+                        if !rect.expand(8.0).contains(point) {
+                            continue;
+                        }
+                        nav_painter.text(
+                            point + egui::vec2(0.7, 0.8),
+                            egui::Align2::CENTER_CENTER,
+                            &label.text,
+                            label_font.clone(),
+                            Color32::from_rgba_unmultiplied(0, 0, 0, 235),
+                        );
+                        nav_painter.text(
+                            point,
+                            egui::Align2::CENTER_CENTER,
+                            &label.text,
+                            label_font.clone(),
+                            Color32::from_rgb(246, 246, 252),
+                        );
+                        drawn_labels += 1;
+                        if drawn_labels >= 256 {
+                            break;
                         }
                     }
                 }
@@ -3002,14 +3086,27 @@ impl Editor {
                                 arrow(a, -direction);
                             }
                         }
-                        if show_nav_labels && !link.label.is_empty() && rect.contains(a.lerp(b, 0.5)) {
-                            nav_painter.text(
-                                a.lerp(b, 0.5),
-                                egui::Align2::CENTER_BOTTOM,
-                                &link.label,
-                                egui::FontId::proportional(9.0),
-                                color,
-                            );
+                        if show_nav_labels && !link.label.is_empty() {
+                            let font = egui::FontId::proportional(9.0);
+                            for point in [a, b] {
+                                if !rect.expand(8.0).contains(point) {
+                                    continue;
+                                }
+                                nav_painter.text(
+                                    point + egui::vec2(0.7, 0.8),
+                                    egui::Align2::CENTER_BOTTOM,
+                                    &link.label,
+                                    font.clone(),
+                                    Color32::from_rgba_unmultiplied(0, 0, 0, 235),
+                                );
+                                nav_painter.text(
+                                    point,
+                                    egui::Align2::CENTER_BOTTOM,
+                                    &link.label,
+                                    font.clone(),
+                                    Color32::from_rgb(255, 232, 172),
+                                );
+                            }
                         }
                     }
                 }
