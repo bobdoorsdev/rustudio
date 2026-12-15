@@ -427,11 +427,20 @@ fn served_flag(lua: &Lua, name: &str, like: &Fast) -> mlua::Result<Option<Fast>>
 #[cfg(target_os = "android")]
 fn android_ui_fast_flag(flag: &str) -> Option<bool> {
     match flag {
+        // Developer Console constants used by the original 0.750 patch.
         "SlimDevConsole2" | "DevConsoleDownArrowIconFix"
-        | "SideSheetAndroidBack" | "SideSheetFocusNav"
-        | "SettingsHubIndependentBackgroundVisibility" | "SideSheetScrimCoversSafeZone"
-        | "MoveTraversalButtonToSideSheet" | "KeepSideSheetOpenBesideMenu"
-        | "SideSheetOpenPeoplePage" | "ClosePeoplePageWhenNoRoomBesideSideSheet"
+        // Original SettingsHub side-sheet / Android back layout gates.
+        | "SideSheetAndroidBack" | "SideSheetOpenPeoplePage"
+        | "ClosePeoplePageWhenNoRoomBesideSideSheet"
+        | "KeepSideSheetOpenBesideMenu" | "MoveTraversalButtonToSideSheet"
+        | "IntegrateTraversalHistoryInSideSheet" | "AddTraversalHistory"
+        | "AddTraversalBackButton" | "AppChatLeaveMenuHandoffToSideSheet"
+        | "SideSheetScrimCoversSafeZone"
+        | "SettingsHubIndependentBackgroundVisibility"
+        | "EnableSettingsHubUIDelegateRollout" | "EnableSystemScrimInSettingsHub"
+        // Focus-navigation helpers used by the menu's bottom / traversal buttons.
+        | "IEMFocusNavSupportNewButtons" | "IEMTabFocusNav"
+        // Android-relevant GameSettings entries in GameSettingsConstants.
         | "EnablePlayerNamesEnabledSetting" | "BadgeVisibilitySettingEnabled"
         | "RenameVolumeToMainVolume" => Some(true),
         _ => None,
