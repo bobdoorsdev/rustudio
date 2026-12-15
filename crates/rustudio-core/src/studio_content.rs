@@ -315,10 +315,13 @@ pub fn spawn_background_install_if_missing() {
     let spawned = std::thread::Builder::new().name("studio-content".into()).spawn(|| {
         post(false, "No Roblox Studio install found: downloading Roblox Studio content, including CoreScripts, CorePackages, the default PlayerModule, camera, input and character scripts, fonts, textures and sounds, from Roblox's CDN…".into());
         match install(&|_| {}) {
-            Ok(v) => post(false, format!(
-                "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart rustudio to use Studio's fonts everywhere.",
-                install_dir().display()
-            )),
+            Ok(v) => {
+                post(false, format!(
+                    "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart rustudio to use Studio's fonts everywhere.",
+                    install_dir().display()
+                ));
+                spawn_background_core_patch_update();
+            }
             Err(e) => post(true, format!(
                 "Couldn't download Studio's built-in content: {e}. Will retry automatically on resume or Play, or run `rustudio --install-studio-content`."
             )),
