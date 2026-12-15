@@ -68,7 +68,7 @@ jobs:
           matches = []
           with zipfile.ZipFile(archive) as z:
               for name in z.namelist():
-                  normalized = name.replace("\\\\", "/").lstrip("/").lower()
+                  normalized = name.replace("\\", "/").lstrip("/").lower()
                   if normalized == "datamodelpatch/datamodelpatch.rbxm":
                       matches.append(name)
               if len(matches) != 1:
