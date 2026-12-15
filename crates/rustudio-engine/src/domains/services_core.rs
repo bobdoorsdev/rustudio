@@ -266,10 +266,6 @@ fn one(lua: &Lua, f: Fast) -> mlua::Result<MultiValue> {
 }
 
 fn studio_fast_flag(flag: &str) -> Option<bool> {
-    #[cfg(target_os = "android")]
-    if flag == "EnableNewDevConsole" {
-        return Some(true);
-    }
     match flag {
         // Measured live in Studio 0.747/0.748 (StudioAppSettings.json + StudioIxpSettings.json):
         // Chrome Unibar TopBar, ChatInputBarV2, BubbleChatConfiguration children, channel tabs,
@@ -424,18 +420,42 @@ fn served_flag(lua: &Lua, name: &str, like: &Fast) -> mlua::Result<Option<Fast>>
     })
 }
 
-/// A flag's value when nothing defined it: Studio's measured value, else
-/// Roblox's served one.
+/// Android UI gates for the exact SettingsHub and Developer Console modules
+/// in the Studio 0.750 DataModelPatch. These local fallbacks keep the official
+/// mobile UI available when Roblox's client-settings snapshot is unavailable;
+/// the original DataModelPatch modules remain untouched.
+#[cfg(target_os = "android")]
+fn android_ui_fast_flag(flag: &str) -> Option<bool> {
+    match flag {
+        "SlimDevConsole2" | "DevConsoleDownArrowIconFix"
+        | "SideSheetAndroidBack" | "SideSheetFocusNav"
+        | "SettingsHubIndependentBackgroundVisibility" | "SideSheetScrimCoversSafeZone"
+        | "MoveTraversalButtonToSideSheet" | "KeepSideSheetOpenBesideMenu"
+        | "SideSheetOpenPeoplePage" | "ClosePeoplePageWhenNoRoomBesideSideSheet"
+        | "EnablePlayerNamesEnabledSetting" | "BadgeVisibilitySettingEnabled"
+        | "RenameVolumeToMainVolume" => Some(true),
+        _ => None,
+    }
+}
+
+/// A flag's value when nothing defined it: Studio's measured value, then the
+/// Android UI fallbacks for this DataModelPatch, then Roblox's served value.
 fn known_flag(lua: &Lua, name: &str, like: &Fast) -> mlua::Result<Option<Fast>> {
     let studio = match like {
         Fast::Flag(_) => studio_fast_flag(name).map(Fast::Flag),
         Fast::Int(_) => studio_fast_int(name).map(Fast::Int),
         Fast::Str(_) => None,
     };
-    match studio {
-        Some(v) => Ok(Some(v)),
-        None => served_flag(lua, name, like),
+    if let Some(value) = studio {
+        return Ok(Some(value));
     }
+    #[cfg(target_os = "android")]
+    if matches!(like, Fast::Flag(_)) {
+        if let Some(value) = android_ui_fast_flag(name) {
+            return Ok(Some(Fast::Flag(value)));
+        }
+    }
+    served_flag(lua, name, like)
 }
 
 pub(super) fn get_global_flag(lua: &Lua, method: &str, flag: &str) -> mlua::Result<MultiValue> {
