@@ -207,11 +207,25 @@ pub fn load() -> String {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn load() -> String {
     let file = cache_file();
+    let cold_start = !file.is_file();
     let (message, refresh) = {
         let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
         load_from(&mut current, &file, &override_file(), SystemTime::now())
     };
     if refresh {
+        // CoreScripts read rollout flags while they initialize. On the first
+        // Play, wait briefly for the initial snapshot so current UI variants
+        // (including the developer console) are selected in this session.
+        // Warm/stale caches never block Play; those refresh in the background.
+        if cold_start {
+            if let Ok(bytes) = fetch_with_timeout(Duration::from_secs(4)) {
+                apply_refresh(&CURRENT, &file, &override_file(), &bytes);
+                let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
+                let (fresh_message, _) =
+                    load_from(&mut current, &file, &override_file(), SystemTime::now());
+                return fresh_message;
+            }
+        }
         spawn_background_refresh(file);
     }
     message
@@ -297,8 +311,13 @@ fn apply_refresh(current: &RwLock<Option<Loaded>>, file: &Path, overrides: &Path
 
 #[cfg(not(target_arch = "wasm32"))]
 fn fetch() -> Result<Vec<u8>, String> {
+    fetch_with_timeout(Duration::from_secs(10))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch_with_timeout(timeout: Duration) -> Result<Vec<u8>, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(10)))
+        .timeout_global(Some(timeout))
         .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
