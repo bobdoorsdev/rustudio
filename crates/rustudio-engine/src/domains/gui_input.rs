@@ -369,7 +369,6 @@ const LUA_PROPS: &[(&str, &str)] = &[
     ("GuiService", "CoreEffectFolder"),
     ("GuiService", "DisplayScalingMode"),
     ("GuiService", "ViewportSizeInMM"),
-    ("GuiService", "IsWindows"),
     ("UserInputService", "OnScreenKeyboardPosition"),
     ("UserInputService", "OnScreenKeyboardSize"),
     ("UserInputService", "UserHeadCFrame"),
@@ -2999,7 +2998,7 @@ pub fn set_disable_studio_prompt_ui(disabled: bool) -> bool {
 
 fn apply_prompt_ui_shims(raw: &str) -> Result<String, &'static str> {
     let mut src = raw.replace("\r\n", "\n");
-    let shims: [(&str, &str); 6] = [
+    let shims: [(&str, &str); 5] = [
         ("local CoreGui = game:GetService(\"CoreGui\")\n", ""),
         ("local CorePackages = game:GetService(\"CorePackages\")\n", ""),
         ("local RobloxGui = CoreGui.RobloxGui\n", ""),
@@ -3011,7 +3010,6 @@ fn apply_prompt_ui_shims(raw: &str) -> Result<String, &'static str> {
             "local AppFonts = require(CorePackages.Workspace.Packages.Style).AppFonts",
             "local AppFonts = { default = { getMedium = function() return Enum.Font.BuilderSansMedium end } }",
         ),
-        ("UserInputService:GetPlatform() == Enum.Platform.OSX", "false"),
     ];
     for (from, to) in shims {
         if !src.contains(from) {
@@ -3413,7 +3411,7 @@ mod prompt_ui_tests {
         );
         let shimmed = apply_prompt_ui_shims(crlf_src).expect("CRLF shims should match");
         assert!(!shimmed.contains('\r'));
-        assert!(shimmed.contains("local isMac = false"));
+        assert!(shimmed.contains("local isMac = UserInputService:GetPlatform() == Enum.Platform.OSX"));
         assert!(!shimmed.contains("CoreGui.RobloxGui"));
 
         let missing = apply_prompt_ui_shims("local CoreGui = game:GetService(\"CoreGui\")\n");

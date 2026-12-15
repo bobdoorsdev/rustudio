@@ -6731,6 +6731,10 @@ impl Game {
             if let Some(s) = self.play.as_mut() {
                 if let Some(w) = s.client.as_mut().and_then(|c| c.world.as_mut()) {
                     w.input.view_size = [rect.width(), rect.height()];
+                    w.input.device.update_orientation_from_viewport(
+                        w.input.view_size,
+                        cfg!(any(target_os = "android", target_os = "ios")),
+                    );
                 }
             }
         }

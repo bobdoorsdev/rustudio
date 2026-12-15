@@ -168,7 +168,6 @@ get["GuiService.ViewportDisplaySize"] = function()
     local _, _, _, _, _, _, _, _, _, size = G.device()
     return Enum.DisplaySize[size]
 end
-get["GuiService.IsWindows"] = function() return true end
 get["GuiService.CoreGuiFolder"] = function() return svc("CoreGui") end
 get["GuiService.CoreEffectFolder"] = function() return svc("CoreGui") end
 get["GuiService.DisplayScalingMode"] = function()

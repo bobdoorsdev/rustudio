@@ -44,7 +44,7 @@ pub struct Requests {
 }
 
 /// The simulated device the client is on (the Device Simulator), or the
-/// desktop Studio's Play reports with no device.
+/// host platform's native input capabilities when no profile is selected.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviceInput {
     pub flags: rustudio_core::devices::InputFlags,
@@ -70,11 +70,19 @@ pub struct DeviceInput {
 impl Default for DeviceInput {
     fn default() -> Self {
         Self {
-            flags: rustudio_core::devices::InputFlags::DESKTOP,
+            flags: if cfg!(any(target_os = "android", target_os = "ios")) {
+                rustudio_core::devices::InputFlags::MOBILE
+            } else {
+                rustudio_core::devices::InputFlags::DESKTOP
+            },
             portrait: false,
             screen: [0.0; 2],
             safe: [0.0; 4],
-            display_size: rustudio_core::devices::DisplaySize::Medium,
+            display_size: if cfg!(any(target_os = "android", target_os = "ios")) {
+                rustudio_core::devices::DisplaySize::Small
+            } else {
+                rustudio_core::devices::DisplaySize::Medium
+            },
             simulated: false,
             flip: false,
             id: 0,
@@ -87,6 +95,14 @@ impl DeviceInput {
     /// The whole screen: `screen`, or the view when no device sets it.
     pub fn screen_or(&self, view: [f32; 2]) -> [f32; 2] {
         if self.screen[0] > 0.0 { self.screen } else { view }
+    }
+
+    /// Native mobile orientation follows the actual Play viewport. Device
+    /// Simulator profiles keep their own explicit orientation.
+    pub fn update_orientation_from_viewport(&mut self, view: [f32; 2], native_mobile: bool) {
+        if !self.simulated && native_mobile && view[0] > 0.0 && view[1] > 0.0 {
+            self.portrait = view[1] > view[0];
+        }
     }
 }
 
@@ -483,6 +499,7 @@ pub const METHODS: &[(&str, &str)] = &[
     ("CreateHumanoidModelFromDescription", "Players"),
     ("CreateHumanoidModelFromUserId", "Players"),
     ("GetLastInputType", "UserInputService"),
+    ("GetPlatform", "UserInputService"),
     ("GetConnectedGamepads", "UserInputService"),
     ("GetGamepadConnected", "UserInputService"),
     ("FillBlock", "Terrain"),
@@ -8252,8 +8269,8 @@ fn enum_item(lua: &Lua, en: &str, item: &str) -> mlua::Result<Value> {
 }
 
 /// Client device and engine state the default player scripts read: the
-/// simulated device's input (Device Simulator), else a desktop with keyboard
-/// and mouse, no touch, gamepad or VR (Studio's Play).
+/// simulated device's input (Device Simulator), else the host platform's
+/// native input capabilities (touch-first on Android/iOS).
 fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option<Value>> {
     let b = |v: bool| Ok(Some(Value::Boolean(v)));
     let flags = || world(lua).map(|w| w.input.device.flags);
@@ -8286,7 +8303,8 @@ fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option
             stored_or(lua, r, key, |l| Ok(Value::String(l.create_string("")?)))
         }
         ("Lighting", "ClockTime") => Ok(Some(Value::Number(clock_hours(lua, r)? as f64))),
-        ("GuiService", "IsModalDialog" | "IsWindows") => b(false),
+        ("GuiService", "IsModalDialog") => b(false),
+        ("GuiService", "IsWindows") => b(cfg!(target_os = "windows")),
         ("GuiService", "TouchControlsEnabled") => {
             stored_or(lua, r, key, |_| Ok(Value::Boolean(true)))
         }
@@ -11869,9 +11887,37 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
             }
             one(inst_value(lua, r)?)
         }
-        "GetLastInputType" => match LEnumItem::from_name("UserInputType", "Keyboard") {
-            Some(i) => one(crate::ltypes::enum_value(lua, i)?),
-            None => one(Value::Nil),
+        "GetLastInputType" => {
+            let flags = world(lua)?.input.device.flags;
+            let kind = if flags.touch && flags.preferred == rustudio_core::devices::Preferred::Touch {
+                "Touch"
+            } else if flags.gamepad {
+                "Gamepad1"
+            } else {
+                "Keyboard"
+            };
+            match LEnumItem::from_name("UserInputType", kind) {
+                Some(i) => one(crate::ltypes::enum_value(lua, i)?),
+                None => one(Value::Nil),
+            }
+        },
+        "GetPlatform" => {
+            let platform = if cfg!(target_os = "android") {
+                "Android"
+            } else if cfg!(target_os = "ios") {
+                "IOS"
+            } else if cfg!(target_os = "macos") {
+                "OSX"
+            } else if cfg!(target_os = "windows") {
+                "Windows"
+            } else if cfg!(target_os = "linux") {
+                "Linux"
+            } else if cfg!(target_arch = "wasm32") {
+                "Web"
+            } else {
+                "None"
+            };
+            one(enum_item(lua, "Platform", platform)?)
         },
         // The slots assigned by the Play session (GetNavigationGamepads is
         // handled in gui_input.luau so it respects SetNavigationGamepad).
@@ -12302,10 +12348,17 @@ mod tests {
             assert(G:IsTenFootInterface())
         "#).exec().unwrap();
         set_device(&rt, None, false);
+        rt.lua.globals().set("NATIVE_MOBILE", cfg!(any(target_os = "android", target_os = "ios"))).unwrap();
         rt.lua.load(r#"
             local U = game:GetService("UserInputService"); local G = game:GetService("GuiService")
-            assert(U.KeyboardEnabled and U.MouseEnabled and not U.TouchEnabled and not U.GamepadEnabled)
-            assert(U.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not G:IsTenFootInterface())
+            assert(not U.GamepadEnabled and not G:IsTenFootInterface())
+            if NATIVE_MOBILE then
+                assert(U.TouchEnabled and not U.KeyboardEnabled and not U.MouseEnabled)
+                assert(U.PreferredInput == Enum.PreferredInput.Touch)
+            else
+                assert(U.KeyboardEnabled and U.MouseEnabled and not U.TouchEnabled)
+                assert(U.PreferredInput == Enum.PreferredInput.KeyboardAndMouse)
+            end
         "#).exec().unwrap();
     }
 
@@ -12383,7 +12436,39 @@ mod tests {
         set_device(&rt, Some("xbox"), false);
         check(&rt, "LandscapeRight", "Large");
         set_device(&rt, None, false);
-        check(&rt, "LandscapeLeft", "Medium"); // no device: unchanged
+        let native_size = if cfg!(any(target_os = "android", target_os = "ios")) { "Small" } else { "Medium" };
+        check(&rt, "LandscapeLeft", native_size); // native host or desktop fallback
+    }
+
+    #[test]
+    fn native_mobile_orientation_tracks_viewport_and_preserves_simulator_orientation() {
+        let rt = device_client("iphone_14", false);
+        set_device(&rt, None, false);
+        let update = |size: [f32; 2]| {
+            let mut w = world(&rt.lua).unwrap();
+            w.input.view_size = size;
+            w.input.device.update_orientation_from_viewport(size, true);
+        };
+        update([390.0, 844.0]);
+        rt.lua.load(r#"
+            local pg = game:GetService("Players"):FindFirstChildOfClass("Player").PlayerGui
+            assert(pg.CurrentScreenOrientation == Enum.ScreenOrientation.Portrait, tostring(pg.CurrentScreenOrientation))
+        "#).exec().unwrap();
+        update([844.0, 390.0]);
+        rt.lua.load(r#"
+            local pg = game:GetService("Players"):FindFirstChildOfClass("Player").PlayerGui
+            assert(pg.CurrentScreenOrientation == Enum.ScreenOrientation.LandscapeLeft, tostring(pg.CurrentScreenOrientation))
+        "#).exec().unwrap();
+
+        let simulated = device_client("iphone_14", false);
+        {
+            let mut w = world(&simulated.lua).unwrap();
+            w.input.device.update_orientation_from_viewport([390.0, 844.0], true);
+        }
+        simulated.lua.load(r#"
+            local pg = game:GetService("Players"):FindFirstChildOfClass("Player").PlayerGui
+            assert(pg.CurrentScreenOrientation == Enum.ScreenOrientation.LandscapeRight, tostring(pg.CurrentScreenOrientation))
+        "#).exec().unwrap();
     }
 
     #[test]

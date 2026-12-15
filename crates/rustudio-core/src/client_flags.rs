@@ -3,16 +3,16 @@
 //! The CoreScripts choose their UI by fast flags (DataModel:GetFastFlag /
 //! DefineFastFlag, settings():GetFFlag): the top bar, the in-game menu and
 //! the chat each have older and newer variants. A Roblox client reads them
-//! from Roblox's public client settings,
-//! `https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient`
-//! (no sign-in; `{"applicationSettings": {name: value}}`, values as strings):
+//! from Roblox's public client settings. PCDesktopClient supplies the shared
+//! baseline; AndroidApp, iOSApp and MacDesktopClient are platform overrides
+//! merged on top of it (no sign-in; `{"applicationSettings": {name: value}}`):
 //! `FFlag` / `DFFlag` "True" / "False", `FInt` / `DFInt`, `FString` /
 //! `DFString`, `FLog` / `DFLog`, and `<name>_PlaceFilter` entries
 //! "value;placeId;placeId…" that apply only in the listed places.
 //!
 //! Web Play uses the CoreScripts' own defaults. On native platforms, the
 //! flags are fetched only when Roblox's CoreScripts are on, kept in
-//! `<data>/rustudio/client-flags/PCDesktopClient.json` and fetched again
+//! `<data>/rustudio/client-flags/<Application>-merged.json` and fetched again
 //! once it is older than [`MAX_AGE`]; offline, the kept copy is used, and
 //! with none the CoreScripts' own defaults stand. Rollout flags (per-mille
 //! numbers such as `…RolloutPermille`) are read as the plain numbers they
@@ -32,7 +32,25 @@ use crate::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::time::SystemTime;
 
-pub const URL: &str = "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient";
+pub const APPLICATION: &str = if cfg!(target_os = "android") {
+    "AndroidApp"
+} else if cfg!(target_os = "ios") {
+    "iOSApp"
+} else if cfg!(target_os = "macos") {
+    "MacDesktopClient"
+} else {
+    "PCDesktopClient"
+};
+pub const BASE_URL: &str = "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient";
+pub const URL: &str = if cfg!(target_os = "android") {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/AndroidApp"
+} else if cfg!(target_os = "ios") {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/iOSApp"
+} else if cfg!(target_os = "macos") {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/MacDesktopClient"
+} else {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient"
+};
 /// How old the kept copy may get before Play fetches it again (Roblox's
 /// clients ask at every launch; a day keeps rustudio from asking on every
 /// Play while staying on the day's rollout).
@@ -184,7 +202,7 @@ pub fn current() -> Option<Arc<Flags>> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn cache_file() -> PathBuf {
-    crate::paths::data().join("rustudio/client-flags/PCDesktopClient.json")
+    crate::paths::data().join(format!("rustudio/client-flags/{APPLICATION}-merged.json"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -207,11 +225,28 @@ pub fn load() -> String {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn load() -> String {
     let file = cache_file();
+    let cold_start = !file.is_file();
     let (message, refresh) = {
         let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
         load_from(&mut current, &file, &override_file(), SystemTime::now())
     };
     if refresh {
+        // CoreScripts read rollout flags while they initialize. On the first
+        // Play, wait briefly for the initial snapshot so current UI variants
+        // (including the developer console) are selected in this session.
+        // Warm/stale caches never block Play; those refresh in the background.
+        if cold_start {
+            if let Ok(bytes) = fetch_with_timeout(Duration::from_secs(4)) {
+                apply_refresh(&CURRENT, &file, &override_file(), &bytes);
+                let (fresh_message, still_needs_refresh) = {
+                    let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
+                    load_from(&mut current, &file, &override_file(), SystemTime::now())
+                };
+                if !still_needs_refresh {
+                    return fresh_message;
+                }
+            }
+        }
         spawn_background_refresh(file);
     }
     message
@@ -297,12 +332,52 @@ fn apply_refresh(current: &RwLock<Option<Loaded>>, file: &Path, overrides: &Path
 
 #[cfg(not(target_arch = "wasm32"))]
 fn fetch() -> Result<Vec<u8>, String> {
+    fetch_with_timeout(Duration::from_secs(10))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch_with_timeout(timeout: Duration) -> Result<Vec<u8>, String> {
+    let started = std::time::Instant::now();
+    let baseline = fetch_url(BASE_URL, timeout)?;
+    if APPLICATION == "PCDesktopClient" {
+        return Ok(baseline);
+    }
+    let remaining = timeout
+        .checked_sub(started.elapsed())
+        .filter(|remaining| !remaining.is_zero())
+        .ok_or_else(|| "timed out fetching the shared client-settings baseline".to_string())?;
+    let platform = fetch_url(URL, remaining)?;
+    merge_platform_settings(&baseline, &platform)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch_url(url: &str, timeout: Duration) -> Result<Vec<u8>, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(10)))
+        .timeout_global(Some(timeout))
         .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    crate::studio_content::get(&agent, URL, None)
+    crate::studio_content::get(&agent, url, None)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn merge_platform_settings(baseline: &[u8], platform: &[u8]) -> Result<Vec<u8>, String> {
+    let mut baseline: serde_json::Value = serde_json::from_slice(baseline)
+        .map_err(|e| format!("invalid PCDesktopClient settings: {e}"))?;
+    let platform: serde_json::Value = serde_json::from_slice(platform)
+        .map_err(|e| format!("invalid {APPLICATION} settings: {e}"))?;
+    let base_settings = baseline
+        .get_mut("applicationSettings")
+        .and_then(serde_json::Value::as_object_mut)
+        .ok_or_else(|| "PCDesktopClient settings has no applicationSettings object".to_string())?;
+    let platform_settings = platform
+        .get("applicationSettings")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| format!("{APPLICATION} settings has no applicationSettings object"))?;
+    for (name, value) in platform_settings {
+        base_settings.insert(name.clone(), value.clone());
+    }
+    serde_json::to_vec(&baseline).map_err(|e| format!("could not merge client settings: {e}"))
 }
 
 #[cfg(test)]
@@ -386,6 +461,34 @@ mod tests {
         assert!(!load_from(slot, &file, &overrides, SystemTime::now()).1);
         assert!(Arc::ptr_eq(&first, &slot.as_ref().unwrap().flags));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn platform_settings_override_the_pc_baseline_without_dropping_shared_flags() {
+        let baseline = br#"{"applicationSettings":{"FFlagSlimDevConsole2":true,"FFlagShared":true,"FIntShared":3}}"#;
+        let android = br#"{"applicationSettings":{"FFlagAndroidOnly":true,"FFlagShared":false}}"#;
+        let merged = merge_platform_settings(baseline, android).unwrap();
+        let doc: serde_json::Value = serde_json::from_slice(&merged).unwrap();
+        let flags = doc.get("applicationSettings").unwrap();
+        assert_eq!(flags["FFlagSlimDevConsole2"], true);
+        assert_eq!(flags["FFlagAndroidOnly"], true);
+        assert_eq!(flags["FFlagShared"], false);
+        assert_eq!(flags["FIntShared"], 3);
+    }
+
+    #[test]
+    fn settings_document_matches_the_native_client_platform() {
+        let (application, url) = if cfg!(target_os = "android") {
+            ("AndroidApp", "https://clientsettingscdn.roblox.com/v2/settings/application/AndroidApp")
+        } else if cfg!(target_os = "ios") {
+            ("iOSApp", "https://clientsettingscdn.roblox.com/v2/settings/application/iOSApp")
+        } else if cfg!(target_os = "macos") {
+            ("MacDesktopClient", "https://clientsettingscdn.roblox.com/v2/settings/application/MacDesktopClient")
+        } else {
+            ("PCDesktopClient", "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient")
+        };
+        assert_eq!(APPLICATION, application);
+        assert_eq!(URL, url);
     }
 
     #[test]
