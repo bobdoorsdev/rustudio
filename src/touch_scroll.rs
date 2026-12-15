@@ -92,6 +92,7 @@ impl TouchScroll {
         });
         let mut out = Vec::with_capacity(events.len() + 3);
         let mut moved = Vec2::ZERO;
+        let mut suppress_primary_release = false;
         let mut started_this_frame = false;
         let mut moved_vertically = false;
         for event in events {
@@ -167,6 +168,7 @@ impl TouchScroll {
                                     self.finish(false);
                                 }
                                 Mode::Scrolling => {
+                                    suppress_primary_release = has_primary_release;
                                     let fling = self.velocity.length() > MIN_FLING;
                                     self.finish(fling);
                                 }
@@ -202,6 +204,13 @@ impl TouchScroll {
                 }
                 Event::PointerButton { pressed: true, .. } if self.mode == Mode::Pending => {
                     self.held.push(event);
+                }
+                Event::PointerButton {
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    ..
+                } if suppress_primary_release => {
+                    suppress_primary_release = false;
                 }
                 Event::PointerButton { pressed: false, .. } => match self.mode {
                     Mode::Pending => {
