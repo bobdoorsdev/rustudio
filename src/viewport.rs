@@ -3012,7 +3012,7 @@ impl Editor {
                     }
 
                     // Jump transitions are separate from PathfindingLink links.
-                    let jump_color = Color32::from_rgb(25, 98, 48);
+                    let jump_color = Color32::from_rgba_unmultiplied(12, 17, 30, 220);
                     for jump in &cache.data.jumps {
                         let (Some(a), Some(b)) = (
                             self.game.cam.project(rect, jump.start),
@@ -3023,15 +3023,18 @@ impl Editor {
                         }
                         let direction = b - a;
                         let length = direction.length();
-                        if length < 4.0 {
+                        if length < 5.0 {
                             continue;
                         }
                         let direction = direction / length;
                         let perpendicular = egui::vec2(-direction.y, direction.x);
-                        let tip = a.lerp(b, 0.72);
-                        nav_painter.line_segment([a, tip], Stroke::new(1.4, jump_color));
-                        nav_painter.line_segment([tip, tip - direction * 5.0 + perpendicular * 2.8], Stroke::new(1.4, jump_color));
-                        nav_painter.line_segment([tip, tip - direction * 5.0 - perpendicular * 2.8], Stroke::new(1.4, jump_color));
+                        // Roblox uses compact dark arrows on the walkable
+                        // surface rather than a long connector line.
+                        let tip = a.lerp(b, 0.42);
+                        let tail = tip - direction * 5.5;
+                        nav_painter.line_segment([tail, tip], Stroke::new(1.35, jump_color));
+                        nav_painter.line_segment([tip, tip - direction * 4.0 + perpendicular * 2.2], Stroke::new(1.35, jump_color));
+                        nav_painter.line_segment([tip, tip - direction * 4.0 - perpendicular * 2.2], Stroke::new(1.35, jump_color));
                     }
                 }
                 if show_nav_labels {
