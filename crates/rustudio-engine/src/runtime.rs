@@ -20050,7 +20050,28 @@ mod weld_offset_tests {
             print("UIT", tostring(uis:GetLastInputType()))
         "#);
         assert!(out.iter().all(|(l, _)| *l != Level::Error), "{out:?}");
-        assert_eq!(line(&out, "UIT"), "Enum.UserInputType.Keyboard", "{out:?}");
+        let expected = if cfg!(any(target_os = "android", target_os = "ios")) {
+            "Enum.UserInputType.Touch"
+        } else {
+            "Enum.UserInputType.Keyboard"
+        };
+        assert_eq!(line(&out, "UIT"), expected, "{out:?}");
+    }
+
+    #[test]
+    fn no_simulator_reports_native_mobile_input_capabilities() {
+        let out = run(|_| {}, r#"
+            local uis = game:GetService("UserInputService")
+            print("INPUT", tostring(uis.TouchEnabled), tostring(uis.KeyboardEnabled), tostring(uis.MouseEnabled), uis.PreferredInput.Name)
+            print("WINDOWS", tostring(game:GetService("GuiService").IsWindows))
+        "#);
+        assert!(out.iter().all(|(level, _)| *level != Level::Error), "{out:?}");
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            assert_eq!(line(&out, "INPUT"), "true false false Touch", "{out:?}");
+        } else {
+            assert_eq!(line(&out, "INPUT"), "false true true KeyboardAndMouse", "{out:?}");
+        }
+        assert_eq!(line(&out, "WINDOWS"), cfg!(target_os = "windows").to_string(), "{out:?}");
     }
 
     #[test]
