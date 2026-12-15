@@ -11887,9 +11887,19 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
             }
             one(inst_value(lua, r)?)
         }
-        "GetLastInputType" => match LEnumItem::from_name("UserInputType", "Keyboard") {
-            Some(i) => one(crate::ltypes::enum_value(lua, i)?),
-            None => one(Value::Nil),
+        "GetLastInputType" => {
+            let flags = world(lua)?.input.device.flags;
+            let kind = if flags.touch && flags.preferred == rustudio_core::devices::Preferred::Touch {
+                "Touch"
+            } else if flags.gamepad {
+                "Gamepad1"
+            } else {
+                "Keyboard"
+            };
+            match LEnumItem::from_name("UserInputType", kind) {
+                Some(i) => one(crate::ltypes::enum_value(lua, i)?),
+                None => one(Value::Nil),
+            }
         },
         "GetPlatform" => {
             let platform = if cfg!(target_os = "android") {
