@@ -992,7 +992,7 @@ pub fn debug_data(
                 if from_region == 0 {
                     continue;
                 }
-                for &(dx, dz) in &[(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+                for &(dx, dz) in &DIRS {
                     let mut crossed = false;
                     for distance in 1..=kmax {
                         let (jx, jz) = (ix + dx * distance, iz + dz * distance);
