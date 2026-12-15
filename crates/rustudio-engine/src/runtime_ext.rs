@@ -96,6 +96,14 @@ impl DeviceInput {
     pub fn screen_or(&self, view: [f32; 2]) -> [f32; 2] {
         if self.screen[0] > 0.0 { self.screen } else { view }
     }
+
+    /// Native mobile orientation follows the actual Play viewport. Device
+    /// Simulator profiles keep their own explicit orientation.
+    pub fn update_orientation_from_viewport(&mut self, view: [f32; 2], native_mobile: bool) {
+        if !self.simulated && native_mobile && view[0] > 0.0 && view[1] > 0.0 {
+            self.portrait = view[1] > view[0];
+        }
+    }
 }
 
 /// A standard gamepad's inputs as Studio 0.750's GetSupportedGamepadKeyCodes
@@ -8261,8 +8269,8 @@ fn enum_item(lua: &Lua, en: &str, item: &str) -> mlua::Result<Value> {
 }
 
 /// Client device and engine state the default player scripts read: the
-/// simulated device's input (Device Simulator), else a desktop with keyboard
-/// and mouse, no touch, gamepad or VR (Studio's Play).
+/// simulated device's input (Device Simulator), else the host platform's
+/// native input capabilities (touch-first on Android/iOS).
 fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option<Value>> {
     let b = |v: bool| Ok(Some(Value::Boolean(v)));
     let flags = || world(lua).map(|w| w.input.device.flags);
@@ -12330,10 +12338,17 @@ mod tests {
             assert(G:IsTenFootInterface())
         "#).exec().unwrap();
         set_device(&rt, None, false);
+        rt.lua.globals().set("NATIVE_MOBILE", cfg!(any(target_os = "android", target_os = "ios"))).unwrap();
         rt.lua.load(r#"
             local U = game:GetService("UserInputService"); local G = game:GetService("GuiService")
-            assert(U.KeyboardEnabled and U.MouseEnabled and not U.TouchEnabled and not U.GamepadEnabled)
-            assert(U.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and not G:IsTenFootInterface())
+            assert(not U.GamepadEnabled and not G:IsTenFootInterface())
+            if NATIVE_MOBILE then
+                assert(U.TouchEnabled and not U.KeyboardEnabled and not U.MouseEnabled)
+                assert(U.PreferredInput == Enum.PreferredInput.Touch)
+            else
+                assert(U.KeyboardEnabled and U.MouseEnabled and not U.TouchEnabled)
+                assert(U.PreferredInput == Enum.PreferredInput.KeyboardAndMouse)
+            end
         "#).exec().unwrap();
     }
 
@@ -12411,7 +12426,39 @@ mod tests {
         set_device(&rt, Some("xbox"), false);
         check(&rt, "LandscapeRight", "Large");
         set_device(&rt, None, false);
-        check(&rt, "LandscapeLeft", "Medium"); // no device: unchanged
+        let native_size = if cfg!(any(target_os = "android", target_os = "ios")) { "Small" } else { "Medium" };
+        check(&rt, "LandscapeLeft", native_size); // native host or desktop fallback
+    }
+
+    #[test]
+    fn native_mobile_orientation_tracks_viewport_and_preserves_simulator_orientation() {
+        let rt = device_client("iphone_14", false);
+        set_device(&rt, None, false);
+        let update = |size: [f32; 2]| {
+            let mut w = world(&rt.lua).unwrap();
+            w.input.view_size = size;
+            w.input.device.update_orientation_from_viewport(size, true);
+        };
+        update([390.0, 844.0]);
+        rt.lua.load(r#"
+            local pg = game:GetService("Players"):FindFirstChildOfClass("Player").PlayerGui
+            assert(pg.CurrentScreenOrientation == Enum.ScreenOrientation.Portrait, tostring(pg.CurrentScreenOrientation))
+        "#).exec().unwrap();
+        update([844.0, 390.0]);
+        rt.lua.load(r#"
+            local pg = game:GetService("Players"):FindFirstChildOfClass("Player").PlayerGui
+            assert(pg.CurrentScreenOrientation == Enum.ScreenOrientation.LandscapeLeft, tostring(pg.CurrentScreenOrientation))
+        "#).exec().unwrap();
+
+        let simulated = device_client("iphone_14", false);
+        {
+            let mut w = world(&simulated.lua).unwrap();
+            w.input.device.update_orientation_from_viewport([390.0, 844.0], true);
+        }
+        simulated.lua.load(r#"
+            local pg = game:GetService("Players"):FindFirstChildOfClass("Player").PlayerGui
+            assert(pg.CurrentScreenOrientation == Enum.ScreenOrientation.LandscapeRight, tostring(pg.CurrentScreenOrientation))
+        "#).exec().unwrap();
     }
 
     #[test]
