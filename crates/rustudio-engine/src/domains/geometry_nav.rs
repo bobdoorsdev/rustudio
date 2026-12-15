@@ -997,8 +997,12 @@ pub fn debug_data(
                     for distance in 1..=kmax {
                         let (jx, jz) = (ix + dx * distance, iz + dz * distance);
                         let Some(landing_cell) = field.index(jx, jz) else { break };
-                        let level = field.neighbor(jx - dx, jz - dz, dx, dz, from);
-                        if let Some((_, level_node)) = level {
+                        let level_node = adjacent(
+                            &field.cells[landing_cell],
+                            from,
+                            delta(dx, dz),
+                        );
+                        if let Some(level_node) = level_node {
                             let level_surface = &field.cells[landing_cell][level_node];
                             if !crossed && level_surface.clear + 1e-3 >= agent.radius {
                                 break;
@@ -1038,7 +1042,32 @@ pub fn debug_data(
                             }
                             break;
                         }
-                        if field.jump_blocked(jx, jz, from.h, &agent) {
+                        let mut jump_blocked = false;
+                        let obstacle_radius = agent.radius.ceil() as i64;
+                        for dz in -obstacle_radius..=obstacle_radius {
+                            for dx in -obstacle_radius..=obstacle_radius {
+                                if (dx != 0 || dz != 0)
+                                    && (delta(dx, dz).abs() - Vec2::splat(0.5))
+                                        .max(Vec2::ZERO)
+                                        .length_squared()
+                                        >= agent.radius * agent.radius
+                                {
+                                    continue;
+                                }
+                                if let Some(obstacle_cell) = field.index(jx + dx, jz + dz) {
+                                    if field.solids[obstacle_cell].iter().any(|&(bottom, top)| {
+                                        top > from.h + JUMP && bottom < from.h + JUMP + agent.height
+                                    }) {
+                                        jump_blocked = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if jump_blocked {
+                                break;
+                            }
+                        }
+                        if jump_blocked {
                             break;
                         }
                     }
