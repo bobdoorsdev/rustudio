@@ -109,6 +109,16 @@ impl InputFlags {
         ten_foot: false,
         preferred: Preferred::KeyboardAndMouse,
     };
+
+    /// Native phone/tablet Play when no Device Simulator profile is selected.
+    pub const MOBILE: Self = Self {
+        touch: true,
+        keyboard: false,
+        mouse: false,
+        gamepad: false,
+        ten_foot: false,
+        preferred: Preferred::Touch,
+    };
 }
 
 /// Where Studio's frame image puts the screen (`wireframe_screen_x/y`, in
