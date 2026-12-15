@@ -43,6 +43,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install native runner dependencies
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libudev-dev
+
       - name: Install Android NDK 27 & SDK 35
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
@@ -88,6 +91,40 @@ jobs:
 
       - name: Run official DataModelPatch through the real Play runner
         run: cargo test -p rustudio-player --locked --test official_datamodelpatch_runner -- --nocapture
+
+      - name: Run DataModelPatch in the actual Rustudio CLI runner
+        run: |
+          RESULT="$RUNNER_TEMP/datamodelpatch-play-run.json"
+          cargo run --locked -- --no-render --no-ui --play-multi 1 --show-core-ui --seconds 4 --from-play --result "$RESULT" --fail-on-error
+          python3 - "$RESULT" "$RUSTUDIO_DATAMODELPATCH_FILE" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          result = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          expected = sys.argv[2]
+          output = result.get("output", [])
+          print(json.dumps({
+              "state": result.get("state"),
+              "exit_code": result.get("exit_code"),
+              "errors": result.get("errors"),
+              "core_script_output": [
+                  item for item in output
+                  if "CoreScripts:" in item.get("text", "") or "StarterScript" in item.get("text", "")
+              ],
+          }, indent=2))
+          assert result.get("state") == "play", f"runner never entered Play: {result}"
+          assert result.get("exit_code") == 0, f"runner returned failure: {result}"
+          assert any(
+              expected in item.get("text", "") and "modules and" in item.get("text", "")
+              for item in output
+          ), "CLI runner did not load the downloaded DataModelPatch path"
+          assert any(
+              "CoreScripts: StarterScript started" in item.get("text", "")
+              for item in output
+          ), "CLI runner did not start the patch's compiled StarterScript"
+          assert not any(item.get("level") == "error" for item in output), "CLI runner logged script/runtime errors"
+          PY
 
       - name: Build Android APK
         run: |
