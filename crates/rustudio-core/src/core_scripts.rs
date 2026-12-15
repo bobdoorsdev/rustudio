@@ -93,9 +93,21 @@ fn intern_bytecode_in(map: &mut BytecodeInternMap, bytes: &[u8]) -> Bytecode {
     arc
 }
 
-/// Finds the official DataModelPatch shipped with the same Studio content
-/// sources that rustudio supports. Do not let a partial external Studio
-/// directory hide a complete CDN-installed copy.
+/// Returns true for an RBXM binary model, without changing or decoding it.
+#[cfg(not(target_arch = "wasm32"))]
+fn is_binary_model(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut file) = std::fs::File::open(path) else { return false };
+    let mut header = [0u8; 8];
+    file.read_exact(&mut header).is_ok() && header == *b"<roblox!"
+}
+
+/// Finds the DataModelPatch to load. A user-supplied patch takes precedence
+/// over every Studio install, and is read in place without rewriting the file.
+///
+/// Set RUSTUDIO_DATAMODELPATCH_FILE to an absolute .rbxm path, or place the
+/// file at DataModelPatch.rbxm beside rustudio's managed studio directory.
+/// Otherwise, use the patch shipped with the selected Studio content root.
 pub fn patch_path() -> Option<PathBuf> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -110,6 +122,18 @@ pub fn patch_path() -> Option<PathBuf> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
+        let imported = std::env::var_os("RUSTUDIO_DATAMODELPATCH_FILE")
+            .map(PathBuf::from)
+            .into_iter()
+            .chain(std::iter::once(
+                crate::studio_content::install_dir()
+                    .with_file_name("DataModelPatch.rbxm"),
+            ))
+            .find(|path| is_binary_model(path));
+        if imported.is_some() {
+            return imported;
+        }
+
         let explicit = std::env::var_os("RUSTUDIO_STUDIO_DIR").map(PathBuf::from);
         explicit
             .into_iter()
