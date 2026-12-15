@@ -21,6 +21,13 @@ fn downloaded_official_datamodelpatch_runs_through_real_play_runner() {
     let mut game = Game::new(None);
     game.start_play_multi_joined(1);
 
+    // Continue ticking the real Play loop after the join so StarterScript can
+    // resume across its yields and initialise the CoreGui/CorePackages UI.
+    let ctx = egui::Context::default();
+    for _ in 0..180 {
+        game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
+    }
+
     let output = game
         .log
         .iter()
