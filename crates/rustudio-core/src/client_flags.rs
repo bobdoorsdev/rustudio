@@ -220,10 +220,13 @@ pub fn load() -> String {
         if cold_start {
             if let Ok(bytes) = fetch_with_timeout(Duration::from_secs(4)) {
                 apply_refresh(&CURRENT, &file, &override_file(), &bytes);
-                let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
-                let (fresh_message, _) =
-                    load_from(&mut current, &file, &override_file(), SystemTime::now());
-                return fresh_message;
+                let (fresh_message, still_needs_refresh) = {
+                    let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
+                    load_from(&mut current, &file, &override_file(), SystemTime::now())
+                };
+                if !still_needs_refresh {
+                    return fresh_message;
+                }
             }
         }
         spawn_background_refresh(file);
