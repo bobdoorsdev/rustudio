@@ -3,16 +3,16 @@
 //! The CoreScripts choose their UI by fast flags (DataModel:GetFastFlag /
 //! DefineFastFlag, settings():GetFFlag): the top bar, the in-game menu and
 //! the chat each have older and newer variants. A Roblox client reads them
-//! from Roblox's public client settings,
-//! `https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient`
-//! (no sign-in; `{"applicationSettings": {name: value}}`, values as strings):
+//! from Roblox's public platform-specific client settings (AndroidApp, iOSApp,
+//! MacDesktopClient or PCDesktopClient; no sign-in; `{"applicationSettings": {name: value}}`,
+//! values as strings):
 //! `FFlag` / `DFFlag` "True" / "False", `FInt` / `DFInt`, `FString` /
 //! `DFString`, `FLog` / `DFLog`, and `<name>_PlaceFilter` entries
 //! "value;placeId;placeId…" that apply only in the listed places.
 //!
 //! Web Play uses the CoreScripts' own defaults. On native platforms, the
 //! flags are fetched only when Roblox's CoreScripts are on, kept in
-//! `<data>/rustudio/client-flags/PCDesktopClient.json` and fetched again
+//! `<data>/rustudio/client-flags/<Application>.json` and fetched again
 //! once it is older than [`MAX_AGE`]; offline, the kept copy is used, and
 //! with none the CoreScripts' own defaults stand. Rollout flags (per-mille
 //! numbers such as `…RolloutPermille`) are read as the plain numbers they
@@ -32,7 +32,24 @@ use crate::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::time::SystemTime;
 
-pub const URL: &str = "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient";
+pub const APPLICATION: &str = if cfg!(target_os = "android") {
+    "AndroidApp"
+} else if cfg!(target_os = "ios") {
+    "iOSApp"
+} else if cfg!(target_os = "macos") {
+    "MacDesktopClient"
+} else {
+    "PCDesktopClient"
+};
+pub const URL: &str = if cfg!(target_os = "android") {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/AndroidApp"
+} else if cfg!(target_os = "ios") {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/iOSApp"
+} else if cfg!(target_os = "macos") {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/MacDesktopClient"
+} else {
+    "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient"
+};
 /// How old the kept copy may get before Play fetches it again (Roblox's
 /// clients ask at every launch; a day keeps rustudio from asking on every
 /// Play while staying on the day's rollout).
@@ -184,7 +201,7 @@ pub fn current() -> Option<Arc<Flags>> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn cache_file() -> PathBuf {
-    crate::paths::data().join("rustudio/client-flags/PCDesktopClient.json")
+    crate::paths::data().join(format!("rustudio/client-flags/{APPLICATION}.json"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -408,6 +425,21 @@ mod tests {
         assert!(!load_from(slot, &file, &overrides, SystemTime::now()).1);
         assert!(Arc::ptr_eq(&first, &slot.as_ref().unwrap().flags));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn settings_document_matches_the_native_client_platform() {
+        let (application, url) = if cfg!(target_os = "android") {
+            ("AndroidApp", "https://clientsettingscdn.roblox.com/v2/settings/application/AndroidApp")
+        } else if cfg!(target_os = "ios") {
+            ("iOSApp", "https://clientsettingscdn.roblox.com/v2/settings/application/iOSApp")
+        } else if cfg!(target_os = "macos") {
+            ("MacDesktopClient", "https://clientsettingscdn.roblox.com/v2/settings/application/MacDesktopClient")
+        } else {
+            ("PCDesktopClient", "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient")
+        };
+        assert_eq!(APPLICATION, application);
+        assert_eq!(URL, url);
     }
 
     #[test]
