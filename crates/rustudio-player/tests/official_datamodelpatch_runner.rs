@@ -18,7 +18,6 @@ fn downloaded_official_datamodelpatch_runs_through_real_play_runner() {
 
     // This is the same Play startup path used by the editor. A local client
     // avoids account/avatar network requests while still starting StarterScript.
-    std::env::set_var("RUSTUDIO_CORE_SCRIPTS", "1");
     let mut game = Game::new(None);
     game.start_play_multi_joined(1);
 
