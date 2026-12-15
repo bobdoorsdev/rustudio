@@ -44,7 +44,7 @@ pub struct Requests {
 }
 
 /// The simulated device the client is on (the Device Simulator), or the
-/// desktop Studio's Play reports with no device.
+/// host platform's native input capabilities when no profile is selected.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviceInput {
     pub flags: rustudio_core::devices::InputFlags,
@@ -70,11 +70,19 @@ pub struct DeviceInput {
 impl Default for DeviceInput {
     fn default() -> Self {
         Self {
-            flags: rustudio_core::devices::InputFlags::DESKTOP,
+            flags: if cfg!(any(target_os = "android", target_os = "ios")) {
+                rustudio_core::devices::InputFlags::MOBILE
+            } else {
+                rustudio_core::devices::InputFlags::DESKTOP
+            },
             portrait: false,
             screen: [0.0; 2],
             safe: [0.0; 4],
-            display_size: rustudio_core::devices::DisplaySize::Medium,
+            display_size: if cfg!(any(target_os = "android", target_os = "ios")) {
+                rustudio_core::devices::DisplaySize::Small
+            } else {
+                rustudio_core::devices::DisplaySize::Medium
+            },
             simulated: false,
             flip: false,
             id: 0,
@@ -483,6 +491,7 @@ pub const METHODS: &[(&str, &str)] = &[
     ("CreateHumanoidModelFromDescription", "Players"),
     ("CreateHumanoidModelFromUserId", "Players"),
     ("GetLastInputType", "UserInputService"),
+    ("GetPlatform", "UserInputService"),
     ("GetConnectedGamepads", "UserInputService"),
     ("GetGamepadConnected", "UserInputService"),
     ("FillBlock", "Terrain"),
@@ -8286,7 +8295,8 @@ fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option
             stored_or(lua, r, key, |l| Ok(Value::String(l.create_string("")?)))
         }
         ("Lighting", "ClockTime") => Ok(Some(Value::Number(clock_hours(lua, r)? as f64))),
-        ("GuiService", "IsModalDialog" | "IsWindows") => b(false),
+        ("GuiService", "IsModalDialog") => b(false),
+        ("GuiService", "IsWindows") => b(cfg!(target_os = "windows")),
         ("GuiService", "TouchControlsEnabled") => {
             stored_or(lua, r, key, |_| Ok(Value::Boolean(true)))
         }
@@ -11872,6 +11882,24 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
         "GetLastInputType" => match LEnumItem::from_name("UserInputType", "Keyboard") {
             Some(i) => one(crate::ltypes::enum_value(lua, i)?),
             None => one(Value::Nil),
+        },
+        "GetPlatform" => {
+            let platform = if cfg!(target_os = "android") {
+                "Android"
+            } else if cfg!(target_os = "ios") {
+                "IOS"
+            } else if cfg!(target_os = "macos") {
+                "OSX"
+            } else if cfg!(target_os = "windows") {
+                "Windows"
+            } else if cfg!(target_os = "linux") {
+                "Linux"
+            } else if cfg!(target_arch = "wasm32") {
+                "Web"
+            } else {
+                "None"
+            };
+            one(enum_item(lua, "Platform", platform)?)
         },
         // The slots assigned by the Play session (GetNavigationGamepads is
         // handled in gui_input.luau so it respects SetNavigationGamepad).
