@@ -708,11 +708,22 @@ local function build_ui()
 	menu_hit.MouseEnter:Connect(function() menu_hl.Visible = true end)
 	menu_hit.MouseLeave:Connect(function() menu_hl.Visible = false end)
 
-	-- Unibar dropdown menu (opened by 3-bars button)
-	unibar_menu = Instance.new("Frame")
+	-- Unibar dropdown menu (opened by 3-bars button).
+	-- Touch clients use a clipped scroll viewport like Roblox's mobile menu;
+	-- desktop clients keep the full three-row panel visible.
+	local touch_menu = svc.UserInputService and svc.UserInputService.TouchEnabled
+	unibar_menu = Instance.new("ScrollingFrame")
 	unibar_menu.Name = "UnibarMenu"
 	unibar_menu.Position = UDim2.fromOffset(68, 62)
-	unibar_menu.Size = UDim2.fromOffset(172, 128)
+	unibar_menu.Size = UDim2.fromOffset(172, touch_menu and 104 or 128)
+	unibar_menu.CanvasSize = UDim2.fromOffset(0, 128)
+	unibar_menu.ScrollingDirection = Enum.ScrollingDirection.Y
+	unibar_menu.ScrollingEnabled = touch_menu == true
+	unibar_menu.ScrollBarThickness = touch_menu and 4 or 0
+	unibar_menu.ScrollBarImageColor3 = icon_fg
+	unibar_menu.ScrollBarImageTransparency = 0.25
+	unibar_menu.Active = touch_menu == true
+	unibar_menu.ClipsDescendants = true
 	unibar_menu.BackgroundColor3 = pill_bg
 	unibar_menu.BackgroundTransparency = 0.06
 	unibar_menu.BorderSizePixel = 0
@@ -773,6 +784,7 @@ local function build_ui()
 		if now - last_menu_toggle_t < 0.15 then return end
 		last_menu_toggle_t = now
 		unibar_menu_open = not unibar_menu_open
+		if unibar_menu_open then unibar_menu.CanvasPosition = Vector2.zero end
 		unibar_menu.Visible = unibar_menu_open
 	end)
 
