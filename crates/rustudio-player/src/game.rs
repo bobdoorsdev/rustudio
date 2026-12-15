@@ -235,6 +235,13 @@ impl Game {
         if self.device.is_some() || !self.native_touch_mode() || !rect.is_positive() {
             return [0.0; 4];
         }
+        // Android's JNI bridge receives live cutout/safe-area metrics from
+        // WindowInsets. Read the atomic snapshot each frame so CoreScripts see
+        // the same physical safe viewport the renderer uses (the stored field
+        // remains the fallback for non-Android native hosts).
+        #[cfg(target_os = "android")]
+        let [mut l, mut t, mut r, mut b] = rustudio_core::android_ffi::safe_insets_dp();
+        #[cfg(not(target_os = "android"))]
         let [mut l, mut t, mut r, mut b] = self.native_safe_insets;
         l = if l.is_finite() { l.max(0.0) } else { 0.0 };
         t = if t.is_finite() { t.max(0.0) } else { 0.0 };
