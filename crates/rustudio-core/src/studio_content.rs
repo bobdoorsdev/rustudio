@@ -180,7 +180,12 @@ pub fn spawn_background_install_if_missing() {
             }
             BG_INSTALL_IN_FLIGHT.store(false, Ordering::Release);
         }
-        return;
+        // An external Studio folder can contain PlayerScripts but omit its
+        // models package. In that case install a managed, matching content
+        // tree instead of silently running without Roblox's CoreScripts.
+        if !need_patch || has_core_patch(&install_dir()) {
+            return;
+        }
     }
     if BG_INSTALL_IN_FLIGHT.load(Ordering::Acquire) {
         return;
