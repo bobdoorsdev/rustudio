@@ -52,6 +52,39 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
 
+      - name: Download and verify the latest official DataModelPatch
+        run: |
+          PATCH_DIR="$RUNNER_TEMP/rustudio-datamodelpatch"
+          mkdir -p "$PATCH_DIR"
+          UPLOAD="$(curl -fsSL https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64 | python3 -c 'import json,sys; print(json.load(sys.stdin)["clientVersionUpload"])')"
+          curl -fL "https://setup.rbxcdn.com/${UPLOAD}-extracontent-models.zip" -o "$PATCH_DIR/extracontent-models.zip"
+          python3 - "$PATCH_DIR" <<'PY'
+          import pathlib
+          import sys
+          import zipfile
+
+          root = pathlib.Path(sys.argv[1])
+          archive = root / "extracontent-models.zip"
+          matches = []
+          with zipfile.ZipFile(archive) as z:
+              for name in z.namelist():
+                  normalized = name.replace("\\\\", "/").lstrip("/").lower()
+                  if normalized == "datamodelpatch/datamodelpatch.rbxm":
+                      matches.append(name)
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected one DataModelPatch entry, found {matches!r}")
+              data = z.read(matches[0])
+          if not data.startswith(b"<roblox!"):
+              raise SystemExit("Downloaded DataModelPatch is not a binary RBXM")
+          patch = root / "DataModelPatch.rbxm"
+          patch.write_bytes(data)
+          print(f"Verified {patch}: {len(data)} bytes from {matches[0]}")
+          PY
+          echo "RUSTUDIO_DATAMODELPATCH_FILE=$PATCH_DIR/DataModelPatch.rbxm" >> "$GITHUB_ENV"
+
+      - name: Test latest official DataModelPatch integration
+        run: cargo test -p rustudio-core --locked studio_patch_has_the_core_scripts -- --nocapture
+
       - name: Build Android APK
         run: |
           chmod +x tools/android/build-apk.sh
