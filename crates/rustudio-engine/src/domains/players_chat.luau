@@ -662,7 +662,9 @@ local function tcs_enabled()
 end
 
 local function ensure_ui()
-	if R.core_scripts_active and R.core_scripts_active() and tcs_enabled() then
+	-- Roblox's official CoreScripts own the top bar and chat in both
+	-- LegacyChat and TextChatService modes. Never mount a duplicate fallback.
+	if R.core_scripts_active and R.core_scripts_active() then
 		if UI ~= nil then
 			if UI.destroy then pcall(UI.destroy) end
 			UI = nil

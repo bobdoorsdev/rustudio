@@ -318,7 +318,7 @@ methods["GuiService.GetAutoUIScaleHundredths"] = function() return 100 end
 methods["GuiService.GetEffectiveUIScaleHundredths"] = function() return 100 end
 methods["GuiService.GetRawScreenScale"] = function() return 1 end
 methods["GuiService.GetScreenResolution"] = function()
-    local w, h = G.view()
+    local _, _, w, h = G.device()
     return Vector2.new(w, h)
 end
 methods["GuiService.GetBrickCount"] = function() return 0 end

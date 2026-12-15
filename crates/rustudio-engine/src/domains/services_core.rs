@@ -266,6 +266,10 @@ fn one(lua: &Lua, f: Fast) -> mlua::Result<MultiValue> {
 }
 
 fn studio_fast_flag(flag: &str) -> Option<bool> {
+    #[cfg(target_os = "android")]
+    if flag == "EnableNewDevConsole" {
+        return Some(true);
+    }
     match flag {
         // Measured live in Studio 0.747/0.748 (StudioAppSettings.json + StudioIxpSettings.json):
         // Chrome Unibar TopBar, ChatInputBarV2, BubbleChatConfiguration children, channel tabs,
@@ -729,12 +733,27 @@ pub(super) fn call(lua: &Lua, owner: &str, name: &str, args: &MultiValue) -> mlu
         }
         // No Roblox play session behind a local Play (estimate: empty).
         "GetPlaySessionId" => Ok(MultiValue::from_iter([Value::String(lua.create_string("")?)])),
-        // Studio's client answers the platform Studio runs on; rustudio
-        // answers Windows off macOS, the platform whose Studio it follows
-        // elsewhere (estimate).
+        // CoreScripts use this value to select the real Android/iOS UI
+        // variants. Keep it in sync with UserInputService's native platform.
         "GetPlatform" => {
-            let platform = if cfg!(target_os = "macos") { 1 } else { 0 };
-            Ok(MultiValue::from_iter([super::enum_val(lua, "Platform", platform)?]))
+            let platform = if cfg!(target_os = "android") {
+                "Android"
+            } else if cfg!(target_os = "ios") {
+                "IOS"
+            } else if cfg!(target_os = "macos") {
+                "OSX"
+            } else if cfg!(target_os = "windows") {
+                "Windows"
+            } else if cfg!(target_os = "linux") {
+                "Linux"
+            } else if cfg!(target_arch = "wasm32") {
+                "Web"
+            } else {
+                "None"
+            };
+            let item = crate::ltypes::LEnumItem::from_name("Platform", platform)
+                .ok_or_else(|| rt_err(format!("Platform enum value {platform} is unavailable")))?;
+            Ok(MultiValue::from_iter([crate::ltypes::enum_value(lua, item)?]))
         }
         // The app's notification types by name. Only the two Roblox's own
         // test double (Modules/TestHelpers/MockGuiService.lua) lists are known.
