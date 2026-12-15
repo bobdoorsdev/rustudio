@@ -3602,8 +3602,8 @@ impl Editor {
                         }
                     }
 
-                    let is_large_script = is_large_script(&buf.text);
-                    if is_large_script {
+                    let pre_is_large_script = is_large_script(&buf.text);
+                    if pre_is_large_script {
                         buf.color_swatches.clear();
                         buf.color_swatches_for = None;
                         let needs_index = buf.multiline_index.as_ref().is_none_or(|idx| {
