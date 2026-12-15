@@ -99,7 +99,7 @@ fn install_core_patch(agent: &ureq::Agent, version: &str, root: &Path) -> Result
     let models = root.join("ExtraContent/models");
     let mut found = false;
     extract_remote_zip(agent, &url, tmp, "extracontent-models.zip", false, |entry, file| {
-        let name = entry.name.replace('\\\\', "/");
+        let name = entry.name.replace('\\', "/");
         if name.eq_ignore_ascii_case("DataModelPatch/DataModelPatch.rbxm") {
             let data = Zip::read_entry_from_file(file, entry)
                 .map_err(|e| format!("extracontent-models.zip {}: {e}", entry.name))?;
