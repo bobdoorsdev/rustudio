@@ -1,0 +1,69 @@
+name: Export official Roblox DataModelPatch
+
+on:
+  push:
+    branches:
+      - tools/export-current-datamodelpatch
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download and validate the current Studio DataModelPatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATCH_DIR="$RUNNER_TEMP/rustudio-datamodelpatch"
+          mkdir -p "$PATCH_DIR"
+          RESPONSE="$(curl -fsSL https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64)"
+          UPLOAD="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["clientVersionUpload"])')"
+          STUDIO_VERSION="$(printf '%s' "$RESPONSE" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version", "unknown"))')"
+          curl -fL "https://setup.rbxcdn.com/${UPLOAD}-extracontent-models.zip" -o "$PATCH_DIR/extracontent-models.zip"
+          python3 - "$PATCH_DIR" "$UPLOAD" "$STUDIO_VERSION" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+          import zipfile
+
+          root = pathlib.Path(sys.argv[1])
+          upload = sys.argv[2]
+          studio_version = sys.argv[3]
+          archive = root / "extracontent-models.zip"
+          matches = []
+          with zipfile.ZipFile(archive) as z:
+              for name in z.namelist():
+                  normalized = name.replace("\\", "/").lstrip("/").lower()
+                  if normalized == "datamodelpatch/datamodelpatch.rbxm":
+                      matches.append(name)
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one DataModelPatch.rbxm, got {matches!r}")
+              data = z.read(matches[0])
+          if not data.startswith(b"<roblox!"):
+              raise SystemExit("DataModelPatch does not have a valid binary RBXM header")
+          patch = root / "DataModelPatch.rbxm"
+          patch.write_bytes(data)
+          sha = hashlib.sha256(data).hexdigest()
+          manifest = root / "DataModelPatch.version.txt"
+          manifest.write_text(
+              f"studio_version={studio_version}\nclientVersionUpload={upload}\n"
+              f"bytes={len(data)}\nsha256={sha}\n",
+              encoding="utf-8",
+          )
+          print(f"Verified {patch}: {len(data)} bytes, SHA-256 {sha}")
+          print(f"Roblox Studio {studio_version}, upload {upload}")
+          PY
+          echo "RUSTUDIO_STUDIO_UPLOAD=$UPLOAD" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roblox-datamodelpatch-${{ env.RUSTUDIO_STUDIO_UPLOAD }}
+          path: |
+            ${{ runner.temp }}/rustudio-datamodelpatch/DataModelPatch.rbxm
+            ${{ runner.temp }}/rustudio-datamodelpatch/DataModelPatch.version.txt
+          if-no-files-found: error
+          retention-days: 14
