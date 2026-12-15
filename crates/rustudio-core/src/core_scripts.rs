@@ -122,13 +122,12 @@ pub fn patch_path() -> Option<PathBuf> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
+        let managed_root = crate::studio_content::install_dir();
         let imported = std::env::var_os("RUSTUDIO_DATAMODELPATCH_FILE")
             .map(PathBuf::from)
             .into_iter()
-            .chain(std::iter::once(
-                crate::studio_content::install_dir()
-                    .with_file_name("DataModelPatch.rbxm"),
-            ))
+            .chain(std::iter::once(managed_root.join(PATCH)))
+            .chain(std::iter::once(managed_root.with_file_name("DataModelPatch.rbxm")))
             .find(|path| is_binary_model(path));
         if imported.is_some() {
             return imported;
@@ -142,7 +141,7 @@ pub fn patch_path() -> Option<PathBuf> {
             .chain(crate::paths::installed_studio())
             .chain(crate::paths::windows_studio_install())
             .map(|root| root.join(PATCH))
-            .find(|path| path.is_file())
+            .find(|path| is_binary_model(path))
     }
 }
 
