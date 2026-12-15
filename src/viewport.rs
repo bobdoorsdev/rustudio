@@ -2853,9 +2853,11 @@ impl Editor {
             if show_nav_mesh || show_nav_labels || show_nav_links {
                 let ray = self.game.cam.ray(rect, rect.center());
                 let target = ray.origin + ray.dir * 64.0;
-                let bucket_x = (target.x / 32.0).floor() as i64;
-                let bucket_y = (self.game.cam.pos.y / 64.0).floor() as i64;
-                let bucket_z = (target.z / 32.0).floor() as i64;
+                // A broad debug region stays cached while the camera moves
+                // inside this 512-stud cell, instead of rebuilding every 32 studs.
+                let bucket_x = (target.x / 512.0).floor() as i64;
+                let bucket_y = (self.game.cam.pos.y / 256.0).floor() as i64;
+                let bucket_z = (target.z / 512.0).floor() as i64;
                 let revision = self.game.doc.revision;
                 let cache_id = egui::Id::new("studio_navigation_overlay_cache");
                 let cached = ctx.data(|data| data.get_temp::<NavigationOverlayCache>(cache_id));
@@ -2869,13 +2871,13 @@ impl Editor {
                 }) {
                     cache
                 } else {
-                    let center = Vec3::new(bucket_x as f32 * 32.0 + 16.0, self.game.cam.pos.y, bucket_z as f32 * 32.0 + 16.0);
+                    let center = Vec3::new(bucket_x as f32 * 512.0 + 256.0, self.game.cam.pos.y, bucket_z as f32 * 512.0 + 256.0);
                     let ylo = (self.game.cam.pos.y - 256.0).min(-128.0);
                     let yhi = (self.game.cam.pos.y + 256.0).max(256.0);
                     let mut near_parts = Vec::new();
                     self.game.scene.query_aabb(
-                        Vec3::new(center.x - 260.0, ylo, center.z - 260.0),
-                        Vec3::new(center.x + 260.0, yhi, center.z + 260.0),
+                        Vec3::new(center.x - 2516.0, ylo, center.z - 2516.0),
+                        Vec3::new(center.x + 2516.0, yhi, center.z + 2516.0),
                         |_, part| {
                             near_parts.push(part.r);
                             true
@@ -2884,7 +2886,7 @@ impl Editor {
                     let data = rustudio_engine::runtime::domains::geometry::nav::debug_data(
                         &self.game.doc,
                         center,
-                        250.0,
+                        2500.0,
                         ylo,
                         yhi,
                         near_parts,
@@ -2904,43 +2906,21 @@ impl Editor {
                     cache
                 };
                 let nav_painter = painter.with_clip_rect(rect);
-                let nav_fill_color = |label: &str| -> Color32 {
-                    let name = label.to_ascii_lowercase();
-                    let (r, g, b) = match name.as_str() {
-                        "water" => (54, 139, 226),
-                        "grass" | "leafygrass" => (76, 205, 111),
-                        "plastic" | "smoothplastic" => (150, 105, 218),
-                        "wood" | "woodplanks" => (214, 168, 85),
-                        "concrete" | "slate" | "rock" | "basalt" | "granite" => (75, 176, 194),
-                        "sand" | "ground" | "mud" => (190, 178, 89),
-                        _ => {
-                            let palette = [
-                                (141, 104, 213),
-                                (72, 190, 131),
-                                (67, 158, 218),
-                                (211, 154, 75),
-                                (83, 190, 190),
-                                (207, 111, 151),
-                            ];
-                            let hash = label.bytes().fold(2_166_136_261u32, |h, b| {
-                                (h ^ b as u32).wrapping_mul(16_777_619)
-                            });
-                            palette[hash as usize % palette.len()]
-                        }
-                    };
-                    Color32::from_rgba_unmultiplied(r, g, b, 112)
-                };
+                // Studio uses a consistent translucent violet/navy overlay
+                // for walkable areas; material/modifier identity belongs in labels.
+                let nav_fill = Color32::from_rgba_unmultiplied(105, 78, 190, 126);
                 if show_nav_mesh {
                     let mut mesh = egui::Mesh::default();
                     mesh.vertices.reserve(cache.data.surfaces.len().saturating_mul(4));
                     mesh.indices.reserve(cache.data.surfaces.len().saturating_mul(6));
                     for surface in &cache.data.surfaces {
-                        let half = surface.cell_size * 0.5;
+                        let half_x = surface.size.x * 0.5;
+                        let half_z = surface.size.y * 0.5;
                         let corners = [
-                            (-half, -half),
-                            (-half, half),
-                            (half, half),
-                            (half, -half),
+                            (-half_x, -half_z),
+                            (-half_x, half_z),
+                            (half_x, half_z),
+                            (half_x, -half_z),
                         ];
                         let points: Option<[Pos2; 4]> = corners
                             .into_iter()
@@ -2955,7 +2935,7 @@ impl Editor {
                             .collect::<Option<Vec<_>>>()
                             .and_then(|points| points.try_into().ok());
                         let Some(points) = points else { continue };
-                        let fill = nav_fill_color(&surface.label);
+                        let fill = nav_fill;
                         let base = mesh.vertices.len() as u32;
                         for point in points {
                             mesh.colored_vertex(point, fill);
@@ -2965,50 +2945,6 @@ impl Editor {
                     }
                     if !mesh.indices.is_empty() {
                         nav_painter.add(egui::Shape::mesh(mesh));
-                    }
-
-                    // Outline only exposed region edges, not every raster cell,
-                    // so flat walkable areas read as one continuous mesh.
-                    const NAV_EDGES: [(usize, usize, usize); 4] = [
-                        (0, 1, 1),
-                        (3, 2, 0),
-                        (1, 2, 2),
-                        (0, 3, 3),
-                    ];
-                    let edge_color = Color32::from_rgba_unmultiplied(16, 20, 34, 190);
-                    for surface in &cache.data.surfaces {
-                        if surface.edge_mask == 0 {
-                            continue;
-                        }
-                        let half = surface.cell_size * 0.5;
-                        for (a, b, bit) in NAV_EDGES {
-                            if surface.edge_mask & (1 << bit) == 0 {
-                                continue;
-                            }
-                            let corner = |which: usize| -> (f32, f32) {
-                                match which {
-                                    0 => (-half, -half),
-                                    1 => (-half, half),
-                                    2 => (half, half),
-                                    _ => (half, -half),
-                                }
-                            };
-                            let (adx, adz) = corner(a);
-                            let (bdx, bdz) = corner(b);
-                            let project = |dx: f32, dz: f32| {
-                                self.game.cam.project(
-                                    rect,
-                                    Vec3::new(
-                                        surface.center.x + dx,
-                                        surface.center.y + surface.gradient.x * dx + surface.gradient.y * dz + 0.055,
-                                        surface.center.z + dz,
-                                    ),
-                                )
-                            };
-                            if let (Some(a), Some(b)) = (project(adx, adz), project(bdx, bdz)) {
-                                nav_painter.line_segment([a, b], Stroke::new(0.75, edge_color));
-                            }
-                        }
                     }
 
                     // Jump transitions are separate from PathfindingLink links.
@@ -3048,7 +2984,7 @@ impl Editor {
                             continue;
                         }
                         nav_painter.text(
-                            point + egui::vec2(0.7, 0.8),
+                            point + egui::vec2(1.0, 1.0),
                             egui::Align2::CENTER_CENTER,
                             &label.text,
                             label_font.clone(),
