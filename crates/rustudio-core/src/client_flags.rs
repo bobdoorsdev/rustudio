@@ -337,17 +337,27 @@ fn fetch() -> Result<Vec<u8>, String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn fetch_with_timeout(timeout: Duration) -> Result<Vec<u8>, String> {
+    let started = std::time::Instant::now();
+    let baseline = fetch_url(BASE_URL, timeout)?;
+    if APPLICATION == "PCDesktopClient" {
+        return Ok(baseline);
+    }
+    let remaining = timeout
+        .checked_sub(started.elapsed())
+        .filter(|remaining| !remaining.is_zero())
+        .ok_or_else(|| "timed out fetching the shared client-settings baseline".to_string())?;
+    let platform = fetch_url(URL, remaining)?;
+    merge_platform_settings(&baseline, &platform)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch_url(url: &str, timeout: Duration) -> Result<Vec<u8>, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    let baseline = crate::studio_content::get(&agent, BASE_URL, None)?;
-    if APPLICATION == "PCDesktopClient" {
-        return Ok(baseline);
-    }
-    let platform = crate::studio_content::get(&agent, URL, None)?;
-    merge_platform_settings(&baseline, &platform)
+    crate::studio_content::get(&agent, url, None)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
