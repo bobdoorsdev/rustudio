@@ -3,16 +3,16 @@
 //! The CoreScripts choose their UI by fast flags (DataModel:GetFastFlag /
 //! DefineFastFlag, settings():GetFFlag): the top bar, the in-game menu and
 //! the chat each have older and newer variants. A Roblox client reads them
-//! from Roblox's public platform-specific client settings (AndroidApp, iOSApp,
-//! MacDesktopClient or PCDesktopClient; no sign-in; `{"applicationSettings": {name: value}}`,
-//! values as strings):
+//! from Roblox's public client settings. PCDesktopClient supplies the shared
+//! baseline; AndroidApp, iOSApp and MacDesktopClient are platform overrides
+//! merged on top of it (no sign-in; `{"applicationSettings": {name: value}}`):
 //! `FFlag` / `DFFlag` "True" / "False", `FInt` / `DFInt`, `FString` /
 //! `DFString`, `FLog` / `DFLog`, and `<name>_PlaceFilter` entries
 //! "value;placeId;placeId…" that apply only in the listed places.
 //!
 //! Web Play uses the CoreScripts' own defaults. On native platforms, the
 //! flags are fetched only when Roblox's CoreScripts are on, kept in
-//! `<data>/rustudio/client-flags/<Application>.json` and fetched again
+//! `<data>/rustudio/client-flags/<Application>-merged.json` and fetched again
 //! once it is older than [`MAX_AGE`]; offline, the kept copy is used, and
 //! with none the CoreScripts' own defaults stand. Rollout flags (per-mille
 //! numbers such as `…RolloutPermille`) are read as the plain numbers they
@@ -41,6 +41,7 @@ pub const APPLICATION: &str = if cfg!(target_os = "android") {
 } else {
     "PCDesktopClient"
 };
+pub const BASE_URL: &str = "https://clientsettingscdn.roblox.com/v2/settings/application/PCDesktopClient";
 pub const URL: &str = if cfg!(target_os = "android") {
     "https://clientsettingscdn.roblox.com/v2/settings/application/AndroidApp"
 } else if cfg!(target_os = "ios") {
@@ -201,7 +202,7 @@ pub fn current() -> Option<Arc<Flags>> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn cache_file() -> PathBuf {
-    crate::paths::data().join(format!("rustudio/client-flags/{APPLICATION}.json"))
+    crate::paths::data().join(format!("rustudio/client-flags/{APPLICATION}-merged.json"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -341,7 +342,32 @@ fn fetch_with_timeout(timeout: Duration) -> Result<Vec<u8>, String> {
         .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
-    crate::studio_content::get(&agent, URL, None)
+    let baseline = crate::studio_content::get(&agent, BASE_URL, None)?;
+    if APPLICATION == "PCDesktopClient" {
+        return Ok(baseline);
+    }
+    let platform = crate::studio_content::get(&agent, URL, None)?;
+    merge_platform_settings(&baseline, &platform)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn merge_platform_settings(baseline: &[u8], platform: &[u8]) -> Result<Vec<u8>, String> {
+    let mut baseline: serde_json::Value = serde_json::from_slice(baseline)
+        .map_err(|e| format!("invalid PCDesktopClient settings: {e}"))?;
+    let platform: serde_json::Value = serde_json::from_slice(platform)
+        .map_err(|e| format!("invalid {APPLICATION} settings: {e}"))?;
+    let base_settings = baseline
+        .get_mut("applicationSettings")
+        .and_then(serde_json::Value::as_object_mut)
+        .ok_or_else(|| "PCDesktopClient settings has no applicationSettings object".to_string())?;
+    let platform_settings = platform
+        .get("applicationSettings")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| format!("{APPLICATION} settings has no applicationSettings object"))?;
+    for (name, value) in platform_settings {
+        base_settings.insert(name.clone(), value.clone());
+    }
+    serde_json::to_vec(&baseline).map_err(|e| format!("could not merge client settings: {e}"))
 }
 
 #[cfg(test)]
@@ -425,6 +451,19 @@ mod tests {
         assert!(!load_from(slot, &file, &overrides, SystemTime::now()).1);
         assert!(Arc::ptr_eq(&first, &slot.as_ref().unwrap().flags));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn platform_settings_override_the_pc_baseline_without_dropping_shared_flags() {
+        let baseline = br#"{"applicationSettings":{"FFlagSlimDevConsole2":true,"FFlagShared":true,"FIntShared":3}}"#;
+        let android = br#"{"applicationSettings":{"FFlagAndroidOnly":true,"FFlagShared":false}}"#;
+        let merged = merge_platform_settings(baseline, android).unwrap();
+        let doc: serde_json::Value = serde_json::from_slice(&merged).unwrap();
+        let flags = doc.get("applicationSettings").unwrap();
+        assert_eq!(flags["FFlagSlimDevConsole2"], true);
+        assert_eq!(flags["FFlagAndroidOnly"], true);
+        assert_eq!(flags["FFlagShared"], false);
+        assert_eq!(flags["FIntShared"], 3);
     }
 
     #[test]
