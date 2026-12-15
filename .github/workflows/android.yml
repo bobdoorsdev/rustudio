@@ -1,6 +1,6 @@
 name: Android APK
 
-# Android APK builds are manual so source-only changes do not consume build minutes.
+# Android APK builds stay manual for source-only changes; base-branch updates verify the ARM64 APK.
 on:
   push:
     branches:
