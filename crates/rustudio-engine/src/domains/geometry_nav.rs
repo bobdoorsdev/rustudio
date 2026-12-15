@@ -23,7 +23,7 @@
 //! errors "Start point value is invalid" out of range, Blocked / Unblocked
 //! fire as the world changes under a computed path.
 
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use glam::{Vec2, Vec3};
 use mlua::{Lua, MultiValue, UserData, UserDataFields, UserDataMethods, Value};
@@ -803,6 +803,24 @@ pub struct DebugSurface {
     pub center: Vec3,
     pub gradient: Vec2,
     pub label: String,
+    pub cell_x: i32,
+    pub cell_z: i32,
+    pub cell_size: f32,
+    pub region_id: u32,
+    /// +X, -X, +Z, -Z edges respectively.
+    pub edge_mask: u8,
+}
+
+#[derive(Clone, Debug)]
+pub struct DebugRegionLabel {
+    pub position: Vec3,
+    pub text: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct DebugJump {
+    pub start: Vec3,
+    pub end: Vec3,
 }
 
 #[derive(Clone, Debug)]
@@ -816,12 +834,15 @@ pub struct DebugLink {
 #[derive(Clone, Debug, Default)]
 pub struct DebugData {
     pub surfaces: Vec<DebugSurface>,
+    pub region_labels: Vec<DebugRegionLabel>,
+    pub jumps: Vec<DebugJump>,
     pub links: Vec<DebugLink>,
 }
 
-/// Builds a bounded visualization from the same rasterized walkable surfaces
-/// used by PathfindingService. This is editor-only debug data; it does not
-/// replace or fork the runtime path solver.
+/// Builds a bounded, one-stud visualization from the same rasterized walkable
+/// surfaces used by PathfindingService. Regions are connected components of
+/// traversable cells with matching material/modifier labels; border edges,
+/// labels and jump links are derived from those same cells.
 pub fn debug_data(
     doc: &Document,
     center: Vec3,
@@ -840,32 +861,196 @@ pub fn debug_data(
     let hi = Vec2::new(center.x + radius, center.z + radius);
     let (ylo, yhi) = (ylo.min(yhi), ylo.max(yhi));
     let agent = Agent::default();
-    let surfaces = if include_surfaces {
+
+    let (surfaces, region_labels, jumps) = if include_surfaces {
+        // Pathfinding tiles use one-stud columns. Keeping the overlay on the
+        // same resolution avoids the oversized, blocky 2-stud debug cells.
         let world = NavWorld { parts: Some(near_parts.clone()), voxels: None };
         let input = FieldInput::gather(doc, &world, lo, hi);
-        let field = Field::rasterise(&input, lo, hi, 2.0, ylo, yhi, &agent);
-        let mut surfaces = Vec::new();
-        for (index, nodes) in field.cells.iter().enumerate() {
-            if nodes.is_empty() {
-                continue;
-            }
-            let x = (index % field.nx) as i64;
-            let z = (index / field.nx) as i64;
-            let center_xz = field.center(x, z);
-            for node in nodes {
-                if node.clear + 1e-3 < agent.radius {
+        let field = Field::rasterise(&input, lo, hi, 1.0, ylo, yhi, &agent);
+
+        // Assign a stable, view-local region id to each connected component.
+        // Matching labels keep material and PathfindingModifier boundaries
+        // separate; can_step keeps stacked floors and disconnected heights apart.
+        let mut region_ids: Vec<Vec<u32>> = field.cells.iter()
+            .map(|nodes| vec![0; nodes.len()])
+            .collect();
+        let mut region_labels = Vec::new();
+        let mut next_region_id = 0u32;
+        for cell_index in 0..field.cells.len() {
+            for node_index in 0..field.cells[cell_index].len() {
+                if region_ids[cell_index][node_index] != 0
+                    || field.cells[cell_index][node_index].clear + 1e-3 < agent.radius
+                {
                     continue;
                 }
+                next_region_id = next_region_id.saturating_add(1);
+                let region_id = next_region_id;
+                let base_label = field.cells[cell_index][node_index].label;
+                let mut stack = vec![(cell_index, node_index)];
+                let mut sum = Vec3::ZERO;
+                let mut count = 0u32;
+
+                while let Some((current_cell, current_node)) = stack.pop() {
+                    if region_ids[current_cell][current_node] != 0 {
+                        continue;
+                    }
+                    let node = field.cells[current_cell][current_node];
+                    if node.clear + 1e-3 < agent.radius || node.label != base_label {
+                        continue;
+                    }
+                    region_ids[current_cell][current_node] = region_id;
+                    let ix = (current_cell % field.nx) as i64;
+                    let iz = (current_cell / field.nx) as i64;
+                    let xz = field.center(ix, iz);
+                    sum += Vec3::new(xz.x, node.h, xz.y);
+                    count = count.saturating_add(1);
+
+                    for &(dx, dz) in &DIRS[..4] {
+                        let Some(neighbor_cell) = field.index(ix + dx, iz + dz) else { continue };
+                        let step = delta(dx, dz) * field.cs;
+                        let neighbor_node = field.cells[neighbor_cell].iter()
+                            .enumerate()
+                            .filter(|(_, other)| {
+                                other.clear + 1e-3 >= agent.radius
+                                    && other.label == base_label
+                                    && node.can_step(other, step)
+                            })
+                            .min_by(|(_, a), (_, b)| {
+                                (a.h - node.h).abs().total_cmp(&(b.h - node.h).abs())
+                            })
+                            .map(|(index, _)| index);
+                        if let Some(neighbor_node) = neighbor_node {
+                            if region_ids[neighbor_cell][neighbor_node] == 0 {
+                                stack.push((neighbor_cell, neighbor_node));
+                            }
+                        }
+                    }
+                }
+
+                if count > 0 {
+                    let label = field.labels.get(base_label as usize)
+                        .cloned()
+                        .unwrap_or_else(|| "Unknown".to_string());
+                    region_labels.push(DebugRegionLabel {
+                        position: sum / count as f32,
+                        text: format!("{region_id}({label})"),
+                    });
+                }
+            }
+        }
+
+        let mut surfaces = Vec::new();
+        for (cell_index, nodes) in field.cells.iter().enumerate() {
+            let ix = (cell_index % field.nx) as i64;
+            let iz = (cell_index / field.nx) as i64;
+            let xz = field.center(ix, iz);
+            for (node_index, node) in nodes.iter().enumerate() {
+                let region_id = region_ids[cell_index][node_index];
+                if region_id == 0 {
+                    continue;
+                }
+                let mut edge_mask = 0u8;
+                for (edge, &(dx, dz)) in DIRS[..4].iter().enumerate() {
+                    let same_region = field.index(ix + dx, iz + dz).is_some_and(|neighbor_cell| {
+                        field.cells[neighbor_cell].iter().enumerate().any(|(neighbor_node, other)| {
+                            region_ids[neighbor_cell][neighbor_node] == region_id
+                                && node.can_step(other, delta(dx, dz) * field.cs)
+                        })
+                    });
+                    if !same_region {
+                        edge_mask |= 1 << edge;
+                    }
+                }
                 surfaces.push(DebugSurface {
-                    center: Vec3::new(center_xz.x, node.h, center_xz.y),
+                    center: Vec3::new(xz.x, node.h, xz.y),
                     gradient: node.gradient,
                     label: field.labels.get(node.label as usize).cloned().unwrap_or_default(),
+                    cell_x: ix as i32,
+                    cell_z: iz as i32,
+                    cell_size: field.cs,
+                    region_id,
+                    edge_mask,
                 });
             }
         }
-        surfaces
+
+        // Mirror PathfindingService's jump-edge test so the visualization
+        // shows jump transitions caused by small obstacles and drops, not
+        // merely PathfindingLink instances.
+        let mut jumps = Vec::new();
+        let mut seen_jumps = HashSet::<(u32, u32)>::new();
+        let kmax = (agent.radius * 2.0 + 6.0).ceil() as i64;
+        for cell_index in 0..field.cells.len() {
+            if jumps.len() >= 2048 {
+                break;
+            }
+            let ix = (cell_index % field.nx) as i64;
+            let iz = (cell_index / field.nx) as i64;
+            for (node_index, from) in field.cells[cell_index].iter().enumerate() {
+                let from_region = region_ids[cell_index][node_index];
+                if from_region == 0 {
+                    continue;
+                }
+                for &(dx, dz) in &[(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+                    let mut crossed = false;
+                    for distance in 1..=kmax {
+                        let (jx, jz) = (ix + dx * distance, iz + dz * distance);
+                        let Some(landing_cell) = field.index(jx, jz) else { break };
+                        let level = field.neighbor(jx - dx, jz - dz, dx, dz, from);
+                        if let Some((_, level_node)) = level {
+                            let level_surface = &field.cells[landing_cell][level_node];
+                            if !crossed && level_surface.clear + 1e-3 >= agent.radius {
+                                break;
+                            }
+                        } else {
+                            crossed = true;
+                        }
+
+                        let landing = field.cells[landing_cell].iter()
+                            .enumerate()
+                            .filter(|(_, candidate)| {
+                                candidate.h <= from.h + JUMP
+                                    && candidate.h >= from.h - MAX_DROP
+                                    && candidate.clear + 1e-3 >= agent.radius
+                            })
+                            .filter(|(_, candidate)| {
+                                crossed
+                                    || candidate.h < from.h - STEP
+                                    || candidate.h > from.h + STEP
+                            })
+                            .max_by(|a, b| {
+                                (b.1.h - from.h).abs().total_cmp(&(a.1.h - from.h).abs())
+                            })
+                            .map(|(node, _)| node);
+                        if let Some(landing_node) = landing {
+                            let to_region = region_ids[landing_cell][landing_node];
+                            if to_region != 0
+                                && to_region != from_region
+                                && seen_jumps.insert((from_region, to_region))
+                            {
+                                let start_xz = field.center(ix, iz);
+                                let end_xz = field.center(jx, jz);
+                                jumps.push(DebugJump {
+                                    start: Vec3::new(start_xz.x, from.h + 0.08, start_xz.y),
+                                    end: Vec3::new(end_xz.x, field.cells[landing_cell][landing_node].h + 0.08, end_xz.y),
+                                });
+                            }
+                            break;
+                        }
+                        if field.jump_blocked(jx, jz, from.h, &agent) {
+                            break;
+                        }
+                    }
+                }
+                if jumps.len() >= 2048 {
+                    break;
+                }
+            }
+        }
+        (surfaces, region_labels, jumps)
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new(), Vec::new())
     };
 
     let links = if include_links {
@@ -887,7 +1072,7 @@ pub fn debug_data(
         Vec::new()
     };
 
-    DebugData { surfaces, links }
+    DebugData { surfaces, region_labels, jumps, links }
 }
 
 const DIRS: [(i64, i64); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)];
