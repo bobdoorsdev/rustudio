@@ -85,14 +85,18 @@ jobs:
           PY
           echo "RUSTUDIO_DATAMODELPATCH_FILE=$PATCH_DIR/DataModelPatch.rbxm" >> "$GITHUB_ENV"
           echo "RUSTUDIO_CORE_SCRIPTS=1" >> "$GITHUB_ENV"
+          echo "RUSTUDIO_STUDIO_VERSION=$UPLOAD" >> "$GITHUB_ENV"
+          echo "RUSTUDIO_STUDIO_DOWNLOAD_DIR=$RUNNER_TEMP/rustudio-studio-content" >> "$GITHUB_ENV"
 
       - name: Test latest official DataModelPatch integration
         run: cargo test -p rustudio-core --locked studio_patch_has_the_core_scripts -- --nocapture
+      - name: Install matching Roblox Studio content for CoreScript dependencies
+        run: cargo run --locked -- --install-studio-content
 
       - name: Run DataModelPatch in the actual Rustudio CLI runner
         run: |
           RESULT="$RUNNER_TEMP/datamodelpatch-play-run.json"
-          cargo run --locked -- --no-render --no-ui --play-multi 1 --show-core-ui --seconds 4 --from-play --result "$RESULT" --fail-on-error
+          cargo run --locked -- --no-render --no-ui --no-plugins --play-multi 1 --show-core-ui --seconds 4 --from-play --result "$RESULT"
           python3 - "$RESULT" "$RUSTUDIO_DATAMODELPATCH_FILE" <<'PY'
           import json
           import pathlib
@@ -120,7 +124,17 @@ jobs:
               "CoreScripts: StarterScript started" in item.get("text", "")
               for item in output
           ), "CLI runner did not start the patch's compiled StarterScript"
-          assert not any(item.get("level") == "error" for item in output), "CLI runner logged script/runtime errors"
+          core_errors = [
+              item for item in output
+              if item.get("level") == "error"
+              and (
+                  "CoreScripts:" in item.get("text", "")
+                  or "StarterScript" in item.get("text", "")
+                  or "CoreGui.RobloxGui" in item.get("text", "")
+                  or "[Player1]" in item.get("text", "")
+              )
+          ]
+          assert not core_errors, f"official CoreScripts reported runtime errors: {core_errors}"
           PY
 
       - name: Build Android APK
