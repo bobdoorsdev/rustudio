@@ -20062,8 +20062,11 @@ mod weld_offset_tests {
     fn no_simulator_reports_native_mobile_input_capabilities() {
         let out = run(|_| {}, r#"
             local uis = game:GetService("UserInputService")
+            local gui = game:GetService("GuiService")
             print("INPUT", tostring(uis.TouchEnabled), tostring(uis.KeyboardEnabled), tostring(uis.MouseEnabled), uis.PreferredInput.Name)
-            print("WINDOWS", tostring(game:GetService("GuiService").IsWindows))
+            print("WINDOWS", tostring(gui.IsWindows))
+            print("PLATFORM", tostring(uis:GetPlatform()))
+            print("DISPLAY_SIZE", gui.ViewportDisplaySize.Name)
         "#);
         assert!(out.iter().all(|(level, _)| *level != Level::Error), "{out:?}");
         if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -20072,6 +20075,24 @@ mod weld_offset_tests {
             assert_eq!(line(&out, "INPUT"), "false true true KeyboardAndMouse", "{out:?}");
         }
         assert_eq!(line(&out, "WINDOWS"), cfg!(target_os = "windows").to_string(), "{out:?}");
+        let platform = if cfg!(target_os = "android") {
+            "Enum.Platform.Android"
+        } else if cfg!(target_os = "ios") {
+            "Enum.Platform.IOS"
+        } else if cfg!(target_os = "macos") {
+            "Enum.Platform.OSX"
+        } else if cfg!(target_os = "windows") {
+            "Enum.Platform.Windows"
+        } else if cfg!(target_os = "linux") {
+            "Enum.Platform.Linux"
+        } else if cfg!(target_arch = "wasm32") {
+            "Enum.Platform.Web"
+        } else {
+            "Enum.Platform.None"
+        };
+        assert_eq!(line(&out, "PLATFORM"), platform, "{out:?}");
+        let display_size = if cfg!(any(target_os = "android", target_os = "ios")) { "Small" } else { "Medium" };
+        assert_eq!(line(&out, "DISPLAY_SIZE"), display_size, "{out:?}");
     }
 
     #[test]
