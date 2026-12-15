@@ -52,6 +52,7 @@ mod native {
             power_preference: wgpu::PowerPreference::HighPerformance,
             force_fallback_adapter: false,
             compatible_surface: None,
+            apply_limit_buckets: false,
         }))
         .map_err(|e| format!("No GPU adapter is available: {e}"))?;
 
@@ -249,7 +250,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {{
                 .map_err(|_| "GPU readback timed out".to_string())?
                 .map_err(|e| format!("GPU readback mapping failed: {e}"))?;
 
-            let mapped = slice.get_mapped_range();
+            let mapped = slice
+                .get_mapped_range()
+                .map_err(|e| format!("GPU readback view failed: {e:?}"))?;
             let result = bytemuck::cast_slice::<u8, f32>(&mapped).to_vec();
             drop(mapped);
             readback.unmap();
