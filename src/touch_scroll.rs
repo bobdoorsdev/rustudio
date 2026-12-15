@@ -8,7 +8,7 @@ const MIN_FLING: f32 = 240.0;
 const STOP_SPEED: f32 = 40.0;
 const FRICTION: f32 = 3.2;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Idle,
     Pending,
