@@ -1030,6 +1030,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn official_patch_detector_checks_the_binary_model_header() {
+        let root = std::env::temp_dir().join(format!("rs-sc-core-patch-{}", std::process::id()));
+        let path = root.join(CORE_PATCH_REL);
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"not a model").unwrap();
+        assert!(!has_core_patch(&root));
+        std::fs::write(&path, b"<roblox!model").unwrap();
+        assert!(has_core_patch(&root));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn play_critical_packages_are_ordered_first() {
         assert_eq!(PACKAGES[0].0, "extracontent-scripts.zip");
