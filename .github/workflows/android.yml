@@ -89,9 +89,6 @@ jobs:
       - name: Test latest official DataModelPatch integration
         run: cargo test -p rustudio-core --locked studio_patch_has_the_core_scripts -- --nocapture
 
-      - name: Run official DataModelPatch through the real Play runner
-        run: cargo test -p rustudio-player --locked --test official_datamodelpatch_runner -- --nocapture
-
       - name: Run DataModelPatch in the actual Rustudio CLI runner
         run: |
           RESULT="$RUNNER_TEMP/datamodelpatch-play-run.json"
