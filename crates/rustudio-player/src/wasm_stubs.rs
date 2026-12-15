@@ -563,7 +563,31 @@ pub mod gamepad {
     }
 }
 
-pub mod offscreen {}
+pub mod offscreen {
+    /// Browser builds let WGPU select the WebGPU backend automatically.
+    pub fn graphics_mode_supported(mode: u32) -> bool {
+        mode == 1
+    }
+
+    pub fn graphics_mode_unsupported_reason(mode: u32) -> &'static str {
+        match mode {
+            2 => "Direct3D 11 is unavailable in browser builds.",
+            4 => "OpenGL selection is unavailable in browser builds.",
+            5 => "Metal selection is unavailable in browser builds.",
+            6 => "Vulkan selection is unavailable in browser builds.",
+            9 => "NoGraphics is not a viewport rendering backend.",
+            _ => "Browser builds use automatic WebGPU backend selection.",
+        }
+    }
+
+    pub fn graphics_mode_overridden_by_environment() -> bool {
+        false
+    }
+
+    pub fn validated_graphics_mode(mode: u32) -> u32 {
+        if graphics_mode_supported(mode) { mode } else { 1 }
+    }
+}
 
 pub mod play_teleport {
     pub struct TeleportJob;
