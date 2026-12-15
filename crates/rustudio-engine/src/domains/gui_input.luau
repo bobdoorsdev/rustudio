@@ -199,7 +199,10 @@ set["GuiService.SelectedCoreObject"] = function(gs, _, v)
 end
 
 methods["GuiService.GetResolutionScale"] = function() return 1 end
-methods["GuiService.GetSafeZoneOffsets"] = function() return { top = 0, bottom = 0, left = 0, right = 0 } end
+methods["GuiService.GetSafeZoneOffsets"] = function()
+    local _, _, _, _, left, top, right, bottom = G.device()
+    return { top = top, bottom = bottom, left = left, right = right }
+end
 methods["GuiService.GetHardwareSafeViewport"] = function()
     local w, h = G.view()
     return Vector2.new(w, h)
