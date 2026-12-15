@@ -60,6 +60,7 @@ const MARKER: &str = ".rustudio-studio-version";
 // Bump when the installed content layout changes, even within one CDN version.
 const CONTENT_REVISION: &str = "legacy-textures-1";
 const CORE_PATCH_REL: &str = "ExtraContent/models/DataModelPatch/DataModelPatch.rbxm";
+const CORE_PATCH_VERSION_MARKER: &str = ".rustudio-datamodelpatch-version";
 
 /// Where the downloaded content lives.
 pub fn install_dir() -> PathBuf {
@@ -90,34 +91,72 @@ fn post(err: bool, t: String) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn has_core_patch(root: &Path) -> bool {
-    let path = root.join(CORE_PATCH_REL);
+fn is_binary_model(path: &Path) -> bool {
     let Ok(mut file) = std::fs::File::open(path) else { return false };
     let mut header = [0u8; 8];
     file.read_exact(&mut header).is_ok() && header == *b"<roblox!"
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn has_core_patch(root: &Path) -> bool {
+    is_binary_model(&root.join(CORE_PATCH_REL))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn core_patch_is_current(root: &Path, version: &str) -> bool {
+    has_core_patch(root)
+        && std::fs::read_to_string(root.join(CORE_PATCH_VERSION_MARKER))
+            .is_ok_and(|installed| installed.trim() == version)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn mark_core_patch_version(root: &Path, version: &str) -> Result<(), String> {
+    let marker = root.join(CORE_PATCH_VERSION_MARKER);
+    let tmp = root.join(format!(".{CORE_PATCH_VERSION_MARKER}.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, format!("{version}\\n")).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(&tmp, &marker) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("{}: {e}", marker.display()));
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn install_core_patch(agent: &ureq::Agent, version: &str, root: &Path) -> Result<(), String> {
     let url = format!("{CDN}/{version}-extracontent-models.zip");
-    let tmp = root.join(format!(".extracontent-models-core-patch-{}.zip.part", std::process::id()));
-    let models = root.join("ExtraContent/models");
+    let tmp_zip = root.join(format!(".extracontent-models-core-patch-{}.zip.part", std::process::id()));
+    let dest = root.join(CORE_PATCH_REL);
+    let parent = dest.parent().ok_or("invalid DataModelPatch path")?;
+    std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let tmp_patch = parent.join(format!(".DataModelPatch.rbxm.{}.tmp", std::process::id()));
     let mut found = false;
-    extract_remote_zip(agent, &url, tmp, "extracontent-models.zip", false, |entry, file| {
+    let extracted = extract_remote_zip(agent, &url, tmp_zip, "extracontent-models.zip", false, |entry, file| {
         let name = entry.name.replace('\\', "/");
         if name.eq_ignore_ascii_case("DataModelPatch/DataModelPatch.rbxm") {
             let data = Zip::read_entry_from_file(file, entry)
                 .map_err(|e| format!("extracontent-models.zip {}: {e}", entry.name))?;
-            write_file(&models, "DataModelPatch/DataModelPatch.rbxm", &data)?;
+            if data.get(..8) != Some(b"<roblox!".as_slice()) {
+                return Err(format!("{} is not a binary RBXM model", entry.name));
+            }
+            std::fs::write(&tmp_patch, &data).map_err(|e| format!("{}: {e}", tmp_patch.display()))?;
             found = true;
         }
         Ok(())
-    })?;
-    if found && has_core_patch(root) {
-        Ok(())
-    } else {
-        Err(format!("{url}: DataModelPatch.rbxm was not present or was not a valid binary model"))
+    });
+    if let Err(e) = extracted {
+        let _ = std::fs::remove_file(&tmp_patch);
+        return Err(e);
     }
+    if !found || !is_binary_model(&tmp_patch) {
+        let _ = std::fs::remove_file(&tmp_patch);
+        return Err(format!("{url}: DataModelPatch.rbxm was not present or was not a valid binary model"));
+    }
+    // Rename within the same directory so an interrupted download never
+    // truncates the previously working DataModelPatch.
+    std::fs::rename(&tmp_patch, &dest)
+        .map_err(|e| format!("{}: {e}", dest.display()))?;
+    mark_core_patch_version(root, version)?;
+    Ok(())
 }
 
 /// On a normal launch with no Studio content anywhere, download it in the
@@ -131,6 +170,70 @@ static BG_INSTALL_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 static BG_INSTALL_LAST_ATTEMPT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 #[cfg(not(target_arch = "wasm32"))]
 const BG_INSTALL_RETRY_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(20);
+#[cfg(not(target_arch = "wasm32"))]
+static CORE_PATCH_UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+#[cfg(not(target_arch = "wasm32"))]
+static CORE_PATCH_LAST_CHECK: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+#[cfg(not(target_arch = "wasm32"))]
+const CORE_PATCH_CHECK_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+#[cfg(not(target_arch = "wasm32"))]
+fn latest_studio_upload(agent: &ureq::Agent) -> Result<String, String> {
+    if let Ok(requested) = std::env::var("RUSTUDIO_STUDIO_VERSION") {
+        return studio_version(&requested)
+            .map(str::to_owned)
+            .ok_or_else(|| "RUSTUDIO_STUDIO_VERSION must be a Roblox upload such as version-1c723b482cbb4ba4".into());
+    }
+    let v: serde_json::Value = serde_json::from_slice(&get(agent, VERSION_URL, None)?)
+        .map_err(|e| format!("version answer: {e}"))?;
+    v["clientVersionUpload"]
+        .as_str()
+        .and_then(studio_version)
+        .map(str::to_owned)
+        .ok_or_else(|| "version answer has no clientVersionUpload".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn update_core_patch_if_needed(agent: &ureq::Agent, root: &Path) -> Result<Option<String>, String> {
+    let version = latest_studio_upload(agent)?;
+    if core_patch_is_current(root, &version) {
+        return Ok(None);
+    }
+    install_core_patch(agent, &version, root)?;
+    Ok(Some(version))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_background_core_patch_update() {
+    if std::env::var_os("RUSTUDIO_NO_STUDIO_FETCH").is_some()
+        || std::env::var_os("RUSTUDIO_DATAMODELPATCH_FILE").is_some()
+        || CORE_PATCH_UPDATE_IN_FLIGHT.load(Ordering::Acquire)
+    {
+        return;
+    }
+    if let Ok(mut last) = CORE_PATCH_LAST_CHECK.lock() {
+        if last.is_some_and(|t| t.elapsed() < CORE_PATCH_CHECK_COOLDOWN) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
+    }
+    if CORE_PATCH_UPDATE_IN_FLIGHT.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("datamodelpatch-update".into()).spawn(|| {
+        let root = install_dir();
+        let result = update_core_patch_if_needed(&agent(), &root);
+        match result {
+            Ok(Some(version)) => post(false, format!("Updated Roblox DataModelPatch.rbxm to {version}.")),
+            Ok(None) => {}
+            Err(e) => post(true, format!("Couldn't check/update Roblox DataModelPatch.rbxm: {e}")),
+        }
+        CORE_PATCH_UPDATE_IN_FLIGHT.store(false, Ordering::Release);
+    });
+    if spawned.is_err() {
+        CORE_PATCH_UPDATE_IN_FLIGHT.store(false, Ordering::Release);
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn spawn_background_install_if_missing() {
@@ -139,12 +242,13 @@ pub fn spawn_background_install_if_missing() {
         return;
     }
     if let Some(root) = crate::default_scripts::studio_dir() {
+        // Keep a managed copy even when PlayerScripts come from an external Studio.
+        spawn_background_core_patch_update();
         // Upgrade older rustudio downloads without replacing the rest of their content.
-        let need_patch = !has_core_patch(&root);
         let need_vs = !has_view_selector(&root);
         let need_lp = !has_lua_package_assets(&root);
         let need_ui = !has_studio_ui_textures(&root);
-        if root == install_dir() && (need_patch || need_vs || need_lp || need_ui) {
+        if root == install_dir() && (need_vs || need_lp || need_ui) {
             if BG_INSTALL_IN_FLIGHT.swap(true, Ordering::AcqRel) {
                 return;
             }
@@ -153,13 +257,6 @@ pub fn spawn_background_install_if_missing() {
                     let version = version.to_owned();
                     let spawned = std::thread::Builder::new().name("studio-content-upgrade".into()).spawn(move || {
                         let a = agent();
-                        if need_patch {
-                            if let Err(e) = install_core_patch(&a, &version, &root) {
-                                post(true, format!("Couldn't download Roblox's DataModelPatch.rbxm: {e}"));
-                            } else {
-                                post(false, "Roblox's official DataModelPatch.rbxm is ready.".into());
-                            }
-                        }
                         if need_vs {
                             if let Err(e) = install_view_selector(&a, &version, &root) {
                                 post(true, format!("Couldn't download Studio's View Selector: {e}"));
@@ -185,12 +282,7 @@ pub fn spawn_background_install_if_missing() {
             }
             BG_INSTALL_IN_FLIGHT.store(false, Ordering::Release);
         }
-        // An external Studio folder can contain PlayerScripts but omit its
-        // models package. In that case install a managed, matching content
-        // tree instead of silently running without Roblox's CoreScripts.
-        if !need_patch || has_core_patch(&install_dir()) {
-            return;
-        }
+        return;
     }
     if BG_INSTALL_IN_FLIGHT.load(Ordering::Acquire) {
         return;
@@ -656,26 +748,13 @@ pub fn install(_progress: &dyn Fn(&str)) -> Result<String, String> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install(progress: &dyn Fn(&str)) -> Result<String, String> {
     let agent = agent();
-    let (version, release) = if let Ok(requested) = std::env::var("RUSTUDIO_STUDIO_VERSION") {
-        let version = studio_version(&requested)
-            .ok_or("RUSTUDIO_STUDIO_VERSION must be a Roblox version upload such as version-1c723b482cbb4ba4")?
-            .to_owned();
-        (version, "pinned".to_owned())
-    } else {
-        let v: serde_json::Value = serde_json::from_slice(&get(&agent, VERSION_URL, None)?)
-            .map_err(|e| format!("version answer: {e}"))?;
-        let version = v["clientVersionUpload"]
-            .as_str()
-            .and_then(studio_version)
-            .ok_or("version answer has no clientVersionUpload")?
-            .to_string();
-        (version, v["version"].as_str().unwrap_or("?").to_owned())
-    };
+    let version = latest_studio_upload(&agent)?;
+    let release = if std::env::var_os("RUSTUDIO_STUDIO_VERSION").is_some() { "pinned" } else { "latest" };
     progress(&format!("Studio {release} ({version})"));
 
     let dest = install_dir();
     if std::fs::read_to_string(dest.join(MARKER)).is_ok_and(|s| s.trim() == format!("{version} {CONTENT_REVISION}")) {
-        if !has_core_patch(&dest) {
+        if !core_patch_is_current(&dest, &version) {
             progress("downloading Roblox DataModelPatch.rbxm");
             install_core_patch(&agent, &version, &dest)?;
         }
@@ -722,8 +801,10 @@ pub fn install(progress: &dyn Fn(&str)) -> Result<String, String> {
         })?;
         std::fs::write(&marker, b"ok").map_err(|e| format!("{}: {e}", marker.display()))?;
     }
-    if !has_core_patch(&stage) {
-        progress("verifying Roblox DataModelPatch.rbxm");
+    if has_core_patch(&stage) {
+        mark_core_patch_version(&stage, &version)?;
+    } else {
+        progress("downloading Roblox DataModelPatch.rbxm");
         install_core_patch(&agent, &version, &stage)?;
     }
     // Studio resolves retired rbxasset paths through LegacyContentTable,
@@ -1046,6 +1127,21 @@ mod tests {
         assert!(!has_core_patch(&root));
         std::fs::write(&path, b"<roblox!model").unwrap();
         assert!(has_core_patch(&root));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn patch_cache_is_current_only_for_the_recorded_deployment() {
+        let root = std::env::temp_dir().join(format!("rs-sc-patch-version-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let patch = root.join(CORE_PATCH_REL);
+        std::fs::create_dir_all(patch.parent().unwrap()).unwrap();
+        std::fs::write(&patch, b"<roblox!model").unwrap();
+        assert!(!core_patch_is_current(&root, "version-current123"));
+        mark_core_patch_version(&root, "version-current123").unwrap();
+        assert!(core_patch_is_current(&root, "version-current123"));
+        assert!(!core_patch_is_current(&root, "version-newer456"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
