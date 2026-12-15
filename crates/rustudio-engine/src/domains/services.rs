@@ -4007,6 +4007,8 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
                     "PerformanceStatsVisible" | "Fullscreen" | "ReducedMotion"
                         | "PreferredTransparency" | "PreferredTextSize"
                         | "ComputerCameraMovementMode" | "ComputerMovementMode"
+                        | "TouchCameraMovementMode" | "TouchMovementMode"
+                        | "PlayerNamesEnabled" | "BadgeVisible"
                         | "ControlMode" | "UiNavigationKeyBindEnabled"
                         | "MouseSensitivity" | "MouseSensitivityFirstPerson"
                         | "MouseSensitivityThirdPerson" | "OnScreenProfilerEnabled"
@@ -4558,7 +4560,12 @@ const PERSISTED_UGS_KEYS: &[&str] = &[
     "ControlMode",
     "ComputerCameraMovementMode",
     "ComputerMovementMode",
+    "TouchCameraMovementMode",
+    "TouchMovementMode",
     "SavedQualityLevel",
+    "FramerateCap",
+    "PlayerNamesEnabled",
+    "BadgeVisible",
     "PerformanceStatsVisible",
     "ReducedMotion",
     "PreferredTransparency",
