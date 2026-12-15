@@ -10,14 +10,19 @@
 //! - `content/{avatar,fonts,sky,sounds,textures,models,configs}`: default
 //!   characters, fonts, sky, sounds and `rbxasset://` textures,
 //! - `PlatformContent/pc/{textures,terrain,fonts}`: studs, terrain colours,
-//! - `ExtraContent/{scripts,models,textures}`: the default PlayerModule
-//!   (camera + controls), character sounds and other built-in scripts,
+//! - `ExtraContent/scripts`: the version-matched default PlayerModule,
+//!   camera, controls, input and character scripts,
+//! - `ExtraContent/models/DataModelPatch/DataModelPatch.rbxm`: Roblox's
+//!   official CoreScripts and CorePackages binary model,
+//! - `ExtraContent/{models,textures}`: other built-in models and textures,
 //! - `ReflectionMetadata.xml`, taken alone out of `RobloxStudio.zip` with
 //!   HTTP range requests (about 30 KB instead of the 120 MB package).
 //!
 //! About 60 MB to download. `rustudio --install-studio-content` does it in
 //! the terminal; a normal launch does it in the background the first time
-//! (`RUSTUDIO_NO_STUDIO_FETCH=1` turns that off).
+//! (`RUSTUDIO_NO_STUDIO_FETCH=1` turns that off). Set
+//! `RUSTUDIO_STUDIO_VERSION=version-...` to pin the exact Roblox upload
+//! (for example, the version in an archived Studio manifest).
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::{Read, Seek, SeekFrom};
@@ -202,7 +207,7 @@ pub fn spawn_background_install_if_missing() {
         return;
     }
     let spawned = std::thread::Builder::new().name("studio-content".into()).spawn(|| {
-        post(false, "No Roblox Studio install found: downloading Studio's built-in content (default character, player scripts, fonts, textures, sounds; about 60 MB) from Roblox's CDN…".into());
+        post(false, "No Roblox Studio install found: downloading Roblox Studio content, including CoreScripts, CorePackages, the default PlayerModule, camera, input and character scripts, fonts, textures and sounds, from Roblox's CDN…".into());
         match install(&|_| {}) {
             Ok(v) => post(false, format!(
                 "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart rustudio to use Studio's fonts everywhere.",
