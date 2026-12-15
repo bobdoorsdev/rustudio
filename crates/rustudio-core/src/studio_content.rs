@@ -54,6 +54,7 @@ const CDN: &str = "https://setup.rbxcdn.com";
 const MARKER: &str = ".rustudio-studio-version";
 // Bump when the installed content layout changes, even within one CDN version.
 const CONTENT_REVISION: &str = "legacy-textures-1";
+const CORE_PATCH_REL: &str = "ExtraContent/models/DataModelPatch/DataModelPatch.rbxm";
 
 /// Where the downloaded content lives.
 pub fn install_dir() -> PathBuf {
@@ -83,6 +84,37 @@ fn post(err: bool, t: String) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn has_core_patch(root: &Path) -> bool {
+    let path = root.join(CORE_PATCH_REL);
+    let Ok(mut file) = std::fs::File::open(path) else { return false };
+    let mut header = [0u8; 8];
+    file.read_exact(&mut header).is_ok() && header == *b"<roblox!"
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn install_core_patch(agent: &ureq::Agent, version: &str, root: &Path) -> Result<(), String> {
+    let url = format!("{CDN}/{version}-extracontent-models.zip");
+    let tmp = root.join(format!(".extracontent-models-core-patch-{}.zip.part", std::process::id()));
+    let models = root.join("ExtraContent/models");
+    let mut found = false;
+    extract_remote_zip(agent, &url, tmp, "extracontent-models.zip", false, |entry, file| {
+        let name = entry.name.replace('\\\\', "/");
+        if name.eq_ignore_ascii_case("DataModelPatch/DataModelPatch.rbxm") {
+            let data = Zip::read_entry_from_file(file, entry)
+                .map_err(|e| format!("extracontent-models.zip {}: {e}", entry.name))?;
+            write_file(&models, "DataModelPatch/DataModelPatch.rbxm", &data)?;
+            found = true;
+        }
+        Ok(())
+    })?;
+    if found && has_core_patch(root) {
+        Ok(())
+    } else {
+        Err(format!("{url}: DataModelPatch.rbxm was not present or was not a valid binary model"))
+    }
+}
+
 /// On a normal launch with no Studio content anywhere, download it in the
 /// background and report to Output.
 #[cfg(target_arch = "wasm32")]
@@ -103,10 +135,11 @@ pub fn spawn_background_install_if_missing() {
     }
     if let Some(root) = crate::default_scripts::studio_dir() {
         // Upgrade older rustudio downloads without replacing the rest of their content.
+        let need_patch = !has_core_patch(&root);
         let need_vs = !has_view_selector(&root);
         let need_lp = !has_lua_package_assets(&root);
         let need_ui = !has_studio_ui_textures(&root);
-        if root == install_dir() && (need_vs || need_lp || need_ui) {
+        if root == install_dir() && (need_patch || need_vs || need_lp || need_ui) {
             if BG_INSTALL_IN_FLIGHT.swap(true, Ordering::AcqRel) {
                 return;
             }
@@ -115,6 +148,13 @@ pub fn spawn_background_install_if_missing() {
                     let version = version.to_owned();
                     let spawned = std::thread::Builder::new().name("studio-content-upgrade".into()).spawn(move || {
                         let a = agent();
+                        if need_patch {
+                            if let Err(e) = install_core_patch(&a, &version, &root) {
+                                post(true, format!("Couldn't download Roblox's DataModelPatch.rbxm: {e}"));
+                            } else {
+                                post(false, "Roblox's official DataModelPatch.rbxm is ready.".into());
+                            }
+                        }
                         if need_vs {
                             if let Err(e) = install_view_selector(&a, &version, &root) {
                                 post(true, format!("Couldn't download Studio's View Selector: {e}"));
@@ -606,17 +646,29 @@ pub fn install(_progress: &dyn Fn(&str)) -> Result<String, String> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn install(progress: &dyn Fn(&str)) -> Result<String, String> {
     let agent = agent();
-    let v: serde_json::Value = serde_json::from_slice(&get(&agent, VERSION_URL, None)?)
-        .map_err(|e| format!("version answer: {e}"))?;
-    let version = v["clientVersionUpload"]
-        .as_str()
-        .and_then(studio_version)
-        .ok_or("version answer has no clientVersionUpload")?
-        .to_string();
-    progress(&format!("Studio {} ({version})", v["version"].as_str().unwrap_or("?")));
+    let (version, release) = if let Ok(requested) = std::env::var("RUSTUDIO_STUDIO_VERSION") {
+        let version = studio_version(&requested)
+            .ok_or("RUSTUDIO_STUDIO_VERSION must be a Roblox version upload such as version-1c723b482cbb4ba4")?
+            .to_owned();
+        (version, "pinned".to_owned())
+    } else {
+        let v: serde_json::Value = serde_json::from_slice(&get(&agent, VERSION_URL, None)?)
+            .map_err(|e| format!("version answer: {e}"))?;
+        let version = v["clientVersionUpload"]
+            .as_str()
+            .and_then(studio_version)
+            .ok_or("version answer has no clientVersionUpload")?
+            .to_string();
+        (version, v["version"].as_str().unwrap_or("?").to_owned())
+    };
+    progress(&format!("Studio {release} ({version})"));
 
     let dest = install_dir();
     if std::fs::read_to_string(dest.join(MARKER)).is_ok_and(|s| s.trim() == format!("{version} {CONTENT_REVISION}")) {
+        if !has_core_patch(&dest) {
+            progress("downloading Roblox DataModelPatch.rbxm");
+            install_core_patch(&agent, &version, &dest)?;
+        }
         if !has_view_selector(&dest) {
             progress("downloading Studio View Selector");
             install_view_selector(&agent, &version, &dest)?;
@@ -659,6 +711,10 @@ pub fn install(progress: &dyn Fn(&str)) -> Result<String, String> {
             write_file(&target_dir, &e.name, &data)
         })?;
         std::fs::write(&marker, b"ok").map_err(|e| format!("{}: {e}", marker.display()))?;
+    }
+    if !has_core_patch(&stage) {
+        progress("verifying Roblox DataModelPatch.rbxm");
+        install_core_patch(&agent, &version, &stage)?;
     }
     // Studio resolves retired rbxasset paths through LegacyContentTable,
     // not another deployment zip. Materialize its missing textures too so
