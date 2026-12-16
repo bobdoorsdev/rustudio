@@ -2,6 +2,9 @@ name: Android APK
 
 # Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
 on:
+  push:
+    branches:
+      - build-apk-patched-rustudio
   workflow_dispatch:
     inputs:
       abi:
