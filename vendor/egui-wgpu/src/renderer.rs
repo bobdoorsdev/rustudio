@@ -277,7 +277,7 @@ pub struct Backdrop {
     pub matches: fn(epaint::TextureId) -> bool,
     pub prepare: fn(
         &wgpu::Device, &mut wgpu::CommandEncoder, &wgpu::Texture,
-        &wgpu::BindGroupLayout, &CallbackResources, epaint::TextureId, egui::Rect,
+        &wgpu::BindGroupLayout, &CallbackResources, epaint::TextureId, epaint::Rect,
         &mut BackdropUsage,
     ) -> Option<wgpu::BindGroup>,
 }
@@ -288,12 +288,12 @@ pub struct BackdropUsage {
     pub area: f32,
 }
 
-fn backdrop_rect(job: &epaint::ClippedPrimitive, screen: &ScreenDescriptor, effect: &Backdrop) -> Option<egui::Rect> {
+fn backdrop_rect(job: &epaint::ClippedPrimitive, screen: &ScreenDescriptor, effect: &Backdrop) -> Option<epaint::Rect> {
     let Primitive::Mesh(mesh) = &job.primitive else { return None };
     if !(effect.matches)(mesh.texture_id) { return None; }
     let rect = mesh.calc_bounds().intersect(job.clip_rect);
-    let bounds = egui::Rect::from_min_size(egui::Pos2::ZERO,
-        egui::vec2(screen.size_in_pixels[0] as f32, screen.size_in_pixels[1] as f32));
+    let bounds = epaint::Rect::from_min_size(epaint::Pos2::ZERO,
+        epaint::vec2(screen.size_in_pixels[0] as f32, screen.size_in_pixels[1] as f32));
     Some((rect * screen.pixels_per_point).intersect(bounds))
 }
 

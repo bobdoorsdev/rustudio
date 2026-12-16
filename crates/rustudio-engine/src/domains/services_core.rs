@@ -61,6 +61,10 @@ pub(super) fn install(lua: &Lua, rs: &Table) -> mlua::Result<()> {
     )?;
     // The calling thread's identity, and f() on a new thread at identity `id`
     // (a GetCore handler runs at its registrant's: __rs_core_get_core).
+    rs.set(
+        "output_device",
+        if cfg!(target_os = "android") { "Android audio output" } else { "System Default" },
+    )?;
     rs.set("identity", lua.create_function(|lua, ()| Ok(crate::runtime::security::current(lua)))?)?;
     rs.set(
         "spawn_as",
@@ -742,11 +746,18 @@ pub(super) fn call(lua: &Lua, owner: &str, name: &str, args: &MultiValue) -> mlu
         }
         // No Roblox play session behind a local Play (estimate: empty).
         "GetPlaySessionId" => Ok(MultiValue::from_iter([Value::String(lua.create_string("")?)])),
-        // Studio's client answers the platform Studio runs on; rustudio
-        // answers Windows off macOS, the platform whose Studio it follows
-        // elsewhere (estimate).
+        // Phones answer their own platform so CoreScripts build the mobile
+        // UI; desktops follow Studio (Windows off macOS).
         "GetPlatform" => {
-            let platform = if cfg!(target_os = "macos") { 1 } else { 0 };
+            let platform = if cfg!(target_os = "android") {
+                3
+            } else if cfg!(target_os = "ios") {
+                2
+            } else if cfg!(target_os = "macos") {
+                1
+            } else {
+                0
+            };
             Ok(MultiValue::from_iter([super::enum_val(lua, "Platform", platform)?]))
         }
         // The app's notification types by name. Only the two Roblox's own
