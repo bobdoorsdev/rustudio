@@ -15531,6 +15531,24 @@ fn shader_source_opt(
     full_mat: bool,
     pixel_probe: bool,
 ) -> String {
+    // The common Vulkan and constrained-GLES configurations are already
+    // composed and compiled into every backend pack. Less common diagnostic
+    // combinations still use the same runtime preprocessor below.
+    if !pixel_probe
+        && std::env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_none()
+        && std::env::var_os("STUDIO_TERRAIN_CAPTURE_NO_AO").is_none()
+    {
+        let variant = if !reduced && !tight && storage_lights && full_mat {
+            Some("compiled/viewport_vulkan.wgsl")
+        } else if reduced && tight && !storage_lights && !full_mat {
+            Some("compiled/viewport_gles3.wgsl")
+        } else {
+            None
+        };
+        if let Some(name) = variant {
+            return crate::shader_pack::source(name).to_owned();
+        }
+    }
     select_bindings(&shader_source_all(), reduced, tight, storage_lights, full_mat, pixel_probe)
 }
 
