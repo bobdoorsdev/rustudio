@@ -5,6 +5,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[build-dependencies]
+naga = { version = "30.0.1", default-features = false, features = ["wgsl-in"] }
+
 [dependencies]
 log = "0.4"
 studio-core = { path = "../studio-core" }
