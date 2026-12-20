@@ -68,7 +68,7 @@ pub fn android_main(app: AndroidApp) {
     rustudio_core::diagnostics::init();
     rustudio_core::android_telemetry::init(
         env!("CARGO_PKG_VERSION"),
-        option_env!("STUDIO_GIT_SHA").or(option_env!("RUSTUDIO_GIT")),
+        option_env!("STUDIO_GIT_SHA").or(option_env!("STUDIO_GIT")),
     );
 
     log::info!(

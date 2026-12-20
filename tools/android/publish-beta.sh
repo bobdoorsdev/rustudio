@@ -72,7 +72,7 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
     ANDROID_VERSION_CODE="$VERSION_CODE" ./tools/android/build-apk.sh "$BUILD_FLAG"
 fi
 
-APK_LOCAL="$ROOT/target/android/rustudio-${VERSION}-${ABI}.apk"
+APK_LOCAL="$ROOT/target/android/roblox-studio-${VERSION}-${ABI}.apk"
 if [ ! -f "$APK_LOCAL" ]; then
     echo "APK not found: $APK_LOCAL" >&2
     exit 1
@@ -80,7 +80,7 @@ fi
 
 SHA256=$(sha256sum "$APK_LOCAL" | awk '{print $1}')
 SIZE=$(stat -c '%s' "$APK_LOCAL")
-REMOTE_NAME="rustudio-${VERSION}-b${CUR_BUILD}-${ABI}.apk"
+REMOTE_NAME="roblox-studio-${VERSION}-b${CUR_BUILD}-${ABI}.apk"
 MANIFEST_LOCAL="$ROOT/target/android/latest.json"
 
 python3 - "$MANIFEST_LOCAL" "$VERSION" "$VERSION_CODE" "$NOTES" "$ABI" "$REMOTE_NAME" "$BASE_URL/$REMOTE_NAME" "$SHA256" "$SIZE" <<'PY'
@@ -115,7 +115,7 @@ ssh -o BatchMode=yes "$SSH_HOST" "
     mv '$REMOTE_DIR/latest.json.tmp' '$REMOTE_DIR/latest.json' &&
     chown rustudio:rustudio '$REMOTE_DIR/$REMOTE_NAME' '$REMOTE_DIR/latest.json' &&
     chmod 0644 '$REMOTE_DIR/$REMOTE_NAME' '$REMOTE_DIR/latest.json' &&
-    ls -1t '$REMOTE_DIR'/rustudio-*.apk 2>/dev/null | tail -n +4 | xargs -r rm -f
+    ls -1t '$REMOTE_DIR'/roblox-studio-*.apk 2>/dev/null | tail -n +4 | xargs -r rm -f
 "
 
 echo "==> Published!"
