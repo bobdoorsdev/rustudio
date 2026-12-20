@@ -365,12 +365,19 @@ pub struct CloudsGpu {
     active: bool,
 }
 
+fn packed_cloud_variant(base: &str) -> Option<&'static str> {
+    [
+        ("compiled/viewport_vulkan.wgsl", "compiled/clouds_vulkan.wgsl"),
+        ("compiled/viewport_gles3.wgsl", "compiled/clouds_gles3.wgsl"),
+        ("compiled/viewport_gles3_tight.wgsl", "compiled/clouds_gles3_tight.wgsl"),
+    ]
+    .into_iter()
+    .find_map(|(viewport, clouds)| (base == crate::shader_pack::source(viewport)).then_some(clouds))
+}
+
 pub(crate) fn shader(base: &str) -> String {
-    if base == crate::shader_pack::source("compiled/viewport_vulkan.wgsl") {
-        return crate::shader_pack::source("compiled/clouds_vulkan.wgsl").to_owned();
-    }
-    if base == crate::shader_pack::source("compiled/viewport_gles3.wgsl") {
-        return crate::shader_pack::source("compiled/clouds_gles3.wgsl").to_owned();
+    if let Some(variant) = packed_cloud_variant(base) {
+        return crate::shader_pack::source(variant).to_owned();
     }
     format!("{base}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {:?};\n{}",
         studio_server::mech::CLOUD_COMPOSITE_DEPTH, crate::shader_pack::source("clouds.wgsl"))
@@ -382,14 +389,8 @@ impl CloudsGpu {
     }
 
     fn new_inner(device: &wgpu::Device, queue: &wgpu::Queue, globals: &wgpu::BindGroupLayout, shader_source: &str, hdr: wgpu::TextureFormat, samples: u32) -> Self {
-        let packed_variant = if samples > 1
-            && shader_source == crate::shader_pack::source("compiled/viewport_vulkan.wgsl")
-        {
-            Some("compiled/clouds_vulkan.wgsl")
-        } else if samples > 1
-            && shader_source == crate::shader_pack::source("compiled/viewport_gles3.wgsl")
-        {
-            Some("compiled/clouds_gles3.wgsl")
+        let packed_variant = if samples > 1 {
+            packed_cloud_variant(shader_source)
         } else {
             None
         };
