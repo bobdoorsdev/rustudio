@@ -165,13 +165,31 @@ mod tests {
             (PACK_WEBGPU, "webgpu"),
         ] {
             let pack = decode(bytes, backend);
-            for required in ["shader.wgsl", "postfx.wgsl", "ui_blur.wgsl"] {
-                assert!(pack.contains_key(required), "{backend} pack is missing {required}");
+            for required in [
+                "shader.wgsl",
+                "postfx.wgsl",
+                "ui_blur.wgsl",
+                "compiled/forcefield_single.wgsl",
+                "compiled/forcefield_msaa.wgsl",
+                "compiled/postfx_depth_single.wgsl",
+                "compiled/postfx_depth_msaa.wgsl",
+                "compiled/world_gui_single_storage.wgsl",
+                "compiled/world_gui_msaa_storage.wgsl",
+                "compiled/world_gui_single_uniform.wgsl",
+                "compiled/world_gui_msaa_uniform.wgsl",
+                "compiled/sun_shadow_blur.wgsl",
+                "compiled/lshadow_blur.wgsl",
+                "compiled/viewport_vulkan.wgsl",
+                "compiled/viewport_gles3.wgsl",
+                "compiled/clouds_vulkan.wgsl",
+                "compiled/clouds_gles3.wgsl",
+            ] {
+                let asset = pack.get(required).unwrap_or_else(|| panic!("{backend} pack is missing {required}"));
+                assert!(
+                    !asset.compiled.is_empty(),
+                    "{backend} pack has no compiled payload for {required}"
+                );
             }
-            assert!(
-                pack.values().any(|asset| !asset.compiled.is_empty()),
-                "{backend} pack has no compiled shader payloads"
-            );
         }
     }
 
