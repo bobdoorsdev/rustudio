@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[package.metadata.studio.shader-packs]
+format-version = 2
+backends = ["gles3", "vulkan", "metal", "dx12", "webgpu"]
+
 [build-dependencies]
 naga = { version = "30.0.1", default-features = false, features = ["wgsl-in", "spv-out", "glsl-out", "msl-out", "hlsl-out"] }
 
