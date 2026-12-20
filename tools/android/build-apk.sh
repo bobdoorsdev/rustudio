@@ -171,18 +171,22 @@ sed \
     -e "s/@VERSION_NAME@/$VERSION/g" \
     "$ROOT/tools/android/AndroidManifest.xml" > "$STAGE/AndroidManifest.xml"
 
-# 3. Stage launcher icons from existing assets/icons/.
+# 3. Stage the user-supplied launcher icon.
+APP_ICON="$ROOT/assets/icons/app-icon.png"
+if [ ! -f "$APP_ICON" ]; then
+    echo "Android app icon missing: $APP_ICON" >&2
+    echo "Upload app-icon.png to assets/icons/ and rerun the build." >&2
+    exit 1
+fi
 mkdir -p \
     "$STAGE/res/mipmap-mdpi" \
     "$STAGE/res/mipmap-hdpi" \
     "$STAGE/res/mipmap-xhdpi" \
     "$STAGE/res/mipmap-xxhdpi" \
     "$STAGE/res/mipmap-xxxhdpi"
-cp "$ROOT/assets/icons/rustudio-48.png"  "$STAGE/res/mipmap-mdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-64.png"  "$STAGE/res/mipmap-hdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-128.png" "$STAGE/res/mipmap-xhdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-128.png" "$STAGE/res/mipmap-xxhdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-256.png" "$STAGE/res/mipmap-xxxhdpi/ic_launcher.png"
+for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+    cp "$APP_ICON" "$STAGE/res/mipmap-$DENSITY/ic_launcher.png"
+done
 
 # 4. Stage bundled runtime resources (extracted on launch by RustudioActivity).
 cp "$ROOT/api-dump.json" "$STAGE/assets/resources/api-dump.json"
