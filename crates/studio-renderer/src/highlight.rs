@@ -140,10 +140,7 @@ impl HighlightPass {
         samples: u32,
         vertex_stride: u64,
     ) -> Self {
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("highlight"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
+        let module = crate::shader_pack::module(device, "highlight", "inline/highlight__shader.wgsl");
         let tex_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -646,13 +643,13 @@ impl HighlightPass {
 
 #[cfg(test)]
 mod tests {
-    use super::SHADER;
+    use super::highlight_shader_source;
     use egui_wgpu::wgpu::naga;
 
     #[test]
     fn vs_mask_position_output_is_invariant() {
-        let module = naga::front::wgsl::parse_str(SHADER)
-            .unwrap_or_else(|e| panic!("highlight WGSL parse failed: {}", e.emit_to_string(SHADER)));
+        let module = naga::front::wgsl::parse_str(highlight_shader_source())
+            .unwrap_or_else(|e| panic!("highlight WGSL parse failed: {}", e.emit_to_string(highlight_shader_source())));
         let _info = naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),
@@ -688,8 +685,8 @@ mod tests {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     #[test]
     fn highlight_shader_compiles_for_gles_without_fragment_invariant() {
-        let module = naga::front::wgsl::parse_str(SHADER)
-            .unwrap_or_else(|e| panic!("highlight WGSL parse failed: {}", e.emit_to_string(SHADER)));
+        let module = naga::front::wgsl::parse_str(highlight_shader_source())
+            .unwrap_or_else(|e| panic!("highlight WGSL parse failed: {}", e.emit_to_string(highlight_shader_source())));
         let info = naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),
