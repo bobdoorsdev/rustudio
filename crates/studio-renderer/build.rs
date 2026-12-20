@@ -267,10 +267,12 @@ fn add_runtime_variants(root: &Path, shaders: &mut Vec<ShaderAsset>) {
     let viewport_all = viewport_shader_all(root);
     let viewport_vulkan = select_bindings(&viewport_all, false, false, true, true, false);
     let viewport_webgpu = viewport_vulkan.clone();
-    let viewport_gles3 = select_bindings(&viewport_all, true, true, false, false, false);
+    let viewport_gles3 = select_bindings(&viewport_all, true, false, false, false, false);
+    let viewport_gles3_tight = select_bindings(&viewport_all, true, true, false, false, false);
     shaders.push(asset("compiled/viewport_vulkan.wgsl", viewport_vulkan.clone()));
     shaders.push(asset("compiled/viewport_webgpu.wgsl", viewport_webgpu));
     shaders.push(asset("compiled/viewport_gles3.wgsl", viewport_gles3.clone()));
+    shaders.push(asset("compiled/viewport_gles3_tight.wgsl", viewport_gles3_tight.clone()));
 
     let clouds = read_shader(root, "clouds.wgsl");
     let cloud_depth = studio_server::mech::CLOUD_COMPOSITE_DEPTH;
@@ -281,6 +283,10 @@ fn add_runtime_variants(root: &Path, shaders: &mut Vec<ShaderAsset>) {
     shaders.push(asset(
         "compiled/clouds_gles3.wgsl",
         format!("{viewport_gles3}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {cloud_depth:?};\n{clouds}"),
+    ));
+    shaders.push(asset(
+        "compiled/clouds_gles3_tight.wgsl",
+        format!("{viewport_gles3_tight}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {cloud_depth:?};\n{clouds}"),
     ));
 }
 
