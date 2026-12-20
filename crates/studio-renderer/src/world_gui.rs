@@ -1057,7 +1057,7 @@ impl WorldGuiPass {
         storage_buffers: bool,
     ) -> Self {
         let storage_buffers = storage_buffers && device.limits().max_storage_buffers_per_shader_stage >= 4;
-        let mut source = if samples == 1 { SHADER.replace("texture_depth_multisampled_2d", "texture_depth_2d") } else { SHADER.to_owned() };
+        let mut source = if samples == 1 { world_gui_shader_source().replace("texture_depth_multisampled_2d", "texture_depth_2d") } else { world_gui_shader_source().to_owned() };
         if !storage_buffers {
             source = source
                 .replace(
@@ -1282,7 +1282,7 @@ impl WorldGuiPass {
         let sampler_mip_wrap = device.create_sampler(&mip_sampler_desc(true));
         let mip_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("world gui mips"),
-            source: wgpu::ShaderSource::Wgsl(MIP_SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(MIP_world_gui_shader_source().into()),
         });
         let mip_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("world gui mips"),
@@ -2675,7 +2675,7 @@ mod tests {
     #[test]
     fn curve_add_shader_validates() {
         use egui_wgpu::wgpu;
-        let base = super::SHADER.replace("texture_depth_multisampled_2d", "texture_depth_2d");
+        let base = super::world_gui_shader_source().replace("texture_depth_multisampled_2d", "texture_depth_2d");
         let src = format!(
             "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}{base}",
             studio_server::mech::EVSM_POS_EXP,
@@ -2709,7 +2709,7 @@ mod tests {
         assert_eq!(std::mem::size_of::<super::SurfacePlace>(), 96);
         assert_eq!(std::mem::size_of::<super::GuiVertex>(), 60);
         // Mirror WorldGuiPass::new's non-storage-buffer (WebGL2 / OpenGL 4.0) rewrite.
-        let base = super::SHADER
+        let base = super::world_gui_shader_source()
             .replace("texture_depth_multisampled_2d", "texture_depth_2d")
             .replace(
                 "@group(0) @binding(5) var<storage, read> lights: array<Light>;",
@@ -2765,7 +2765,7 @@ mod tests {
             assert!(main.contains(&format!("vec3<f32>({k:?})")), "{k} in {main}");
         }
         assert_eq!(e, 1.0, "postfx's Default branch has no output scale");
-        let gui = &super::SHADER[super::SHADER.find("fn tonemap(").unwrap()..];
+        let gui = &super::world_gui_shader_source()[super::world_gui_shader_source().find("fn tonemap(").unwrap()..];
         let gui = &gui[..gui.find("\n}").unwrap()];
         let curved = &gui[gui.find("if (tone.e_on.y > 0.5)").unwrap()..];
         let curved = &curved[..curved.find('}').unwrap()];
