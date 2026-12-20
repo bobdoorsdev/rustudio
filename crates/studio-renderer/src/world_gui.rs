@@ -1280,10 +1280,7 @@ impl WorldGuiPass {
         };
         let sampler_mip = device.create_sampler(&mip_sampler_desc(false));
         let sampler_mip_wrap = device.create_sampler(&mip_sampler_desc(true));
-        let mip_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("world gui mips"),
-            source: wgpu::ShaderSource::Wgsl(MIP_world_gui_shader_source().into()),
-        });
+        let mip_module = crate::shader_pack::module(device, "world gui mips", "inline/world_gui__mip_shader.wgsl");
         let mip_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("world gui mips"),
             entries: &[wgpu::BindGroupLayoutEntry {
