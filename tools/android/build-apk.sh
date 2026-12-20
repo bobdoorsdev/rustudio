@@ -149,6 +149,48 @@ for ABI in "${ABIS[@]}"; do
         "${CARGO_LINKER_VAR}=$CC_BIN" \
         cargo build -p studio-android --profile "$PROFILE" $LOCKED --target "$RUST_TARGET"
 
+    # The renderer compiles these backend packs into its Cargo OUT_DIR. Keep
+    # inspectable copies in the APK assets as well as the copies embedded in
+    # libstudio.so, so tooling and diagnostics can identify the active pack.
+    PACK_ROOT="$ROOT/target/$RUST_TARGET/$PROFILE/build"
+    PACK_DIR=""
+    for candidate in "$PACK_ROOT"/studio-renderer-*/out; do
+        [ -d "$candidate" ] || continue
+        complete=true
+        for backend in gles3 vulkan metal dx12 webgpu; do
+            [ -s "$candidate/shaders_$backend.pack" ] || complete=false
+        done
+        if [ "$complete" = true ]; then
+            PACK_DIR="$candidate"
+            break
+        fi
+    done
+    if [ -z "$PACK_DIR" ]; then
+        echo "Compiled renderer shader packs were not found under $PACK_ROOT" >&2
+        find "$PACK_ROOT" -maxdepth 4 -type f -name 'shaders_*.pack' -print >&2 || true
+        exit 1
+    fi
+    for backend in gles3 vulkan metal dx12 webgpu; do
+        cp "$PACK_DIR/shaders_$backend.pack" "$STAGE/assets/resources/shaders_$backend.pack"
+    done
+    python3 - "$STAGE/assets/resources" <<'PY'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+for backend in ("gles3", "vulkan", "metal", "dx12", "webgpu"):
+    path = root / f"shaders_{backend}.pack"
+    data = path.read_bytes()
+    if len(data) < 15 or data[:8] != b"STSHDR01":
+        raise SystemExit(f"{path}: invalid or truncated shader pack")
+    version = int.from_bytes(data[8:10], "little")
+    backend_len = data[10]
+    found_backend = data[15:15 + backend_len].decode("utf-8")
+    if version != 2 or found_backend != backend:
+        raise SystemExit(f"{path}: expected shader pack v2/{backend}, got v{version}/{found_backend}")
+    print(f"Verified {path.name} ({len(data):,} bytes)")
+PY
+
     SO_SRC="$ROOT/target/$RUST_TARGET/$PROFILE/libstudio.so"
     mkdir -p "$STAGE/apk/lib/$ABI"
     cp "$SO_SRC" "$STAGE/apk/lib/$ABI/libstudio.so"
