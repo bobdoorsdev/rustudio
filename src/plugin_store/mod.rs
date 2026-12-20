@@ -12,7 +12,7 @@
 //! * installed plugins: `%LOCALAPPDATA%\Roblox\<userId>\InstalledPlugins\<assetId>\<assetVersionId>\Plugin.rbxm`
 //!   (older versions stay beside the current one), id `cloud_<assetId>`;
 //!   the account's list, enabled flags and versions come from Roblox
-//!   (studio-users-data-api/plugin-metadata) and studio keeps its copy in
+//!   (studio-user-data-api/plugin-metadata) and studio keeps its copy in
 //!   `<userId>/InstalledPlugins/PluginMetadata.json`;
 //! * plugin settings (plugin:SetSetting): `InstalledPlugins\<assetId>\settings.json`
 //!   per installed plugin, `InstalledPlugins\0\settings.json` shared by the

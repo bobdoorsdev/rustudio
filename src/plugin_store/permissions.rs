@@ -1,7 +1,7 @@
 //! Plugin permissions, as Studio has them: per plugin, HTTP requests per
 //! domain (HttpService) and script injection (setting Script.Source,
 //! creating scripts). Studio keeps them on the account
-//! (studio-users-settings/plugin-permissions, types HttpService and
+//! (studio-user-settings/plugin-permissions, types HttpService and
 //! ScriptInjection) and shows each as a row under the plugin in Manage
 //! Plugins; the first time a plugin needs one, Studio asks with a prompt.
 //!

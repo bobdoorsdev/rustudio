@@ -4,7 +4,7 @@
 //! recorded with `examples/plugin_probe.rs`):
 //!
 //! * the account's installed plugins (what Manage Plugins lists):
-//!   `GET apis.roblox.com/studio-users-data-api/plugin-metadata` →
+//!   `GET apis.roblox.com/studio-user-data-api/plugin-metadata` →
 //!   `{pluginMetadata:[{pluginAssetId, assetVersionId, latestVersion,
 //!   enabled, moderated, pluginName, autoUpdateEnabled}], cursor}`;
 //! * each plugin's newest version: `GET studio-plugin-api/v1/plugins?pluginIds=a,b`
@@ -12,7 +12,7 @@
 //!   installed plugin has an update when its `assetVersionId` differs from
 //!   `versionId` (Studio's Update button);
 //! * names, creators, price: `GET toolbox-service/v1/items/details?assetIds=`;
-//! * HTTP / script-injection permissions: `GET studio-users-settings/plugin-permissions/v2/plugins?permissionType=…`
+//! * HTTP / script-injection permissions: `GET studio-user-settings/plugin-permissions/v2/plugins?permissionType=…`
 //!   (pages via `nextCursor` / `&cursor=`; HTTP rows are keyed by host[:port]);
 //! * the plugin file: asset delivery `v2/assetVersionId/{versionId}` (or
 //!   `v2/assetId/{id}`), with the open place's context like every other
@@ -30,7 +30,7 @@
 //!   (`Data/Upload.ashx` no longer takes plugins: 307 to request-error 404).
 //!
 //! Plugin metadata writes (`POST` / `PATCH` / `PATCH /batch` / `DELETE`
-//! on `studio-users-data-api/plugin-metadata`) mirror local installs, updates,
+//! on `studio-user-data-api/plugin-metadata`) mirror local installs, updates,
 //! uninstalls, enable switches, and auto-update switches back to the Roblox
 //! account, matching Roblox Studio's `PluginMetadataStore`.
 
@@ -43,11 +43,11 @@ use crate::session::Session;
 use crate::Error;
 
 pub const APIS: &str = "https://apis.roblox.com";
-pub const PLUGIN_METADATA_URL: &str = "https://apis.roblox.com/studio-users-data-api/plugin-metadata";
-pub const PLUGIN_METADATA_BATCH_URL: &str = "https://apis.roblox.com/studio-users-data-api/plugin-metadata/batch";
+pub const PLUGIN_METADATA_URL: &str = "https://apis.roblox.com/studio-user-data-api/plugin-metadata";
+pub const PLUGIN_METADATA_BATCH_URL: &str = "https://apis.roblox.com/studio-user-data-api/plugin-metadata/batch";
 pub const PLUGIN_INFO_URL: &str = "https://apis.roblox.com/studio-plugin-api/v1/plugins";
 pub const ITEM_DETAILS_URL: &str = "https://apis.roblox.com/toolbox-service/v1/items/details";
-pub const PERMISSIONS_URL: &str = "https://apis.roblox.com/studio-users-settings/plugin-permissions/v2/plugins";
+pub const PERMISSIONS_URL: &str = "https://apis.roblox.com/studio-user-settings/plugin-permissions/v2/plugins";
 pub const SEARCH_URL: &str = "https://apis.roblox.com/toolbox-service/v2/assets:search";
 pub const PURCHASE_URL: &str = "https://apis.roblox.com/marketplace-fiat-service/v1/product/purchase";
 pub const UPLOAD_URL: &str = "https://data.roblox.com/Data/Upload.ashx";
@@ -242,7 +242,7 @@ fn send_json_csrf(s: &Session, method: &str, url: &str, body: &[u8]) -> std::res
 }
 
 /// Updates an installed plugin's metadata row in Roblox's cloud store
-/// (`PATCH studio-users-data-api/plugin-metadata`), falling back to `POST`
+/// (`PATCH studio-user-data-api/plugin-metadata`), falling back to `POST`
 /// if the account does not yet have a row for that plugin.
 pub fn upsert_metadata(s: &Session, row: &CloudPlugin) -> std::result::Result<(), Failure> {
     let body = serde_json::to_vec(row).map_err(|e| Failure::Other(e.to_string()))?;
@@ -261,7 +261,7 @@ pub fn upsert_metadata(s: &Session, row: &CloudPlugin) -> std::result::Result<()
 }
 
 /// Creates an installed plugin's metadata row in Roblox's cloud store
-/// (`POST studio-users-data-api/plugin-metadata`), falling back to `PATCH`
+/// (`POST studio-user-data-api/plugin-metadata`), falling back to `PATCH`
 /// if the row already exists.
 pub fn create_metadata(s: &Session, row: &CloudPlugin) -> std::result::Result<(), Failure> {
     let body = serde_json::to_vec(row).map_err(|e| Failure::Other(e.to_string()))?;
@@ -280,7 +280,7 @@ pub fn create_metadata(s: &Session, row: &CloudPlugin) -> std::result::Result<()
 }
 
 /// Updates multiple installed plugin metadata rows in one call
-/// (`PATCH studio-users-data-api/plugin-metadata/batch`).
+/// (`PATCH studio-user-data-api/plugin-metadata/batch`).
 pub fn update_metadata_batch(s: &Session, rows: &[CloudPlugin]) -> std::result::Result<(), Failure> {
     if rows.is_empty() {
         return Ok(());
@@ -294,7 +294,7 @@ pub fn update_metadata_batch(s: &Session, rows: &[CloudPlugin]) -> std::result::
 }
 
 /// Removes an installed plugin from Roblox's cloud metadata list
-/// (`DELETE studio-users-data-api/plugin-metadata/{pluginAssetId}`).
+/// (`DELETE studio-user-data-api/plugin-metadata/{pluginAssetId}`).
 pub fn delete_metadata(s: &Session, asset_id: u64) -> std::result::Result<(), Failure> {
     let url = format!("{PLUGIN_METADATA_URL}/{asset_id}");
     let (st, t) = send_json_csrf(s, "DELETE", &url, b"")?;

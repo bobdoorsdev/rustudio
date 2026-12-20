@@ -39,7 +39,7 @@ def replace_all(value: str) -> str:
         return "STUDIO" if token.isupper() else "Studio" if token[0].isupper() else "studio"
     value = OLD_RE.sub(studio_case, value)
     for old, new in CRATES:
-        value = re.sub(rf"(?<![A-Za-z0-9]){re.escape(old)}(?![A-Za-z0-9])", new, value)
+        value = re.sub(rf"(?<![A-Za-z0-9]){re.escape(old)}(?![A-Za-z0-9]|-data-api|-settings)", new, value)
     for old, new in IDENTIFIERS:
         value = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(old)}(?![A-Za-z0-9_])", new, value)
     return value

@@ -3446,11 +3446,11 @@ pub mod plugins {
     use crate::Error;
 
     pub const APIS: &str = "https://apis.roblox.com";
-    pub const PLUGIN_METADATA_URL: &str = "https://apis.roblox.com/studio-users-data-api/plugin-metadata";
-    pub const PLUGIN_METADATA_BATCH_URL: &str = "https://apis.roblox.com/studio-users-data-api/plugin-metadata/batch";
+    pub const PLUGIN_METADATA_URL: &str = "https://apis.roblox.com/studio-user-data-api/plugin-metadata";
+    pub const PLUGIN_METADATA_BATCH_URL: &str = "https://apis.roblox.com/studio-user-data-api/plugin-metadata/batch";
     pub const PLUGIN_INFO_URL: &str = "https://apis.roblox.com/studio-plugin-api/v1/plugins";
     pub const ITEM_DETAILS_URL: &str = "https://apis.roblox.com/toolbox-service/v1/items/details";
-    pub const PERMISSIONS_URL: &str = "https://apis.roblox.com/studio-users-settings/plugin-permissions/v2/plugins";
+    pub const PERMISSIONS_URL: &str = "https://apis.roblox.com/studio-user-settings/plugin-permissions/v2/plugins";
     pub const SEARCH_URL: &str = "https://apis.roblox.com/toolbox-service/v2/assets:search";
     pub const PURCHASE_URL: &str = "https://apis.roblox.com/marketplace-fiat-service/v1/product/purchase";
     pub const UPLOAD_URL: &str = "https://data.roblox.com/Data/Upload.ashx";
