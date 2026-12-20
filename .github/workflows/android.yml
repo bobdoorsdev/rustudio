@@ -55,6 +55,7 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
 
+      # Build the default 64-bit Android package, including all backend shader packs.
       - name: Build Android APK
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
