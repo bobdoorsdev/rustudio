@@ -884,17 +884,15 @@ impl PostFx {
         };
         let hdr_format = self.hdr_format;
         self.depth_pipes[slot] = Some(crate::with_shader_stack(|| {
-            let combined = format!("{}\n{}", crate::shader_pack::source("postfx.wgsl"), crate::shader_pack::source("postfx_depth.wgsl"));
-            let combined = if samples == 1 {
-                combined.replace("texture_depth_multisampled_2d", "texture_depth_2d")
-            } else {
-                combined
-            };
-            let src = crate::gpu_caps::shader_for(device, &combined);
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(if samples > 1 { "postfx depth ms" } else { "postfx depth 1x" }),
-                source: wgpu::ShaderSource::Wgsl(src.into()),
-            });
+            let module = crate::shader_pack::module(
+                device,
+                if samples > 1 { "postfx depth ms" } else { "postfx depth 1x" },
+                if samples > 1 {
+                    "compiled/postfx_depth_msaa.wgsl"
+                } else {
+                    "compiled/postfx_depth_single.wgsl"
+                },
+            );
             let make = |label: &str, fs: &str, format: wgpu::TextureFormat| {
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(label),
