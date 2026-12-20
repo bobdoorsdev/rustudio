@@ -425,7 +425,7 @@ fn compile_backend(backend: &str, source: &str) -> Result<Vec<u8>, String> {
     // Offline backend writers need concrete values for WGSL pipeline overrides.
     // These are the shader's declared defaults; runtime pipelines that use
     // TERRAIN_LOW=true continue to specialize the packed WGSL through wgpu.
-    let pipeline_constants = std::collections::HashMap::from([
+    let pipeline_constants = hashbrown::HashMap::from([
         ("TERRAIN_LOW".to_owned(), 0.0f64),
         ("SHADOW_DEPTH_CLAMP".to_owned(), 0.0f64),
     ]);
