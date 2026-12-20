@@ -1675,6 +1675,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
+name = "fixedbitset"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+
+[[package]]
 name = "flate2"
 version = "1.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1690,6 +1696,12 @@ name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
+
+[[package]]
+name = "foldhash"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "foldhash"
@@ -1978,7 +1990,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed4a1bb24121291d27230c1b1b44e07d6a9b28cefdb32fe1581dfb84e14f940a"
 dependencies = [
  "bytemuck",
- "foldhash",
+ "foldhash 0.2.0",
  "hashbrown 0.17.1",
  "log",
  "peniko",
@@ -2140,13 +2152,22 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
+version = "0.15.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
+dependencies = [
+ "foldhash 0.1.5",
+]
+
+[[package]]
+name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2155,7 +2176,7 @@ version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2866,6 +2887,7 @@ dependencies = [
  "naga-types",
  "num-traits",
  "once_cell",
+ "petgraph",
  "rustc-hash 1.1.0",
  "spirv",
  "thiserror 2.0.21",
@@ -3630,7 +3652,7 @@ dependencies = [
  "downcast-rs 2.0.2",
  "either",
  "ena",
- "foldhash",
+ "foldhash 0.2.0",
  "glamx",
  "hashbrown 0.17.1",
  "log",
@@ -3690,6 +3712,17 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "petgraph"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8701b58ea97060d5e5b155d383a69952a60943f0e6dfe30b04c287beb0b27455"
+dependencies = [
+ "fixedbitset",
+ "hashbrown 0.15.5",
+ "indexmap",
+]
 
 [[package]]
 name = "pin-project"
@@ -4577,361 +4610,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "studio"
-version = "0.11.3"
-dependencies = [
- "android-activity",
- "blake3",
- "chrono",
- "dirs",
- "draco-core",
- "eframe",
- "egui",
- "egui-wgpu",
- "egui_dock",
- "flate2",
- "glam 0.30.10",
- "glob",
- "image",
- "js-sys",
- "libc",
- "log",
- "mlua",
- "notify",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "pollster 1.0.1",
- "proc-macro2",
- "rbx_binary",
- "rbx_dom_weak",
- "rbx_reflection",
- "rbx_reflection_database",
- "rbx_types",
- "rbx_xml",
- "rfd",
- "rodio",
- "rustc-hash 2.1.3",
- "studio-account",
- "studio-addons",
- "studio-server",
- "studio-engine",
- "studio-network",
- "studio-physics",
- "studio-player",
- "studio-profiler",
- "studio-renderer",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "skrifa",
- "syn 2.0.119",
- "toml",
- "tungstenite",
- "ureq",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "web-sys",
- "windows-sys 0.61.2",
- "winit",
- "winresource",
- "x11rb",
-]
-
-[[package]]
-name = "studio-account"
-version = "0.11.3"
-dependencies = [
- "base64 0.23.1",
- "dirs",
- "flate2",
- "js-sys",
- "keyring",
- "md-5",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "toml",
- "tungstenite",
- "ureq",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "studio-addons"
-version = "0.11.3"
-dependencies = [
- "flate2",
- "studio-server",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "studio-android"
-version = "0.11.3"
-dependencies = [
- "android-activity",
- "log",
- "studio",
- "studio-server",
-]
-
-[[package]]
-name = "studio-server"
-version = "0.11.3"
-dependencies = [
- "android_log-sys",
- "blake3",
- "bytemuck",
- "chrono",
- "dirs",
- "draco-core",
- "flate2",
- "getrandom 0.2.17",
- "getrandom 0.3.4",
- "glam 0.30.10",
- "image",
- "jni-sys 0.3.1",
- "js-sys",
- "libc",
- "log",
- "lz4_flex",
- "objc2-foundation 0.3.2",
- "rbx_binary",
- "rbx_dom_weak",
- "rbx_reflection",
- "rbx_reflection_database",
- "rbx_types",
- "rbx_xml",
- "rustc-hash 2.1.3",
- "studio-account",
- "serde",
- "serde_json",
- "ureq",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "windows-sys 0.61.2",
- "zstd",
-]
-
-[[package]]
-name = "studio-engine"
-version = "0.11.3"
-dependencies = [
- "blake2",
- "blake3",
- "chrono",
- "egui",
- "egui-wgpu",
- "egui_dock",
- "flate2",
- "glam 0.30.10",
- "image",
- "js-sys",
- "libc",
- "md-5",
- "mlua",
- "rapier3d",
- "rbx_binary",
- "rbx_dom_weak",
- "rbx_reflection",
- "rbx_types",
- "rbx_xml",
- "rodio",
- "rustc-hash 2.1.3",
- "studio-account",
- "studio-server",
- "studio-physics",
- "studio-renderer",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.10.9",
- "skrifa",
- "tungstenite",
- "ureq",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "zstd",
-]
-
-[[package]]
-name = "studio-ios"
-version = "0.11.3"
-dependencies = [
- "log",
- "studio",
- "studio-server",
-]
-
-[[package]]
-name = "studio-network"
-version = "0.11.3"
-dependencies = [
- "aes 0.8.4",
- "aes-gcm",
- "base64 0.23.1",
- "blake2",
- "bytes",
- "chacha20 0.9.1",
- "chacha20poly1305",
- "ed25519-dalek",
- "getrandom 0.2.17",
- "getrandom 0.3.4",
- "hkdf 0.12.4",
- "hmac 0.12.1",
- "js-sys",
- "log",
- "md-5",
- "p256",
- "p384",
- "quinn",
- "quinn-proto",
- "rbx_binary",
- "rbx_dom_weak",
- "rbx_types",
- "ring",
- "rsa",
- "rustc-hash 2.1.3",
- "rustls",
- "studio-account",
- "studio-server",
- "ruzstd",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "x25519-dalek",
- "zstd",
-]
-
-[[package]]
-name = "studio-physics"
-version = "0.11.3"
-dependencies = [
- "flate2",
- "glam 0.30.10",
- "rapier3d",
- "rbx_dom_weak",
- "rustc-hash 2.1.3",
- "studio-server",
- "serde",
- "serde_json",
- "zstd",
-]
-
-[[package]]
-name = "studio-player"
-version = "0.11.3"
-dependencies = [
- "bytemuck",
- "chrono",
- "eframe",
- "egui",
- "egui-wgpu",
- "gilrs",
- "glam 0.30.10",
- "image",
- "libc",
- "mlua",
- "pollster 1.0.1",
- "quinn",
- "rand 0.8.8",
- "rapier3d",
- "rbx_dom_weak",
- "rcgen",
- "rmp-serde",
- "rustc-hash 2.1.3",
- "rustls",
- "studio-account",
- "studio-server",
- "studio-engine",
- "studio-physics",
- "studio-profiler",
- "studio-renderer",
- "serde",
- "serde_json",
- "tokio",
- "wasm-bindgen-futures",
- "windows-sys 0.61.2",
- "zstd",
-]
-
-[[package]]
-name = "studio-profiler"
-version = "0.11.3"
-dependencies = [
- "eframe",
- "egui",
- "image",
- "log",
- "pollster 1.0.1",
- "rfd",
- "studio-server",
- "studio-engine",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "studio-renderer"
-version = "0.11.3"
-dependencies = [
- "blake3",
- "bytemuck",
- "egui",
- "egui-wgpu",
- "flate2",
- "glam 0.30.10",
- "image",
- "log",
- "pollster 1.0.1",
- "rbx_dom_weak",
- "rustc-hash 2.1.3",
- "studio-account",
- "studio-server",
- "serde_json",
- "wasm-bindgen-futures",
- "zstd",
- "naga",
- "wgpu",
-]
-
-[[package]]
-name = "studio-website"
-version = "0.11.3"
-dependencies = [
- "console_error_panic_hook",
- "eframe",
- "egui",
- "egui-wgpu",
- "glam 0.30.10",
- "js-sys",
- "log",
- "rbx_dom_weak",
- "rfd",
- "studio",
- "studio-server",
- "studio-renderer",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5089,7 +4767,7 @@ version = "1.0.154"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
 dependencies = [
- "foldhash",
+ "foldhash 0.2.0",
  "indexmap",
  "itoa",
  "memchr",
@@ -5375,6 +5053,361 @@ name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+
+[[package]]
+name = "studio"
+version = "0.11.3"
+dependencies = [
+ "android-activity",
+ "blake3",
+ "chrono",
+ "dirs",
+ "draco-core",
+ "eframe",
+ "egui",
+ "egui-wgpu",
+ "egui_dock",
+ "flate2",
+ "glam 0.30.10",
+ "glob",
+ "image",
+ "js-sys",
+ "libc",
+ "log",
+ "mlua",
+ "notify",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pollster 1.0.1",
+ "proc-macro2",
+ "rbx_binary",
+ "rbx_dom_weak",
+ "rbx_reflection",
+ "rbx_reflection_database",
+ "rbx_types",
+ "rbx_xml",
+ "rfd",
+ "rodio",
+ "rustc-hash 2.1.3",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skrifa",
+ "studio-account",
+ "studio-addons",
+ "studio-engine",
+ "studio-network",
+ "studio-physics",
+ "studio-player",
+ "studio-profiler",
+ "studio-renderer",
+ "studio-server",
+ "syn 2.0.119",
+ "toml",
+ "tungstenite",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "web-sys",
+ "windows-sys 0.61.2",
+ "winit",
+ "winresource",
+ "x11rb",
+]
+
+[[package]]
+name = "studio-account"
+version = "0.11.3"
+dependencies = [
+ "base64 0.23.1",
+ "dirs",
+ "flate2",
+ "js-sys",
+ "keyring",
+ "md-5",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "toml",
+ "tungstenite",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "studio-addons"
+version = "0.11.3"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "studio-server",
+ "toml",
+]
+
+[[package]]
+name = "studio-android"
+version = "0.11.3"
+dependencies = [
+ "android-activity",
+ "log",
+ "studio",
+ "studio-server",
+]
+
+[[package]]
+name = "studio-engine"
+version = "0.11.3"
+dependencies = [
+ "blake2",
+ "blake3",
+ "chrono",
+ "egui",
+ "egui-wgpu",
+ "egui_dock",
+ "flate2",
+ "glam 0.30.10",
+ "image",
+ "js-sys",
+ "libc",
+ "md-5",
+ "mlua",
+ "rapier3d",
+ "rbx_binary",
+ "rbx_dom_weak",
+ "rbx_reflection",
+ "rbx_types",
+ "rbx_xml",
+ "rodio",
+ "rustc-hash 2.1.3",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "skrifa",
+ "studio-account",
+ "studio-physics",
+ "studio-renderer",
+ "studio-server",
+ "tungstenite",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "zstd",
+]
+
+[[package]]
+name = "studio-ios"
+version = "0.11.3"
+dependencies = [
+ "log",
+ "studio",
+ "studio-server",
+]
+
+[[package]]
+name = "studio-network"
+version = "0.11.3"
+dependencies = [
+ "aes 0.8.4",
+ "aes-gcm",
+ "base64 0.23.1",
+ "blake2",
+ "bytes",
+ "chacha20 0.9.1",
+ "chacha20poly1305",
+ "ed25519-dalek",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "hkdf 0.12.4",
+ "hmac 0.12.1",
+ "js-sys",
+ "log",
+ "md-5",
+ "p256",
+ "p384",
+ "quinn",
+ "quinn-proto",
+ "rbx_binary",
+ "rbx_dom_weak",
+ "rbx_types",
+ "ring",
+ "rsa",
+ "rustc-hash 2.1.3",
+ "rustls",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "studio-account",
+ "studio-server",
+ "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "x25519-dalek",
+ "zstd",
+]
+
+[[package]]
+name = "studio-physics"
+version = "0.11.3"
+dependencies = [
+ "flate2",
+ "glam 0.30.10",
+ "rapier3d",
+ "rbx_dom_weak",
+ "rustc-hash 2.1.3",
+ "serde",
+ "serde_json",
+ "studio-server",
+ "zstd",
+]
+
+[[package]]
+name = "studio-player"
+version = "0.11.3"
+dependencies = [
+ "bytemuck",
+ "chrono",
+ "eframe",
+ "egui",
+ "egui-wgpu",
+ "gilrs",
+ "glam 0.30.10",
+ "image",
+ "libc",
+ "mlua",
+ "pollster 1.0.1",
+ "quinn",
+ "rand 0.8.8",
+ "rapier3d",
+ "rbx_dom_weak",
+ "rcgen",
+ "rmp-serde",
+ "rustc-hash 2.1.3",
+ "rustls",
+ "serde",
+ "serde_json",
+ "studio-account",
+ "studio-engine",
+ "studio-physics",
+ "studio-profiler",
+ "studio-renderer",
+ "studio-server",
+ "tokio",
+ "wasm-bindgen-futures",
+ "windows-sys 0.61.2",
+ "zstd",
+]
+
+[[package]]
+name = "studio-profiler"
+version = "0.11.3"
+dependencies = [
+ "eframe",
+ "egui",
+ "image",
+ "log",
+ "pollster 1.0.1",
+ "rfd",
+ "serde",
+ "serde_json",
+ "studio-engine",
+ "studio-server",
+]
+
+[[package]]
+name = "studio-renderer"
+version = "0.11.3"
+dependencies = [
+ "blake3",
+ "bytemuck",
+ "egui",
+ "egui-wgpu",
+ "flate2",
+ "glam 0.30.10",
+ "image",
+ "log",
+ "naga",
+ "pollster 1.0.1",
+ "rbx_dom_weak",
+ "rustc-hash 2.1.3",
+ "serde_json",
+ "studio-account",
+ "studio-server",
+ "wasm-bindgen-futures",
+ "wgpu",
+ "zstd",
+]
+
+[[package]]
+name = "studio-server"
+version = "0.11.3"
+dependencies = [
+ "android_log-sys",
+ "blake3",
+ "bytemuck",
+ "chrono",
+ "dirs",
+ "draco-core",
+ "flate2",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "glam 0.30.10",
+ "image",
+ "jni-sys 0.3.1",
+ "js-sys",
+ "libc",
+ "log",
+ "lz4_flex",
+ "objc2-foundation 0.3.2",
+ "rbx_binary",
+ "rbx_dom_weak",
+ "rbx_reflection",
+ "rbx_reflection_database",
+ "rbx_types",
+ "rbx_xml",
+ "rustc-hash 2.1.3",
+ "serde",
+ "serde_json",
+ "studio-account",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "windows-sys 0.61.2",
+ "zstd",
+]
+
+[[package]]
+name = "studio-website"
+version = "0.11.3"
+dependencies = [
+ "console_error_panic_hook",
+ "eframe",
+ "egui",
+ "egui-wgpu",
+ "glam 0.30.10",
+ "js-sys",
+ "log",
+ "rbx_dom_weak",
+ "rfd",
+ "studio",
+ "studio-renderer",
+ "studio-server",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
 
 [[package]]
 name = "subtle"
