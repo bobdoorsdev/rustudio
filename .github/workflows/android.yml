@@ -55,7 +55,7 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
 
-      # Rebuild after specializing WGSL pipeline constants for all offline backends.
+      # Rebuild after specializing WGSL pipeline constants for all offline backends. Retry using Naga's hashbrown PipelineConstants map.
       # Rebuild after specializing GLES shader overrides for offline GLSL output.
       # Rebuild the default 64-bit APK after adding the runtime-matched GLES shader lowering.
       # Build the default 64-bit Android package, including all backend shader packs.
