@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/rustudio-addons", "crates/rustudio-profiler-ui", "crates/rustudio-core", "crates/rustudio-physics", "crates/rustudio-render", "crates/rustudio-engine", "crates/rustudio-player", "crates/rustudio-account", "crates/rustudio-net", "crates/rustudio-web", "crates/rustudio-ios", "crates/rustudio-android"]
+members = [".", "crates/studio-addons", "crates/studio-profiler-ui", "crates/studio-core", "crates/studio-physics", "crates/studio-render", "crates/studio-engine", "crates/studio-player", "crates/studio-account", "crates/studio-net", "crates/studio-web", "crates/studio-ios", "crates/studio-android"]
 resolver = "2"
 
 [workspace.package]
@@ -22,13 +22,13 @@ web-editor = []
 
 [dependencies]
 log = "0.4"
-rustudio-addons = { path = "crates/rustudio-addons" }
-rustudio-core = { path = "crates/rustudio-core" }
-rustudio-physics = { path = "crates/rustudio-physics" }
-rustudio-render = { path = "crates/rustudio-render" }
-rustudio-engine = { path = "crates/rustudio-engine" }
-rustudio-player = { path = "crates/rustudio-player" }
-rustudio-profiler-ui = { path = "crates/rustudio-profiler-ui" }
+rustudio-addons = { path = "crates/studio-addons" }
+rustudio-core = { path = "crates/studio-core" }
+rustudio-physics = { path = "crates/studio-physics" }
+rustudio-render = { path = "crates/studio-render" }
+rustudio-engine = { path = "crates/studio-engine" }
+rustudio-player = { path = "crates/studio-player" }
+rustudio-profiler-ui = { path = "crates/studio-profiler-ui" }
 eframe = { version = "0.36", default-features = false, features = ["wgpu", "default_fonts", "links"] }
 egui = "0.36"
 egui-wgpu = "0.36"
@@ -50,8 +50,8 @@ rustc-hash = "2"
 sha2 = "0.10"
 blake3 = "1"
 chrono = { version = "0.4.35", default-features = false, features = ["clock"] }
-rustudio-account = { path = "crates/rustudio-account" }
-rustudio-net = { path = "crates/rustudio-net" }
+rustudio-account = { path = "crates/studio-account" }
+rustudio-net = { path = "crates/studio-net" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libc = "0.2"

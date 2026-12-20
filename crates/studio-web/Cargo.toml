@@ -13,8 +13,8 @@ glam = { version = "0.30", features = ["bytemuck"] }
 log = "0.4"
 rbx_dom_weak = "4"
 rfd = "0.15"
-rustudio-core = { path = "../rustudio-core" }
-rustudio-render = { path = "../rustudio-render" }
+rustudio-core = { path = "../studio-core" }
+rustudio-render = { path = "../studio-render" }
 rustudio = { path = "../..", default-features = false, features = ["web-editor"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

@@ -6,13 +6,13 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rustudio-core = { path = "../rustudio-core" }
-rustudio-physics = { path = "../rustudio-physics" }
-rustudio-render = { path = "../rustudio-render" }
-rustudio-engine = { path = "../rustudio-engine" }
+rustudio-core = { path = "../studio-core" }
+rustudio-physics = { path = "../studio-physics" }
+rustudio-render = { path = "../studio-render" }
+rustudio-engine = { path = "../studio-engine" }
 eframe = { version = "0.36", default-features = false, features = ["wgpu", "default_fonts", "links"] }
 egui = "0.36"
-rustudio-profiler-ui = { path = "../rustudio-profiler-ui" }
+rustudio-profiler-ui = { path = "../studio-profiler-ui" }
 egui-wgpu = "0.36"
 rbx_dom_weak = "4"
 glam = { version = "0.30", features = ["bytemuck"] }
@@ -22,7 +22,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 rapier3d = { version = "0.36", features = ["parallel", "profiler"] }
 rustc-hash = "2"
 chrono = { version = "0.4.35", default-features = false, features = ["clock"] }
-rustudio-account = { path = "../rustudio-account" }
+rustudio-account = { path = "../studio-account" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 eframe = { version = "0.36", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts", "links"] }

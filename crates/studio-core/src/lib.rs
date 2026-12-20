@@ -76,7 +76,7 @@ pub mod authority;
 pub mod game_settings;
 pub mod experience_security;
 pub mod mobile_layout;
-pub mod rustudio_settings;
+pub mod studio_settings;
 pub mod fbx;
 pub mod fixed_sim;
 pub mod fbx_anim;

@@ -9,7 +9,7 @@ license.workspace = true
 test-support = []
 
 [dependencies]
-rustudio-core = { path = "../rustudio-core" }
+rustudio-core = { path = "../studio-core" }
 glam = { version = "0.30", features = ["bytemuck"] }
 rbx_dom_weak = "4"
 rustc-hash = "2"

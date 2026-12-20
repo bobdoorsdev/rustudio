@@ -10,5 +10,5 @@ crate-type = ["staticlib"]
 
 [target.'cfg(target_os = "ios")'.dependencies]
 rustudio = { path = "../.." }
-rustudio-core = { path = "../rustudio-core" }
+rustudio-core = { path = "../studio-core" }
 log = "0.4"
