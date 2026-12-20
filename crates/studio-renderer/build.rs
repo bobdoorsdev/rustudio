@@ -376,6 +376,12 @@ fn rewrite_texture_num_levels(source: String) -> String {
 fn gles3_shader(source: &str) -> String {
     rewrite_texture_num_levels(
         depth_as_float(source)
+            // GLES shader modules use the runtime's default override values
+            // when emitted as GLSL. Low-terrain pipeline variants stay in the
+            // original WGSL and are specialized by wgpu at pipeline creation.
+            .replace("override TERRAIN_LOW: bool = false;", "const TERRAIN_LOW: bool = false;")
+            // GLES never advertises DEPTH_CLIP_CONTROL.
+            .replace("override SHADOW_DEPTH_CLAMP: bool = false;", "const SHADOW_DEPTH_CLAMP: bool = false;")
             .replace("@invariant ", "")
             .replace(" @invariant", "")
             .replace("@invariant", "")
