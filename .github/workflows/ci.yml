@@ -303,12 +303,12 @@ jobs:
           curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C /usr/local/bin
       - name: Build Studio Web (wasm32)
         run: WASI_SDK_PATH="$HOME/.local/wasi-sdk" trunk build --release
-      - name: Package studio-web.tar.gz
-        run: tools/web/package.sh dist dist/studio-web.tar.gz
+      - name: Package studio-website.tar.gz
+        run: tools/web/package.sh dist dist/studio-website.tar.gz
       - uses: actions/upload-artifact@v4
         with:
-          name: studio-web
-          path: dist/studio-web.tar.gz
+          name: studio-website
+          path: dist/studio-website.tar.gz
 
   # A v* tag: reuses the verified build artifacts from the green main CI run
   # for this exact commit (no duplicate rebuilds), computes SHA-256 sums,
@@ -334,7 +334,7 @@ jobs:
           fi
           echo "Reusing verified release artifacts from main CI run $RUN_ID ($GITHUB_SHA)"
           mkdir -p stage dist
-          for art in studio-macos-universal studio-linux-x86_64 studio-linux-aarch64 studio-windows-x64 studio-web studio-ios-ipa studio-android-arm64-v8a studio-android-armeabi-v7a studio-android-x86_64; do
+          for art in studio-macos-universal studio-linux-x86_64 studio-linux-aarch64 studio-windows-x64 studio-website studio-ios-ipa studio-android-arm64-v8a studio-android-armeabi-v7a studio-android-x86_64; do
             gh run download "$RUN_ID" -n "$art" -D "stage/$art"
           done
           find stage -mindepth 2 -type f -exec mv -t dist/ {} +
@@ -378,5 +378,5 @@ jobs:
             exit 0
           fi
           mkdir -p stage-r2
-          tar -xzf dist/studio-web.tar.gz -C stage-r2
-          python3 r2-tools/tools/web/upload-r2.py --dist stage-r2/studio-web/dist --skip-existing
+          tar -xzf dist/studio-website.tar.gz -C stage-r2
+          python3 r2-tools/tools/web/upload-r2.py --dist stage-r2/studio-website/dist --skip-existing
