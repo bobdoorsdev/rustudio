@@ -531,9 +531,9 @@ pub fn run() -> eframe::Result<()> {
             // (read at the start of main)
             "--audio" | "--play" | "--play-only" | "--no-ui" => {}
             "-h" | "--help" => {
-                println!("usage: studio-user [PLACE] [--clients N | --play-multi N] [--luau server|client[:N] FILE@S] [--headless | --no-render] [--device-scale S] [--seconds N] [--result FILE]");
-                println!("       studio-user [PLACE] --play-host IP:PORT --play-invite NEW_FILE");
-                println!("       studio-user --play-connect IP:PORT --play-invite FILE");
+                println!("usage: studio-users [PLACE] [--clients N | --play-multi N] [--luau server|client[:N] FILE@S] [--headless | --no-render] [--device-scale S] [--seconds N] [--result FILE]");
+                println!("       studio-users [PLACE] --play-host IP:PORT --play-invite NEW_FILE");
+                println!("       studio-users --play-connect IP:PORT --play-invite FILE");
                 return Ok(());
             }
             _ if a.starts_with("--") => {
@@ -666,7 +666,7 @@ pub fn run() -> eframe::Result<()> {
         wgpu_options,
         ..Default::default()
     };
-    let result = eframe::run_native("studio-user", options, Box::new(move |cc| {
+    let result = eframe::run_native("studio-users", options, Box::new(move |cc| {
         use eframe::egui_wgpu::wgpu::rwh::{HasWindowHandle, RawWindowHandle};
         let wayland = cc.window_handle().ok().map(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
         Ok(Box::new(PlayerApp::new(&cc.egui_ctx, cc.wgpu_render_state.clone(), wayland, open, run, demo, multi_clients, network)))

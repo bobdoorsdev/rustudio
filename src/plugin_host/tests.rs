@@ -1465,11 +1465,11 @@ fn edit_sound_preview_syncs_dom_properties_and_edit_vm() {
     let _ = std::fs::write(dir.join("app-edit-preview.wav"), &wav);
     let id = "rbxasset://sounds/app-edit-preview.wav".to_string();
 
-    let mut game = studio_user::game::Game::new(None);
+    let mut game = studio_users::game::Game::new(None);
     let mut host = PluginHost::default();
     let _ = host.with_edit_vm(&mut game.doc, |_| ());
 
-    let tick = |game: &mut studio_user::game::Game, host: &mut PluginHost| {
+    let tick = |game: &mut studio_users::game::Game, host: &mut PluginHost| {
         let (cmds, seeks, listener) = host.take_edit_audio_requests();
         let ev = game.edit_audio_tick(cmds, seeks, listener);
         host.deliver_edit_audio_events(&mut game.doc, &ev);

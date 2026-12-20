@@ -124,7 +124,7 @@ pub const STANDARD_GAMEPAD_KEYS: &[&str] = &[
     "ButtonY",
 ];
 
-/// One connected controller as the Play session reads it (studio-user
+/// One connected controller as the Play session reads it (studio-users
 /// `gamepad.rs` / `virtual_pad.rs`). Its `UserInputType` is its slot in
 /// `Inputs::gamepads`. Inputs are named by their `Enum.KeyCode` item name.
 #[derive(Default, Clone, Debug, PartialEq)]

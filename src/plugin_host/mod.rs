@@ -849,7 +849,7 @@ impl PluginHost {
     pub fn deliver_edit_audio_events(
         &mut self,
         doc: &mut Document,
-        events: &studio_user::edit_audio::EditAudioEvents,
+        events: &studio_users::edit_audio::EditAudioEvents,
     ) {
         if self.edit.is_none() || events.is_empty() {
             return;

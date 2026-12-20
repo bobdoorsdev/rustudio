@@ -700,9 +700,9 @@ impl Editor {
                                 w.input.sound_len.insert(r, len);
                             }
                         }
-                        studio_user::luau_eval::start(&rt.lua, &code, id, identity)?;
+                        studio_users::luau_eval::start(&rt.lua, &code, id, identity)?;
                         rt.dispatch();
-                        Ok(studio_user::luau_eval::poll(&rt.lua, id))
+                        Ok(studio_users::luau_eval::poll(&rt.lua, id))
                     })??;
                     self.edit_audio_tick();
                     if sync_done.is_some() {
@@ -730,7 +730,7 @@ impl Editor {
             None => {
                 #[cfg(not(target_arch = "wasm32"))]
                 {
-                    match self.plugins.with_edit_vm(&mut self.game.doc, |rt| studio_user::luau_eval::poll(&rt.lua, id)) {
+                    match self.plugins.with_edit_vm(&mut self.game.doc, |rt| studio_users::luau_eval::poll(&rt.lua, id)) {
                         Ok(r) => r,
                         Err(e) => Some(json!({ "ok": false, "error": e })),
                     }
@@ -1143,7 +1143,7 @@ impl Editor {
             let at = now + num(st, "at").unwrap_or(0.0).max(0.0) as f32;
             let bad = |what: &str| format!("Nothing was sent. step {}: {what}", i + 1);
             if let Some(k) = s(st, "key") {
-                let (key, mods) = studio_user::run_harness::parse_harness_key(k).ok_or_else(|| bad(&format!("{k:?} isn't a key name (egui names: A, Space, Enter, ArrowUp, F1, ctrl+a…)")))?;
+                let (key, mods) = studio_users::run_harness::parse_harness_key(k).ok_or_else(|| bad(&format!("{k:?} isn't a key name (egui names: A, Space, Enter, ArrowUp, F1, ctrl+a…)")))?;
                 match num(st, "hold") {
                     Some(h) if h > 0.0 => {
                         out.push((at, H::KeyState(key, mods, true)));
@@ -2153,7 +2153,7 @@ impl Editor {
                     None => {
                         #[cfg(not(target_arch = "wasm32"))]
                         {
-                            let _ = self.plugins.with_edit_vm(&mut self.game.doc, |rt| studio_user::luau_eval::forget(&rt.lua, *id));
+                            let _ = self.plugins.with_edit_vm(&mut self.game.doc, |rt| studio_users::luau_eval::forget(&rt.lua, *id));
                             self.game.doc.commit_pending_script_changes("Run Luau (MCP)");
                         }
                     }

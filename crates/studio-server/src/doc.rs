@@ -127,7 +127,7 @@ pub enum Reader {
     /// Server-side anchored / AnimationController rigs posed from Motor6D.Transform.
     ServerJoints = 23,
     /// Edit-mode Sound preview playback and on-demand Sound loading
-    /// (crates/studio-user/src/edit_audio.rs).
+    /// (crates/studio-users/src/edit_audio.rs).
     EditAudio = 24,
     /// Manual WorldRoot:StepPhysics simulation (crates/studio-engine/src/domains/world_part.rs).
     StepPhysics = 25,
@@ -138,7 +138,7 @@ pub enum Reader {
     /// The BasePart lists of models scripts move or measure (PivotTo,
     /// GetBoundingBox: crates/studio-engine/src/runtime.rs `model_parts`).
     ModelParts = 28,
-    /// ForceField instances under Workspace (crates/studio-user/src/game_view.rs).
+    /// ForceField instances under Workspace (crates/studio-users/src/game_view.rs).
     ForceFields = 29,
     /// Lazy client-owned BasePart detector (crates/studio-physics/src/physics_client.rs).
     ClientSim = 30,

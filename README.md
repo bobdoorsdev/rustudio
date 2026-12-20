@@ -18,7 +18,7 @@ and GUIs, without Wine.
 ### Workspace and renderer
 
 The workspace is split into `studio-server`, `studio-network`, `studio-profiler`,
-`studio-renderer`, `studio-website`, and `studio-user`, alongside the
+`studio-renderer`, `studio-website`, and `studio-users`, alongside the
 platform and engine crates.
 
 The renderer build generates and embeds backend-specific shader packs:
@@ -149,7 +149,7 @@ cargo build --release
   Xcode and XcodeGen (`--sim` for the iOS Simulator).
 - **Web:** see [docs/WEB.md](docs/WEB.md) (`wasi-sdk` + `trunk`).
 - **Standalone player:** not included in release downloads; build it with
-  `cargo build -p studio-user`.
+  `cargo build -p studio-users`.
 
 ### Studio content
 

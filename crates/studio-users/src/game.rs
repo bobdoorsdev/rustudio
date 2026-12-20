@@ -68,7 +68,7 @@ pub struct Game {
     pub play_shows_client: bool,
     /// Allows multi-client Play (`Server & Clients`) to open separate per-client
     /// tabs/OS windows while keeping the main viewport on Server. Disabled in
-    /// single-viewport hosts (`studio-user` and `--no-ui`).
+    /// single-viewport hosts (`studio-users` and `--no-ui`).
     pub allow_multi_window: bool,
     pub game_cursor_hidden: bool,
     /// Client ID that hid the main OS window cursor from an in-app `Tab::PlayClient`.

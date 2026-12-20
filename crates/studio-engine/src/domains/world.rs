@@ -234,7 +234,7 @@ pub const EVENTS: &[(&str, &str)] = &[
     ("Equipped", "SkateboardPlatform"),
     ("equipped", "SkateboardPlatform"),
     ("GridBackendReloadRequired", "Terrain"),
-    // world_drag.rs (server) and studio-user's play_drag.rs (client):
+    // world_drag.rs (server) and studio-users's play_drag.rs (client):
     // a press, each cursor move, the release.
     ("DragStart", "DragDetector"),
     ("DragContinue", "DragDetector"),

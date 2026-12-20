@@ -5,5 +5,5 @@ static ALLOC: studio_server::profiler::alloc::CountingAlloc = studio_server::pro
 
 fn main() -> eframe::Result<()> {
     studio_server::profiler::alloc::CountingAlloc::mark_installed();
-    studio_user::player_app::run()
+    studio_users::player_app::run()
 }

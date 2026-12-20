@@ -13,7 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use studio_engine::runtime::security::GAME;
 use studio_engine::runtime::Side;
-use studio_user::game::Game;
+use studio_users::game::Game;
 
 /// Set only in the child process that runs the Play cases, to the scratch
 /// directory its signed-out environment lives in.

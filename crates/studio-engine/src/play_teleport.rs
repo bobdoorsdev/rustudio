@@ -9,7 +9,7 @@
 //!
 //! The scripts' side (validation, errors, results) is the Lua module in
 //! domains/web_social_teleport.rs; the Play loop takes the request from here
-//! and makes the arrival (crates/studio-user/src/play_teleport.rs).
+//! and makes the arrival (crates/studio-users/src/play_teleport.rs).
 use std::sync::Mutex;
 
 /// A teleport the server asked for, waiting for the Play loop.

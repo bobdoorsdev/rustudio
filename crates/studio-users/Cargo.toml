@@ -1,5 +1,5 @@
 [package]
-name = "studio-user"
+name = "studio-users"
 description = "Play Roblox places with the studio engine"
 version.workspace = true
 edition.workspace = true

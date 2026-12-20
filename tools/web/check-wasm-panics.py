@@ -29,7 +29,7 @@ WASM_DIRS = [
     "crates/studio-renderer/src",
     "crates/studio-engine/src",
     "crates/studio-physics/src",
-    "crates/studio-user/src",
+    "crates/studio-users/src",
     "crates/studio-profiler/src",
 ]
 
@@ -42,7 +42,7 @@ ALLOWED_FILES = {
     "crates/studio-server/src/studio_content.rs",
     "crates/studio-server/src/file_sync.rs",
     "crates/studio-renderer/src/render_thread.rs",
-    "crates/studio-user/src/app.rs",
+    "crates/studio-users/src/app.rs",
     "src/update.rs",
     "src/macos.rs",
     "src/cloud_ui.rs",
@@ -72,7 +72,7 @@ ALLOWED_FILES = {
     "crates/studio-server/src/core_scripts.rs",
     "crates/studio-engine/src/audio.rs",
     "crates/studio-engine/src/domains/services_stream.rs",
-    "crates/studio-user/src/offscreen.rs",
+    "crates/studio-users/src/offscreen.rs",
 }
 
 ALLOWED_PREFIXES = (

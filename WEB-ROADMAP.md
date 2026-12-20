@@ -13,7 +13,7 @@
 | `studio-physics` | 32 | 30,159 | Rapier3D collision, Studio solver port, humanoid physics, queries |
 | `studio-renderer` | 35 | 34,120 | `wgpu` renderer + 4,715 LOC of WGSL shaders, lighting, clouds, postfx |
 | `studio-engine` | 132 | 107,763 | Luau (`mlua` + `luau0-src`), API domains, replication, GUI, audio, rigs |
-| `studio-user` | 24 | 22,746 | Play session, character control, game menu, input |
+| `studio-users` | 24 | 22,746 | Play session, character control, game menu, input |
 | `studio-account` | 23 | 9,453 | Roblox session, asset delivery, Open Cloud, publishing |
 | `studio-network` | 35 | 12,129 | Team Create QUIC (`quinn`) client & CloudEdit replication |
 | `studio-profiler` | 13 | 5,007 | MicroProfiler & script profiler UI |
@@ -70,7 +70,7 @@ Planned new workspace crate/folder structure (additive, preserving desktop build
 - [x] Fork `rippelz/studio` into private `rippelz/studio-website` with `upstream` remote configured.
 - [x] Add `Trunk.toml` + `web/index.html` + `crates/studio-website` minimal `eframe::WebRunner` "hello canvas" boot shell (`wasm32-unknown-unknown`).
 - [x] Add `studio_server::time` (`web-time` on `wasm32`, `std::time` on native) and `studio_server::task` (async/background work abstraction replacing raw `std::thread::spawn` + `pollster::block_on`).
-- [x] Add Cargo feature flags on `studio` / `studio-server` so `web-editor` can initially compile without `studio-engine` / `studio-network` / `studio-user` (unblocking M1–M2 immediately).
+- [x] Add Cargo feature flags on `studio` / `studio-server` so `web-editor` can initially compile without `studio-engine` / `studio-network` / `studio-users` (unblocking M1–M2 immediately).
 - [x] Add GitHub Actions workflow checking `cargo check --target wasm32-unknown-unknown` on every push.
 
 **Done when:** `trunk serve` boots a `studio-website` `eframe` canvas in a browser at 60 fps and native `cargo check` remains green.
@@ -129,12 +129,12 @@ Planned new workspace crate/folder structure (additive, preserving desktop build
 
 ---
 
-### Milestone 4 — Play Mode in the Browser (`studio-physics` + `studio-user`) ✅ (Audio Playback Next)
+### Milestone 4 — Play Mode in the Browser (`studio-physics` + `studio-users`) ✅ (Audio Playback Next)
 **Goal:** Press **Play (F5)** or **Run (F8)** in the website and play the place with real physics, characters, GUIs, and audio; press **Stop (Shift+F5)** to restore Edit state cleanly.
 
 - [x] Port `studio-physics` (30k LOC) to `wasm32`:
   - Single-threaded Rapier3D + Studio solver, inline convex hulls (`FIDELITY_HULL`), and synchronous frame stepping without OS worker threads.
-- [x] Port `studio-user` (23k LOC) to `wasm32`:
+- [x] Port `studio-users` (23k LOC) to `wasm32`:
   - Server + Client dual-DataModel simulation & replication per frame, with immediate character/GUI replication ahead of `StreamingEnabled` backlogs (`apply_immediate_with_deferred`).
   - Keyboard, mouse, scroll wheel input (`UserInputService`, `ContextActionService`) and default Roblox Studio `PlayerModule` (`CameraModule` + `ControlModule`) + `RbxCharacterSounds`.
   - Full `ScreenGui`, `SurfaceGui`, and `BillboardGui` rendering & input hit-testing.

@@ -159,7 +159,7 @@ fn list(name: &str, doc: &str, set: &BTreeSet<String>) -> String {
 const TREES: &[&str] = &[
     "src",
     "crates/studio-engine/src",
-    "crates/studio-user/src",
+    "crates/studio-users/src",
     "crates/studio-server/src",
     "crates/studio-physics/src",
     "crates/studio-renderer/src",

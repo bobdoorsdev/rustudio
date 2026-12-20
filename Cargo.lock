@@ -5102,7 +5102,7 @@ dependencies = [
  "studio-profiler",
  "studio-renderer",
  "studio-server",
- "studio-user",
+ "studio-users",
  "syn 2.0.119",
  "toml",
  "tungstenite",
@@ -5352,7 +5352,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "studio-user"
+name = "studio-users"
 version = "0.11.3"
 dependencies = [
  "bytemuck",

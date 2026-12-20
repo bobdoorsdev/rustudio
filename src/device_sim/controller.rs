@@ -2,7 +2,7 @@
 //! controller): the layout dropdown, "Edit mappings" (greyed: the map is
 //! fixed) and a gamepad drawing with the keys that drive each part, placed
 //! where Studio places them. The drawing is Studio's own; the key map is
-//! crates/studio-user/src/virtual_pad.rs. Headsets: Studio's VR
+//! crates/studio-users/src/virtual_pad.rs. Headsets: Studio's VR
 //! controller panel shows greyed (Studio has no VR).
 
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke};

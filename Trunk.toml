@@ -5,7 +5,7 @@ public_url = "/"
 filehash = true
 
 [watch]
-watch = ["web", "src", "crates/studio-website", "crates/studio-server", "crates/studio-renderer", "crates/studio-engine", "crates/studio-user", "crates/studio-physics", "crates/studio-profiler", "vendor/egui-wgpu"]
+watch = ["web", "src", "crates/studio-website", "crates/studio-server", "crates/studio-renderer", "crates/studio-engine", "crates/studio-users", "crates/studio-physics", "crates/studio-profiler", "vendor/egui-wgpu"]
 ignore = ["dist", "target", "web/studio-boot.pack.gz", "web/studio-extra.pack.gz", "web/rbx-assets"]
 
 [serve]

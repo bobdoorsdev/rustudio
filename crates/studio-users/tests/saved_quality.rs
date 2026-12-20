@@ -2,7 +2,7 @@
 //! in its own test binary so parallel player tests cannot reset them mid-play.
 
 use studio_engine::runtime::{RunMode, Side};
-use studio_user::game::Game;
+use studio_users::game::Game;
 
 #[test]
 fn first_play_hydrates_persisted_saved_quality_level() {

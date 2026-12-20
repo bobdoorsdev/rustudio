@@ -125,7 +125,7 @@ CRATE_TREES = (
     ('crates/studio-physics/src', 'physics', 'studio_physics'),
     ('crates/studio-renderer/src', 'render', 'studio_renderer'),
     ('crates/studio-engine/src', 'engine', 'studio_engine'),
-    ('crates/studio-user/src', 'player', 'studio_user'),
+    ('crates/studio-users/src', 'player', 'studio_users'),
 )
 
 WORKSPACE_PACKAGES = tuple(package for _, _, package in CRATE_TREES)

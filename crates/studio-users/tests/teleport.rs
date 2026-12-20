@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 use studio_engine::runtime::Side;
-use studio_user::game::Game;
+use studio_users::game::Game;
 
 fn origin(place_id: u64, universe_id: u64) -> studio_account::CloudOrigin {
     studio_account::CloudOrigin { place_id, universe_id, ..Default::default() }

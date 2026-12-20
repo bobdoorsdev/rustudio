@@ -202,7 +202,7 @@ impl Editor {
     }
 
     pub(crate) fn run_animation_fragment(&mut self, hit: crate::anim_editor::event_preview::Invocation) {
-        use studio_user::luau_eval;
+        use studio_users::luau_eval;
         if self.game.is_playing() || self.place_loading() || !self.game.doc.exists(hit.rig) {
             return;
         }
@@ -317,9 +317,9 @@ impl Editor {
                     w.input.sound_len.insert(r, len);
                 }
             }
-            studio_user::luau_eval::start(&rt.lua, code, id, identity)?;
+            studio_users::luau_eval::start(&rt.lua, code, id, identity)?;
             rt.dispatch();
-            Ok::<_, String>(studio_user::luau_eval::poll(&rt.lua, id))
+            Ok::<_, String>(studio_users::luau_eval::poll(&rt.lua, id))
         });
         self.edit_audio_tick();
         self.plugin_output();
@@ -357,7 +357,7 @@ impl Editor {
                         Some(serde_json::json!({ "ok": true }))
                     } else {
                         self.plugins
-                            .with_edit_vm(&mut self.game.doc, |rt| studio_user::luau_eval::poll(&rt.lua, id))
+                            .with_edit_vm(&mut self.game.doc, |rt| studio_users::luau_eval::poll(&rt.lua, id))
                             .unwrap_or_else(|e| Some(serde_json::json!({ "ok": false, "error": e })))
                     }
                 }
