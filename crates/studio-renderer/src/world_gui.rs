@@ -594,8 +594,6 @@ pub fn push_wrap(batches: &mut Vec<GuiBatch>, texture: egui::TextureId, wrap: bo
     b.indices.extend(indices.iter().map(|i| base + i));
 }
 
-fn world_gui_shader_source() -> &'static str { crate::shader_pack::source("inline/world_gui__shader.wgsl") }
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum TextureRevision {
     Static,
@@ -810,23 +808,6 @@ fn stage(
     if let Some(size) = wgpu::BufferSize::new(data.len() as u64) {
         staging.write_buffer(encoder, target, 0, size).copy_from_slice(data);
     }
-}
-
-/// The effects' shader constants (mech.rs).
-fn fx_constants() -> String {
-    let w = egui::epaint::WHITE_UV;
-    format!(
-        "const FX_VOXEL: f32 = {:?};\nconst FX_GRID_BORDER: f32 = {:?};\nconst FX_LOCAL_REACH: f32 = {:?};\nconst FX_LOCAL_SLOPE: f32 = {:?};\nconst FX_LIGHT_INTENSITY: f32 = {:?};\nconst FX_LIGHT_CAP: f32 = {:?};\nconst FX_LIGHT_TOWARD_CAMERA: f32 = {:?};\nconst FX_WHITE_UV = vec2<f32>({:?}, {:?});\n",
-        studio_server::terrain::VOXEL,
-        studio_server::mech::LIGHTGRID_BORDER,
-        studio_server::mech::FX_LOCAL_REACH,
-        studio_server::mech::FX_LOCAL_SLOPE,
-        studio_server::mech::LIGHT_INTENSITY,
-        studio_server::mech::FX_LIGHT_CAP,
-        studio_server::mech::FX_LIGHT_TOWARD_CAMERA,
-        w.x,
-        w.y,
-    )
 }
 
 fn mip_tex_bytes(tex: &wgpu::Texture) -> usize {
