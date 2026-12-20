@@ -1465,7 +1465,7 @@ impl AdornPass {
         display_format: wgpu::TextureFormat,
         samples: u32,
     ) -> Self {
-        let src = crate::gpu_caps::shader_for(device, SHADER_BODY);
+        let src = crate::gpu_caps::shader_for(device, adorn_shader_body_source());
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("adorn3d"),
             source: wgpu::ShaderSource::Wgsl(src.into()),
@@ -2250,8 +2250,8 @@ mod tests {
     #[test]
     fn adorn_shader_validates_for_wgsl_spirv_hlsl_and_gles() {
         let variants = [
-            ("wgsl", SHADER_BODY.to_string(), false),
-            ("gl", crate::gpu_caps::gl_shader(SHADER_BODY), true),
+            ("wgsl", adorn_shader_body_source().to_string(), false),
+            ("gl", crate::gpu_caps::gl_shader(adorn_shader_body_source()), true),
         ];
         for (label, src, is_gl) in variants {
             let module = wgpu::naga::front::wgsl::parse_str(&src)
