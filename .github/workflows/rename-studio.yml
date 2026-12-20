@@ -12,7 +12,7 @@ on:
 permissions:
   contents: write
 
-# Renames crates, extracts WGSL shader sources, updates the lockfile and verifies the full checkout.
+# Renames the remaining workspace crate, packs shader sources and verifies all references.
 
 jobs:
   rename:
