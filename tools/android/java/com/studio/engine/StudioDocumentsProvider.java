@@ -1,4 +1,4 @@
-package io.github.rippelz.rustudio;
+package com.studio.engine;
 
 import android.content.Context;
 import android.database.Cursor;
@@ -20,7 +20,7 @@ import java.util.Comparator;
 import java.util.Locale;
 
 /**
- * Exposes Rustudio's user-facing folders (Addons, Plugins, AutoSaves, Logs,
+ * Exposes Roblox Studio's user-facing folders (Addons, Plugins, AutoSaves, Logs,
  * Screenshots, Exports) directly inside Android's system Files app via the
  * Storage Access Framework (SAF), without fighting Android 11+ Scoped Storage
  * restrictions on {@code Android/data/}.
@@ -28,9 +28,9 @@ import java.util.Locale;
  * Internal app state (caches, settings JSONs, auth/session stores, downloaded
  * Studio content) remains private and is never exposed through this provider.
  */
-public class RustudioDocumentsProvider extends DocumentsProvider {
-    public static final String AUTHORITY = "io.github.rippelz.rustudio.documents";
-    public static final String ROOT_ID = "rustudio";
+public class StudioDocumentsProvider extends DocumentsProvider {
+    public static final String AUTHORITY = "com.studio.engine.documents";
+    public static final String ROOT_ID = "studio";
     public static final String ROOT_DOCUMENT_ID = "root";
 
     private static final String[] DEFAULT_ROOT_PROJECTION = new String[] {
@@ -81,11 +81,11 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
         File filesDir = ctx.getFilesDir();
         switch (sectionId) {
             case "addons":
-                return new File(filesDir, "data/rustudio/addons");
+                return new File(filesDir, "data/studio/addons");
             case "plugins":
-                return new File(filesDir, "data/rustudio/Plugins");
+                return new File(filesDir, "data/studio/Plugins");
             case "autosaves":
-                return new File(filesDir, "state/rustudio/AutoSaves");
+                return new File(filesDir, "state/studio/AutoSaves");
             case "logs": {
                 File ext = ctx.getExternalFilesDir("Logs");
                 return ext != null ? ext : new File(filesDir, "logs");
@@ -111,7 +111,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
     }
 
     /**
-     * Maps a local filesystem path inside one of Rustudio's exposed folders to
+     * Maps a local filesystem path inside one of Roblox Studio's exposed folders to
      * its {@link DocumentsProvider} document ID, or {@code null} if the path
      * lies outside the exposed folders.
      */
@@ -225,7 +225,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
         MatrixCursor.RowBuilder row = result.newRow();
         row.add(Root.COLUMN_ROOT_ID, ROOT_ID);
         row.add(Root.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID);
-        row.add(Root.COLUMN_TITLE, "Rustudio");
+        row.add(Root.COLUMN_TITLE, "Roblox Studio");
         row.add(Root.COLUMN_SUMMARY, "Addons, Plugins, AutoSaves, Logs");
         row.add(Root.COLUMN_MIME_TYPES, "*/*");
         row.add(
@@ -249,7 +249,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
             MatrixCursor.RowBuilder row = result.newRow();
             row.add(Document.COLUMN_DOCUMENT_ID, ROOT_DOCUMENT_ID);
             row.add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR);
-            row.add(Document.COLUMN_DISPLAY_NAME, "Rustudio");
+            row.add(Document.COLUMN_DISPLAY_NAME, "Roblox Studio");
             row.add(Document.COLUMN_LAST_MODIFIED, System.currentTimeMillis());
             row.add(Document.COLUMN_FLAGS, 0);
             row.add(Document.COLUMN_SIZE, 0L);
@@ -365,7 +365,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
         String displayName
     ) throws FileNotFoundException {
         if (ROOT_DOCUMENT_ID.equals(parentDocumentId)) {
-            throw new FileNotFoundException("Cannot create items directly in Rustudio root");
+            throw new FileNotFoundException("Cannot create items directly in Roblox Studio root");
         }
         File parent = resolveFile(parentDocumentId);
         if (!parent.isDirectory()) {
@@ -397,7 +397,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
     @Override
     public void deleteDocument(String documentId) throws FileNotFoundException {
         if (ROOT_DOCUMENT_ID.equals(documentId) || findSection(documentId) != null) {
-            throw new FileNotFoundException("Cannot delete top-level Rustudio folder: " + documentId);
+            throw new FileNotFoundException("Cannot delete top-level Roblox Studio folder: " + documentId);
         }
         File target = resolveFile(documentId);
         if (!target.exists()) {
@@ -417,7 +417,7 @@ public class RustudioDocumentsProvider extends DocumentsProvider {
     @Override
     public String renameDocument(String documentId, String displayName) throws FileNotFoundException {
         if (ROOT_DOCUMENT_ID.equals(documentId) || findSection(documentId) != null) {
-            throw new FileNotFoundException("Cannot rename top-level Rustudio folder: " + documentId);
+            throw new FileNotFoundException("Cannot rename top-level Roblox Studio folder: " + documentId);
         }
         String cleanName = sanitizeName(displayName);
         if (cleanName == null) {

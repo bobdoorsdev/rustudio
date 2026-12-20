@@ -1,4 +1,4 @@
-package io.github.rippelz.rustudio;
+package com.studio.engine;
 
 import android.app.ActivityManager;
 import android.app.AlertDialog;
@@ -70,12 +70,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class RustudioActivity extends NativeActivity {
-    private static final String TAG = "RustudioActivity";
+public class StudioActivity extends NativeActivity {
+    private static final String TAG = "StudioActivity";
     private static final int REQ_FILE_DIALOG = 41001;
     private static final int REQ_FOLDER_DIALOG = 41002;
     private static final int REQ_SAVE_DIALOG = 41003;
-    private static final String ACTION_INSTALL_STATUS = "io.github.rippelz.rustudio.ACTION_INSTALL_STATUS";
+    private static final String ACTION_INSTALL_STATUS = "com.studio.engine.ACTION_INSTALL_STATUS";
 
     private final AtomicBoolean lowMemoryFlag = new AtomicBoolean(false);
     private final AtomicBoolean inputBlurred = new AtomicBoolean(false);
@@ -132,12 +132,12 @@ public class RustudioActivity extends NativeActivity {
 
     static {
         try {
-            // Register librustudio_android.so with this ClassLoader so ART resolves
+            // Register libstudio_android.so with this ClassLoader so ART resolves
             // our native* JNI methods (NativeActivity's internal dlopen does not).
-            System.loadLibrary("rustudio_android");
+            System.loadLibrary("studio_android");
             nativeLibLoaded = true;
         } catch (UnsatisfiedLinkError e) {
-            Log.w(TAG, "System.loadLibrary(rustudio_android) deferred", e);
+            Log.w(TAG, "System.loadLibrary(studio_android) deferred", e);
         }
     }
 
@@ -186,7 +186,7 @@ public class RustudioActivity extends NativeActivity {
                 return;
             }
             try {
-                captureView = new View(RustudioActivity.this);
+                captureView = new View(StudioActivity.this);
                 captureView.setBackgroundColor(0);
                 captureView.setFocusable(true);
                 captureView.setFocusableInTouchMode(true);
@@ -692,7 +692,7 @@ public class RustudioActivity extends NativeActivity {
                 return;
             }
             try {
-                imeView = new ImeBridgeView(RustudioActivity.this, imeQueue);
+                imeView = new ImeBridgeView(StudioActivity.this, imeQueue);
                 imeView.setAutocorrectEnabled(imeAutocorrect);
                 ViewGroup.LayoutParams lp = new ViewGroup.LayoutParams(1, 1);
                 addContentView(imeView, lp);
@@ -1044,7 +1044,7 @@ public class RustudioActivity extends NativeActivity {
     }
 
     // -------------------------------------------------------------------------
-    // JNI-callable bridge methods (see crates/rustudio-core/src/android_ffi.rs)
+    // JNI-callable bridge methods (see crates/studio-core/src/android_ffi.rs)
     // -------------------------------------------------------------------------
 
     public float[] getSafeInsetsDp() {
@@ -1815,7 +1815,7 @@ public class RustudioActivity extends NativeActivity {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("Rustudio", text != null ? text : ""));
+                    cm.setPrimaryClip(ClipData.newPlainText("Roblox Studio", text != null ? text : ""));
                 }
             } catch (Exception ignored) {
             }
@@ -1878,7 +1878,7 @@ public class RustudioActivity extends NativeActivity {
                 Intent view = new Intent(Intent.ACTION_VIEW, uri);
                 if (isWeb) {
                     // Use Chrome Custom Tabs protocol extras (no AndroidX dependency) so
-                    // Quick Sign-In stays in Rustudio's task stack without backgrounding.
+                    // Quick Sign-In stays in Roblox Studio's task stack without backgrounding.
                     Bundle extras = new Bundle();
                     extras.putBinder("android.support.customtabs.extra.SESSION", null);
                     view.putExtras(extras);
@@ -1928,7 +1928,7 @@ public class RustudioActivity extends NativeActivity {
         runOnUiThread(() -> {
             try {
                 new AlertDialog.Builder(this)
-                    .setTitle(title != null ? title : "Rustudio")
+                    .setTitle(title != null ? title : "Roblox Studio")
                     .setMessage(body != null ? body : "")
                     .setPositiveButton("OK", null)
                     .show();
@@ -2145,7 +2145,7 @@ public class RustudioActivity extends NativeActivity {
         }
         runOnUiThread(() -> {
             try {
-                Toast.makeText(RustudioActivity.this, message, Toast.LENGTH_LONG).show();
+                Toast.makeText(StudioActivity.this, message, Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 Log.w(TAG, "showToast failed", e);
             }
@@ -2203,7 +2203,7 @@ public class RustudioActivity extends NativeActivity {
                     continue;
                 }
                 String n = f.getName();
-                if (n.endsWith(".tmp") || n.startsWith(".rustudio_")) {
+                if (n.endsWith(".tmp") || n.startsWith(".studio_")) {
                     hasTmp = true;
                 } else if (!n.startsWith(".")) {
                     regularCount++;
@@ -2653,7 +2653,7 @@ public class RustudioActivity extends NativeActivity {
             int sessionId = installer.createSession(params);
             try (PackageInstaller.Session session = installer.openSession(sessionId)) {
                 try (InputStream in = new FileInputStream(f);
-                     OutputStream out = session.openWrite("rustudio-update.apk", 0, f.length())) {
+                     OutputStream out = session.openWrite("studio-update.apk", 0, f.length())) {
                     byte[] buf = new byte[65536];
                     int n;
                     while ((n = in.read(buf)) > 0) {
@@ -2661,7 +2661,7 @@ public class RustudioActivity extends NativeActivity {
                     }
                     session.fsync(out);
                 }
-                Intent callbackIntent = new Intent(this, RustudioActivity.class);
+                Intent callbackIntent = new Intent(this, StudioActivity.class);
                 callbackIntent.setAction(ACTION_INSTALL_STATUS);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -2678,25 +2678,25 @@ public class RustudioActivity extends NativeActivity {
     }
 
     /**
-     * Opens a Rustudio folder or file in Android's Files app via
-     * {@link RustudioDocumentsProvider}.
+     * Opens a Roblox Studio folder or file in Android's Files app via
+     * {@link StudioDocumentsProvider}.
      */
     public String openLocalPath(String pathStr) {
         if (pathStr == null || pathStr.isEmpty()) {
             return "ERR:empty path";
         }
         File target = new File(pathStr);
-        String docId = RustudioDocumentsProvider.documentIdForPath(this, target);
+        String docId = StudioDocumentsProvider.documentIdForPath(this, target);
         if (docId == null) {
             return "ERR:Folder is in private app storage and cannot be opened in Files";
         }
         if (target.isDirectory() && !target.exists()) {
             target.mkdirs();
         }
-        Uri docUri = DocumentsContract.buildDocumentUri(RustudioDocumentsProvider.AUTHORITY, docId);
+        Uri docUri = DocumentsContract.buildDocumentUri(StudioDocumentsProvider.AUTHORITY, docId);
         Uri rootUri = DocumentsContract.buildRootUri(
-            RustudioDocumentsProvider.AUTHORITY,
-            RustudioDocumentsProvider.ROOT_ID
+            StudioDocumentsProvider.AUTHORITY,
+            StudioDocumentsProvider.ROOT_ID
         );
         boolean isDir = target.isDirectory() || !target.isFile();
         final String[] result = new String[] { "ERR:No Files app available to open this folder" };
@@ -2730,7 +2730,7 @@ public class RustudioActivity extends NativeActivity {
                         return;
                     } catch (Exception second) {
                         Log.w(TAG, "ACTION_VIEW on DocumentsProvider root failed", second);
-                        result[0] = "ERR:Open the Files app and choose Rustudio to browse this folder";
+                        result[0] = "ERR:Open the Files app and choose Roblox Studio to browse this folder";
                     }
                 } else {
                     Intent viewFile = new Intent(Intent.ACTION_VIEW, docUri);
@@ -2762,7 +2762,7 @@ public class RustudioActivity extends NativeActivity {
     }
 
     /**
-     * Copies a saved PNG screenshot into Android's shared {@code Pictures/Rustudio}
+     * Copies a saved PNG screenshot into Android's shared {@code Pictures/Roblox Studio}
      * gallery folder via {@link MediaStore} (Android 10+ / API 29+, no storage
      * permission required). Returns the relative gallery path on success or empty
      * string on older APIs / failure.
@@ -2776,7 +2776,7 @@ public class RustudioActivity extends NativeActivity {
             return "";
         }
         ContentResolver resolver = getContentResolver();
-        String relDir = Environment.DIRECTORY_PICTURES + File.separator + "Rustudio";
+        String relDir = Environment.DIRECTORY_PICTURES + File.separator + "Roblox Studio";
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, src.getName());
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
@@ -2804,7 +2804,7 @@ public class RustudioActivity extends NativeActivity {
             ContentValues done = new ContentValues();
             done.put(MediaStore.Images.Media.IS_PENDING, 0);
             resolver.update(itemUri, done, null, null);
-            return "Pictures/Rustudio/" + src.getName();
+            return "Pictures/Roblox Studio/" + src.getName();
         } catch (Exception e) {
             Log.w(TAG, "saveScreenshotToGallery failed", e);
             if (itemUri != null) {

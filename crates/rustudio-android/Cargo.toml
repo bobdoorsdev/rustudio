@@ -1,12 +1,12 @@
 [package]
 name = "rustudio-android"
-description = "Android NativeActivity entry point (cdylib) for rustudio (packaged by tools/android/build-apk.sh)"
+description = "Android NativeActivity entry point for Roblox Studio (packaged by tools/android/build-apk.sh)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "rustudio_android"
+name = "studio"
 crate-type = ["cdylib"]
 
 [target.'cfg(target_os = "android")'.dependencies]

@@ -19,11 +19,11 @@ static ALLOC: rustudio_core::profiler::alloc::CountingAlloc =
 #[no_mangle]
 pub fn android_main(app: AndroidApp) {
     rustudio_core::profiler::alloc::CountingAlloc::mark_installed();
-    rustudio_core::profiler::set_build(option_env!("RUSTUDIO_GIT_SHA").unwrap_or(""));
+    rustudio_core::profiler::set_build(option_env!("STUDIO_GIT_SHA").unwrap_or(""));
 
     let files_dir = app
         .internal_data_path()
-        .unwrap_or_else(|| PathBuf::from("/data/local/tmp/rustudio"));
+        .unwrap_or_else(|| PathBuf::from("/data/local/tmp/studio"));
     let cache_dir = files_dir
         .parent()
         .map(|p| p.join("cache"))
@@ -68,36 +68,36 @@ pub fn android_main(app: AndroidApp) {
     rustudio_core::diagnostics::init();
     rustudio_core::android_telemetry::init(
         env!("CARGO_PKG_VERSION"),
-        option_env!("RUSTUDIO_GIT_SHA").or(option_env!("RUSTUDIO_GIT")),
+        option_env!("STUDIO_GIT_SHA").or(option_env!("RUSTUDIO_GIT")),
     );
 
     log::info!(
-        target: "rustudio::android",
-        "Starting Rustudio Android (sid={}, test_loop={})",
+        target: "studio::android",
+        "Starting Roblox Studio Android (sid={}, test_loop={})",
         rustudio_core::android_telemetry::session_id(),
         rustudio_core::android_ffi::is_test_loop(),
     );
 
     match rustudio::run_android(app) {
         Ok(()) => {
-            log::info!(target: "rustudio::android", "Rustudio Android exited cleanly");
+            log::info!(target: "studio::android", "Roblox Studio Android exited cleanly");
             rustudio_core::android_telemetry::flush_now();
         }
         Err(error) => {
-            log::error!(target: "rustudio::android", "Rustudio Android startup or event loop failed: {error}");
+            log::error!(target: "studio::android", "Roblox Studio Android startup or event loop failed: {error}");
             rustudio_core::android_telemetry::flush_now();
-            let mut body = format!("Rustudio could not start:\n\n{error}");
+            let mut body = format!("Roblox Studio could not start:\n\n{error}");
             if let Some(log_path) = rustudio_core::diagnostics::path() {
                 body.push_str(&format!("\n\nDiagnostic log:\n{}", log_path.display()));
             }
-            rustudio_core::android_ffi::alert("Rustudio failed to start", &body);
+            rustudio_core::android_ffi::alert("Roblox Studio failed to start", &body);
         }
     }
 }
 
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeMouseCapture(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeMouseCapture(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     action: i32,
@@ -126,7 +126,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeMouseCa
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeHardwareMouseDetected(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeHardwareMouseDetected(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     active: u8,
@@ -135,7 +135,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeHardwar
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativePointerCaptureChanged(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativePointerCaptureChanged(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     has_capture: u8,
@@ -144,7 +144,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativePointer
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeWindowMetrics(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeWindowMetrics(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     l: f32,
@@ -157,7 +157,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeWindowM
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeInputBlurred(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeInputBlurred(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -165,7 +165,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeInputBl
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeImeEventsDirty(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeImeEventsDirty(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -173,7 +173,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeImeEven
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativePendingOpenDirty(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativePendingOpenDirty(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -181,7 +181,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativePending
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeHardwareKeyboardChanged(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeHardwareKeyboardChanged(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     active: u8,
@@ -190,7 +190,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeHardwar
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeLowMemory(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeLowMemory(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
@@ -198,7 +198,7 @@ pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeLowMemo
 }
 
 #[no_mangle]
-pub extern "C" fn Java_io_github_rippelz_rustudio_RustudioActivity_nativeHasClipboardText(
+pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeHasClipboardText(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     has_text: u8,
