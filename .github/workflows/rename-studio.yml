@@ -12,7 +12,7 @@ on:
 permissions:
   contents: write
 
-# Final full-repository Studio identifier verification is run on workflow changes.
+# Renames crates, extracts WGSL shader sources, updates the lockfile and verifies the full checkout.
 
 jobs:
   rename:
@@ -23,6 +23,11 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Refresh Cargo.lock for the renamed workspace and shader compiler dependencies
+        run: cargo metadata --format-version 1 > /dev/null
 
       - name: Set up Python
         uses: actions/setup-python@v6
