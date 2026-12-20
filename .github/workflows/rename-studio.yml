@@ -10,6 +10,8 @@ on:
 permissions:
   contents: write
 
+# Final full-repository Studio identifier verification is run on workflow changes.
+
 jobs:
   rename:
     runs-on: ubuntu-latest
