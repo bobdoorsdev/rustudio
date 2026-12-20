@@ -366,6 +366,12 @@ pub struct CloudsGpu {
 }
 
 pub(crate) fn shader(base: &str) -> String {
+    if base == crate::shader_pack::source("compiled/viewport_vulkan.wgsl") {
+        return crate::shader_pack::source("compiled/clouds_vulkan.wgsl").to_owned();
+    }
+    if base == crate::shader_pack::source("compiled/viewport_gles3.wgsl") {
+        return crate::shader_pack::source("compiled/clouds_gles3.wgsl").to_owned();
+    }
     format!("{base}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {:?};\n{}",
         studio_server::mech::CLOUD_COMPOSITE_DEPTH, crate::shader_pack::source("clouds.wgsl"))
 }
@@ -376,13 +382,28 @@ impl CloudsGpu {
     }
 
     fn new_inner(device: &wgpu::Device, queue: &wgpu::Queue, globals: &wgpu::BindGroupLayout, shader_source: &str, hdr: wgpu::TextureFormat, samples: u32) -> Self {
-        let src = shader(shader_source);
-        let src = if samples == 1 { crate::render::single_sample_shader(src) } else { src };
-        let src = crate::gpu_caps::shader_for(device, &src);
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("clouds"),
-            source: wgpu::ShaderSource::Wgsl(src.into()),
-        });
+        let packed_variant = if samples > 1
+            && shader_source == crate::shader_pack::source("compiled/viewport_vulkan.wgsl")
+        {
+            Some("compiled/clouds_vulkan.wgsl")
+        } else if samples > 1
+            && shader_source == crate::shader_pack::source("compiled/viewport_gles3.wgsl")
+        {
+            Some("compiled/clouds_gles3.wgsl")
+        } else {
+            None
+        };
+        let module = if let Some(name) = packed_variant {
+            crate::shader_pack::module(device, "clouds", name)
+        } else {
+            let src = shader(shader_source);
+            let src = if samples == 1 { crate::render::single_sample_shader(src) } else { src };
+            let src = crate::gpu_caps::shader_for(device, &src);
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("clouds"),
+                source: wgpu::ShaderSource::Wgsl(src.into()),
+            })
+        };
         use wgpu::{BindGroupLayoutEntry as E, BindingType as T, ShaderStages as S};
         let tex = |binding: u32, dim: wgpu::TextureViewDimension| E {
             binding,
