@@ -1057,49 +1057,13 @@ impl WorldGuiPass {
         storage_buffers: bool,
     ) -> Self {
         let storage_buffers = storage_buffers && device.limits().max_storage_buffers_per_shader_stage >= 4;
-        let mut source = if samples == 1 { world_gui_shader_source().replace("texture_depth_multisampled_2d", "texture_depth_2d") } else { world_gui_shader_source().to_owned() };
-        if !storage_buffers {
-            source = source
-                .replace(
-                    "@group(0) @binding(5) var<storage, read> lights: array<Light>;",
-                    "@group(0) @binding(5) var<uniform> lights: array<Light, 64>;",
-                )
-                .replace(
-                    "@group(0) @binding(6) var<storage, read> glass: array<Glass>;",
-                    "@group(0) @binding(6) var<uniform> glass: array<Glass, 64>;",
-                )
-                .replace(
-                    "@group(0) @binding(7) var<storage, read> glass_idx: array<u32>;",
-                    "@group(0) @binding(7) var<uniform> glass_idx: array<vec4<u32>, 64>;",
-                )
-                .replace(
-                    "@group(0) @binding(8) var<storage, read> places: array<Place>;",
-                    "@group(0) @binding(8) var<uniform> places: array<Place, 128>;",
-                )
-                .replace(
-                    "let n = u32(tone.amb.w);",
-                    "let n = min(u32(tone.amb.w), 64u);",
-                )
-                .replace(
-                    "let g = glass[glass_idx[list.x + i]];",
-                    "let slot = list.x + i; if (slot >= 256u) { break; } let gi = glass_idx[slot >> 2u][slot & 3u]; if (gi >= 64u) { continue; } let g = glass[gi];",
-                );
-        }
-        let source = crate::gpu_caps::shader_for(device, &source);
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("world gui"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!(
-                    "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}{source}",
-                    studio_server::mech::EVSM_POS_EXP,
-                    studio_server::mech::EVSM_NEG_EXP,
-                    studio_server::mech::EVSM_SHADOW_BIAS,
-                    studio_server::mech::EVSM_BLEED_CUT,
-                    fx_constants(),
-                )
-                .into(),
-            ),
-        });
+        let variant = match (samples > 1, storage_buffers) {
+            (true, true) => "compiled/world_gui_msaa_storage.wgsl",
+            (false, true) => "compiled/world_gui_single_storage.wgsl",
+            (true, false) => "compiled/world_gui_msaa_uniform.wgsl",
+            (false, false) => "compiled/world_gui_single_uniform.wgsl",
+        };
+        let module = crate::shader_pack::module(device, "world gui", variant);
         let fx_buf_binding = if storage_buffers {
             wgpu::BufferBindingType::Storage { read_only: true }
         } else {
