@@ -15540,8 +15540,12 @@ fn shader_source_opt(
     {
         let variant = if !reduced && !tight && storage_lights && full_mat {
             Some("compiled/viewport_vulkan.wgsl")
-        } else if reduced && tight && !storage_lights && !full_mat {
-            Some("compiled/viewport_gles3.wgsl")
+        } else if reduced && !storage_lights && !full_mat {
+            Some(if tight {
+                "compiled/viewport_gles3_tight.wgsl"
+            } else {
+                "compiled/viewport_gles3.wgsl"
+            })
         } else {
             None
         };
