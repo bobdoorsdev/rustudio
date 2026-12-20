@@ -10949,7 +10949,10 @@ impl Renderer {
             work.push(crate::highlight::PreparedHighlight {
                 draw: h,
                 runs: run_start_idx..run_end_idx,
-                world_bounds: all_have_bounds.then_some((wlo, whi)),
+                // Editor selection/hover masks must cover the exact rasterized
+                // silhouette. Mesh AABBs can omit deformed or inset spawn meshes;
+                // scissoring to those bounds clips the outline into disconnected edges.
+                world_bounds: if h.include_invisible { None } else { all_have_bounds.then_some((wlo, whi)) },
             });
         }
         pass.draw(
