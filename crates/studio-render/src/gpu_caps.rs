@@ -1292,7 +1292,7 @@ mod tests {
 
     #[test]
     fn gl_shader_strips_multisampled_shading() {
-        let out = gl_shader(include_str!("shader.wgsl"));
+        let out = gl_shader(crate::shader_pack::source("shader.wgsl"));
         assert!(!out.contains("sample_index"), "gl_shader left @builtin(sample_index) in WGSL");
         assert!(!out.contains("texture_multisampled_2d"), "gl_shader left texture_multisampled_2d in WGSL");
         assert!(!out.contains("texture_depth_multisampled_2d"), "gl_shader left texture_depth_multisampled_2d in WGSL");
