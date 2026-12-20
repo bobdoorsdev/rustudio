@@ -117,6 +117,10 @@ fn viewport_shader_all(root: &Path) -> String {
         m::SSAO_BLUR_DEPTH_MIN,
         m::SSAO_BLUR_DEPTH_MAX,
         m::SSAO_UPSAMPLE_DEPTH,
+        m::EVSM_POS_EXP,
+        m::EVSM_NEG_EXP,
+        m::EVSM_SHADOW_BIAS,
+        m::EVSM_BLEED_CUT,
         format!(
             "const TERRAIN_CAPTURE_ID: bool = {};\nconst TERRAIN_CAPTURE_NO_AO: bool = {};\nconst DETILE_LEVELS: f32 = {:?};\nconst WANG_CELLS: f32 = {:?};\nconst MATERIAL_DIFFUSE_FADE_DEPTH: f32 = {:?};\nconst MATERIAL_LQ_DIFFUSE_CUTOFF: f32 = {:?};\nconst SHADOW_CASTER_MIN_ALPHA: f32 = {:?};\n{}",
             env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some(),
