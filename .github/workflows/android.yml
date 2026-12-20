@@ -44,11 +44,12 @@ jobs:
       - name: Rename studio-user to studio-users and refresh Cargo.lock
         run: |
           git fetch origin main
-          git rebase origin/main
+          git reset --soft origin/main
           python3 tools/rename-studio.py
           cargo metadata --format-version 1 > /dev/null
           python3 tools/rename-studio.py --check
           git diff --check
+          git checkout origin/main -- .github/workflows
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
