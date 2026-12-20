@@ -5297,6 +5297,7 @@ dependencies = [
  "egui-wgpu",
  "flate2",
  "glam 0.30.10",
+ "hashbrown 0.17.1",
  "image",
  "log",
  "naga",
@@ -5309,7 +5310,6 @@ dependencies = [
  "wasm-bindgen-futures",
  "wgpu",
  "zstd",
- "hashbrown 0.17.1",
 ]
 
 [[package]]
