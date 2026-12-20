@@ -35,6 +35,8 @@ jobs:
         run: |
           git diff --check
           git add -A
+          # The runner token cannot push edits to workflow files; update those via the GitHub connection.
+          git reset -- .github/workflows
           if git diff --cached --quiet; then
             echo "No remaining changes."
             exit 0
