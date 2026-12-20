@@ -15661,7 +15661,7 @@ fn shader_source_all() -> String {
         m::EVSM_NEG_EXP,
         m::EVSM_SHADOW_BIAS,
         m::EVSM_BLEED_CUT,
-        format!("const TERRAIN_CAPTURE_ID: bool = {};\nconst TERRAIN_CAPTURE_NO_AO: bool = {};\nconst DETILE_LEVELS: f32 = {:?};\nconst WANG_CELLS: f32 = {:?};\nconst MATERIAL_DIFFUSE_FADE_DEPTH: f32 = {:?};\nconst MATERIAL_LQ_DIFFUSE_CUTOFF: f32 = {:?};\n{}{}", std::env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some(), std::env::var_os("STUDIO_TERRAIN_CAPTURE_NO_AO").is_some(), m::DETILE_LEVELS, m::WANG_CELLS, m::MATERIAL_DIFFUSE_FADE_DEPTH, m::MATERIAL_LQ_DIFFUSE_CUTOFF, shadow_consts(), format!("{grass}{}", include_str!("shader.wgsl")))
+        format!("const TERRAIN_CAPTURE_ID: bool = {};\nconst TERRAIN_CAPTURE_NO_AO: bool = {};\nconst DETILE_LEVELS: f32 = {:?};\nconst WANG_CELLS: f32 = {:?};\nconst MATERIAL_DIFFUSE_FADE_DEPTH: f32 = {:?};\nconst MATERIAL_LQ_DIFFUSE_CUTOFF: f32 = {:?};\n{}{}", std::env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some(), std::env::var_os("STUDIO_TERRAIN_CAPTURE_NO_AO").is_some(), m::DETILE_LEVELS, m::WANG_CELLS, m::MATERIAL_DIFFUSE_FADE_DEPTH, m::MATERIAL_LQ_DIFFUSE_CUTOFF, shadow_consts(), format!("{grass}{}", crate::shader_pack::source("shader.wgsl")))
     )
 }
 
@@ -16845,13 +16845,13 @@ mod gles_shader_tests {
                 check(&format!("shader.wgsl:{entry} (ES {gles_ver}, ssbo={storage_lights})"), naga::ShaderStage::Fragment, &glsl);
             }
         }
-        let postfx_src = crate::gpu_caps::gl_shader(include_str!("postfx.wgsl"));
+        let postfx_src = crate::gpu_caps::gl_shader(crate::shader_pack::source("postfx.wgsl"));
         for gles_ver in [300u16, 320u16] {
             check(&format!("postfx:vs_post (ES {gles_ver})"), naga::ShaderStage::Vertex, &compile_gles(&postfx_src, naga::ShaderStage::Vertex, "vs_post", gles_ver));
             for entry in ["fs_bloom_extract", "fs_bloom_down", "fs_bloom_up", "fs_sunrays_march", "fs_sunrays_radial", "fs_blur_down", "fs_fx_composite", "fs_blur_1d", "fs_dof_cheap", "fs_dof_down_v", "fs_dof_coc_filter", "fs_dof_edge_fatten", "fs_dof_fixup_coc", "fs_dof_bokeh_far", "fs_dof_bokeh_near", "fs_dof_tent", "fs_image_process"] {
                 check(&format!("postfx:{entry} (ES {gles_ver})"), naga::ShaderStage::Fragment, &compile_gles(&postfx_src, naga::ShaderStage::Fragment, entry, gles_ver));
             }
-            let combined = format!("{}\n{}", include_str!("postfx.wgsl"), include_str!("postfx_depth.wgsl"))
+            let combined = format!("{}\n{}", crate::shader_pack::source("postfx.wgsl"), crate::shader_pack::source("postfx_depth.wgsl"))
                 .replace("texture_depth_multisampled_2d", "texture_depth_2d");
             let depth_src = crate::gpu_caps::gl_shader(&combined);
             for entry in ["fs_sunrays_depth", "fs_dof_cheap_prep", "fs_dof_far_down_h", "fs_dof_near_down_h", "fs_dof_resolve_far", "fs_dof_resolve_near"] {
@@ -16911,7 +16911,7 @@ mod gles_shader_tests {
 
     #[test]
     fn postfx_gles300_no_mali_s0032_vec_arrays() {
-        let src = crate::gpu_caps::gl_shader(include_str!("postfx.wgsl"));
+        let src = crate::gpu_caps::gl_shader(crate::shader_pack::source("postfx.wgsl"));
         for gles_ver in [300u16, 320u16] {
             let vs = compile_gles(&src, naga::ShaderStage::Vertex, "vs_post", gles_ver);
             for line in vs.lines() {
@@ -16956,8 +16956,8 @@ mod gles_shader_tests {
             }
             let combined = format!(
                 "{}\n{}",
-                include_str!("postfx.wgsl"),
-                include_str!("postfx_depth.wgsl")
+                crate::shader_pack::source("postfx.wgsl"),
+                crate::shader_pack::source("postfx_depth.wgsl")
             )
             .replace("texture_depth_multisampled_2d", "texture_depth_2d");
             let depth_src = crate::gpu_caps::gl_shader(&combined);
