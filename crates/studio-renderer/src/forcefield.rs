@@ -354,7 +354,7 @@ fn forcefield_shader_body_source() -> &'static str { crate::shader_pack::source(
 
 /// Full WGSL shader source for `samples` (`> 1` uses multisampled depth).
 pub fn shader_source(samples: u32) -> String {
-    format!("{}{}", if samples > 1 { DEPTH_MSAA } else { DEPTH_SINGLE }, SHADER_BODY)
+    format!("{}{}", if samples > 1 { forcefield_depth_msaa_source() } else { forcefield_depth_single_source() }, forcefield_shader_body_source())
 }
 
 /// GPU render pass drawing `ForceField` instances into the scene HDR target.
