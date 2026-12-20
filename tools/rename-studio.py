@@ -92,7 +92,7 @@ def extract_inline_wgsl() -> int:
                 raise FileExistsError(f"WGSL asset collision: {asset}")
             asset.write_text(shader, encoding="utf-8")
             key = f"inline/{asset_name}"
-            helper_code = f'{visibility}fn {helper}() -> &\\'static str {{ crate::shader_pack::source("{key}") }}'
+            helper_code = f"{visibility}fn {helper}() -> &'static str {{ crate::shader_pack::source(\"{key}\") }}"
             edits.append((match.start(), match.end(), helper_code))
             references.append((name, helper))
             count += 1
