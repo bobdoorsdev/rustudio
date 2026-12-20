@@ -1,17 +1,19 @@
-//! Renderer-specific compiled shader asset packs.
+//! Renderer-specific shader packs containing WGSL assets and backend compiler output.
 //!
-//! The build script parses every WGSL asset and writes a versioned pack for
-//! each renderer backend. The selected pack is read here and its WGSL source
-//! is passed to wgpu, which performs native backend code generation for the
-//! active adapter. Runtime source lookups therefore never bypass the pack.
+//! Runtime shader requests are resolved from the selected pack. Static modules
+//! use the precompiled SPIR-V payload on Vulkan; dynamic/feature-specialized
+//! sources remain WGSL and are compiled by wgpu after runtime transformations.
 
 use std::{
+    borrow::Cow,
     collections::HashMap,
     sync::{
         OnceLock,
         atomic::{AtomicU8, Ordering},
     },
 };
+
+use egui_wgpu::wgpu;
 
 const MAGIC: &[u8; 8] = b"STSHDR01";
 const PACK_GLES3: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/shaders_gles3.pack"));
@@ -36,20 +38,25 @@ const DEFAULT_BACKEND: u8 = match env!("STUDIO_SHADER_DEFAULT_BACKEND") {
 };
 
 static ACTIVE_BACKEND: AtomicU8 = AtomicU8::new(DEFAULT_BACKEND);
-static GLES3_SHADERS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
-static VULKAN_SHADERS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
-static METAL_SHADERS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
-static DX12_SHADERS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
-static WEBGPU_SHADERS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+static GLES3_SHADERS: OnceLock<HashMap<&'static str, ShaderAsset>> = OnceLock::new();
+static VULKAN_SHADERS: OnceLock<HashMap<&'static str, ShaderAsset>> = OnceLock::new();
+static METAL_SHADERS: OnceLock<HashMap<&'static str, ShaderAsset>> = OnceLock::new();
+static DX12_SHADERS: OnceLock<HashMap<&'static str, ShaderAsset>> = OnceLock::new();
+static WEBGPU_SHADERS: OnceLock<HashMap<&'static str, ShaderAsset>> = OnceLock::new();
+
+struct ShaderAsset {
+    source: &'static str,
+    compiled: &'static [u8],
+}
 
 /// Select the pack matching the adapter actually chosen by wgpu.
-pub(crate) fn select_backend(backend: egui_wgpu::wgpu::Backend) {
+pub(crate) fn select_backend(backend: wgpu::Backend) {
     let selected = match backend {
-        egui_wgpu::wgpu::Backend::Gl => GLES3,
-        egui_wgpu::wgpu::Backend::Vulkan => VULKAN,
-        egui_wgpu::wgpu::Backend::Metal => METAL,
-        egui_wgpu::wgpu::Backend::Dx12 => DX12,
-        egui_wgpu::wgpu::Backend::BrowserWebGpu => WEBGPU,
+        wgpu::Backend::Gl => GLES3,
+        wgpu::Backend::Vulkan => VULKAN,
+        wgpu::Backend::Metal => METAL,
+        wgpu::Backend::Dx12 => DX12,
+        wgpu::Backend::BrowserWebGpu => WEBGPU,
         _ => DEFAULT_BACKEND,
     };
     ACTIVE_BACKEND.store(selected, Ordering::Release);
@@ -69,11 +76,11 @@ fn read_u32(bytes: &[u8], cursor: &mut usize) -> u32 {
     u32::from_le_bytes(raw)
 }
 
-fn decode(bytes: &'static [u8], expected_backend: &str) -> HashMap<&'static str, &'static str> {
+fn decode(bytes: &'static [u8], expected_backend: &str) -> HashMap<&'static str, ShaderAsset> {
     assert!(bytes.starts_with(MAGIC), "invalid shader pack magic");
     let mut cursor = MAGIC.len();
     let version = read_u16(bytes, &mut cursor);
-    assert_eq!(version, 1, "unsupported shader pack version {version}");
+    assert_eq!(version, 2, "unsupported shader pack version {version}");
     let backend_len = *bytes.get(cursor).expect("truncated shader pack backend length") as usize;
     cursor += 1;
     let count = read_u32(bytes, &mut cursor) as usize;
@@ -87,6 +94,7 @@ fn decode(bytes: &'static [u8], expected_backend: &str) -> HashMap<&'static str,
     for _ in 0..count {
         let name_len = read_u16(bytes, &mut cursor) as usize;
         let source_len = read_u32(bytes, &mut cursor) as usize;
+        let compiled_len = read_u32(bytes, &mut cursor) as usize;
         let name_end = cursor.checked_add(name_len).expect("shader pack offset overflow");
         let name = std::str::from_utf8(bytes.get(cursor..name_end).expect("truncated shader pack name"))
             .expect("shader pack name is not UTF-8");
@@ -95,26 +103,54 @@ fn decode(bytes: &'static [u8], expected_backend: &str) -> HashMap<&'static str,
         let source = std::str::from_utf8(bytes.get(cursor..source_end).expect("truncated shader pack source"))
             .expect("shader pack source is not UTF-8");
         cursor = source_end;
-        assert!(shaders.insert(name, source).is_none(), "duplicate shader asset {name}");
+        let compiled_end = cursor.checked_add(compiled_len).expect("shader pack offset overflow");
+        let compiled = bytes.get(cursor..compiled_end).expect("truncated compiled shader payload");
+        cursor = compiled_end;
+        assert!(
+            shaders.insert(name, ShaderAsset { source, compiled }).is_none(),
+            "duplicate shader asset {name}"
+        );
     }
     assert_eq!(cursor, bytes.len(), "unexpected trailing bytes in shader pack");
     shaders
 }
 
-/// Returns a WGSL asset from the active renderer pack.
-///
-/// wgpu consumes this packed source and generates the native SPIR-V, GLSL,
-/// MSL, HLSL or WebGPU representation for the selected adapter.
-pub(crate) fn source(name: &str) -> &'static str {
-    let shaders = match ACTIVE_BACKEND.load(Ordering::Acquire) {
-        GLES3 => GLES3_SHADERS.get_or_init(|| decode(PACK_GLES3, "gles3")),
-        VULKAN => VULKAN_SHADERS.get_or_init(|| decode(PACK_VULKAN, "vulkan")),
-        METAL => METAL_SHADERS.get_or_init(|| decode(PACK_METAL, "metal")),
-        DX12 => DX12_SHADERS.get_or_init(|| decode(PACK_DX12, "dx12")),
-        WEBGPU => WEBGPU_SHADERS.get_or_init(|| decode(PACK_WEBGPU, "webgpu")),
+fn active_pack() -> (&'static HashMap<&'static str, ShaderAsset>, u8) {
+    match ACTIVE_BACKEND.load(Ordering::Acquire) {
+        GLES3 => (GLES3_SHADERS.get_or_init(|| decode(PACK_GLES3, "gles3")), GLES3),
+        VULKAN => (VULKAN_SHADERS.get_or_init(|| decode(PACK_VULKAN, "vulkan")), VULKAN),
+        METAL => (METAL_SHADERS.get_or_init(|| decode(PACK_METAL, "metal")), METAL),
+        DX12 => (DX12_SHADERS.get_or_init(|| decode(PACK_DX12, "dx12")), DX12),
+        WEBGPU => (WEBGPU_SHADERS.get_or_init(|| decode(PACK_WEBGPU, "webgpu")), WEBGPU),
         _ => unreachable!("unknown shader backend"),
+    }
+}
+
+/// Returns WGSL source from the active backend pack.
+pub(crate) fn source(name: &str) -> &'static str {
+    let (pack, _) = active_pack();
+    pack.get(name).unwrap_or_else(|| panic!("shader {name:?} is missing from the active renderer pack")).source
+}
+
+/// Create a shader module from the active pack.
+///
+/// Vulkan uses the build-time SPIR-V payload for static WGSL modules. Other
+/// backends and dynamically-composed shaders use the packed WGSL source.
+pub(crate) fn module(device: &wgpu::Device, label: &'static str, name: &str) -> wgpu::ShaderModule {
+    let (pack, backend) = active_pack();
+    let asset = pack.get(name).unwrap_or_else(|| panic!("shader {name:?} is missing from the active renderer pack"));
+    let source = if backend == VULKAN && asset.compiled.len() >= 4 && asset.compiled.len() % 4 == 0 {
+        let words: Vec<u32> = asset.compiled.chunks_exact(4)
+            .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+            .collect();
+        wgpu::ShaderSource::SpirV(Cow::Owned(words))
+    } else {
+        wgpu::ShaderSource::Wgsl(Cow::Borrowed(asset.source))
     };
-    shaders.get(name).copied().unwrap_or_else(|| panic!("shader {name:?} is missing from the active renderer pack"))
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source,
+    })
 }
 
 #[cfg(test)]
@@ -122,7 +158,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_renderer_pack_contains_core_shaders() {
+    fn every_renderer_pack_contains_core_sources_and_compiler_output() {
         for (bytes, backend) in [
             (PACK_GLES3, "gles3"),
             (PACK_VULKAN, "vulkan"),
@@ -134,6 +170,10 @@ mod tests {
             for required in ["shader.wgsl", "postfx.wgsl", "ui_blur.wgsl"] {
                 assert!(pack.contains_key(required), "{backend} pack is missing {required}");
             }
+            assert!(
+                pack.values().any(|asset| !asset.compiled.is_empty()),
+                "{backend} pack has no compiled shader payloads"
+            );
         }
     }
 
