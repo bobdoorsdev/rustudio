@@ -46,7 +46,7 @@ jobs:
           git fetch origin main
           git reset --soft origin/main
           python3 tools/rename-studio.py
-          cargo metadata --format-version 1 > /dev/null
+          cargo metadata --no-deps --format-version 1 --locked > /dev/null
           python3 tools/rename-studio.py --check
           git diff --check
           git checkout origin/main -- .github/workflows
