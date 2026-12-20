@@ -1,6 +1,6 @@
 [package]
 name = "studio-renderer"
-description = "GPU renderer, scene build, lighting, skinning and effects for studio"
+description = "Backend-aware GPU renderer with compiled shader packs, scene build, lighting, skinning and effects for studio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
