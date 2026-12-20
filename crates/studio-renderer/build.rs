@@ -11,6 +11,20 @@ struct ShaderAsset {
     source: Vec<u8>,
 }
 
+fn read_shader(root: &Path, name: &str) -> String {
+    let path = root.join(name);
+    println!("cargo:rerun-if-changed={}", path.display());
+    fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("read shader {}: {e}", path.display()))
+}
+
+fn asset(name: impl Into<String>, source: String) -> ShaderAsset {
+    ShaderAsset {
+        name: name.into(),
+        source: source.into_bytes(),
+    }
+}
+
 fn collect_wgsl(root: &Path, dir: &Path, out: &mut Vec<ShaderAsset>) {
     let mut entries: Vec<_> = fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("read shader directory {}: {e}", dir.display()))
@@ -30,17 +44,265 @@ fn collect_wgsl(root: &Path, dir: &Path, out: &mut Vec<ShaderAsset>) {
     }
 }
 
+fn evsm_constants() -> String {
+    use studio_server::mech as m;
+    format!(
+        "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n",
+        m::EVSM_POS_EXP, m::EVSM_NEG_EXP, m::EVSM_SHADOW_BIAS, m::EVSM_BLEED_CUT
+    )
+}
+
+fn fx_constants() -> String {
+    let white = egui::epaint::WHITE_UV;
+    format!(
+        "const FX_VOXEL: f32 = {:?};\nconst FX_GRID_BORDER: f32 = {:?};\nconst FX_LOCAL_REACH: f32 = {:?};\nconst FX_LOCAL_SLOPE: f32 = {:?};\nconst FX_LIGHT_INTENSITY: f32 = {:?};\nconst FX_LIGHT_CAP: f32 = {:?};\nconst FX_LIGHT_TOWARD_CAMERA: f32 = {:?};\nconst FX_WHITE_UV = vec2<f32>({:?}, {:?});\n",
+        studio_server::terrain::VOXEL,
+        studio_server::mech::LIGHTGRID_BORDER,
+        studio_server::mech::FX_LOCAL_REACH,
+        studio_server::mech::FX_LOCAL_SLOPE,
+        studio_server::mech::LIGHT_INTENSITY,
+        studio_server::mech::FX_LIGHT_CAP,
+        studio_server::mech::FX_LIGHT_TOWARD_CAMERA,
+        white.x,
+        white.y,
+    )
+}
+
+fn viewport_shader_all(root: &Path) -> String {
+    use studio_server::mech as m;
+    let source = read_shader(root, "shader.wgsl");
+    let grass = format!(
+        "const GRASS_RADIUS: f32 = {:?};\nconst GRASS_FADE_LEN: f32 = {:?};\nconst GRASS_NEAR_RADIUS: f32 = {:?};\nconst GRASS_NEAR_FADE_LEN: f32 = {:?};\n",
+        m::GRASS_RADIUS,
+        m::GRASS_FADE_LEN,
+        m::GRASS_NEAR_RADIUS,
+        m::GRASS_NEAR_FADE_LEN
+    );
+    let [a, b, c, d, e] = m::TONE_CURVE;
+    format!(
+        "const SUN_DIST: f32 = {:?};\nconst HYBRID_LERP_SLOPE: f32 = {:?};\nconst TONE_A: f32 = {a:?};\nconst TONE_B: f32 = {b:?};\nconst TONE_C: f32 = {c:?};\nconst TONE_D: f32 = {d:?};\nconst TONE_E: f32 = {e:?};\nconst BLOOM_SIGMA_NARROW: f32 = {:?};\nconst BLOOM_SIGMA_WIDE: f32 = {:?};\nconst BLOOM_WIDE_SHARE: f32 = {:?};\nconst BLOOM_GAIN: f32 = {:?};\nconst BLOOM_MAX_RADIUS: i32 = {};\nconst ATMOS_BAND_DEG: f32 = {:?};\nconst ATMOS_BAND_POW: f32 = {:?};\nconst ATMOS_BAND_FLOOR: f32 = {:?};\nconst ENV_SPEC_LOD_SPAN: f32 = {:?};\nconst LIGHTGRID_BORDER: f32 = {:?};\nconst LIGHTOCC_DENSITY: f32 = {:?};\nconst LIGHTOCC_START_VOXELS: f32 = {:?};\nconst LIGHTOCC_LIGHT_SKIP_VOXELS: f32 = {:?};\nconst LIGHTOCC_MAX_STEPS: f32 = {:?};\nconst ATMOS_T_EPS: f32 = {:?};\nconst ATMOS_FOG_MIP: f32 = {:?};\nconst ATMOS_ENV_CUBE_LEVELS: f32 = {:?};\nconst ENV_SPEC_FADE: f32 = {:?};\nconst ENV_ROUGH_BASE: f32 = {:?};\nconst ENV_ROUGH_SCALE: f32 = {:?};\nconst ENV_SPEC_MIP_PER_ROUGHNESS: f32 = {:?};\nconst ENV_REFLECT_UP_GAIN: f32 = {:?};\nconst SSAO_DEPTH_SCALE: f32 = {:?};\nconst SSAO_DEPTH_MAX: f32 = {:?};\nconst SSAO_RADIUS_K: f32 = {:?};\nconst SSAO_RADIUS_MIN_TEXELS: f32 = {:?};\nconst SSAO_RADIUS_MAX_TEXELS: f32 = {:?};\nconst SSAO_SAMPLES: u32 = {}u;\nconst SSAO_DEPTH_GAIN: f32 = {:?};\nconst SSAO_BLUR_K: f32 = {:?};\nconst SSAO_BLUR_DEPTH: f32 = {:?};\nconst SSAO_BLUR_DEPTH_MIN: f32 = {:?};\nconst SSAO_BLUR_DEPTH_MAX: f32 = {:?};\nconst SSAO_UPSAMPLE_DEPTH: f32 = {:?};\nconst EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}",
+        m::SUN_DIST,
+        m::HYBRID_LERP_SLOPE,
+        m::BLOOM_SIGMAS_PX[0],
+        m::BLOOM_SIGMAS_PX[1],
+        m::BLOOM_WIDE_SHARE,
+        m::BLOOM_GAIN,
+        m::BLOOM_MAX_RADIUS,
+        m::ATMOS_BAND_DEG,
+        m::ATMOS_BAND_POW,
+        m::ATMOS_BAND_FLOOR,
+        m::ENV_SPEC_LOD_SPAN,
+        m::LIGHTGRID_BORDER,
+        m::LIGHTOCC_DENSITY,
+        m::LIGHTOCC_START_VOXELS,
+        m::LIGHTOCC_LIGHT_SKIP_VOXELS,
+        m::LIGHTOCC_MAX_STEPS,
+        m::ATMOS_T_EPS,
+        m::ATMOS_FOG_MIP,
+        m::ATMOS_ENV_CUBE_LEVELS,
+        m::ENV_SPEC_FADE,
+        m::ENV_ROUGH_BASE,
+        m::ENV_ROUGH_SCALE,
+        m::ENV_SPEC_MIP_PER_ROUGHNESS,
+        m::ENV_REFLECT_UP_GAIN,
+        m::SSAO_DEPTH_SCALE,
+        m::SSAO_DEPTH_MAX,
+        m::SSAO_RADIUS_K,
+        m::SSAO_RADIUS_MIN_TEXELS,
+        m::SSAO_RADIUS_MAX_TEXELS,
+        m::SSAO_SAMPLES,
+        m::SSAO_DEPTH_GAIN,
+        m::SSAO_BLUR_K,
+        m::SSAO_BLUR_DEPTH,
+        m::SSAO_BLUR_DEPTH_MIN,
+        m::SSAO_BLUR_DEPTH_MAX,
+        m::SSAO_UPSAMPLE_DEPTH,
+        format!(
+            "const TERRAIN_CAPTURE_ID: bool = {};\nconst TERRAIN_CAPTURE_NO_AO: bool = {};\nconst DETILE_LEVELS: f32 = {:?};\nconst WANG_CELLS: f32 = {:?};\nconst MATERIAL_DIFFUSE_FADE_DEPTH: f32 = {:?};\nconst MATERIAL_LQ_DIFFUSE_CUTOFF: f32 = {:?};\nconst SHADOW_CASTER_MIN_ALPHA: f32 = {:?};\n{}",
+            env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some(),
+            env::var_os("STUDIO_TERRAIN_CAPTURE_NO_AO").is_some(),
+            m::DETILE_LEVELS,
+            m::WANG_CELLS,
+            m::MATERIAL_DIFFUSE_FADE_DEPTH,
+            m::MATERIAL_LQ_DIFFUSE_CUTOFF,
+            m::SHADOW_CASTER_MIN_ALPHA,
+            format!("{grass}{source}")
+        )
+    )
+}
+
+/// Resolve shader.wgsl's compile-time binding selectors exactly as the runtime
+/// does. The resulting WGSL is a real pipeline variant, not a source fragment.
+fn select_bindings(
+    src: &str,
+    reduced: bool,
+    tight: bool,
+    storage_lights: bool,
+    full_mat: bool,
+    pixel_probe: bool,
+) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut branch: Option<(bool, bool)> = None;
+    for line in src.split_inclusive('\n') {
+        match line.trim() {
+            "//#if FULL_BINDINGS" => {
+                assert!(branch.is_none(), "nested //#if");
+                branch = Some((!reduced && !tight, true));
+                continue;
+            }
+            "//#if STANDARD_BINDINGS" => {
+                assert!(branch.is_none(), "nested //#if");
+                branch = Some((!tight, true));
+                continue;
+            }
+            "//#if STORAGE_LIGHTS" => {
+                assert!(branch.is_none(), "nested //#if");
+                branch = Some((storage_lights, true));
+                continue;
+            }
+            "//#if FULL_MAT_PARAMS" => {
+                assert!(branch.is_none(), "nested //#if");
+                branch = Some((full_mat, true));
+                continue;
+            }
+            "//#if PIXEL_PROBE" => {
+                assert!(branch.is_none(), "nested //#if");
+                branch = Some((pixel_probe, true));
+                continue;
+            }
+            "//#else" => {
+                let (flag, in_then) = branch.expect("//#else without //#if");
+                assert!(in_then, "duplicate //#else");
+                branch = Some((flag, false));
+                continue;
+            }
+            "//#endif" => {
+                assert!(branch.is_some(), "//#endif without //#if");
+                branch = None;
+                continue;
+            }
+            _ => {}
+        }
+        if branch.is_none_or(|(flag, in_then)| flag == in_then) {
+            out.push_str(line);
+        }
+    }
+    assert!(branch.is_none(), "unterminated //#if");
+    out
+}
+
+fn add_runtime_variants(root: &Path, shaders: &mut Vec<ShaderAsset>) {
+    let forcefield_depth_msaa = read_shader(root, "inline/forcefield__depth_msaa.wgsl");
+    let forcefield_depth_single = read_shader(root, "inline/forcefield__depth_single.wgsl");
+    let forcefield_body = read_shader(root, "inline/forcefield__shader_body.wgsl");
+    shaders.push(asset(
+        "compiled/forcefield_msaa.wgsl",
+        format!("{forcefield_depth_msaa}\n{forcefield_body}"),
+    ));
+    shaders.push(asset(
+        "compiled/forcefield_single.wgsl",
+        format!("{forcefield_depth_single}\n{forcefield_body}"),
+    ));
+
+    let postfx = read_shader(root, "postfx.wgsl");
+    let postfx_depth = read_shader(root, "postfx_depth.wgsl");
+    shaders.push(asset(
+        "compiled/postfx_depth_msaa.wgsl",
+        format!("{postfx}\n{postfx_depth}"),
+    ));
+    shaders.push(asset(
+        "compiled/postfx_depth_single.wgsl",
+        format!("{postfx}\n{}", postfx_depth.replace("texture_depth_multisampled_2d", "texture_depth_2d")),
+    ));
+
+    let evsm = evsm_constants();
+    shaders.push(asset(
+        "compiled/sun_shadow_blur.wgsl",
+        format!("{evsm}{}", read_shader(root, "inline/sun_shadow__blur_wgsl.wgsl")),
+    ));
+    shaders.push(asset(
+        "compiled/lshadow_blur.wgsl",
+        format!("{evsm}{}", read_shader(root, "inline/render__lshadow_blur_wgsl.wgsl")),
+    ));
+
+    let world_gui = read_shader(root, "inline/world_gui__shader.wgsl");
+    let constants = format!("{evsm}{}", fx_constants());
+    for (samples, storage) in [(1u32, true), (4, true), (1, false), (4, false)] {
+        let mut source = world_gui.clone();
+        if samples == 1 {
+            source = source.replace("texture_depth_multisampled_2d", "texture_depth_2d");
+        }
+        if !storage {
+            source = source
+                .replace(
+                    "@group(0) @binding(5) var<storage, read> lights: array<Light>;",
+                    "@group(0) @binding(5) var<uniform> lights: array<Light, 64>;",
+                )
+                .replace(
+                    "@group(0) @binding(6) var<storage, read> glass: array<Glass>;",
+                    "@group(0) @binding(6) var<uniform> glass: array<Glass, 64>;",
+                )
+                .replace(
+                    "@group(0) @binding(7) var<storage, read> glass_idx: array<u32>;",
+                    "@group(0) @binding(7) var<uniform> glass_idx: array<vec4<u32>, 64>;",
+                )
+                .replace(
+                    "@group(0) @binding(8) var<storage, read> places: array<Place>;",
+                    "@group(0) @binding(8) var<uniform> places: array<Place, 128>;",
+                )
+                .replace("let n = u32(tone.amb.w);", "let n = min(u32(tone.amb.w), 64u);")
+                .replace(
+                    "let g = glass[glass_idx[list.x + i]];",
+                    "let slot = list.x + i; if (slot >= 256u) { break; } let gi = glass_idx[slot >> 2u][slot & 3u]; if (gi >= 64u) { continue; } let g = glass[gi];",
+                );
+        }
+        let name = format!(
+            "compiled/world_gui_{}_{}.wgsl",
+            if samples == 1 { "single" } else { "msaa" },
+            if storage { "storage" } else { "uniform" }
+        );
+        shaders.push(asset(name, format!("{constants}{source}")));
+    }
+
+    let viewport_all = viewport_shader_all(root);
+    let viewport_vulkan = select_bindings(&viewport_all, false, false, true, true, false);
+    let viewport_webgpu = viewport_vulkan.clone();
+    let viewport_gles3 = select_bindings(&viewport_all, true, true, false, false, false);
+    shaders.push(asset("compiled/viewport_vulkan.wgsl", viewport_vulkan.clone()));
+    shaders.push(asset("compiled/viewport_webgpu.wgsl", viewport_webgpu));
+    shaders.push(asset("compiled/viewport_gles3.wgsl", viewport_gles3.clone()));
+
+    let clouds = read_shader(root, "clouds.wgsl");
+    let cloud_depth = studio_server::mech::CLOUD_COMPOSITE_DEPTH;
+    shaders.push(asset(
+        "compiled/clouds_vulkan.wgsl",
+        format!("{viewport_vulkan}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {cloud_depth:?};\n{clouds}"),
+    ));
+    shaders.push(asset(
+        "compiled/clouds_gles3.wgsl",
+        format!("{viewport_gles3}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {cloud_depth:?};\n{clouds}"),
+    ));
+}
+
 /// Compile one complete WGSL module for the requested renderer backend.
-/// Some WGSL assets are intentionally composable fragments (for example,
-/// depth declarations injected into a larger module); those are packed as
-/// source-only entries and compiled after composition at runtime.
+/// Runtime-composed fragments are also emitted above as complete pipeline
+/// variants, while the original fragments remain in the pack for diagnostics.
 fn compile_backend(backend: &str, source: &str) -> Result<Vec<u8>, String> {
-    let module = match naga::front::wgsl::parse_str(source) {
+    // Naga's MSL writer currently rejects WGSL's invariant position marker.
+    // Metal doesn't expose a matching MSL attribute; preserve the original
+    // WGSL in the pack, but strip it from the MSL translation input only.
+    let metal_source = if backend == "metal" {
+        source.replace("@invariant ", "").replace(" @invariant", "").replace("@invariant", "")
+    } else {
+        source.to_owned()
+    };
+    let parse_source = if backend == "metal" { metal_source.as_str() } else { source };
+    let module = match naga::front::wgsl::parse_str(parse_source) {
         Ok(module) => module,
-        Err(error) => return Err(format!("WGSL fragment (compiled after composition): {}", error.emit_to_string(source))),
+        Err(error) => return Err(format!("WGSL is a source fragment or invalid variant: {}", error.emit_to_string(parse_source))),
     };
     if module.entry_points.is_empty() {
-        return Err("WGSL fragment has no entry points; compiled after composition".into());
+        return Err("WGSL fragment has no entry points; see a compiled/* pipeline variant".into());
     }
 
     let info = naga::valid::Validator::new(
@@ -48,7 +310,7 @@ fn compile_backend(backend: &str, source: &str) -> Result<Vec<u8>, String> {
         naga::valid::Capabilities::all(),
     )
     .validate(&module)
-    .map_err(|error| format!("WGSL validation deferred until runtime composition: {error:?}"))?;
+    .map_err(|error| format!("WGSL validation failed: {error:?}"))?;
 
     match backend {
         "vulkan" => {
@@ -114,11 +376,7 @@ fn compile_backend(backend: &str, source: &str) -> Result<Vec<u8>, String> {
                 .map_err(|error| format!("HLSL shader compilation failed: {error:?}"))?;
             Ok(output.into_bytes())
         }
-        "webgpu" => {
-            // WGSL is the browser WebGPU shader format; successful parse and
-            // semantic validation are its compile step.
-            Ok(source.as_bytes().to_vec())
-        }
+        "webgpu" => Ok(source.as_bytes().to_vec()),
         _ => Err(format!("unknown shader backend {backend}")),
     }
 }
@@ -131,6 +389,21 @@ fn put_u32(out: &mut Vec<u8>, value: usize) {
     out.extend_from_slice(&(u32::try_from(value).expect("shader pack field exceeds u32")).to_le_bytes());
 }
 
+fn is_expected_fragment(name: &str) -> bool {
+    matches!(
+        name,
+        "clouds.wgsl"
+            | "shader.wgsl"
+            | "postfx_depth.wgsl"
+            | "inline/forcefield__depth_msaa.wgsl"
+            | "inline/forcefield__depth_single.wgsl"
+            | "inline/forcefield__shader_body.wgsl"
+            | "inline/render__lshadow_blur_wgsl.wgsl"
+            | "inline/sun_shadow__blur_wgsl.wgsl"
+            | "inline/world_gui__shader.wgsl"
+    )
+}
+
 fn make_pack(backend: &str, shaders: &[ShaderAsset]) -> (Vec<u8>, usize) {
     let mut out = Vec::new();
     out.extend_from_slice(b"STSHDR01");
@@ -141,6 +414,7 @@ fn make_pack(backend: &str, shaders: &[ShaderAsset]) -> (Vec<u8>, usize) {
     out.extend_from_slice(backend_bytes);
 
     let mut compiled_count = 0;
+    let mut missing = Vec::new();
     for shader in shaders {
         let source = std::str::from_utf8(&shader.source)
             .expect("collected WGSL source must be UTF-8");
@@ -152,7 +426,10 @@ fn make_pack(backend: &str, shaders: &[ShaderAsset]) -> (Vec<u8>, usize) {
                 bytes
             }
             Err(reason) => {
-                println!("cargo:warning={} [{}]: {}", shader.name, backend, reason);
+                if !is_expected_fragment(&shader.name) {
+                    println!("cargo:warning={} [{}]: {}", shader.name, backend, reason);
+                    missing.push(shader.name.clone());
+                }
                 Vec::new()
             }
         };
@@ -163,6 +440,11 @@ fn make_pack(backend: &str, shaders: &[ShaderAsset]) -> (Vec<u8>, usize) {
         out.extend_from_slice(&shader.source);
         out.extend_from_slice(&compiled);
     }
+    assert!(
+        missing.is_empty(),
+        "{backend} shader pack has uncompiled complete assets: {}",
+        missing.join(", ")
+    );
     (out, compiled_count)
 }
 
@@ -171,9 +453,12 @@ fn main() {
     let source_root = manifest.join("src");
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-env-changed=STUDIO_TERRAIN_CAPTURE_ID");
+    println!("cargo:rerun-if-env-changed=STUDIO_TERRAIN_CAPTURE_NO_AO");
 
     let mut shaders = Vec::new();
     collect_wgsl(&source_root, &source_root, &mut shaders);
+    add_runtime_variants(&source_root, &mut shaders);
     shaders.sort_by(|a, b| a.name.cmp(&b.name));
     assert!(!shaders.is_empty(), "no WGSL shaders found under {}", source_root.display());
 
@@ -187,7 +472,7 @@ fn main() {
         fs::write(&path, pack)
             .unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
         println!(
-            "cargo:warning=Built shaders_{backend}.pack with {compiled_count}/{} compiled entries",
+            "cargo:warning=Built shaders_{backend}.pack with {compiled_count}/{} compiled entries (including composed pipeline variants)",
             shaders.len()
         );
     }
