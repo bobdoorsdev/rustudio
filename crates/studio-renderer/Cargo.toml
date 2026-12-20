@@ -11,6 +11,7 @@ backends = ["gles3", "vulkan", "metal", "dx12", "webgpu"]
 
 [build-dependencies]
 naga = { version = "30.0.1", default-features = false, features = ["wgsl-in", "spv-out", "glsl-out", "msl-out", "hlsl-out"] }
+hashbrown = "0.17"
 # Build-time shader composition uses the same numeric material/lighting constants
 # and white UV used by the runtime renderer, so packed variants cannot drift.
 studio-server = { path = "../studio-server" }
