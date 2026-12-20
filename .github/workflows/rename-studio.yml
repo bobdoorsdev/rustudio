@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/rename-studio.yml"
+      - "tools/rename-studio.py"
+      - "crates/studio-render/**"
 
 permissions:
   contents: write
@@ -45,5 +47,5 @@ jobs:
           fi
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "Replace remaining project references with Studio"
+              commit -m "Rename renderer crates and compile shader packs"
           git push origin HEAD:main
