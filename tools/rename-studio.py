@@ -106,6 +106,44 @@ def extract_inline_wgsl() -> int:
     return count
 
 
+INLINE_SYMBOLS = {
+    "adorn.rs": {"SHADER_BODY": "adorn_shader_body_source"},
+    "forcefield.rs": {
+        "DEPTH_MSAA": "forcefield_depth_msaa_source",
+        "DEPTH_SINGLE": "forcefield_depth_single_source",
+        "SHADER_BODY": "forcefield_shader_body_source",
+    },
+    "highlight.rs": {"SHADER": "highlight_shader_source"},
+    "render.rs": {"LSHADOW_BLUR_WGSL": "render_lshadow_blur_wgsl_source"},
+    "skin_gpu.rs": {"SHADER": "skin_gpu_shader_source"},
+    "sun_shadow.rs": {"BLUR_WGSL": "sun_shadow_blur_wgsl_source"},
+    "vf_render.rs": {"BLIT": "vf_render_blit_source"},
+    "world_gui.rs": {
+        "SHADER": "world_gui_shader_source",
+        "MIP_SHADER": "world_gui_mip_shader_source",
+    },
+}
+
+
+def rewrite_inline_references() -> int:
+    src_root = ROOT / "crates" / "studio-renderer" / "src"
+    if not src_root.exists():
+        return 0
+    changed = 0
+    for filename, symbols in INLINE_SYMBOLS.items():
+        path = src_root / filename
+        if not path.exists():
+            continue
+        original = path.read_text(encoding="utf-8")
+        updated = original
+        for symbol, helper in symbols.items():
+            updated = re.sub(rf"\\b{re.escape(symbol)}\\b", helper + "()", updated)
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+            changed += 1
+    return changed
+
+
 def rewire_wgsl_includes() -> int:
     src_root = ROOT / "crates" / "studio-renderer" / "src"
     if not src_root.exists():
@@ -172,9 +210,10 @@ def main() -> int:
 
     text_count = replace_text()
     inline_count = extract_inline_wgsl()
+    reference_count = rewrite_inline_references()
     include_count = rewire_wgsl_includes()
     path_count = rename_paths()
-    print(f"Updated {text_count} files; extracted {inline_count} inline WGSL assets; rewired {include_count} includes; renamed {path_count} paths.")
+    print(f"Updated {text_count} files; extracted {inline_count} inline WGSL assets; rewired {reference_count} inline references and {include_count} includes; renamed {path_count} paths.")
     found = remaining()
     if found:
         print("Legacy crate identifiers remain:")
