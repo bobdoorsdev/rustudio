@@ -84,10 +84,7 @@ impl SkinGpu {
         if !compute {
             return SkinGpu { pipeline: None, sources: HashMap::new(), jobs: HashMap::new(), due: Vec::new(), bytes: 0 };
         }
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("skinning"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
+        let module = crate::shader_pack::module(device, "skinning", "inline/skin_gpu__shader.wgsl");
         let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("skinning"),
             layout: None,
