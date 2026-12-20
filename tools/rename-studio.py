@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rename the remaining Rustudio text identifiers to Studio across the checkout."""
+"""Rename the remaining project identifiers to Studio across the checkout."""
 
 from pathlib import Path
 
@@ -24,7 +24,7 @@ def rename_text() -> int:
             continue
         try:
             raw = path.read_bytes()
-            if b"\\0" in raw:
+            if 0 in raw:
                 continue
             text = raw.decode("utf-8")
         except (OSError, UnicodeDecodeError):
