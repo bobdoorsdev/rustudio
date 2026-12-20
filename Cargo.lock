@@ -5309,6 +5309,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "wgpu",
  "zstd",
+ "hashbrown 0.17.1",
 ]
 
 [[package]]
