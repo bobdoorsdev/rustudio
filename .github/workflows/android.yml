@@ -2,6 +2,9 @@ name: Android APK
 
 # Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
 on:
+  # Temporary branch trigger for the requested crate rename + APK-only build.
+  push:
+    branches: [apk-build-studio-users]
   workflow_dispatch:
     inputs:
       abi:
@@ -16,7 +19,7 @@ on:
           - universal
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   CARGO_INCREMENTAL: 0
@@ -31,6 +34,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ inputs.abi == 'x86_64' && 'x86_64-linux-android' || (inputs.abi == 'armeabi-v7a' && 'armv7-linux-androideabi' || (inputs.abi == 'universal' && 'aarch64-linux-android,x86_64-linux-android' || 'aarch64-linux-android')) }}
+
+      - name: Rename studio-user to studio-users and refresh Cargo.lock
+        run: |
+          python3 tools/rename-studio.py
+          cargo metadata --format-version 1 > /dev/null
+          python3 tools/rename-studio.py --check
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Rename studio-user to studio-users [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - uses: Swatinem/rust-cache@v2
 
@@ -62,7 +79,7 @@ jobs:
           fi
           trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
           chmod +x tools/android/build-apk.sh
-          case "${{ inputs.abi }}" in
+          case "${{ inputs.abi || 'arm64-v8a' }}" in
             armeabi-v7a) tools/android/build-apk.sh --arm32 ;;
             x86_64)      tools/android/build-apk.sh --x86_64 ;;
             universal)   tools/android/build-apk.sh --universal ;;
@@ -71,7 +88,7 @@ jobs:
 
       - name: Verify APK contents
         run: |
-          APK=$(ls target/android/roblox-studio-*-${{ inputs.abi }}.apk | head -n 1)
+          APK=$(ls target/android/roblox-studio-*-${{ inputs.abi || 'arm64-v8a' }}.apk | head -n 1)
           test -f "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
@@ -85,6 +102,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: roblox-studio-android-${{ inputs.abi }}
+          name: roblox-studio-android-${{ inputs.abi || 'arm64-v8a' }}
           path: target/android/roblox-studio-*-${{ inputs.abi }}.apk
           retention-days: 14
