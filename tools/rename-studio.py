@@ -39,7 +39,7 @@ def rename_text() -> int:
     for path in text_files():
         try:
             raw = path.read_bytes()
-            if b"\\x00" in raw:
+            if b"\x00" in raw:
                 continue
             original = raw.decode("utf-8")
         except (OSError, UnicodeDecodeError):
@@ -82,7 +82,7 @@ def find_remaining() -> list[str]:
             continue
         try:
             raw = path.read_bytes()
-            if b"\\x00" in raw:
+            if b"\x00" in raw:
                 continue
             content = raw.decode("utf-8")
         except (OSError, UnicodeDecodeError):
