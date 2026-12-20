@@ -324,9 +324,10 @@ impl LightShadows {
                     crate::gpu_caps::shader_for(
                         device,
                         &format!(
-                            "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\n{LSHADOW_BLUR_WGSL}",
+                            "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\n{}",
                             studio_server::mech::EVSM_POS_EXP,
-                            studio_server::mech::EVSM_NEG_EXP
+                            studio_server::mech::EVSM_NEG_EXP,
+                            render_lshadow_blur_wgsl_source()
                         ),
                     )
                     .into(),
