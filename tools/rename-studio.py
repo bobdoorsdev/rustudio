@@ -9,18 +9,20 @@ ROOT = Path(__file__).resolve().parents[1]
 OLD = "ru" + "studio"
 OLD_RE = re.compile(re.escape(OLD), re.IGNORECASE)
 CRATES = (
-    ("studio-profiler", "studio-profiler"),
-    ("studio-server", "studio-server"),
-    ("studio-network", "studio-network"),
-    ("studio-renderer", "studio-renderer"),
-    ("studio-website", "studio-website"),
+    ("studio-profiler-ui", "studio-profiler"),
+    ("studio-core", "studio-server"),
+    ("studio-net", "studio-network"),
+    ("studio-render", "studio-renderer"),
+    ("studio-web", "studio-website"),
+    ("studio-player", "studio-user"),
 )
 IDENTIFIERS = (
-    ("studio_profiler", "studio_profiler"),
-    ("studio_server", "studio_server"),
-    ("studio_network", "studio_network"),
-    ("studio_renderer", "studio_renderer"),
-    ("studio_website", "studio_website"),
+    ("studio_profiler_ui", "studio_profiler"),
+    ("studio_core", "studio_server"),
+    ("studio_net", "studio_network"),
+    ("studio_render", "studio_renderer"),
+    ("studio_web", "studio_website"),
+    ("studio_player", "studio_user"),
 )
 SKIP = {".git", "target", "node_modules", ".venv", "venv", "dist", "build"}
 WGSL_MARKERS = ("@group(", "@vertex", "@fragment", "@compute", "@builtin(", "@workgroup_size", "var<storage", "var<uniform", "fn vs_", "fn fs_")
@@ -48,7 +50,8 @@ def skip(path: Path) -> bool:
 
 
 def files():
-    return (path for path in ROOT.rglob("*") if path.is_file() and not skip(path))
+    script = ROOT / "tools" / "rename-studio.py"
+    return (path for path in ROOT.rglob("*") if path.is_file() and path != script and not skip(path))
 
 
 def replace_text() -> int:
@@ -176,8 +179,9 @@ def rename_paths() -> int:
 
 def remaining() -> list[str]:
     found = []
+    script = ROOT / "tools" / "rename-studio.py"
     for path in ROOT.rglob("*"):
-        if path == ROOT or skip(path):
+        if path == ROOT or path == script or skip(path):
             continue
         rel = path.relative_to(ROOT).as_posix()
         if replace_all(rel) != rel:
