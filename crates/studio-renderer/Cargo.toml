@@ -6,9 +6,11 @@ edition.workspace = true
 license.workspace = true
 
 [build-dependencies]
-naga = { version = "30.0.1", default-features = false, features = ["wgsl-in"] }
+naga = { version = "30.0.1", default-features = false, features = ["wgsl-in", "spv-out", "glsl-out", "msl-out", "hlsl-out"] }
 
 [dependencies]
+# Enable runtime SPIR-V modules for the Vulkan shader pack; all other GPU APIs use WGSL.
+wgpu = { version = "30.0.1", features = ["spirv"] }
 log = "0.4"
 studio-server = { path = "../studio-server" }
 # wgpu comes through egui-wgpu (`use egui_wgpu::wgpu`), the same wgpu the
