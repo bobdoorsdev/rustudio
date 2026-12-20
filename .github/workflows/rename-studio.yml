@@ -2,6 +2,10 @@ name: Rename project references to Studio
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rename-studio.yml"
 
 permissions:
   contents: write
@@ -23,6 +27,9 @@ jobs:
 
       - name: Replace remaining identifiers and references
         run: python3 tools/rename-studio.py
+
+      - name: Verify the full checkout
+        run: python3 tools/rename-studio.py --check
 
       - name: Commit and push the complete rename
         run: |
