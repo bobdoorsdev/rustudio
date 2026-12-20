@@ -86,8 +86,6 @@ fn lshadow_blur_kernel(face_px: u32) -> ([f32; 4], [f32; 4], [f32; 4]) {
     }
 }
 
-fn render_lshadow_blur_wgsl_source() -> &'static str { crate::shader_pack::source("inline/render__lshadow_blur_wgsl.wgsl") }
-
 /// Compact 4×4 big-face scratch workspace (`1024²` on desktop, `512²` on weak/web)
 /// shared across static-caster rasterization, mover compositing, and separable
 /// EVSM warp+blur so we never allocate a full-atlas depth buffer or duplicate
@@ -318,21 +316,11 @@ impl LightShadows {
                     wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
                 ],
             });
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("light shadow blur"),
-                source: wgpu::ShaderSource::Wgsl(
-                    crate::gpu_caps::shader_for(
-                        device,
-                        &format!(
-                            "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\n{}",
-                            studio_server::mech::EVSM_POS_EXP,
-                            studio_server::mech::EVSM_NEG_EXP,
-                            render_lshadow_blur_wgsl_source()
-                        ),
-                    )
-                    .into(),
-                ),
-            });
+            let module = crate::shader_pack::module(
+                device,
+                "light shadow blur",
+                "compiled/lshadow_blur.wgsl",
+            );
             let make_pipe = |label: &str, entry: &str, layouts: &[Option<&wgpu::BindGroupLayout>]| {
                 let pipe_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some(label),
