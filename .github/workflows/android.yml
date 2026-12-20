@@ -55,6 +55,10 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
 
+      - name: Resolve and canonicalize Cargo.lock
+        run: |
+          cargo metadata --format-version 1 > /dev/null
+          git diff -- Cargo.lock
       # Rebuild after specializing WGSL pipeline constants for all offline backends. Retry with sorted Cargo.lock dependencies for the Naga build dependency.
       # Rebuild after specializing GLES shader overrides for offline GLSL output.
       # Rebuild the default 64-bit APK after adding the runtime-matched GLES shader lowering.
