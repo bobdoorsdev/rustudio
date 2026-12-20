@@ -3795,7 +3795,7 @@ mod tests {
     #[test]
     fn world_gui_tone_curve_is_the_main_views() {
         let [a, b, c, d, e] = studio_core::mech::TONE_CURVE_DEFAULT;
-        let postfx = include_str!("postfx.wgsl");
+        let postfx = crate::shader_pack::source("postfx.wgsl");
         let main = &postfx[postfx.find("// Studio Default tonemapper").unwrap()..];
         let main = &main[..main.find('}').unwrap()];
         assert!(main.contains(&format!("y * {a:?}")), "{main}");
