@@ -149,7 +149,7 @@ def rewire_wgsl_includes() -> int:
     if not src_root.exists():
         return 0
     count = 0
-    pattern = re.compile(r'include_str!\\(\\s*"([^"]+\\.wgsl)"\\s*\\)')
+    pattern = re.compile(r'include_str!\(\s*"([^"]+\.wgsl)"\s*\)')
     for path in src_root.rglob("*.rs"):
         original = path.read_text(encoding="utf-8")
         updated, n = pattern.subn(lambda m: f'crate::shader_pack::source("{m.group(1)}")', original)
