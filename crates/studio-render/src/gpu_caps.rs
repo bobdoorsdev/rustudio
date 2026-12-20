@@ -413,6 +413,7 @@ pub fn adapter_vram_bytes(adapter: &wgpu::Adapter) -> Option<u64> {
 impl GpuCaps {
     /// The device made from `adapter`.
     pub fn of_adapter(adapter: &wgpu::Adapter, device: &wgpu::Device) -> Self {
+        crate::shader_pack::select_backend(adapter.get_info().backend);
         let mut caps = Self::of_device(device);
         caps.downlevel = adapter.get_downlevel_capabilities().flags;
         caps.r8_storage = device.features().contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
