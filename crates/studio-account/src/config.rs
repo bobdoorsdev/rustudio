@@ -1,4 +1,4 @@
-//! `~/.config/rustudio/account.toml`: saved experience/place bookmarks and
+//! `~/.config/studio/account.toml`: saved experience/place bookmarks and
 //! whether the person signed out. No secret ever lives here: the session
 //! cookie is in the login keyring (see [`crate::session`]) and the
 //! publishing key in the system keyring (see [`crate::store`]).
@@ -42,12 +42,12 @@ pub struct AccountConfig {
 impl AccountConfig {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn path() -> PathBuf {
-        if let Ok(p) = std::env::var("RUSTUDIO_ACCOUNT_CONFIG") {
+        if let Ok(p) = std::env::var("STUDIO_ACCOUNT_CONFIG") {
             return PathBuf::from(p);
         }
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("rustudio")
+            .join("studio")
             .join("account.toml")
     }
 
@@ -62,7 +62,7 @@ impl AccountConfig {
         #[cfg(target_arch = "wasm32")]
         {
             if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
-                if let Ok(Some(text)) = storage.get_item("rustudio_account_config_v1") {
+                if let Ok(Some(text)) = storage.get_item("studio_account_config_v1") {
                     if let Ok(cfg) = toml::from_str::<AccountConfig>(&text) {
                         return Ok(cfg);
                     }
@@ -105,7 +105,7 @@ impl AccountConfig {
         #[cfg(target_arch = "wasm32")]
         {
             if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
-                let _ = storage.set_item("rustudio_account_config_v1", &body);
+                let _ = storage.set_item("studio_account_config_v1", &body);
             }
             return Ok(());
         }
@@ -116,8 +116,8 @@ impl AccountConfig {
                 std::fs::create_dir_all(dir)?;
             }
             let text = format!(
-                "# rustudio account settings. See AUTH.md. The Roblox session itself is\n\
-                 # in the login keyring (service rustudio, user roblox-cookie), never here.\n\n{body}"
+                "# studio account settings. See AUTH.md. The Roblox session itself is\n\
+                 # in the login keyring (service studio, user roblox-cookie), never here.\n\n{body}"
             );
             std::fs::write(path, text)?;
             Ok(())

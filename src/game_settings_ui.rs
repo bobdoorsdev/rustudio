@@ -30,17 +30,17 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
+use studio_core::ios_dialog as rfd;
 
 use egui::{Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use rbx_dom_weak::types::{Ref, Variant};
-use rustudio_account::game_settings::{
+use studio_account::game_settings::{
     creator_hub, format_genre_slug, ConfigurationPatch, DeveloperProduct, ExperienceThumbnail,
     GameSettingsSnapshot, MeshTextureAmpStatus, Playability, LEGACY_GENRES, PLAYABLE_DEVICES,
 };
-use rustudio_account::questionnaire::{is_unrated_label, AutoFillQuestionnaireResult};
-use rustudio_account::VersionType;
-use rustudio_engine::theme;
+use studio_account::questionnaire::{is_unrated_label, AutoFillQuestionnaireResult};
+use studio_account::VersionType;
+use studio_engine::theme;
 
 use crate::app::Editor;
 use crate::file_dialog::{Kind, Purpose};
@@ -58,7 +58,7 @@ const STUDIO_BLUE_HOVER: Color32 = Color32::from_rgb(38, 178, 255);
 const STUDIO_GREEN: Color32 = Color32::from_rgb(52, 199, 89);
 
 /// Sidebar pages in Studio order (with Permissions, Monetization & World
-/// integrated natively so users don't have to leave rusTudio).
+/// integrated natively so users don't have to leave studio).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SettingsPage {
     BasicInfo,
@@ -374,14 +374,14 @@ impl Default for GameSettingsState {
 
 /// Loads Studio-compatible `StudioService.Secrets` JSON (`{ "name": ["base64", "domain"] }`).
 pub fn load_local_secrets() -> Vec<SecretRow> {
-    let text = rustudio_core::experience_security::load_local_secrets_json();
+    let text = studio_core::experience_security::load_local_secrets_json();
     parse_secrets_json(&text)
 }
 
 /// Saves Studio-compatible `StudioService.Secrets` JSON (`{ "name": ["base64", "domain"] }`).
 pub fn save_local_secrets(rows: &[SecretRow]) -> Result<(), String> {
     let text = encode_secrets_json(rows);
-    rustudio_core::experience_security::save_local_secrets_json(&text)
+    studio_core::experience_security::save_local_secrets_json(&text)
 }
 
 pub fn parse_secrets_json(text: &str) -> Vec<SecretRow> {
@@ -656,7 +656,7 @@ impl GameSettingsState {
     }
 
     pub fn reset_for_new_place(&mut self) {
-        rustudio_core::experience_security::clear_security();
+        studio_core::experience_security::clear_security();
         self.loaded_universe = None;
         self.loading = false;
         self.load_error = None;
@@ -681,8 +681,8 @@ impl GameSettingsState {
 
 impl Editor {
     fn sync_runtime_experience_security(snap: &GameSettingsSnapshot) {
-        rustudio_core::experience_security::set_security(
-            rustudio_core::experience_security::ExperienceSecurity {
+        studio_core::experience_security::set_security(
+            studio_core::experience_security::ExperienceSecurity {
                 universe_id: snap.config.universe_id,
                 studio_access_to_apis_allowed: snap.config.studio_access_to_apis_allowed,
                 allow_third_party_sales: snap.config.allow_third_party_sales,
@@ -693,8 +693,8 @@ impl Editor {
     }
 
     fn sync_runtime_experience_security_from_draft(universe_id: u64, draft: &CloudDraft) {
-        rustudio_core::experience_security::set_security(
-            rustudio_core::experience_security::ExperienceSecurity {
+        studio_core::experience_security::set_security(
+            studio_core::experience_security::ExperienceSecurity {
                 universe_id,
                 studio_access_to_apis_allowed: draft.studio_access_to_apis_allowed,
                 allow_third_party_sales: draft.allow_third_party_sales,
@@ -1858,7 +1858,7 @@ impl Editor {
                 theme::text_dim()
             };
             let icon_r = Rect::from_center_size(Pos2::new(r.min.x + 22.0, r.center().y), Vec2::splat(16.0));
-            rustudio_engine::ti::paint(p, icon_r, page.icon(), icon_col);
+            studio_engine::ti::paint(p, icon_r, page.icon(), icon_col);
 
             let text_col = if selected { Color32::WHITE } else { theme::text() };
             p.text(
@@ -1955,7 +1955,7 @@ impl Editor {
                                 ui.horizontal(|ui| {
                                     ui.spacing_mut().item_spacing.x = 5.0;
                                     let (ir, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-                                    rustudio_engine::ti::paint(
+                                    studio_engine::ti::paint(
                                         ui.painter(),
                                         ir,
                                         page.icon(),
@@ -2219,7 +2219,7 @@ impl Editor {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     let (ir, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                    rustudio_engine::ti::paint(ui.painter(), ir, "alert-triangle", theme::warn());
+                    studio_engine::ti::paint(ui.painter(), ir, "alert-triangle", theme::warn());
                     ui.add_space(4.0);
                     ui.label(RichText::new(text).size(12.0).color(theme::warn()));
                 });
@@ -2341,7 +2341,7 @@ impl Editor {
                                 ui.image(egui::load::SizedTexture::new(t.id(), Vec2::splat(96.0)));
                             } else {
                                 let (r, _) = ui.allocate_exact_size(Vec2::splat(96.0), Sense::hover());
-                                rustudio_engine::ti::paint(ui.painter(), r.shrink(30.0), "photo", theme::text_dim());
+                                studio_engine::ti::paint(ui.painter(), r.shrink(30.0), "photo", theme::text_dim());
                             }
                         });
                     ui.add_space(10.0);
@@ -2417,7 +2417,7 @@ impl Editor {
                                 } else {
                                     let (r, _) = ui.allocate_exact_size(preview_size, Sense::hover());
                                     ui.painter().rect_filled(r, 3.0, theme::panel());
-                                    rustudio_engine::ti::paint(ui.painter(), r.shrink(18.0), "photo", theme::text_dim());
+                                    studio_engine::ti::paint(ui.painter(), r.shrink(18.0), "photo", theme::text_dim());
                                 }
                                 ui.add_space(6.0);
                                 ui.vertical(|ui| {
@@ -2664,7 +2664,7 @@ impl Editor {
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut checked, "");
                         let (ir, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
-                        rustudio_engine::ti::paint(ui.painter(), ir, icon, theme::text_dim());
+                        studio_engine::ti::paint(ui.painter(), ir, icon, theme::text_dim());
                         ui.label(dev);
                     });
                     if checked != was {
@@ -3958,7 +3958,7 @@ impl Editor {
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let (ir, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                            rustudio_engine::ti::paint(ui.painter(), ir, "external-link", theme::text_dim());
+                            studio_engine::ti::paint(ui.painter(), ir, "external-link", theme::text_dim());
                         });
                     });
                 })
@@ -4190,9 +4190,9 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc.cloud = Some(rustudio_account::CloudOrigin { universe_id: 55, ..Default::default() });
+        ed.game.doc.cloud = Some(studio_account::CloudOrigin { universe_id: 55, ..Default::default() });
         ed.cloud.settings_open = true;
         let mut snap = GameSettingsSnapshot::default();
         snap.config.universe_id = 55;
@@ -4257,9 +4257,9 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc.cloud = Some(rustudio_account::CloudOrigin {
+        ed.game.doc.cloud = Some(studio_account::CloudOrigin {
             universe_id: 77,
             ..Default::default()
         });
@@ -4321,7 +4321,7 @@ mod tests {
                 result: Ok(AutoFillQuestionnaireResult {
                     questionnaires_submitted: 2,
                     questions_answered: 14,
-                    guidelines: Some(rustudio_account::game_settings::AgeGuidelines {
+                    guidelines: Some(studio_account::game_settings::AgeGuidelines {
                         content_maturity: "minimal".into(),
                         display_name: "Minimal".into(),
                     }),

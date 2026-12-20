@@ -1,6 +1,6 @@
 [package]
-name = "rustudio-ios"
-description = "iOS static library entry point for rustudio (linked by tools/ios Xcode project)"
+name = "studio-ios"
+description = "iOS static library entry point for studio (linked by tools/ios Xcode project)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,6 @@ license.workspace = true
 crate-type = ["staticlib"]
 
 [target.'cfg(target_os = "ios")'.dependencies]
-rustudio = { path = "../.." }
-rustudio-core = { path = "../studio-core" }
+studio = { path = "../.." }
+studio-core = { path = "../studio-core" }
 log = "0.4"

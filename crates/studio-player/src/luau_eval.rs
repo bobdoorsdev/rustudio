@@ -13,7 +13,7 @@
 use mlua::{Lua, Table, Value};
 use serde_json::{json, Map, Value as J};
 
-use rustudio_engine::runtime::Side;
+use studio_engine::runtime::Side;
 
 /// Nesting kept when a returned table is turned into JSON.
 pub const MAX_DEPTH: usize = 8;
@@ -32,7 +32,7 @@ keep(xpcall(f, function(e)
 end))"##;
 
 fn key(id: u64) -> String {
-    format!("rustudio_mcp_eval_{id}")
+    format!("studio_mcp_eval_{id}")
 }
 
 /// Loads `code` and runs it on a new thread at identity `identity` until it
@@ -47,21 +47,21 @@ pub fn start_with_env(
     lua: &Lua, code: &str, id: u64, identity: u8, label: &str,
     bind: impl FnOnce(&Table) -> mlua::Result<()>,
 ) -> Result<(), String> {
-    rustudio_engine::runtime::security::with_main_identity(lua, identity, || -> mlua::Result<()> {
+    studio_engine::runtime::security::with_main_identity(lua, identity, || -> mlua::Result<()> {
         // A script's environment (public globals, locked), as Studio's
-        // command bar has: not the harness one, whose host globals (rustudio
+        // command bar has: not the harness one, whose host globals (studio
         // internals) a game function called from here could reach with
         // getfenv(0).
-        let env = rustudio_engine::globals_parity::new_env(lua, None)?;
+        let env = studio_engine::globals_parity::new_env(lua, None)?;
         bind(&env)?;
         let f = lua.load(code).set_name(label).set_environment(env).into_function()?;
         let sink = lua.create_table()?;
         lua.set_named_registry_value(&key(id), sink.clone())?;
         let wrapper = lua.load(WRAPPER).set_name("=mcp").into_function()?;
-        let th = rustudio_engine::runtime::domains::assets_cloud::scene::create_thread(lua, wrapper)?;
+        let th = studio_engine::runtime::domains::assets_cloud::scene::create_thread(lua, wrapper)?;
         th.resume::<mlua::MultiValue>((f, sink)).map(|_| ())
     })
-    .map_err(|e| rustudio_engine::runtime::describe_error(&e))
+    .map_err(|e| studio_engine::runtime::describe_error(&e))
 }
 
 /// The outcome of a [`start`]ed run once its thread is done:
@@ -183,7 +183,7 @@ impl crate::game::Game {
             let code = code.to_owned();
             return self.on_play_worker(move |game| game.mcp_eval_start(side, &code, id)).unwrap_or_else(|| Err("Play stopped".into()));
         }
-        let identity = rustudio_engine::runtime::security::COMMAND;
+        let identity = studio_engine::runtime::security::COMMAND;
         self.with_play_side(side, |rt, _, _| {
             let r = start(&rt.lua, code, id, identity);
             rt.dispatch();
@@ -233,15 +233,15 @@ mod tests {
     }
 
     /// The chunk runs in a script's environment: neither its env nor its
-    /// thread's (getfenv(0)) reaches the host globals (rustudio internals).
+    /// thread's (getfenv(0)) reaches the host globals (studio internals).
     #[test]
     fn eval_env_hides_host_globals() {
-        use rustudio_engine::runtime::{RunMode, Runtime, World};
+        use studio_engine::runtime::{RunMode, Runtime, World};
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(rustudio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         let code = "return getfenv(0).__rs_caller_script == nil, getfenv().__rs_caller_script == nil, typeof(game)";
-        start(&rt.lua, code, 1, rustudio_engine::runtime::security::COMMAND).unwrap();
+        start(&rt.lua, code, 1, studio_engine::runtime::security::COMMAND).unwrap();
         rt.dispatch();
         assert_eq!(poll(&rt.lua, 1), Some(json!({ "ok": true, "values": [true, true, "Instance"] })));
         rt.leave();

@@ -296,7 +296,7 @@ mod tests {
     use super::*;
 
     /// Read-only probe of an avatar web endpoint with the signed-in session:
-    /// `AVATAR_PROBE_URL='https://…{uid}…' cargo test -p rustudio-account
+    /// `AVATAR_PROBE_URL='https://…{uid}…' cargo test -p studio-account
     /// probe_avatar_endpoint -- --ignored --nocapture` (AVATAR_PROBE_BODY
     /// makes it a POST, for read-only batch lookups). Prints the status and
     /// the start of the reply; never the cookie.

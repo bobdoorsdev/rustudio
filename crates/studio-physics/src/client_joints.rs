@@ -18,10 +18,10 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{Instance, Ustr};
-use rustudio_core::ukey;
+use studio_core::ukey;
 
-use rustudio_core::doc::{self, Document};
-use rustudio_core::math::Xform;
+use studio_core::doc::{self, Document};
+use studio_core::math::Xform;
 
 /// Joint classes that hold two parts by C0 / C1.
 const JOINTS: [&str; 8] = ["Motor6D", "Weld", "Motor", "ManualWeld", "Snap", "Glue", "ManualGlue", "AnimationConstraint"];
@@ -50,7 +50,7 @@ struct PoseBufs {
 
 /// A rig `pose_rigs_with` poses this frame: its model (its `RigStatic`),
 /// root and the root's CFrame, and whether it was kept as posed
-/// (RUSTUDIO_CJ_CHECK poses those too).
+/// (STUDIO_CJ_CHECK poses those too).
 struct PoseJob {
     model: Ref,
     root: Ref,
@@ -69,7 +69,7 @@ struct RigPoseScratch {
     /// `solve_rest` so client-only assemblies welded to a limb update in the
     /// same pass even when only the rig root or a joint `Transform` was marked.
     rig_written: Vec<Ref>,
-    /// Per write: from a rig kept as posed (RUSTUDIO_CJ_CHECK only).
+    /// Per write: from a rig kept as posed (STUDIO_CJ_CHECK only).
     kept: Vec<bool>,
 }
 
@@ -112,20 +112,20 @@ fn pose_rig(cd: &Document, st: &RigStatic, root: Ref, at: Xform, bufs: &mut Pose
 /// `mech::POSE_PARALLEL_MIN_RIGS` (fewer stay on the calling thread: waking
 /// workers costs more than a few rigs' poses). None on wasm32.
 fn pose_pool(rigs: usize) -> Option<&'static rapier3d::rayon::ThreadPool> {
-    if cfg!(target_arch = "wasm32") || rigs < rustudio_core::mech::POSE_PARALLEL_MIN_RIGS {
+    if cfg!(target_arch = "wasm32") || rigs < studio_core::mech::POSE_PARALLEL_MIN_RIGS {
         return None;
     }
     static POOL: std::sync::LazyLock<Option<rapier3d::rayon::ThreadPool>> = std::sync::LazyLock::new(|| {
-        // (RUSTUDIO_POSE_THREADS=1 poses on the calling thread, for comparison.)
-        let want = std::env::var("RUSTUDIO_POSE_THREADS").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&n| n > 0);
+        // (STUDIO_POSE_THREADS=1 poses on the calling thread, for comparison.)
+        let want = std::env::var("STUDIO_POSE_THREADS").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&n| n > 0);
         let threads = std::thread::available_parallelism()
-            .map_or(1, |n| n.get().min(want.unwrap_or(rustudio_core::mech::POSE_THREADS)));
+            .map_or(1, |n| n.get().min(want.unwrap_or(studio_core::mech::POSE_THREADS)));
         if threads == 1 {
             return None;
         }
         rapier3d::rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .thread_name(|i| format!("rustudio-poses-{i}"))
+            .thread_name(|i| format!("studio-poses-{i}"))
             .build()
             .ok()
     });
@@ -141,12 +141,12 @@ fn stagger(model: Ref) -> u64 {
     h.finish()
 }
 
-/// RUSTUDIO_CJ_CHECK=1: rigs kept as posed are posed anyway and every part
+/// STUDIO_CJ_CHECK=1: rigs kept as posed are posed anyway and every part
 /// that would have moved is counted (`cj_check_moved`) and printed; the
 /// kept rigs' writes are still not applied.
 fn check_kept() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_CJ_CHECK").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_CJ_CHECK").is_some())
 }
 
 #[derive(Default)]
@@ -369,7 +369,7 @@ impl LodView {
             glam::Vec3::new(-cb, 0.0, -sb),
             glam::Vec3::new(cb, 0.0, -sb),
         ];
-        -p.z + radius >= rustudio_core::mech::NEAR && planes.iter().all(|n| n.dot(p) >= -radius)
+        -p.z + radius >= studio_core::mech::NEAR && planes.iter().all(|n| n.dot(p) >= -radius)
     }
 
     /// The share of the screen a sphere covers, as Roblox's animation LOD
@@ -402,7 +402,7 @@ impl LodView {
 /// (Roblox also biases the proportion by up to ±3 when animation runs over
 /// its time budget; that adjustment is not modelled: it is 0 here.)
 pub fn lod_stride(view: &LodView, center: glam::Vec3, radius: f32) -> u64 {
-    use rustudio_core::mech;
+    use studio_core::mech;
     let ramp = |x: f32, [l0, l1]: [f32; 2]| if x < l0 { x / l0 } else { 1.0 + (x - l0) / (l1 - l0) };
     let [l0, l1] = mech::ANIM_LOD_DISTANCE;
     let d2 = (center - view.pos).length_squared();
@@ -491,7 +491,7 @@ fn anchored(d: &Document, p: Ref) -> bool {
 /// Resolves an Attachment or Bone (including nested Attachments/Bones) to its
 /// owning BasePart and frame in that part's local space.
 fn attachment_in_part(cd: &Document, a: Ref) -> Option<(Ref, Xform)> {
-    rustudio_core::attachment::in_part(cd, a, true)
+    studio_core::attachment::in_part(cd, a, true)
 }
 
 fn is_identity(xf: &Xform) -> bool {
@@ -600,7 +600,7 @@ impl ClientJoints {
 
     /// Places the client-only parts of `cd` (the client's DataModel) from
     /// their joints. `c2s` maps client instances the server also has.
-    pub fn solve(&mut self, cd: &mut Document, c2s: &rustudio_core::RefMap) {
+    pub fn solve(&mut self, cd: &mut Document, c2s: &studio_core::RefMap) {
         // (Read first: pose_rigs keeps its rigs' joint lists by it. Its own
         // writes are CFrames, which only matter here as tree changes.)
         let marks = cd.marks_for(doc::Reader::ClientJoints);
@@ -620,16 +620,16 @@ impl ClientJoints {
         }
         self.articulated_dirty = false;
         {
-            let _s = rustudio_core::bench::scope("cj_rig_marks");
+            let _s = studio_core::bench::scope("cj_rig_marks");
             self.note_rig_trees(cd, &marks);
             self.rig_marks(cd, &marks);
         }
         {
-            let _s = rustudio_core::bench::scope("cj_pose_rigs");
+            let _s = studio_core::bench::scope("cj_pose_rigs");
             self.pose_rigs_with(cd, |root, _model| c2s.contains_key(&root));
         }
         {
-            let _s = rustudio_core::bench::scope("cj_solve_rest");
+            let _s = studio_core::bench::scope("cj_solve_rest");
             let rig_written = std::mem::take(&mut self.pose_scratch.rig_written);
             self.solve_rest(cd, c2s, marks, &rig_written);
             self.pose_scratch.rig_written = rig_written;
@@ -725,7 +725,7 @@ impl ClientJoints {
         posed.get(&model).is_some_and(|p| p.pose == pose)
     }
 
-    fn solve_rest(&mut self, cd: &mut Document, c2s: &rustudio_core::RefMap, marks: doc::Marks, rig_written: &[Ref]) {
+    fn solve_rest(&mut self, cd: &mut Document, c2s: &studio_core::RefMap, marks: doc::Marks, rig_written: &[Ref]) {
         let ws = cd.find_child(cd.dom.root_ref(), "Workspace");
         // Under Workspace, or under a WorldModel (a ViewportFrame's world:
         // Studio solves joints and plays animations there, not elsewhere
@@ -887,7 +887,7 @@ impl ClientJoints {
             }
         };
         let posed_joints = if rest_dirty { st.joints } else { (0..st.edges.len()).filter(|&i| placing(false, &st, i)).count() };
-        rustudio_core::bench::add("cj_joints", 0.0, posed_joints as u64);
+        studio_core::bench::add("cj_joints", 0.0, posed_joints as u64);
         let by_part = &st.by_part;
         self.rest_solved = true;
         // Outward from each anchored part, and from each part the server
@@ -1075,9 +1075,9 @@ impl ClientJoints {
                     return Some((p0, p1, c0, c1));
                 }
             }
-            return rustudio_core::body::joint_frames_for(cd, joint);
+            return studio_core::body::joint_frames_for(cd, joint);
         }
-        if !rustudio_core::body::joint_enabled(cd, j) {
+        if !studio_core::body::joint_enabled(cd, j) {
             if class == "WeldConstraint" {
                 self.welds.remove(&j);
             }
@@ -1089,8 +1089,8 @@ impl ClientJoints {
             let ((p0, c0), (p1, c1)) = (attachment_in_part(cd, a0)?, attachment_in_part(cd, a1)?);
             return Some((p0, p1, c0, c1));
         }
-        let (p0, p1) = rustudio_core::body::joint_parts(cd, j)?;
-        if let Some(rel) = rustudio_core::body::weld_offset(cd, j) {
+        let (p0, p1) = studio_core::body::joint_parts(cd, j)?;
+        if let Some(rel) = studio_core::body::weld_offset(cd, j) {
             self.welds.insert(j, (p0, p1, rel));
             return Some((p0, p1, rel, ident));
         }
@@ -1270,7 +1270,7 @@ impl ClientJoints {
 
     /// `rig_structure` for a rig, with what it read registered (`static_by`).
     fn new_rig_structure(&mut self, cd: &Document, model: Ref, root: Ref) -> RigStatic {
-        let _s = rustudio_core::bench::scope("cj_rig_structure");
+        let _s = studio_core::bench::scope("cj_rig_structure");
         let joints = self.rig_joints.get(&model).cloned().unwrap_or_default();
         let st = self.rig_structure(cd, root, &joints);
         for &(r, kind) in &st.keys {
@@ -1283,7 +1283,7 @@ impl ClientJoints {
     }
 }
 
-/// Whether two `RigStatic`s are the same structure (RUSTUDIO_CJ_CHECK).
+/// Whether two `RigStatic`s are the same structure (STUDIO_CJ_CHECK).
 fn same_structure(a: &RigStatic, b: &RigStatic) -> bool {
     a.root == b.root
         && a.joints == b.joints
@@ -1308,7 +1308,7 @@ impl ClientJoints {
     /// moves. Studio animates NPCs on every peer; without this a server
     /// NPC's limbs stayed in the rest pose on the client.
     fn pose_rigs_with(&mut self, cd: &mut Document, include_rig: impl Fn(Ref, Ref) -> bool) {
-        let lists = rustudio_core::bench::scope("cj_rig_lists");
+        let lists = studio_core::bench::scope("cj_rig_lists");
         if self.controllers_dirty || self.roots_dirty || self.frame % 60 == 0 || cd.id != self.doc_id {
             // The controllers are kept from the tree changes that have one in
             // them (`note_rig_trees`); the roots are looked up again at once
@@ -1323,7 +1323,7 @@ impl ClientJoints {
                 let live: HashSet<Ref> = self.controllers.iter().copied().filter(|c| cd.dom.get_by_ref(*c).is_some()).collect();
                 let walked: HashSet<Ref> = rig_controllers(cd).into_iter().collect();
                 if live != walked {
-                    rustudio_core::bench::add("cj_check_controllers", 0.0, 1);
+                    studio_core::bench::add("cj_check_controllers", 0.0, 1);
                     eprintln!("CJ_CHECK rig controllers differ from a walk at frame {}", self.frame);
                 }
             }
@@ -1333,7 +1333,7 @@ impl ClientJoints {
                 self.tracks.clear();
             }
         } else if check_kept() && self.rigs != rig_roots(cd, &self.controllers) {
-            rustudio_core::bench::add("cj_check_roots", 0.0, 1);
+            studio_core::bench::add("cj_check_roots", 0.0, 1);
             eprintln!("CJ_CHECK rig roots differ from a lookup at frame {}", self.frame);
         }
         drop(lists);
@@ -1420,7 +1420,7 @@ impl ClientJoints {
                         let joints = self.rig_joints[&model].clone();
                         let fresh = self.rig_structure(cd, root, &joints);
                         if !same_structure(&st, &fresh) {
-                            rustudio_core::bench::add("cj_check_static", 0.0, 1);
+                            studio_core::bench::add("cj_check_static", 0.0, 1);
                             let name = cd.dom.get_by_ref(model).map(|i| i.name.clone()).unwrap_or_default();
                             eprintln!("CJ_CHECK kept joints of rig {name} {model:?} differ from a fresh read at frame {}", self.frame);
                         }
@@ -1494,9 +1494,9 @@ impl ClientJoints {
         // rigs are solved apart, in parallel when there are enough, and
         // their writes kept in rig order, so the result is the serial one.
         let jobs = std::mem::take(&mut scratch.jobs);
-        rustudio_core::bench::add("cj_rigs_posed", 0.0, jobs.len() as u64);
+        studio_core::bench::add("cj_rigs_posed", 0.0, jobs.len() as u64);
         {
-            let _solve = rustudio_core::bench::scope("cj_rig_solve");
+            let _solve = studio_core::bench::scope("cj_rig_solve");
             let statics = &self.rig_static;
             let doc: &Document = cd;
             match pose_pool(jobs.len()) {
@@ -1531,10 +1531,10 @@ impl ClientJoints {
         }
         scratch.jobs = jobs;
         scratch.jobs.clear();
-        rustudio_core::bench::add("cj_rigs_kept", 0.0, kept_count);
-        rustudio_core::bench::add("cj_rig_joints", 0.0, joint_count);
-        rustudio_core::bench::add("cj_rig_writes", 0.0, scratch.writes.len() as u64);
-        let _write = rustudio_core::bench::scope("cj_rig_write");
+        studio_core::bench::add("cj_rigs_kept", 0.0, kept_count);
+        studio_core::bench::add("cj_rig_joints", 0.0, joint_count);
+        studio_core::bench::add("cj_rig_writes", 0.0, scratch.writes.len() as u64);
+        let _write = studio_core::bench::scope("cj_rig_write");
         let mut kept = std::mem::take(&mut scratch.kept).into_iter();
         for (p, xf) in scratch.writes.drain(..) {
             let cframe = ukey!("CFrame");
@@ -1544,7 +1544,7 @@ impl ClientJoints {
             });
             if check && kept.next() == Some(true) {
                 if !same {
-                    rustudio_core::bench::add("cj_check_moved", 0.0, 1);
+                    studio_core::bench::add("cj_check_moved", 0.0, 1);
                     let name = cd.dom.get_by_ref(p).map(|i| i.name.clone()).unwrap_or_default();
                     eprintln!("CJ_CHECK kept rig part would move: {name} {p:?} frame {}", self.frame);
                 }
@@ -1751,7 +1751,7 @@ mod tests {
                 .with_property("C0", at(0.0, 2.0, 0.0))
                 .with_property("C1", at(0.0, 0.0, 0.0)),
         );
-        let replicated: rustudio_core::RefMap = [(character, character), (limb, limb)].into_iter().collect();
+        let replicated: studio_core::RefMap = [(character, character), (limb, limb)].into_iter().collect();
         d.mark_all();
         let mut cj = ClientJoints::default();
         cj.solve(&mut d, &replicated);
@@ -1790,7 +1790,7 @@ mod tests {
         let (_, b_body, b_weld) = piece(&mut d, 100.0);
         d.mark_all();
         let mut cj = ClientJoints::default();
-        let none = rustudio_core::RefMap::default();
+        let none = studio_core::RefMap::default();
         cj.solve(&mut d, &none);
         let pos = |d: &Document, p| cframe(d, p, ukey!("CFrame")).unwrap().pos;
         assert!((pos(&d, a_body) - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-4);
@@ -1888,7 +1888,7 @@ mod tests {
         let humanoid = d.dom.insert(model, InstanceBuilder::new("Humanoid"));
         d.mark_all();
         let mut cj = ClientJoints::default();
-        let mut replicated: rustudio_core::RefMap = [(humanoid, humanoid)].into_iter().collect();
+        let mut replicated: studio_core::RefMap = [(humanoid, humanoid)].into_iter().collect();
         cj.solve(&mut d, &replicated);
         cj.solve(&mut d, &replicated);
         let root = d.dom.insert(
@@ -2097,7 +2097,7 @@ mod tests {
         (root, joints, parts)
     }
 
-    fn replicated(d: &Document) -> rustudio_core::RefMap {
+    fn replicated(d: &Document) -> studio_core::RefMap {
         d.dom.descendants_of(d.dom.root_ref()).map(|i| (i.referent(), i.referent())).collect()
     }
 
@@ -2107,7 +2107,7 @@ mod tests {
     #[test]
     fn rigs_posed_in_parallel_match_a_serial_solve() {
         let count = 40;
-        assert!(count >= rustudio_core::mech::POSE_PARALLEL_MIN_RIGS);
+        assert!(count >= studio_core::mech::POSE_PARALLEL_MIN_RIGS);
         let place = |i: usize| turned(i as f32 * 7.0, 3.0, -(i as f32) * 3.0, i as f32 * 0.3, 0.0);
         let mut all = Document::new_place();
         let rigs: Vec<_> = (0..count).map(|i| character(&mut all, place(i), i as f32 * 0.05)).collect();
@@ -2274,7 +2274,7 @@ mod tests {
                 .with_property("Part0", torso)
                 .with_property("Part1", handle),
         );
-        let replicated: rustudio_core::RefMap =
+        let replicated: studio_core::RefMap =
             [character, hum, root, torso, waist].into_iter().map(|r| (r, r)).collect();
         d.mark_all();
 
@@ -2362,7 +2362,7 @@ mod tests {
                 .with_property("C1", at(0.0, 0.0, 0.0))
                 .with_property("Transform", at(0.0, 0.0, 0.0)),
         );
-        let replicated: rustudio_core::RefMap =
+        let replicated: studio_core::RefMap =
             [character, hum, root, torso, waist].into_iter().map(|r| (r, r)).collect();
         d.mark_all();
 
@@ -2422,7 +2422,7 @@ mod tests {
     }
 
     /// Timing of 200 characters' poses with every limb's Transform changing
-    /// each frame (run with --ignored --nocapture; RUSTUDIO_POSE_THREADS=1
+    /// each frame (run with --ignored --nocapture; STUDIO_POSE_THREADS=1
     /// for the calling thread alone).
     #[test]
     #[ignore]

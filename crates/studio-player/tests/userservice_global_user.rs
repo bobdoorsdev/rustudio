@@ -11,13 +11,13 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use rustudio_engine::runtime::security::GAME;
-use rustudio_engine::runtime::Side;
-use rustudio_player::game::Game;
+use studio_engine::runtime::security::GAME;
+use studio_engine::runtime::Side;
+use studio_player::game::Game;
 
 /// Set only in the child process that runs the Play cases, to the scratch
 /// directory its signed-out environment lives in.
-const CHILD: &str = "RUSTUDIO_USERSERVICE_TEST_CHILD";
+const CHILD: &str = "STUDIO_USERSERVICE_TEST_CHILD";
 const COOKIE: &str = "no-such-cookie";
 const CONFIG: &str = "account.toml";
 
@@ -26,7 +26,7 @@ const CONFIG: &str = "account.toml";
 fn game(universe_id: u64) -> Game {
     let mut game = Game::new(None);
     if universe_id > 0 {
-        game.doc.cloud = Some(rustudio_account::CloudOrigin { place_id: 5, universe_id, ..Default::default() });
+        game.doc.cloud = Some(studio_account::CloudOrigin { place_id: 5, universe_id, ..Default::default() });
     }
     game.start_play_joined();
     assert!(game.is_playing());
@@ -84,7 +84,7 @@ fn call(game: &mut Game, side: Side, args: &str) -> String {
 #[test]
 fn get_user_from_global_user_id_async_in_play() {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("rustudio_userservice_{}_{stamp}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("studio_userservice_{}_{stamp}", std::process::id()));
     // create_dir, not create_dir_all: a directory left from another run (and
     // any cookie file in it) is an error, not reused.
     std::fs::create_dir(&dir).unwrap();
@@ -105,10 +105,10 @@ fn get_user_from_global_user_id_async_in_play() {
     let out = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "play_cases_signed_out", "--ignored", "--nocapture", "--test-threads=1"])
         .env(CHILD, dir_s)
-        .env("RUSTUDIO_COOKIE_FILE", &cookie)
-        .env("RUSTUDIO_ACCOUNT_CONFIG", &config)
-        .env("RUSTUDIO_NO_KEYRING", "1")
-        .env_remove("RUSTUDIO_ACCOUNT_ID")
+        .env("STUDIO_COOKIE_FILE", &cookie)
+        .env("STUDIO_ACCOUNT_CONFIG", &config)
+        .env("STUDIO_NO_KEYRING", "1")
+        .env_remove("STUDIO_ACCOUNT_ID")
         .output()
         .unwrap();
     drop(scratch);
@@ -136,13 +136,13 @@ fn play_cases_signed_out() {
     // files that don't exist, no keyring and no account ID.
     let dir = PathBuf::from(dir);
     let (cookie, config) = (dir.join(COOKIE), dir.join(CONFIG));
-    for (var, want) in [("RUSTUDIO_COOKIE_FILE", &cookie), ("RUSTUDIO_ACCOUNT_CONFIG", &config)] {
+    for (var, want) in [("STUDIO_COOKIE_FILE", &cookie), ("STUDIO_ACCOUNT_CONFIG", &config)] {
         assert_eq!(std::env::var(var).ok().map(PathBuf::from).as_ref(), Some(want), "{var}");
         let missing = std::fs::symlink_metadata(want).err().map(|e| e.kind());
         assert_eq!(missing, Some(std::io::ErrorKind::NotFound), "{} must not exist", want.display());
     }
-    assert_eq!(std::env::var("RUSTUDIO_NO_KEYRING").as_deref(), Ok("1"));
-    assert!(std::env::var_os("RUSTUDIO_ACCOUNT_ID").is_none());
+    assert_eq!(std::env::var("STUDIO_NO_KEYRING").as_deref(), Ok("1"));
+    assert!(std::env::var_os("STUDIO_ACCOUNT_ID").is_none());
     // The worker's error names the cookie file it read: the fixture's.
     let signed_out = escape_lines(&format!("{} holds no Roblox session", cookie.display()));
 

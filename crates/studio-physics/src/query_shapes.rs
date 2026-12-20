@@ -9,15 +9,15 @@
 //! hull's construction, ray and sphere-sweep tests (`ConvexHull`) from
 //! `src/world/convex.rs`, and the truss ray test (`ray_truss`) from
 //! `src/world/query.rs`. Copyright 2026 The r-engine authors, licensed
-//! GPL-2.0-or-later and used here under GPL-3.0; adapted to rustudio's
+//! GPL-2.0-or-later and used here under GPL-3.0; adapted to studio's
 //! glam/rapier types.
 
 use glam::{Mat3, Quat, Vec3};
 use rapier3d::parry;
 use rapier3d::prelude as rp;
 
-use rustudio_core::doc::{self, Document};
-use rustudio_core::math::Xform;
+use studio_core::doc::{self, Document};
+use studio_core::math::Xform;
 
 /// A part's shape for queries (as physics.rs builds its colliders):
 /// Block, Ball (radius = smallest half size), Cylinder (along X, radius =
@@ -37,7 +37,7 @@ pub fn kind_of(d: &Document, r: rbx_dom_weak::types::Ref, class: &str) -> u8 {
         "WedgePart" => WEDGE,
         "CornerWedgePart" => CORNER_WEDGE,
         "TrussPart" => TRUSS,
-        c if doc::is_a(c, "Part") => match rustudio_core::doc::enum_u32(d.prop(r, "Shape")) {
+        c if doc::is_a(c, "Part") => match studio_core::doc::enum_u32(d.prop(r, "Shape")) {
             Some(0) => BALL,
             Some(2) => CYLINDER,
             Some(3) => WEDGE,
@@ -1366,7 +1366,7 @@ pub fn obb_mesh(b: &Xform, b_size: Vec3, mesh: &Xform, mesh_size: Vec3, tris: &[
 }
 
 /// `obb_mesh` through the mesh's BVH: only triangles near the box are tested.
-pub fn obb_mesh_bvh(b: &Xform, b_size: Vec3, mesh: &Xform, mesh_size: Vec3, bvh: &rustudio_core::mesh_bvh::MeshBvh) -> bool {
+pub fn obb_mesh_bvh(b: &Xform, b_size: Vec3, mesh: &Xform, mesh_size: Vec3, bvh: &studio_core::mesh_bvh::MeshBvh) -> bool {
     let inv: Mat3 = b.rot.transpose();
     let h = b_size * 0.5;
     let to_box = |v: Vec3| inv * (mesh.pos + mesh.rot * (v * mesh_size) - b.pos);
@@ -1543,9 +1543,9 @@ mod tests {
 
     #[test]
     fn boxes_match_brute_force() {
-        use rustudio_core::math::Xform;
+        use studio_core::math::Xform;
         let tris = std::sync::Arc::new(soup(1500));
-        let bvh = rustudio_core::mesh_bvh::MeshBvh::build(tris.clone());
+        let bvh = studio_core::mesh_bvh::MeshBvh::build(tris.clone());
         let mesh = Xform { pos: Vec3::new(3.0, -1.0, 2.0), rot: glam::Mat3::from_rotation_y(0.7) };
         let size = Vec3::new(40.0, 10.0, 25.0);
         let mut s = 99u32;

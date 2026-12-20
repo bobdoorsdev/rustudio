@@ -31,7 +31,7 @@ pub struct WinitViewState {
     rotation_last_delta: Cell<CGFloat>,
     pinch_last_delta: Cell<CGFloat>,
     pan_last_delta: Cell<CGPoint>,
-    /// rustudio: held indirect-pointer mouse button mask (bit 0 = Left, bit 1 = Right).
+    /// studio: held indirect-pointer mouse button mask (bit 0 = Left, bit 1 = Right).
     mouse_buttons: Cell<u8>,
 }
 
@@ -509,7 +509,7 @@ impl WinitView {
                 )
             };
 
-            // rustudio: route iPadOS/iOS Bluetooth mouse & Magic Keyboard
+            // studio: route iPadOS/iOS Bluetooth mouse & Magic Keyboard
             // indirect pointer clicks (`UITouchTypeIndirectPointer` == 3) as
             // genuine `CursorMoved` + `MouseInput` instead of fake finger
             // touches so left/right click, context menus, and RMB camera orbit

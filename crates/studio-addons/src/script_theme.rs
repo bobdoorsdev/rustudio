@@ -129,7 +129,7 @@ impl ScriptTheme {
     /// Default Studio Dark script syntax theme.
     pub fn base_dark() -> Self {
         Self {
-            id: "rustudio.studio-dark".into(),
+            id: "studio.studio-dark".into(),
             name: "Studio Dark".into(),
             appearance: Appearance::Dark,
             tokens: ScriptTokenPalette {
@@ -198,7 +198,7 @@ impl ScriptTheme {
     /// Crisp Studio Light script syntax theme.
     pub fn base_light() -> Self {
         Self {
-            id: "rustudio.studio-light".into(),
+            id: "studio.studio-light".into(),
             name: "Studio Light".into(),
             appearance: Appearance::Light,
             tokens: ScriptTokenPalette {

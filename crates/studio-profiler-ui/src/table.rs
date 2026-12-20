@@ -4,11 +4,11 @@
 
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use egui::{Align, Align2, Layout, Pos2, Rect, Sense, Ui, Vec2};
-use rustudio_core::profiler::analysis::{self, CallTree, HotEntry, Stats};
-use rustudio_core::profiler::{Capture, Cat, FrameKind, FrameRec};
+use studio_core::profiler::analysis::{self, CallTree, HotEntry, Stats};
+use studio_core::profiler::{Capture, Cat, FrameKind, FrameRec};
 
 use crate::theme::*;
 use crate::{display_name, ProfilerWindow, Sel};
@@ -147,7 +147,7 @@ fn refresh(w: &mut ProfilerWindow, cap: &Capture, live: bool) {
         }
     }
     let thread = w.table.thread.clone();
-    let keep = |t: &rustudio_core::profiler::Track| thread.as_ref().is_none_or(|n| *n == t.name);
+    let keep = |t: &studio_core::profiler::Track| thread.as_ref().is_none_or(|n| *n == t.name);
     let tree = analysis::call_tree(cap, range.0, range.1, keep);
     let hot = analysis::hot_list(cap, range.0, range.1, keep);
     let cats = analysis::category_totals(cap, range.0, range.1, keep);

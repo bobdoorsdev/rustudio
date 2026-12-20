@@ -14,7 +14,7 @@
 //! - AnimTrackWeight: f64 (written: the server time of the change), f32
 //!   target weight, f32 fade time
 //! - AnimTrackMetadata: u16 priority, u8 looped
-//! - AnimationId: Studio's is the asset number (int64); rustudio keeps the
+//! - AnimationId: Studio's is the asset number (int64); studio keeps the
 //!   whole content id string (local and rbxtemp ids have no number).
 //!
 //! Here the structs are stored as BinaryString values in those layouts.
@@ -226,7 +226,7 @@ pub fn publish(lua: &Lua) {
         for t in &tracks {
             let id = t
                 .anim
-                .and_then(|a| rustudio_render::scene::content_string(w.d().prop(a, "AnimationId")))
+                .and_then(|a| studio_render::scene::content_string(w.d().prop(a, "AnimationId")))
                 .unwrap_or_default();
             let snap = Snap {
                 graph: if classic && t.playable_graph {
@@ -387,7 +387,7 @@ fn helper(lua: &Lua) -> Option<Function> {
     }
     let mut m = lua.app_data_mut::<Mirrored>().expect("mirrored slots");
     if m.helper.is_none() {
-        m.helper = lua.load(HELPER).set_name("=rustudio.anim_replicate").eval::<Function>().ok();
+        m.helper = lua.load(HELPER).set_name("=studio.anim_replicate").eval::<Function>().ok();
     }
     m.helper.clone()
 }
@@ -406,7 +406,7 @@ pub fn sync(lua: &Lua, dirty: Vec<(Ref, usize)>) {
         }
         if let Err(e) = sync_slot(lua, &helper, animator, slot) {
             if let Ok(mut w) = crate::runtime::world(lua) {
-                w.output.push((rustudio_core::log::Level::Warn, format!("Animator replication: {e}")));
+                w.output.push((studio_core::log::Level::Warn, format!("Animator replication: {e}")));
             }
         }
     }
@@ -654,7 +654,7 @@ pub fn owner_updates(lua: &Lua, animators: &std::collections::HashSet<Ref>, sent
     // One state per (Animator, id): a playing track wins over a fading one.
     let mut now: HashMap<(Ref, String), (Snap, f64)> = HashMap::new();
     for t in reps.iter().filter(|t| animators.contains(&t.owner) && !made.contains(&t.track)) {
-        let Some(id) = t.anim.and_then(|a| rustudio_core::doc::content_string(w.d().prop(a, "AnimationId"))) else { continue };
+        let Some(id) = t.anim.and_then(|a| studio_core::doc::content_string(w.d().prop(a, "AnimationId"))) else { continue };
         let snap = Snap {
             graph: GraphParams::default(),
             id: id.clone(),
@@ -809,7 +809,7 @@ pub fn apply_remote(lua: &Lua, animator: Ref, u: &CombinedUpdate) -> mlua::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
     use crate::runtime::{LInst, RunMode, Runtime, World};
     use mlua::{FromLua, Table};
 
@@ -956,7 +956,7 @@ pub fn collect_client_tracks(lua: &Lua, animator: Ref) -> Vec<ClientTrackSnap> {
         }
         let id = t
             .anim
-            .and_then(|a| rustudio_render::scene::content_string(w.d().prop(a, "AnimationId")))
+            .and_then(|a| studio_render::scene::content_string(w.d().prop(a, "AnimationId")))
             .unwrap_or_default();
         if id.is_empty() {
             continue;
@@ -1008,14 +1008,14 @@ pub fn sync_from_client(lua: &Lua, server_animator: Ref, from_player: Ref, track
     let helper = {
         let mut m = lua.app_data_mut::<ClientMirrored>().expect("client mirrored");
         if m.helper.is_none() {
-            m.helper = lua.load(HELPER).set_name("=rustudio.anim_replicate_c2s").eval::<Function>().ok();
+            m.helper = lua.load(HELPER).set_name("=studio.anim_replicate_c2s").eval::<Function>().ok();
         }
         m.helper.clone()
     };
     let Some(helper) = helper else { return };
     if let Err(e) = sync_from_client_inner(lua, &helper, server_animator, from_player, tracks) {
         if let Ok(mut w) = crate::runtime::world(lua) {
-            w.output.push((rustudio_core::log::Level::Warn, format!("Animator C->S replication: {e}")));
+            w.output.push((studio_core::log::Level::Warn, format!("Animator C->S replication: {e}")));
         }
     }
 }

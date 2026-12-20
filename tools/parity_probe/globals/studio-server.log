@@ -1,4 +1,4 @@
-Info: rustudio 0.1.0 ready. Reflection database has 931 classes.
+Info: studio 0.1.0 ready. Reflection database has 931 classes.
 Info: Loaded the sample scene
 Info: Checking the Roblox session…
 Info: Signed in as @testuser1 (session from the login keyring)
@@ -8,10 +8,10 @@ Info: Not shown yet:  (MoodAnimation)
 Info: Avatar ready for Play (user 10000000001, R6): the next character uses it
 Info: Default player scripts from Studio: PlayerScriptsLoader, PlayerModule, RbxCharacterSounds
 Info: ▶ Play: a server and a client are running; WASD + Space to move, Shift+F5 to stop
-Info: [Server] Hello from rustudio  —  ServerScriptService.Main:1
+Info: [Server] Hello from studio  —  ServerScriptService.Main:1
 Info: Character: R15 (from the place setting)
 Info: Sky: 1024px faces, light from above 0.156 0.399 0.666
-Info: [Server] GLOBALS|server|inventory.env.require|true | function | function | rustudio.prelude | 160 |  | 1 | false | function: 0x00005597cf77e740  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.require|true | function | function | studio.prelude | 160 |  | 1 | false | function: 0x00005597cf77e740  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.script|userdata | Instance | GlobalsProbe1  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|meta.env|table | table: 0x00005597cfa3d7e0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|metakey.env.__index|table | table: 0x00005597cf79a350  —  ServerScriptService.GlobalsProbe1:4
@@ -34,7 +34,7 @@ Info: [Server] GLOBALS|server|inventory.env.index.index.FloatCurveKey|table | ta
 Info: [Server] GLOBALS|server|inventory.env.index.index.Font|table | table | table: 0x00005597cf79a260  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.Game|userdata | Instance | Game  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.Instance|table | table | table: 0x00005597cf7c0150  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.LoadLibrary|true | function | function | rustudio.library | 27 | LoadLibrary | 1 | false | function: 0x00005597cf766d00  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.LoadLibrary|true | function | function | studio.library | 27 | LoadLibrary | 1 | false | function: 0x00005597cf766d00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.NumberRange|table | table | table: 0x00005597cf7c0960  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.NumberSequence|table | table | table: 0x00005597cf7c0810  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.NumberSequenceKeypoint|table | table | table: 0x00005597cf7c0900  —  ServerScriptService.GlobalsProbe1:4
@@ -55,7 +55,7 @@ Info: [Server] GLOBALS|server|inventory.env.index.index.TweenInfo|table | table 
 Info: [Server] GLOBALS|server|inventory.env.index.index.UDim|table | table | table: 0x00005597cf7c0ff0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.UDim2|table | table | table: 0x00005597cf7c0f90  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.User|table | table | table: 0x00005597cdeac830  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.UserSettings|true | function | function | rustudio.library | 186 | UserSettings | 0 | false | function: 0x00005597cf797320  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.UserSettings|true | function | function | studio.library | 186 | UserSettings | 0 | false | function: 0x00005597cf797320  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.ValueCurveKey|table | table | table: 0x00005597ce6c9040  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.Vector2|table | table | table: 0x00005597cf7989a0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.Vector2int16|table | table | table: 0x00005597cf7c09c0  —  ServerScriptService.GlobalsProbe1:4
@@ -85,63 +85,63 @@ Info: [Server] GLOBALS|server|inventory.env.index.index.__geo_nav|true | functio
 Info: [Server] GLOBALS|server|inventory.env.index.index.__geo_ops|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb1d0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_after|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb890  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_asset|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb950  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_drive|true | function | function | rustudio.library | 867 | __rs_anim_drive | 0 | false | function: 0x00005597cf77a8c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_drive|true | function | function | studio.library | 867 | __rs_anim_drive | 0 | false | function: 0x00005597cf77a8c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_joint_spec|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb8d0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_joint_upgrade|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb910  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_register|true | function | function | rustudio.library | 473 | __rs_anim_register | 2 | false | function: 0x00005597cf77af00  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_registered|true | function | function | rustudio.library | 474 | __rs_anim_registered | 1 | false | function: 0x00005597cf796e10  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_rotation_list|true | function | function | rustudio.anim | 253 | rc_list | 1 | false | function: 0x00005597ce6bb610  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_rotation_value|true | function | function | rustudio.anim | 266 | rc_value | 2 | false | function: 0x00005597ce6bb5d0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_register|true | function | function | studio.library | 473 | __rs_anim_register | 2 | false | function: 0x00005597cf77af00  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_registered|true | function | function | studio.library | 474 | __rs_anim_registered | 1 | false | function: 0x00005597cf796e10  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_rotation_list|true | function | function | studio.anim | 253 | rc_list | 1 | false | function: 0x00005597ce6bb610  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_anim_rotation_value|true | function | function | studio.anim | 266 | rc_value | 2 | false | function: 0x00005597ce6bb5d0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_asset_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f4930  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_asset_ready|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b640  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_avatar_get|true | function | function | rustudio.avatar | 56 | get | 1 | false | function: 0x00005597cdea43c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_avatar_load|true | function | function | rustudio.avatar.apply | 24 | fetch | 2 | false | function: 0x00005597cdea4040  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_avatar_prompt_answer|true | function | function | rustudio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x00005597cf7f95f0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_avatar_get|true | function | function | studio.avatar | 56 | get | 1 | false | function: 0x00005597cdea43c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_avatar_load|true | function | function | studio.avatar.apply | 24 | fetch | 2 | false | function: 0x00005597cdea4040  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_avatar_prompt_answer|true | function | function | studio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x00005597cf7f95f0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_cg|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b540  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_gated_events|table | table | table: 0x00005597cf7bf910  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_get_callback|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b500  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_has_peer|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f4870  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_input_event|true | function | function | rustudio.gui_input | 1760 |  | 9 | false | function: 0x00005597ce6ae3d0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_input_frame_end|true | function | function | rustudio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x00005597cdead3a0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_input_event|true | function | function | studio.gui_input | 1760 |  | 9 | false | function: 0x00005597ce6ae3d0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_input_frame_end|true | function | function | studio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x00005597cdead3a0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_invoke_reply|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f47f0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_invoke_server|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f4830  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_kfs_parts|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b680  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_lua_methods|table | table | table: 0x00005597cf79a770  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_make_input_object|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77e700  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_make_signal|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77e6c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_member_check|true | function | function | rustudio.prelude | 166 | __rs_member_check | 3 | false | function: 0x00005597cf768360  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_new_input_object|true | function | function | rustudio.library | 1230 | new_input_object | 1 | false | function: 0x00005597cdea7280  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_new_signal|true | function | function | rustudio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x00005597cf7bfa90  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pages_list|true | function | function | rustudio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005597cdeac890  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pages_new|true | function | function | rustudio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005597cdeac8c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_member_check|true | function | function | studio.prelude | 166 | __rs_member_check | 3 | false | function: 0x00005597cf768360  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_new_input_object|true | function | function | studio.library | 1230 | new_input_object | 1 | false | function: 0x00005597cdea7280  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_new_signal|true | function | function | studio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x00005597cf7bfa90  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pages_list|true | function | function | studio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005597cdeac890  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pages_new|true | function | function | studio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005597cdeac8c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_particles|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b580  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_chat_input|true | function | function | rustudio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x00005597ce6f6470  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_chat_view|true | function | function | rustudio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x00005597ce6f64b0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_clear_view|true | function | function | rustudio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x00005597ce6df7a0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_client_receive|true | function | function | rustudio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x00005597cf80b750  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_get|true | function | function | rustudio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x00005597ce6dfb00  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_chat_input|true | function | function | studio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x00005597ce6f6470  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_chat_view|true | function | function | studio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x00005597ce6f64b0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_clear_view|true | function | function | studio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x00005597ce6df7a0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_client_receive|true | function | function | studio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x00005597cf80b750  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_get|true | function | function | studio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x00005597ce6dfb00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_outbox|table | table | table: 0x00005597ce6df590  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_server_receive|true | function | function | rustudio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x00005597cded25b0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_set|true | function | function | rustudio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x00005597ce6dfad0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_step|true | function | function | rustudio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x00005597cded2540  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_server_receive|true | function | function | studio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x00005597cded25b0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_set|true | function | function | studio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x00005597ce6dfad0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_step|true | function | function | studio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x00005597cded2540  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_pc_translator|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f63b0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_product_info|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b5c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_profile|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b600  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_require_for|true | function | function | rustudio.prelude | 160 | __rs_require_for | 1 | false | function: 0x00005597cf7bfa30  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_seat|true | function | function | rustudio.library | 1524 | __rs_seat | 3 | false | function: 0x00005597cf7bf7c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_serve_client_invoke|true | function | function | rustudio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x00005597ce6ecb40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_serve_invoke|true | function | function | rustudio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x00005597ce6ecb20  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_require_for|true | function | function | studio.prelude | 160 | __rs_require_for | 1 | false | function: 0x00005597cf7bfa30  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_seat|true | function | function | studio.library | 1524 | __rs_seat | 3 | false | function: 0x00005597cf7bf7c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_serve_client_invoke|true | function | function | studio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x00005597ce6ecb40  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_serve_invoke|true | function | function | studio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x00005597ce6ecb20  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_set_raw|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b4c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_track_get|true | function | function | rustudio.library | 907 | __rs_track_get | 2 | false | function: 0x00005597cf796d20  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_track_set|true | function | function | rustudio.library | 922 | __rs_track_set | 3 | false | function: 0x00005597cf796cf0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_track_get|true | function | function | studio.library | 907 | __rs_track_get | 2 | false | function: 0x00005597cf796d20  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_track_set|true | function | function | studio.library | 922 | __rs_track_set | 3 | false | function: 0x00005597cf796cf0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_tracks|table | table | table: 0x00005597cf7bf250  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_tween_get|true | function | function | rustudio.library | 272 | __rs_tween_get | 2 | false | function: 0x00005597cf7970e0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_unseat|true | function | function | rustudio.library | 1552 | __rs_unseat | 2 | false | function: 0x00005597cf7d5f60  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_tween_get|true | function | function | studio.library | 272 | __rs_tween_get | 2 | false | function: 0x00005597cf7970e0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_unseat|true | function | function | studio.library | 1552 | __rs_unseat | 2 | false | function: 0x00005597cf7d5f60  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_user_game_settings|table | table | table: 0x00005597cdfd9e20  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_window_focus|true | function | function | rustudio.library | 1279 | __rs_window_focus | 1 | false | function: 0x00005597cdea7240  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__rs_window_focus|true | function | function | studio.library | 1279 | __rs_window_focus | 1 | false | function: 0x00005597cdea7240  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6d80  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_bundle_details|true | function | function | [string "web_social_http"] | 171 |  | 1 | false | function: 0x00005597cf7fcc20  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_campaign_record|true | function | function | rustudio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x00005597cdea5940  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_campaign_record|true | function | function | studio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x00005597cdea5940  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_filter|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6c80  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_filter_text|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6cc0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_info_type|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6e00  —  ServerScriptService.GlobalsProbe1:4
@@ -149,7 +149,7 @@ Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_owned|true | functi
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_page_copy|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6d00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_poll|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6d40  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_send|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea5dc0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_subscription_override|true | function | function | rustudio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x00005597cf7cc430  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.__ws_subscription_override|true | function | function | studio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x00005597cf7cc430  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.assert|true | function | function | [C] | -1 | assert | 0 | true | function: 0x00005597cdfda330  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.bit32|table | table | table: 0x00005597cdfd8260  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.buffer|table | table | table: 0x00005597cdfd7ed0  —  ServerScriptService.GlobalsProbe1:4
@@ -172,20 +172,20 @@ Info: [Server] GLOBALS|server|inventory.env.index.index.next|true | function | f
 Info: [Server] GLOBALS|server|inventory.env.index.index.os|table | table | table: 0x00005597cdfd89b0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.pairs|true | function | function | [C] | -1 | pairs | 0 | true | function: 0x00005597cf77e780  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.pcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x00005597cdfd9f40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.print|true | function | function | rustudio.prelude | 66 | print | 0 | true | function: 0x00005597cf77b7c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.printidentity|true | function | function | rustudio.library | 26 | printidentity | 1 | false | function: 0x00005597cf766d20  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.print|true | function | function | studio.prelude | 66 | print | 0 | true | function: 0x00005597cf77b7c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.printidentity|true | function | function | studio.library | 26 | printidentity | 1 | false | function: 0x00005597cf766d20  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.rawequal|true | function | function | [C] | -1 | rawequal | 0 | true | function: 0x00005597cdfda1b0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.rawget|true | function | function | [C] | -1 | rawget | 0 | true | function: 0x00005597cdfda180  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.rawlen|true | function | function | [C] | -1 | rawlen | 0 | true | function: 0x00005597cdfda120  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.rawset|true | function | function | [C] | -1 | rawset | 0 | true | function: 0x00005597cdfda150  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.require|true | function | function | rustudio.prelude | 159 | require | 1 | false | function: 0x00005597cf7bfa60  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.require|true | function | function | studio.prelude | 159 | require | 1 | false | function: 0x00005597cf7bfa60  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.select|true | function | function | [C] | -1 | select | 0 | true | function: 0x00005597cdfda0f0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.setfenv|true | function | function | [C] | -1 | setfenv | 0 | true | function: 0x00005597cdfda0c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.setmetatable|true | function | function | [C] | -1 | setmetatable | 0 | true | function: 0x00005597cdfda090  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.settings|true | function | function | rustudio.library | 173 | settings | 0 | false | function: 0x00005597cf797350  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.settings|true | function | function | studio.library | 173 | settings | 0 | false | function: 0x00005597cf797350  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.shared|table | table | table: 0x00005597cf7bff10  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.spawn|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77bc40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.stats|true | function | function | rustudio.library | 187 | stats | 0 | false | function: 0x00005597cf7972c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.stats|true | function | function | studio.library | 187 | stats | 0 | false | function: 0x00005597cf7972c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.string|table | table | table: 0x00005597cdfd8830  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.table|table | table | table: 0x00005597cdfd8dd0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.task|table | table | table: 0x00005597cf7c00f0  —  ServerScriptService.GlobalsProbe1:4
@@ -198,9 +198,9 @@ Info: [Server] GLOBALS|server|inventory.env.index.index.typeof|true | function |
 Info: [Server] GLOBALS|server|inventory.env.index.index.unpack|true | function | function | [C] | -1 | unpack | 0 | true | function: 0x00005597cdfd8a70  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.utf8|table | table | table: 0x00005597cdfd8410  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.vector|table | table | table: 0x00005597cdfd7930  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.version|true | function | function | rustudio.library | 25 | version | 0 | false | function: 0x00005597cf766d40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.wait|true | function | function | rustudio.prelude | 53 | wait | 1 | false | function: 0x00005597cf7ce4d0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.env.index.index.warn|true | function | function | rustudio.prelude | 70 | warn | 0 | true | function: 0x00005597cf77b780  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.version|true | function | function | studio.library | 25 | version | 0 | false | function: 0x00005597cf766d40  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.wait|true | function | function | studio.prelude | 53 | wait | 1 | false | function: 0x00005597cf7ce4d0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.env.index.index.warn|true | function | function | studio.prelude | 70 | warn | 0 | true | function: 0x00005597cf77b780  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.workspace|userdata | Instance | Workspace  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.xpcall|true | function | function | [C] | -1 | xpcall | 0 | true | function: 0x00005597cdfd9f10  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.env.index.index.ypcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x00005597cdfd9f40  —  ServerScriptService.GlobalsProbe1:4
@@ -222,7 +222,7 @@ Info: [Server] GLOBALS|server|inventory.visible.FloatCurveKey|table | table | ta
 Info: [Server] GLOBALS|server|inventory.visible.Font|table | table | table: 0x00005597cf79a260  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.Game|userdata | Instance | Game  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.Instance|table | table | table: 0x00005597cf7c0150  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.LoadLibrary|true | function | function | rustudio.library | 27 | LoadLibrary | 1 | false | function: 0x00005597cf766d00  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.LoadLibrary|true | function | function | studio.library | 27 | LoadLibrary | 1 | false | function: 0x00005597cf766d00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.NumberRange|table | table | table: 0x00005597cf7c0960  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.NumberSequence|table | table | table: 0x00005597cf7c0810  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.NumberSequenceKeypoint|table | table | table: 0x00005597cf7c0900  —  ServerScriptService.GlobalsProbe1:4
@@ -243,7 +243,7 @@ Info: [Server] GLOBALS|server|inventory.visible.TweenInfo|table | table | table:
 Info: [Server] GLOBALS|server|inventory.visible.UDim|table | table | table: 0x00005597cf7c0ff0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.UDim2|table | table | table: 0x00005597cf7c0f90  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.User|table | table | table: 0x00005597cdeac830  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.UserSettings|true | function | function | rustudio.library | 186 | UserSettings | 0 | false | function: 0x00005597cf797320  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.UserSettings|true | function | function | studio.library | 186 | UserSettings | 0 | false | function: 0x00005597cf797320  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.ValueCurveKey|table | table | table: 0x00005597ce6c9040  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.Vector2|table | table | table: 0x00005597cf7989a0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.Vector2int16|table | table | table: 0x00005597cf7c09c0  —  ServerScriptService.GlobalsProbe1:4
@@ -273,63 +273,63 @@ Info: [Server] GLOBALS|server|inventory.visible.__geo_nav|true | function | func
 Info: [Server] GLOBALS|server|inventory.visible.__geo_ops|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb1d0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_after|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb890  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_asset|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb950  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_drive|true | function | function | rustudio.library | 867 | __rs_anim_drive | 0 | false | function: 0x00005597cf77a8c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_drive|true | function | function | studio.library | 867 | __rs_anim_drive | 0 | false | function: 0x00005597cf77a8c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_joint_spec|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb8d0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_joint_upgrade|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6bb910  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_register|true | function | function | rustudio.library | 473 | __rs_anim_register | 2 | false | function: 0x00005597cf77af00  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_registered|true | function | function | rustudio.library | 474 | __rs_anim_registered | 1 | false | function: 0x00005597cf796e10  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_rotation_list|true | function | function | rustudio.anim | 253 | rc_list | 1 | false | function: 0x00005597ce6bb610  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_rotation_value|true | function | function | rustudio.anim | 266 | rc_value | 2 | false | function: 0x00005597ce6bb5d0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_register|true | function | function | studio.library | 473 | __rs_anim_register | 2 | false | function: 0x00005597cf77af00  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_registered|true | function | function | studio.library | 474 | __rs_anim_registered | 1 | false | function: 0x00005597cf796e10  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_rotation_list|true | function | function | studio.anim | 253 | rc_list | 1 | false | function: 0x00005597ce6bb610  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_anim_rotation_value|true | function | function | studio.anim | 266 | rc_value | 2 | false | function: 0x00005597ce6bb5d0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_asset_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f4930  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_asset_ready|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b640  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_avatar_get|true | function | function | rustudio.avatar | 56 | get | 1 | false | function: 0x00005597cdea43c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_avatar_load|true | function | function | rustudio.avatar.apply | 24 | fetch | 2 | false | function: 0x00005597cdea4040  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_avatar_prompt_answer|true | function | function | rustudio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x00005597cf7f95f0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_avatar_get|true | function | function | studio.avatar | 56 | get | 1 | false | function: 0x00005597cdea43c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_avatar_load|true | function | function | studio.avatar.apply | 24 | fetch | 2 | false | function: 0x00005597cdea4040  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_avatar_prompt_answer|true | function | function | studio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x00005597cf7f95f0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_cg|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b540  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_gated_events|table | table | table: 0x00005597cf7bf910  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_get_callback|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b500  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_has_peer|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f4870  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_input_event|true | function | function | rustudio.gui_input | 1760 |  | 9 | false | function: 0x00005597ce6ae3d0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_input_frame_end|true | function | function | rustudio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x00005597cdead3a0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_input_event|true | function | function | studio.gui_input | 1760 |  | 9 | false | function: 0x00005597ce6ae3d0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_input_frame_end|true | function | function | studio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x00005597cdead3a0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_invoke_reply|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f47f0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_invoke_server|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f4830  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_kfs_parts|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b680  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_lua_methods|table | table | table: 0x00005597cf79a770  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_make_input_object|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77e700  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_make_signal|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77e6c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_member_check|true | function | function | rustudio.prelude | 166 | __rs_member_check | 3 | false | function: 0x00005597cf768360  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_new_input_object|true | function | function | rustudio.library | 1230 | new_input_object | 1 | false | function: 0x00005597cdea7280  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_new_signal|true | function | function | rustudio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x00005597cf7bfa90  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pages_list|true | function | function | rustudio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005597cdeac890  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pages_new|true | function | function | rustudio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005597cdeac8c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_member_check|true | function | function | studio.prelude | 166 | __rs_member_check | 3 | false | function: 0x00005597cf768360  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_new_input_object|true | function | function | studio.library | 1230 | new_input_object | 1 | false | function: 0x00005597cdea7280  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_new_signal|true | function | function | studio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x00005597cf7bfa90  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pages_list|true | function | function | studio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005597cdeac890  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pages_new|true | function | function | studio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005597cdeac8c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_particles|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b580  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_chat_input|true | function | function | rustudio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x00005597ce6f6470  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_chat_view|true | function | function | rustudio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x00005597ce6f64b0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_clear_view|true | function | function | rustudio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x00005597ce6df7a0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_client_receive|true | function | function | rustudio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x00005597cf80b750  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_get|true | function | function | rustudio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x00005597ce6dfb00  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_chat_input|true | function | function | studio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x00005597ce6f6470  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_chat_view|true | function | function | studio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x00005597ce6f64b0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_clear_view|true | function | function | studio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x00005597ce6df7a0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_client_receive|true | function | function | studio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x00005597cf80b750  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_get|true | function | function | studio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x00005597ce6dfb00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_outbox|table | table | table: 0x00005597ce6df590  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_server_receive|true | function | function | rustudio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x00005597cded25b0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_set|true | function | function | rustudio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x00005597ce6dfad0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_step|true | function | function | rustudio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x00005597cded2540  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_server_receive|true | function | function | studio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x00005597cded25b0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_set|true | function | function | studio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x00005597ce6dfad0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_step|true | function | function | studio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x00005597cded2540  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_pc_translator|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f63b0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_product_info|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b5c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_profile|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b600  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_require_for|true | function | function | rustudio.prelude | 160 | __rs_require_for | 1 | false | function: 0x00005597cf7bfa30  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_seat|true | function | function | rustudio.library | 1524 | __rs_seat | 3 | false | function: 0x00005597cf7bf7c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_serve_client_invoke|true | function | function | rustudio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x00005597ce6ecb40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_serve_invoke|true | function | function | rustudio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x00005597ce6ecb20  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_require_for|true | function | function | studio.prelude | 160 | __rs_require_for | 1 | false | function: 0x00005597cf7bfa30  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_seat|true | function | function | studio.library | 1524 | __rs_seat | 3 | false | function: 0x00005597cf7bf7c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_serve_client_invoke|true | function | function | studio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x00005597ce6ecb40  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_serve_invoke|true | function | function | studio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x00005597ce6ecb20  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_set_raw|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77b4c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_track_get|true | function | function | rustudio.library | 907 | __rs_track_get | 2 | false | function: 0x00005597cf796d20  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_track_set|true | function | function | rustudio.library | 922 | __rs_track_set | 3 | false | function: 0x00005597cf796cf0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_track_get|true | function | function | studio.library | 907 | __rs_track_get | 2 | false | function: 0x00005597cf796d20  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_track_set|true | function | function | studio.library | 922 | __rs_track_set | 3 | false | function: 0x00005597cf796cf0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_tracks|table | table | table: 0x00005597cf7bf250  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_tween_get|true | function | function | rustudio.library | 272 | __rs_tween_get | 2 | false | function: 0x00005597cf7970e0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_unseat|true | function | function | rustudio.library | 1552 | __rs_unseat | 2 | false | function: 0x00005597cf7d5f60  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_tween_get|true | function | function | studio.library | 272 | __rs_tween_get | 2 | false | function: 0x00005597cf7970e0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_unseat|true | function | function | studio.library | 1552 | __rs_unseat | 2 | false | function: 0x00005597cf7d5f60  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__rs_user_game_settings|table | table | table: 0x00005597cdfd9e20  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__rs_window_focus|true | function | function | rustudio.library | 1279 | __rs_window_focus | 1 | false | function: 0x00005597cdea7240  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__rs_window_focus|true | function | function | studio.library | 1279 | __rs_window_focus | 1 | false | function: 0x00005597cdea7240  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6d80  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_bundle_details|true | function | function | [string "web_social_http"] | 171 |  | 1 | false | function: 0x00005597cf7fcc20  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__ws_campaign_record|true | function | function | rustudio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x00005597cdea5940  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__ws_campaign_record|true | function | function | studio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x00005597cdea5940  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_filter|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6c80  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_filter_text|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6cc0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_info_type|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6e00  —  ServerScriptService.GlobalsProbe1:4
@@ -337,7 +337,7 @@ Info: [Server] GLOBALS|server|inventory.visible.__ws_owned|true | function | fun
 Info: [Server] GLOBALS|server|inventory.visible.__ws_page_copy|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6d00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_poll|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea6d40  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.__ws_send|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cdea5dc0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.__ws_subscription_override|true | function | function | rustudio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x00005597cf7cc430  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.__ws_subscription_override|true | function | function | studio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x00005597cf7cc430  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.assert|true | function | function | [C] | -1 | assert | 0 | true | function: 0x00005597cdfda330  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.bit32|table | table | table: 0x00005597cdfd8260  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.buffer|table | table | table: 0x00005597cdfd7ed0  —  ServerScriptService.GlobalsProbe1:4
@@ -360,21 +360,21 @@ Info: [Server] GLOBALS|server|inventory.visible.next|true | function | function 
 Info: [Server] GLOBALS|server|inventory.visible.os|table | table | table: 0x00005597cdfd89b0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.pairs|true | function | function | [C] | -1 | pairs | 0 | true | function: 0x00005597cf77e780  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.pcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x00005597cdfd9f40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.print|true | function | function | rustudio.prelude | 66 | print | 0 | true | function: 0x00005597cf77b7c0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.printidentity|true | function | function | rustudio.library | 26 | printidentity | 1 | false | function: 0x00005597cf766d20  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.print|true | function | function | studio.prelude | 66 | print | 0 | true | function: 0x00005597cf77b7c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.printidentity|true | function | function | studio.library | 26 | printidentity | 1 | false | function: 0x00005597cf766d20  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.rawequal|true | function | function | [C] | -1 | rawequal | 0 | true | function: 0x00005597cdfda1b0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.rawget|true | function | function | [C] | -1 | rawget | 0 | true | function: 0x00005597cdfda180  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.rawlen|true | function | function | [C] | -1 | rawlen | 0 | true | function: 0x00005597cdfda120  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.rawset|true | function | function | [C] | -1 | rawset | 0 | true | function: 0x00005597cdfda150  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.require|true | function | function | rustudio.prelude | 160 |  | 1 | false | function: 0x00005597cf77e740  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.require|true | function | function | studio.prelude | 160 |  | 1 | false | function: 0x00005597cf77e740  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.script|userdata | Instance | GlobalsProbe1  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.select|true | function | function | [C] | -1 | select | 0 | true | function: 0x00005597cdfda0f0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.setfenv|true | function | function | [C] | -1 | setfenv | 0 | true | function: 0x00005597cdfda0c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.setmetatable|true | function | function | [C] | -1 | setmetatable | 0 | true | function: 0x00005597cdfda090  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.settings|true | function | function | rustudio.library | 173 | settings | 0 | false | function: 0x00005597cf797350  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.settings|true | function | function | studio.library | 173 | settings | 0 | false | function: 0x00005597cf797350  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.shared|table | table | table: 0x00005597cf7bff10  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.spawn|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77bc40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.stats|true | function | function | rustudio.library | 187 | stats | 0 | false | function: 0x00005597cf7972c0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.stats|true | function | function | studio.library | 187 | stats | 0 | false | function: 0x00005597cf7972c0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.string|table | table | table: 0x00005597cdfd8830  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.table|table | table | table: 0x00005597cdfd8dd0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.task|table | table | table: 0x00005597cf7c00f0  —  ServerScriptService.GlobalsProbe1:4
@@ -387,9 +387,9 @@ Info: [Server] GLOBALS|server|inventory.visible.typeof|true | function | functio
 Info: [Server] GLOBALS|server|inventory.visible.unpack|true | function | function | [C] | -1 | unpack | 0 | true | function: 0x00005597cdfd8a70  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.utf8|table | table | table: 0x00005597cdfd8410  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.vector|table | table | table: 0x00005597cdfd7930  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.version|true | function | function | rustudio.library | 25 | version | 0 | false | function: 0x00005597cf766d40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.wait|true | function | function | rustudio.prelude | 53 | wait | 1 | false | function: 0x00005597cf7ce4d0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.visible.warn|true | function | function | rustudio.prelude | 70 | warn | 0 | true | function: 0x00005597cf77b780  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.version|true | function | function | studio.library | 25 | version | 0 | false | function: 0x00005597cf766d40  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.wait|true | function | function | studio.prelude | 53 | wait | 1 | false | function: 0x00005597cf7ce4d0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.visible.warn|true | function | function | studio.prelude | 70 | warn | 0 | true | function: 0x00005597cf77b780  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.workspace|userdata | Instance | Workspace  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.xpcall|true | function | function | [C] | -1 | xpcall | 0 | true | function: 0x00005597cdfd9f10  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.visible.ypcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x00005597cdfd9f40  —  ServerScriptService.GlobalsProbe1:4
@@ -406,14 +406,14 @@ Info: [Server] GLOBALS|server|meta.coroutine|nil | nil  —  ServerScriptService
 Info: [Server] GLOBALS|server|inventory.task.cancel|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77bc80  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.task.defer|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77bd00  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.task.delay|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77bcc0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.task.desynchronize|true | function | function | rustudio.library | 377 |  | 0 | false | function: 0x00005597cf7668e0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.task.desynchronize|true | function | function | studio.library | 377 |  | 0 | false | function: 0x00005597cf7668e0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.task.spawn|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597cf77bd40  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.task.synchronize|true | function | function | rustudio.library | 376 |  | 0 | false | function: 0x00005597cf766900  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.task.wait|true | function | function | rustudio.prelude | 49 | wait | 1 | false | function: 0x00005597cf796380  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.task.synchronize|true | function | function | studio.library | 376 |  | 0 | false | function: 0x00005597cf766900  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.task.wait|true | function | function | studio.prelude | 49 | wait | 1 | false | function: 0x00005597cf796380  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|meta.task|nil | nil  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.debug.info|true | function | function | [C] | -1 | info | 0 | true | function: 0x00005597cdfd6580  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.debug.profilebegin|true | function | function | rustudio.library | 11 |  | 0 | false | function: 0x00005597cf766ee0  —  ServerScriptService.GlobalsProbe1:4
-Info: [Server] GLOBALS|server|inventory.debug.profileend|true | function | function | rustudio.library | 12 |  | 0 | false | function: 0x00005597cf766ec0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.debug.profilebegin|true | function | function | studio.library | 11 |  | 0 | false | function: 0x00005597cf766ee0  —  ServerScriptService.GlobalsProbe1:4
+Info: [Server] GLOBALS|server|inventory.debug.profileend|true | function | function | studio.library | 12 |  | 0 | false | function: 0x00005597cf766ec0  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.debug.traceback|true | function | function | [C] | -1 | traceback | 0 | true | function: 0x00005597cdfd6550  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|meta.debug|nil | nil  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|inventory.os.clock|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005597ce6f46b0  —  ServerScriptService.GlobalsProbe1:4
@@ -597,18 +597,18 @@ Info: [Server] GLOBALS|server|getfenv.2|true | table | false | nil  —  ServerS
 Info: [Server] GLOBALS|server|getfenv.50|false | ServerScriptService.GlobalsProbe1:34: invalid argument #1 to 'getfenv' (invalid level)  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|getfenv.-1|false | ServerScriptService.GlobalsProbe1:34: invalid argument #1 to 'getfenv' (level must be non-negative)  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] GLOBALS|server|getfenv.C|true | false | true  —  ServerScriptService.GlobalsProbe1:4
-Error: [Server] rustudio.prelude:67: attempt to index nil with 'info'
+Error: [Server] studio.prelude:67: attempt to index nil with 'info'
 Info: [Server] Stack Begin
 Info: [Server] Script 'ServerScriptService.GlobalsProbe1', Line 4 - function emit  —  ServerScriptService.GlobalsProbe1:4
 Info: [Server] Script 'ServerScriptService.GlobalsProbe1', Line 6 - function probe  —  ServerScriptService.GlobalsProbe1:6
 Info: [Server] Script 'ServerScriptService.GlobalsProbe1', Line 36  —  ServerScriptService.GlobalsProbe1:36
 Info: [Server] Stack End
-Error: [Server] rustudio.prelude:67: attempt to index nil with 'info'
+Error: [Server] studio.prelude:67: attempt to index nil with 'info'
 Info: [Server] Stack Begin
 Info: [Server] Script 'ServerScriptService.GlobalsProbe2', Line 4 - function emit  —  ServerScriptService.GlobalsProbe2:4
 Info: [Server] Script 'ServerScriptService.GlobalsProbe2', Line 6 - function probe  —  ServerScriptService.GlobalsProbe2:6
 Info: [Server] Script 'ServerScriptService.GlobalsProbe2', Line 10 - function inv  —  ServerScriptService.GlobalsProbe2:10
 Info: [Server] Script 'ServerScriptService.GlobalsProbe2', Line 13  —  ServerScriptService.GlobalsProbe2:13
 Info: [Server] Stack End
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/globals/server.png
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/globals/server.view.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/globals/server.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/globals/server.view.png

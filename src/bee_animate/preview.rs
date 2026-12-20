@@ -9,10 +9,10 @@ use crate::anim_editor::selection::selected_inactive_ghost_ticks;
 use crate::anim_editor::state::EditorState;
 use crate::app::Editor;
 use rbx_dom_weak::types::Ref;
-use rustudio_core::doc::Document;
-use rustudio_core::math::{cf_inv, cf_mul};
-use rustudio_render::render::{PartDraw, Renderer, TexMode};
-use rustudio_render::scene::Scene;
+use studio_core::doc::Document;
+use studio_core::math::{cf_inv, cf_mul};
+use studio_render::render::{PartDraw, Renderer, TexMode};
+use studio_render::scene::Scene;
 
 #[allow(clippy::too_many_arguments)]
 fn push_solid_ghost(

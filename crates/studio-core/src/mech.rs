@@ -109,7 +109,7 @@ pub const LOOK_DEG_PER_PX: f32 = 0.25;
 // FLY_BASE_STEP × CAMERA_SPEED studs; after
 // FLY_RAMP_AFTER_TICKS ticks of holding (no Shift) the step becomes
 // min(ticks / FLY_RAMP_TICKS_PER_STUD, FLY_STEP_CAP). Studio ticks once per
-// rendered frame; rustudio uses the rate that matches the offline Studio's measurement.
+// rendered frame; studio uses the rate that matches the offline Studio's measurement.
 pub const CAMERA_SPEED: f32 = 1.5; // "Camera Speed" default,
 pub const FLY_BASE_STEP: f32 = 0.5;
 pub const FLY_RAMP_AFTER_TICKS: f32 = 120.0;
@@ -207,9 +207,9 @@ pub const ATMOS_DECAY_LIN: f32 = 4.0; // glare exponent per channel = exp2((1 �
 pub const ATMOS_FOG_DENSITY_K: f32 = 0.1; // part fog with an Atmosphere: FogParams.z = −0.14427·clamp(Density,0,1)^4, i.e. visibility = e^(−this·Density⁴·studs)
 pub const ATMOS_FOG_DENSITY_POW: f32 = 4.0;
 pub const ATMOS_FOG_MIP: f32 = 5.0; // fog colour = the sky cube along the view ray at mip max(Offset, visibility) × this (DefaultUnified*FS)
-pub const ATMOS_ENV_CUBE_LEVELS: f32 = 8.0; // mips of Studio's prefiltered sky cube the fog reads (estimated: 128 px); rustudio's skybox has more, so the fog lod is offset by the difference
+pub const ATMOS_ENV_CUBE_LEVELS: f32 = 8.0; // mips of Studio's prefiltered sky cube the fog reads (estimated: 128 px); studio's skybox has more, so the fog lod is offset by the difference
 pub const ENV_PREFILTER_SIZE: u32 = 128; // the face size of that cube (2^(ATMOS_ENV_CUBE_LEVELS − 1)): render::cube_mips GGX-filters the sky's levels below it (Studio's FastConvolutionPS)
-pub const ATMOS_HAZE_K: f32 = 2.65; // haze = skybox irradiance(dir) × Color² × mean irradiance × this (structure from AdvSkyFS +; this factor is Lighting's members, not yet read: measured on two Colors, day and night alike: 2.93-3.12 from the faces in Python, 2.65 once rustudio draws it (its haze read 6 % over Studio at 2.95))
+pub const ATMOS_HAZE_K: f32 = 2.65; // haze = skybox irradiance(dir) × Color² × mean irradiance × this (structure from AdvSkyFS +; this factor is Lighting's members, not yet read: measured on two Colors, day and night alike: 2.93-3.12 from the faces in Python, 2.65 once studio draws it (its haze read 6 % over Studio at 2.95))
 pub const TONE_CURVE: [f32; 5] = [6.0402, 0.0064675, 2.41386, 0.656391, 1.157207]; // Default tone curve a..e: y = x(ax+b)/(x(ax+c)+d)·e, fitted to 16 Studio screenshots, RMS 0.38 levels
 pub const LIGHT_INTENSITY: f32 = 1.06; // local light = Color² × Brightness × 1.06 × falloff × N·L (fit over 5 configurations)
 pub const LIGHT_MAX_RANGE: f32 = 120.0; // Range setters clamp to [0, 120]: SpotLight, PointLight/SurfaceLight
@@ -301,7 +301,7 @@ pub fn format_time_of_day(hours: f32) -> String {
     format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
 }
 pub const MAX_LIGHTS: usize = 256; // nearest lights drawn per frame
-pub const LIGHT_CELL_STUDS: f32 = 24.0; // light_cells.rs: near cascade cell edge (estimate: rustudio's own culling; a Range-120 light spans 11 cells a side)
+pub const LIGHT_CELL_STUDS: f32 = 24.0; // light_cells.rs: near cascade cell edge (estimate: studio's own culling; a Range-120 light spans 11 cells a side)
 pub const LIGHT_CELL_DIMS: [usize; 3] = [24, 12, 24]; // near cascade cells around the camera (576 × 288 × 576 studs)
 pub const LIGHT_CELL_MID_STUDS: f32 = 160.0; // light_cells.rs: mid cascade cell edge for lights reaching past the near box
 pub const LIGHT_CELL_MID_DIMS: [usize; 3] = [24, 12, 24]; // mid cascade cells around the camera (3840 × 1920 × 3840 studs)
@@ -393,18 +393,18 @@ pub const HUMANOID_BRAKE_PER_FRICTION: f32 = 2270.0; // (same fit; residuals und
 pub const HUMANOID_CEILING_BOUNCE: f32 = 0.5; // the head hitting a ceiling sends the root back down at this × its speed (fitted: Studio's ceiling jump lands 0.11 s after the jump; Plastic elasticity 0.5)
 pub const HUMANOID_WALL_BOUNCE_FRICTION: f32 = 0.8; // on a floor, a body that walked into a wall bounces off it and its slide along it loses this × the wall's friction mix × the speed pushed into it (Plastic: 0.24; fitted, round 25: Studio's wall_slide averages 8.62 instead of 11.31 studs/s at 45°, both rigs; round 22's 0.122 was fitted to wall_slide's peaks). Held flush (pressed in the air, then landing) it loses the full Coulomb mix: Plastic 0.3, R6 wall_jump_diag after landing 2.87 = 7.16 − 0.3 × 14.31, corner 7.92 = 11.31 × 0.7 once settled (round 26: R15's faster ~5 there was the wall's end, not friction). The body also turns flush to the wall
 pub const HUMANOID_BOX_CHAMFER: f32 = 0.3; // the body box's vertical edges are cut this far (at most 0.6 × its smaller half-width): Studio's box pivots round a wall's end and gets free ~0.3 studs sooner (movement-wall wall_jump_diag: R6 starts leaving at x 8.64, a square box at 9.0; R15 ~8.6) and turns away (yaw +0.17 R6, +0.30 R15); the cut edge's slanted normal does both (estimated, round 26)
-pub const HUMANOID_JUMP_WALL_HOLD_S: f32 = 0.03; // jumping while walking into a wall, Studio stays Jumping this long, its step re-applying the take-off speed (Jumping adds mass × (1.06 × GetJumpVelocity − v·up) each step until that is ≤ 1e-6, which the wall's friction keeps from happening): movement-wall wall_jump_diag Jumping lasts 0.034–0.048 s in 6 of 6 runs over 3 captures, a free jump 0.007; rustudio's own samples land a frame late, so the measured 0.04 rose too far (fitted, round 26: diagonal rise 8.31 R6 / 8.16 R15 for Studio's 8.0–8.4 / 8.7–9.1)
+pub const HUMANOID_JUMP_WALL_HOLD_S: f32 = 0.03; // jumping while walking into a wall, Studio stays Jumping this long, its step re-applying the take-off speed (Jumping adds mass × (1.06 × GetJumpVelocity − v·up) each step until that is ≤ 1e-6, which the wall's friction keeps from happening): movement-wall wall_jump_diag Jumping lasts 0.034–0.048 s in 6 of 6 runs over 3 captures, a free jump 0.007; studio's own samples land a frame late, so the measured 0.04 rose too far (fitted, round 26: diagonal rise 8.31 R6 / 8.16 R15 for Studio's 8.0–8.4 / 8.7–9.1)
 pub const HUMANOID_JUMP_WALL_SLIDE_MIN: f32 = 0.2; // … only when the walk also slides along the wall by more than this × its length: straight in (wall_jump) Studio's Jumping lasts one step (R6 3 of 3 captures, R15 1 of 3; the other two 0.042), at 26.6° (wall_jump_diag, 0.45 of the walk along it) 0.034–0.048 (estimated threshold, round 26)
-pub const HUMANOID_WALL_AIR_GRIP: f32 = 32.0; // after a jump into a wall its friction brakes the rise by this (studs/s²) on top of gravity (fitted, round 26: straight in Studio rises 6.55–6.76 for a free 7.27 (rustudio 6.54); the first frames read 20–90, noisy; then the body has drifted off the wall and falls at g)
+pub const HUMANOID_WALL_AIR_GRIP: f32 = 32.0; // after a jump into a wall its friction brakes the rise by this (studs/s²) on top of gravity (fitted, round 26: straight in Studio rises 6.55–6.76 for a free 7.27 (studio 6.54); the first frames read 20–90, noisy; then the body has drifted off the wall and falls at g)
 pub const HUMANOID_WALL_AIR_GRIP_S: f32 = 0.1; // … for this long after the take-off (the same lanes: gone by ~0.1 s)
 pub const HUMANOID_WALL_AIR_PUSH: f32 = 0.30; // in the air the slide along a wall gains this × the speed pushed into it instead (R15; fitted, movement-wall wall_jump_diag: Studio 11.44 studs/s along the wall for 7.16 + 14.31 into it, 0.30; round 25 had one 0.28 for both rigs, round 26's slow start after a jump made the plateau count)
 pub const HUMANOID_WALL_AIR_PUSH_R6: f32 = 0.22; // … R6 (fitted to where it lands, x 7.24 / 7.30 / 7.93 over three captures; its plateau reads 10.5–10.8, 0.24–0.26, but 0.25 lands it ~0.3 studs late). Measured per rig: R15 collides with four parts (root, Upper/LowerTorso, Head; a deeper 1.16-stud box), R6 with two (Torso, Head), and its contacts differ (round 26)
 pub const HUMANOID_WALL_AIR_ACCEL: f32 = 70.0; // … reached at this many studs/s² (fitted, round 26: movement-wall wall_jump_diag ramps 5 → 10.6 within ~0.08 s once the grip below ends, R6 ~75, R15 ~65; round 25's 50 started at once and averaged the slow start in)
 pub const HUMANOID_WALL_GRIP_SLIDE_ACCEL: f32 = 20.0; // … while the wall's grip brakes the rise after a jump into it (HUMANOID_WALL_AIR_GRIP_S) the slide speeds up only this fast, and not at all while Jumping is held (the same lanes: R6 2.89 held, then 3.2 / 3.8 / 4.3 / 4.7 / 5.05 at 0.02 s steps; R15 3.34 held, then 3.9 → 5.2) (fitted, round 26)
 pub const HUMANOID_WALL_LAND_DECEL: f32 = 50.0; // landing from that slide, the floor's slower one is reached at this many studs/s² (round 25: R15 11.5 → 8.2 → 5.9 → 3.8 at 0.05 s steps; R6 is faster, 10.4 → 2.5 in ~0.08 s)
-pub const HUMANOID_WALL_NORMAL_Y: f32 = 0.7; // a body-box contact whose normal is flatter than this is a wall (rustudio's own)
-pub const HUMANOID_BOX_SKIN: f32 = 0.02; // the body box's contact offset (rustudio's own)
-pub const HUMANOID_BOX_CLIMB_DEG: f32 = 5.0; // the body box itself never climbs slopes steeper than this: the floor rays do the climbing (rustudio's own)
+pub const HUMANOID_WALL_NORMAL_Y: f32 = 0.7; // a body-box contact whose normal is flatter than this is a wall (studio's own)
+pub const HUMANOID_BOX_SKIN: f32 = 0.02; // the body box's contact offset (studio's own)
+pub const HUMANOID_BOX_CLIMB_DEG: f32 = 5.0; // the body box itself never climbs slopes steeper than this: the floor rays do the climbing (studio's own)
 pub const WATER_DRAG_PER_PART: f32 = 13.4; // water drag /s on a swimming Humanoid = this × its parts / its mass; against SWIM_GAIN 35 it settles at 35 / (35 + drag) × WalkSpeed (fitted, round 22 movement_probe water: Studio R15 16 parts, mass 14.26 → 11.12 studs/s at 16; R6 7 parts, 12.6 → 13.26; this predicts 11.14 and 13.20)
 pub const CHARACTER_RADIUS: f32 = 1.0;
 pub const CHARACTER_HALF_HEIGHT: f32 = 1.5; // capsule: 5 studs tall
@@ -419,7 +419,7 @@ pub const PLAYER_NAME: &str = "Player"; // offline Studio names the Play player 
 pub const NO_SPAWN_BASE_Y: f32 = 100.0; // with no SpawnLocation a character's spawn point is (0, 100, 0) (REE server.luau Place, measured 0.747: loopback/character_r15 "root at 0.000 103.010")
 pub const SPAWN_LIFT: f32 = 0.01; // a spawned character's lowest point is this far above its spawn point (REE server.luau Place, measured 0.747: character_spawn, character_placement)
 pub const R15_SPAWN_HEIGHT: f32 = 3.0000112056732178; // the default R15 body's root above its lowest point as a server places it (measured 0.747 at spawns of 0, 10, 50, 100, 500 and none: REE server.luau R15_HEIGHT); another model's from its parts' boxes
-// With the web unreachable (RUSTUDIO_OFFLINE=1), as a Roblox 0.747 server and
+// With the web unreachable (STUDIO_OFFLINE=1), as a Roblox 0.747 server and
 // client measured with every web request sent to a closed port (REE
 // loopback/character_appearance_offline, character_join; server.luau
 // R.AppearanceWait): a load that takes the avatar's appearance waits for the
@@ -466,7 +466,7 @@ pub const JUMP_POWER: f32 = 50.0; // Humanoid.JumpPower default (used when UseJu
 #[allow(dead_code)] // used by library.luau __rs_seat (same number)
 pub const SEAT_WELD_MIN_ROOT_HEIGHT: f32 = 0.05; // R6 SeatWeld C1.Y = -(max(root.Size.Y, 0.05) × 0.5 + 0.5); R15 from the rig attachments (library.luau __rs_seat)
 pub const PLAYER_SCRIPTS_DEFAULT_IAS: bool = false; // Workspace.PlayerScriptsUseInputActionSystem Default means the classic PlayerScripts (Roblox's rollout phase 1, 2026; phase 2 — Default = Enabled — not before early 2027; devforum "Input Action System: PlayerScripts rollout" t/4678416). Flip when Roblox does.
-// Server Authority (crates/rustudio-core/src/authority.rs)
+// Server Authority (crates/studio-core/src/authority.rs)
 pub const USE_FIXED_SIMULATION_DEFAULT: bool = false; // Workspace.UseFixedSimulation Default: off. RolloutState Default tracks the engine's rollout phase and fixed simulation is opt-in today (Roblox's RolloutState docs; the Server Authority "Full Release" post). Flip when Roblox does
 pub const NEXT_GEN_REPLICATION_DEFAULT: bool = false; // Workspace.NextGenerationReplication Default: off, for the same reason (opt-in today)
 pub const SIM_HZ: f64 = 60.0; // fixed simulation (UseFixedSimulation, AuthorityMode Server): simulation frames per second. Roblox's docs, Enum.StepFrequency: "the Roblox simulation pipeline runs at 60 Hz"; Studio 0.749: 1/60 s frames, time() = frame / 60
@@ -676,7 +676,7 @@ pub const TERRAIN_OCCUPANCY_SCALE: f32 = 255.0; // occupancy byte = round(share 
 /// material in without its texture pack, where it isn't the pack's
 /// avgAlbedo (FStringTerrainColorTable): grey materials come out greener
 /// and less blue. Measured round 26 (tools/fidelity terraincolor, flat
-/// slabs lit by Ambient 128 alone: Studio's linear colour over rustudio's,
+/// slabs lit by Ambient 128 alone: Studio's linear colour over studio's,
 /// times avgAlbedo); the rest, and any material a place recolours with
 /// Terrain.MaterialColors, keep avgAlbedo.
 pub const TERRAIN_FALLBACK_ALBEDO: &[(u8, [u8; 3])] = &[
@@ -691,7 +691,7 @@ pub const TERRAIN_FALLBACK_ALBEDO: &[(u8, [u8; 3])] = &[
     (16, [114, 121, 104]), // Asphalt (114, 117, 110)
     (22, [99, 106, 85]),   // Pavement (99, 100, 95)
 ];
-pub const PERF_PLACE: &str = "/tmp/rustudio-place-a/place-a-latest.rbxl"; // main test place: the latest Place A build saved from offline Studio (opened read-only)
+pub const PERF_PLACE: &str = "/tmp/studio-place-a/place-a-latest.rbxl"; // main test place: the latest Place A build saved from offline Studio (opened read-only)
 pub const PERF_PLACE_FALLBACK: &str = "/home/user/games/place-b/og.rbxl"; // secondary test place (opened read-only)
 pub const PERF_MIN_FPS: f32 = 60.0; // perf check target in Play (person's request)
 pub const SNAP_ON_BY_DEFAULT: bool = false; // Studio opens with move and rotate snapping unticked
@@ -781,7 +781,7 @@ pub const FX_MOON_PER_BRIGHTNESS: f32 = 0.115; // night: the moon lights a Light
 pub const FX_LOCAL_SLOPE: f32 = 0.055; // a local light's light on effects falls this much per stud per unit of Brightness × Color², straight down to 0 at Range + FX_LOCAL_REACH, no N·L (measured: calibration q, offline Studio, PointLights Range 8 / 16 / 30 at Brightness 1 and 4: a white LightInfluence 1 particle reads 0.050–0.055 per stud at Range 8, 0.05–0.07 at 16, 0.04–0.056 at 30; Studio lights effects from its voxel light grid)
 pub const FX_LOCAL_REACH: f32 = 4.0; // studs past Range a local light still reaches effects (measured: calibration q, the light reaches 0 at Range + 4 for Range 8 and 16, + 2.5 for Range 30)
 pub const FX_LIGHT_CAP: f32 = 1.0; // the luminance an effect's ambient + local light is held to before the sun is added (ParticleLightingFS min(…, cap); measured: calibration q, white particles read 0.99 near a Range 30 PointLight; an orange light's red channel reads 1.58 at luminance 0.85)
-pub const FX_LIGHT_CLAMP: f32 = 4.5; // an effect's linear light is held to this (ParticleCustomFS sqrt(clamp(lin × exposure))) before it joins the scene's light, so Studio's bloom sees no more of it (measured: calibration b, white squares glow the same at Brightness 4, 10 and 100: the halo 1.8–3.5 studs out reads 8.8 / 10.0 / 12.4 levels; rustudio unclamped 8.9 / 28.7 / 96.3, clamped 9.1 / 11.0 / 10.9)
+pub const FX_LIGHT_CLAMP: f32 = 4.5; // an effect's linear light is held to this (ParticleCustomFS sqrt(clamp(lin × exposure))) before it joins the scene's light, so Studio's bloom sees no more of it (measured: calibration b, white squares glow the same at Brightness 4, 10 and 100: the halo 1.8–3.5 studs out reads 8.8 / 10.0 / 12.4 levels; studio unclamped 8.9 / 28.7 / 96.3, clamped 9.1 / 11.0 / 10.9)
 
 /// Non-restricted services Studio pre-creates as direct children of
 /// `DataModel` in Play (in addition to `ALWAYS_SERVICES`), measured in live
@@ -900,7 +900,7 @@ pub const GUI_TOPBAR_LEFT_CHAT: f32 = 164.0; // ... with the chat button before 
 pub fn gui_topbar_left(chat: bool) -> f32 {
     if chat { GUI_TOPBAR_LEFT_CHAT } else { GUI_TOPBAR_LEFT }
 }
-// Device Simulator (devices.rs, crates/rustudio-player/src/device_view.rs)
+// Device Simulator (devices.rs, crates/studio-player/src/device_view.rs)
 pub const DEVICE_FIT_PADDING_PX: f32 = 17.0; // Fit to window: free space round a device's frame (body and side buttons), measured on Studio's iPhone 14: 17 px in a 718 px panel upright, the landscape frame's buttons 17-19 px from the panel's edge; a frameless device fills the panel (Xbox One is 1080 high in 718 px)
 pub const DEVICE_BAR_HEIGHT: f32 = 27.0; // the simulator bar over the view (Studio 0.748, measured 1:1)
 pub const DEVICE_PILL_HEIGHT: f32 = 22.0; // the device / LAN / Q pills (measured), fully rounded
@@ -1074,7 +1074,7 @@ pub const EVSM_BLEED_CUT: f32 = 0.2; // light-bleed reduction: clamp((p − 0.2)
 pub const LSHADOW_TAN_HALF_FOV: f32 = 1.053_774; // each cube face's projection scale 0.94896 = 1/tan(46.5°): 93° faces
 pub const LSHADOW_NEAR: f32 = 0.1; // face near plane (far = Range)
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
-pub const LSHADOW_ATLAS: u32 = 2048; // rustudio's atlas side (Studio packs faces at 3/32 × 1/20 of its atlas; its size isn't read yet)
+pub const LSHADOW_ATLAS: u32 = 2048; // studio's atlas side (Studio packs faces at 3/32 × 1/20 of its atlas; its size isn't read yet)
 #[cfg(any(target_os = "ios", target_os = "android"))]
 pub const LSHADOW_ATLAS: u32 = 1024; // 4× smaller VRAM (~12 MB vs ~48 MB) on iOS/Android while keeping 32×32 = 1024 faces (160 blocks)
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -1095,7 +1095,7 @@ pub const SUN_CASCADE_CASTER_DEPTH: f32 = 2000.0; // studs toward the sun caster
 pub const SUN_SHADOW_SWEEP: f32 = 2000.0; // studs a caster out of view is swept the way the sun's light travels: it casts only if that reaches the view (Studio 0.748 ShadowCascadeDispatchView::shouldVisitNode, its constant 2000)
 pub const SUN_CASCADE_UP_FLIP: f32 = 0.7; // light space's up turns from +Y to +Z when the light's |y| reaches this
 pub const SHADOW_SOFTNESS_BLUR: [f32; 2] = [1.71, 0.05]; // the blur's reach in studs = ShadowSoftness × [0] + [1] (as Studio); also what a cascade's sphere gives up for the shader's test
-pub const SUN_SHADOW_ATLAS: [u32; 2] = [3200, 2048]; // rustudio's atlas for the four tiles (Studio shares a 4096 × 7680 one with the local lights)
+pub const SUN_SHADOW_ATLAS: [u32; 2] = [3200, 2048]; // studio's atlas for the four tiles (Studio shares a 4096 × 7680 one with the local lights)
 pub const SUN_CASCADE_ORIGINS: [[u32; 2]; 4] = [[2816, 1024], [2048, 1024], [2048, 0], [0, 0]]; // each tile's corner in that atlas
 pub const SUN_DIST: f32 = 580.0; // Globals.sunDist: the sun's map hands off to the voxel sun from here, over 1 / HYBRID_LERP_SLOPE studs
 pub const LIGHT_INNER: f32 = 0.71; // light record m1 = Range × 1000 + this: full brightness to this × Range (all lights read)
@@ -1333,7 +1333,7 @@ pub const HUMANOID_VELOCITY_GAIN: f32 = 150.0;
 // Freefall horizontal acceleration cap.
 pub const HUMANOID_AIR_ACCEL: f32 = 143.0;
 
-// Instance collector (crates/rustudio-engine/src/runtime.rs Runtime::collect, src/play.rs collect_garbage).
+// Instance collector (crates/studio-engine/src/runtime.rs Runtime::collect, src/play.rs collect_garbage).
 pub const GC_INTERVAL: f64 = 0.5; // seconds of Play between collector passes
 pub const GC_BUDGET: usize = 20_000; // unparented instances looked at per pass and side
 pub const GC_PASS_MS: f64 = 4.0; // wall time a collector pass may take per side; a pass cut short goes on the next frame (estimated: a welded map destroyed piece by piece made 37–57 ms passes twice a second; Roblox frees instances incrementally, its per-frame LuauGc job bounded by FInt LuaGcMaxKb)
@@ -1422,7 +1422,7 @@ pub const GRASS_NEAR_SAMPLE_POINTS: [[f32; 2]; 32] = [
 /// a row is docked back into the main window (app.rs panel_windows).
 pub const PANEL_WINDOW_MAX_FAILS: u32 = 30;
 
-// Asset work off the render path (crates/rustudio-core/src/asset_work.rs, assets.rs MeshCache).
+// Asset work off the render path (crates/studio-core/src/asset_work.rs, assets.rs MeshCache).
 pub const ASSET_WORK_THREADS: usize = 4; // most asset worker threads (half the cores, at least one; estimated)
 pub const MESH_UPLOAD_BUDGET_BYTES: usize = 8 << 20; // parsed mesh bytes uploaded per frame before the rest wait a frame (estimated: an R15 body part is ~0.1 MB; Roblox's render thread allows 128 MiB / 500 ms per call, DFInt::RenderMeshBulkUpload*, but there it doesn't stall the frame's gameplay)
 pub const MESH_UPLOAD_BUDGET_MS: f32 = 3.0; // mesh upload time per frame before the rest wait a frame (estimated; textures keep their 6 ms, Roblox's FInt::RenderTextureProcessingBudgetMilliseconds is 4)

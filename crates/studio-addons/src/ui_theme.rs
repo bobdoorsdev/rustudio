@@ -99,7 +99,7 @@ impl Appearance {
     }
 }
 
-/// Resolved UI theme ready to apply to `rustudio-engine::theme`.
+/// Resolved UI theme ready to apply to `studio-engine::theme`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiTheme {
     pub id: String,
@@ -152,7 +152,7 @@ impl UiTheme {
     /// Exact default Studio Dark palette used as fallback for dark themes.
     pub fn base_dark() -> Self {
         Self {
-            id: "rustudio.studio-dark".into(),
+            id: "studio.studio-dark".into(),
             name: "Studio Dark".into(),
             appearance: Appearance::Dark,
             bg: Rgba::rgb(25, 26, 31),
@@ -201,7 +201,7 @@ impl UiTheme {
     /// Crisp Studio Light palette used as fallback for light themes.
     pub fn base_light() -> Self {
         Self {
-            id: "rustudio.studio-light".into(),
+            id: "studio.studio-light".into(),
             name: "Studio Light".into(),
             appearance: Appearance::Light,
             bg: Rgba::rgb(244, 245, 247),

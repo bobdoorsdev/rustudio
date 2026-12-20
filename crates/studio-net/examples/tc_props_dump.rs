@@ -1,10 +1,10 @@
 //! Offline: the property values the server's own records carried for every
-//! instance of some classes in a captured join stream (RUSTUDIO_TC_STREAM_OUT
+//! instance of some classes in a captured join stream (STUDIO_TC_STREAM_OUT
 //! format), and the schema properties those records left out (sent at the
 //! class's default). Reads a file; sends nothing.
 //!
-//!   cargo run -p rustudio-net --example tc_props_dump -- STREAM.bin Lighting Sky BloomEffect
-use rustudio_net::replicator::{Decoder, RepOp};
+//!   cargo run -p studio-net --example tc_props_dump -- STREAM.bin Lighting Sky BloomEffect
+use studio_net::replicator::{Decoder, RepOp};
 use std::collections::HashSet;
 
 fn main() {

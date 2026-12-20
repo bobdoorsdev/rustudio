@@ -1,5 +1,5 @@
-//! rustudio's entry point. The program itself is the library (`src/lib.rs`),
-//! so `tests/` and `examples/` can use `rustudio::…` instead of including
+//! studio's entry point. The program itself is the library (`src/lib.rs`),
+//! so `tests/` and `examples/` can use `studio::…` instead of including
 //! source files by path.
 //!
 //! This file stays a binary on purpose: the attributes below are the ones that
@@ -12,13 +12,13 @@
 // Counts bytes allocated per profiler scope while the profiler asks for it
 // (one atomic load per allocation otherwise).
 #[global_allocator]
-static ALLOC: rustudio_core::profiler::alloc::CountingAlloc = rustudio_core::profiler::alloc::CountingAlloc;
+static ALLOC: studio_core::profiler::alloc::CountingAlloc = studio_core::profiler::alloc::CountingAlloc;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
+use studio_core::ios_dialog as rfd;
 
 fn should_show_startup_dialog() -> bool {
-    if std::env::var_os("RUSTUDIO_NO_DIALOG").is_some() {
+    if std::env::var_os("STUDIO_NO_DIALOG").is_some() {
         return false;
     }
     let automated = std::env::args().any(|a| {
@@ -47,26 +47,26 @@ fn should_show_startup_dialog() -> bool {
 }
 
 fn show_startup_error(error: &eframe::Error) {
-    let mut body = format!("Rustudio could not start:\n\n{error}");
-    if let Some(log_path) = rustudio_core::diagnostics::path() {
+    let mut body = format!("Studio could not start:\n\n{error}");
+    if let Some(log_path) = studio_core::diagnostics::path() {
         body.push_str(&format!("\n\nDiagnostic log:\n{}", log_path.display()));
     }
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("Rustudio failed to start")
+        .set_title("Studio failed to start")
         .set_description(&body)
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
 }
 
 fn main() -> eframe::Result<()> {
-    rustudio_core::profiler::alloc::CountingAlloc::mark_installed();
-    rustudio_core::profiler::set_build(option_env!("RUSTUDIO_GIT_SHA").unwrap_or(""));
-    let result = rustudio::run();
+    studio_core::profiler::alloc::CountingAlloc::mark_installed();
+    studio_core::profiler::set_build(option_env!("STUDIO_GIT_SHA").unwrap_or(""));
+    let result = studio::run();
     match &result {
-        Ok(()) => log::info!("Rustudio exited"),
+        Ok(()) => log::info!("Studio exited"),
         Err(error) => {
-            log::error!("Rustudio startup or event loop failed: {error}");
+            log::error!("Studio startup or event loop failed: {error}");
             if should_show_startup_dialog() {
                 show_startup_error(error);
             }

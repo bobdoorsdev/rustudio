@@ -1,10 +1,10 @@
-//! The profiler window's look: dynamic palette derived from `rustudio_engine::theme`,
+//! The profiler window's look: dynamic palette derived from `studio_engine::theme`,
 //! sizes, and shared widgets (buttons, segmented toggles, search box, sparklines,
 //! checkboxes). Preserves the exact approved dark mockup palette under Studio Dark
 //! while adapting cleanly to Studio Light and custom UI themes.
 
 use egui::{Align2, Color32, CornerRadius, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2};
-use rustudio_engine::theme as ui;
+use studio_engine::theme as ui;
 
 #[inline]
 fn is_dark() -> bool {
@@ -278,7 +278,7 @@ pub fn button_ex(ui: &mut Ui, label: &str, kind: BtnKind, dot: Option<Color32>, 
         x += lead;
     } else if let Some(name) = icon {
         let r = Rect::from_center_size(Pos2::new(x + 6.0, rect.center().y), Vec2::splat(14.0));
-        rustudio_engine::ti::paint(p, r, name, fg);
+        studio_engine::ti::paint(p, r, name, fg);
         x += lead;
     }
     p.text(Pos2::new(x, rect.center().y), Align2::LEFT_CENTER, label, font, fg);
@@ -322,7 +322,7 @@ pub fn seg(ui: &mut Ui, options: &[&str], on: usize) -> Option<usize> {
 pub fn search(ui: &mut Ui, text_buf: &mut String, hint: &str, width: f32) -> Response {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::hover());
     ui.painter().rect(rect, CornerRadius::same(3), deep(), Stroke::new(1.0, line()), StrokeKind::Inside);
-    rustudio_engine::ti::paint(ui.painter(), Rect::from_center_size(Pos2::new(rect.left() + 13.0, rect.center().y), Vec2::splat(13.0)), "search", muted());
+    studio_engine::ti::paint(ui.painter(), Rect::from_center_size(Pos2::new(rect.left() + 13.0, rect.center().y), Vec2::splat(13.0)), "search", muted());
     let inner = Rect::from_min_max(Pos2::new(rect.left() + 24.0, rect.top() + 2.0), Pos2::new(rect.right() - 6.0, rect.bottom() - 2.0));
     let edit = egui::TextEdit::singleline(text_buf)
         .frame(egui::Frame::NONE)

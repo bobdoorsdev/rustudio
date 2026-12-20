@@ -14,7 +14,7 @@ use rbx_dom_weak::types::{Color3uint8, Enum, Variant};
 use rbx_dom_weak::ustr;
 
 use crate::app::Editor;
-use rustudio_engine::{theme, ti};
+use studio_engine::{theme, ti};
 
 const GRID_COLS: usize = 4;
 const TILE_W: f32 = 74.0;
@@ -38,12 +38,12 @@ const MAX_RECENTS: usize = 16;
 /// Part materials, in Studio's enum order (no terrain-only ones, no Air /
 /// Water).
 pub(crate) fn part_materials() -> Vec<(String, u32)> {
-    let mut v: Vec<(String, u32)> = rustudio_core::doc::db()
+    let mut v: Vec<(String, u32)> = studio_core::doc::db()
         .enums
         .get("Material")
         .map(|e| e.items.iter().map(|(k, v)| (k.to_string(), *v)).collect())
         .unwrap_or_default();
-    v.retain(|(k, n)| rustudio_render::matpack::entry(*n, false).is_some() && !matches!(k.as_str(), "Air" | "Water"));
+    v.retain(|(k, n)| studio_render::matpack::entry(*n, false).is_some() && !matches!(k.as_str(), "Air" | "Water"));
     v.sort_by_key(|(_, n)| *n);
     v
 }
@@ -145,16 +145,16 @@ fn surface_profile(raw: &str) -> SurfaceProfile {
 /// A material's tile image: its pack's colour map scaled down (cached in
 /// egui's memory), or None while the pack loads / when it has none.
 pub(crate) fn thumb(ctx: &egui::Context, material: u32, use2022: bool) -> Option<egui::TextureHandle> {
-    let key = egui::Id::new(("mat_thumb", material, use2022, rustudio_render::matpack::generation()));
+    let key = egui::Id::new(("mat_thumb", material, use2022, studio_render::matpack::generation()));
     if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
         return Some(t);
     }
-    let e = rustudio_render::matpack::entry(material, use2022)?;
+    let e = studio_render::matpack::entry(material, use2022)?;
     // (the preview only: the full maps are not kept for a tile image)
-    let rustudio_render::matpack::Lookup::Ready(m) = rustudio_render::matpack::pack_preview(e.pack, e.color) else {
+    let studio_render::matpack::Lookup::Ready(m) = studio_render::matpack::pack_preview(e.pack, e.color) else {
         return None;
     };
-    let src = rustudio_render::matpack::PREVIEW_SIZE as usize;
+    let src = studio_render::matpack::PREVIEW_SIZE as usize;
     if m.preview.len() < src * src * 4 {
         return None;
     }
@@ -198,7 +198,7 @@ fn render_sphere_image(raw_name: &str, preview: Option<&[u8]>, px: usize) -> egu
     ];
     let profile = surface_profile(raw_name);
 
-    let levels = rustudio_render::matpack::preview_levels();
+    let levels = studio_render::matpack::preview_levels();
     let want = (px as u32).max(1);
     let (mip_off, mip_size) = levels
         .iter()
@@ -417,16 +417,16 @@ fn sphere_thumb(
     use2022: bool,
     loading: &mut bool,
 ) -> egui::TextureHandle {
-    let entry = rustudio_render::matpack::entry(material, use2022);
+    let entry = studio_render::matpack::entry(material, use2022);
     let pack_maps = match entry {
-        Some(e) if e.pack != 0 => match rustudio_render::matpack::pack_preview(e.pack, e.color) {
-            rustudio_render::matpack::Lookup::Ready(m)
-                if m.preview.len() >= (rustudio_render::matpack::PREVIEW_SIZE as usize).pow(2) * 4 =>
+        Some(e) if e.pack != 0 => match studio_render::matpack::pack_preview(e.pack, e.color) {
+            studio_render::matpack::Lookup::Ready(m)
+                if m.preview.len() >= (studio_render::matpack::PREVIEW_SIZE as usize).pow(2) * 4 =>
             {
                 Some(m)
             }
-            rustudio_render::matpack::Lookup::Pending => {
-                if rustudio_render::matpack::enabled() {
+            studio_render::matpack::Lookup::Pending => {
+                if studio_render::matpack::enabled() {
                     *loading = true;
                 }
                 None
@@ -437,7 +437,7 @@ fn sphere_thumb(
     };
     let has_pack = pack_maps.is_some();
     let gen_id = if has_pack {
-        rustudio_render::matpack::generation()
+        studio_render::matpack::generation()
     } else {
         0
     };
@@ -726,7 +726,7 @@ impl Editor {
             return applied;
         };
         for inst in self.game.doc.dom.descendants_of(ws) {
-            if !rustudio_core::doc::is_a(&inst.class, "BasePart") {
+            if !studio_core::doc::is_a(&inst.class, "BasePart") {
                 continue;
             }
             let mat = match self.game.doc.prop(inst.referent(), "Material") {
@@ -743,10 +743,10 @@ impl Editor {
     }
 
     /// Ribbon "Material": Roblox's built-in MaterialPicker plugin when chosen,
-    /// otherwise rustudio's native drop-down matching Roblox Studio's Material
+    /// otherwise studio's native drop-down matching Roblox Studio's Material
     /// Picker.
     pub fn material_quick_button(&mut self, ui: &mut egui::Ui, act: &mut Option<String>) {
-        if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::MaterialPicker) {
+        if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::MaterialPicker) {
             let active = self.action_state("material").1 == Some(true);
             let r = self.rb(ui, "texture", "Material", "material", active, act);
             self.ui_rects.insert("home.material", r);
@@ -804,7 +804,7 @@ impl Editor {
                     state.focus_search_next = true;
                 }
 
-                let use2022 = rustudio_render::scene::use_2022_materials(&self.game.doc);
+                let use2022 = studio_render::scene::use_2022_materials(&self.game.doc);
                 let cur_key = self.selection_material_key();
                 let all_items = self.collect_picker_materials();
                 let applied_set = if state.filter_applied {
@@ -1443,7 +1443,7 @@ impl Editor {
             BrickPick::None => self.props.ribbon_brick = Some(pop),
             BrickPick::Close => {}
             BrickPick::Picked(b) => {
-                let rgb = rustudio_render::scene::brick_rgb(b);
+                let rgb = studio_render::scene::brick_rgb(b);
                 let edits = parts
                     .into_iter()
                     .map(|r| (r, ustr("Color"), Variant::Color3uint8(Color3uint8::new(rgb[0], rgb[1], rgb[2]))))
@@ -1452,7 +1452,7 @@ impl Editor {
                 self.show_mobile_toast("palette", "Color updated", crate::mobile_ui::ActionToastTone::Neutral);
             }
             BrickPick::MoreColors => {
-                let rgb = current.map(rustudio_render::scene::brick_rgb).unwrap_or([163, 162, 165]);
+                let rgb = current.map(studio_render::scene::brick_rgb).unwrap_or([163, 162, 165]);
                 self.open_color_dialog("Color", rgb);
             }
         }

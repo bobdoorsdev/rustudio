@@ -12,7 +12,7 @@
 use bytemuck::{Pod, Zeroable};
 use egui_wgpu::wgpu;
 use glam::{Mat3, Mat4, Vec3};
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 /// Sphere radius in studs.
 pub const COLLAB_SPHERE_RADIUS: f32 = 0.75;
@@ -1243,7 +1243,7 @@ struct GpuMesh {
 }
 
 fn build_sphere_mesh() -> (Vec<AdornVertex>, Vec<u32>) {
-    let scale = rustudio_core::mech::ADORN_SPHERE_VERTEX_SCALE;
+    let scale = studio_core::mech::ADORN_SPHERE_VERTEX_SCALE;
     let mut verts = Vec::new();
     let mut idxs = Vec::new();
     for lat in 0..=SPHERE_LAT_SEGS {
@@ -2352,7 +2352,7 @@ mod tests {
             let dist = center.length();
             let rel_pos = rd * (dist - (r_out * r_out - impact_param * impact_param).max(0.0).sqrt());
             let oc = rel_pos - center;
-            let r_in = (r_out - rustudio_core::mech::SELECTION_SPHERE_OUTLINE_SHELL).max(0.0);
+            let r_in = (r_out - studio_core::mech::SELECTION_SPHERE_OUTLINE_SHELL).max(0.0);
             let b = 2.0 * oc.dot(rd);
             let c = oc.dot(oc);
             let b2 = b * b;
@@ -2390,7 +2390,7 @@ mod tests {
     fn adorn_sphere_mesh_has_outward_winding_and_polar_circumradius() {
         let (verts, idxs) = build_sphere_mesh();
         assert!(!verts.is_empty() && idxs.len() % 3 == 0);
-        let want_r = rustudio_core::mech::ADORN_SPHERE_VERTEX_SCALE;
+        let want_r = studio_core::mech::ADORN_SPHERE_VERTEX_SCALE;
         for v in &verts {
             let r = Vec3::from_array(v.pos).length();
             assert!((r - want_r).abs() < 1e-5, "vertex radius {r} != {want_r}");

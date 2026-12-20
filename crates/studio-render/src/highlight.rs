@@ -559,7 +559,7 @@ impl HighlightPass {
                 return;
             }
             if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "highlight mask creation failed: {err}");
+                log::warn!(target: "studio::gpu", "highlight mask creation failed: {err}");
                 return;
             }
             self.target = Some(HighlightTarget { size, ms, one, mask_h, dist_h_bg, comp_bg });

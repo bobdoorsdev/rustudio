@@ -1,10 +1,10 @@
 schema = 1
-id = "rustudio.studio-light"
+id = "studio.studio-light"
 name = "Studio Light"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "Clean light UI and Luau syntax theme modeled after Roblox Studio Light."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

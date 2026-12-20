@@ -1,8 +1,8 @@
 //! Read-only snapshot of a live Team Create place: join, wait for the initial
 //! DataModel, write it to an .rbxl, disconnect. Sends no edits.
 //!
-//!   cargo run --release -p rustudio-net --example tc_snapshot -- UNIVERSE PLACE OUT.rbxl
-use rustudio_net::{live::{LiveEvent, LiveSession}, model::LiveModel};
+//!   cargo run --release -p studio-net --example tc_snapshot -- UNIVERSE PLACE OUT.rbxl
+use studio_net::{live::{LiveEvent, LiveSession}, model::LiveModel};
 use std::time::{Duration, Instant};
 
 fn main() {

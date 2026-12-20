@@ -5,9 +5,9 @@ pub fn install(lua: &Lua, local: bool) -> mlua::Result<()> {
     if local {
         return Ok(());
     }
-    let wire: Table = lua.named_registry_value("rustudio_data_wire")?;
+    let wire: Table = lua.named_registry_value("studio_data_wire")?;
     lua.load(SOURCE)
-        .set_name("=rustudio.data.ums")
+        .set_name("=studio.data.ums")
         .call::<()>(wire)
 }
 pub const SOURCE: &str = r###"
@@ -122,7 +122,7 @@ mod tests {
     use super::*;
     pub const LIVE_PROBE: &str = r#"
 assert(game.GameId==10000000007 and game.PlaceId==10000000000008)
-local service=game:GetService('MemoryStoreService');local name='rustudio_ums_'..os.time()
+local service=game:GetService('MemoryStoreService');local name='studio_ums_'..os.time()
 local h=service:GetHashMap(name);assert(h:SetAsync('a',{n=1},120)==false);assert(h:GetAsync('a').n==1)
 assert(h:UpdateAsync('a',function(v)return{n=v.n+1}end,120).n==2)
 assert(h:SetAsync('b',3,120)==false)
@@ -141,7 +141,7 @@ shared.memoryLiveDone=true;print('MEMORY SCRATCH ROUNDTRIP PASSED',name)
     #[test]
     #[ignore = "writes only the explicitly authorized scratch universe via Studio UMS scope"]
     fn live_memory_scratch_roundtrip() {
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         use crate::runtime::{RunMode,Runtime,World};
         use rbx_dom_weak::{types::Variant,ustr,InstanceBuilder};
         let mut d=Document::new_place();let root=d.dom.root_ref();
@@ -152,7 +152,7 @@ shared.memoryLiveDone=true;print('MEMORY SCRATCH ROUNDTRIP PASSED',name)
         for _ in 0..6000 {
             rt.step(0.02);
             if rt.lua.globals().get::<Table>("shared").unwrap().get::<bool>("memoryLiveDone").unwrap_or(false){return}
-            if rt.world_mut().unwrap().output.iter().any(|(l,_)|matches!(l,rustudio_core::log::Level::Error)){break}
+            if rt.world_mut().unwrap().output.iter().any(|(l,_)|matches!(l,studio_core::log::Level::Error)){break}
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("memory scratch roundtrip failed: {:?}",rt.world_mut().unwrap().output);

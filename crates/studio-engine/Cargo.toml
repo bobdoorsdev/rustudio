@@ -1,14 +1,14 @@
 [package]
-name = "rustudio-engine"
-description = "Luau runtime, API domains, replication, GUI objects, audio and rigs for rustudio"
+name = "studio-engine"
+description = "Luau runtime, API domains, replication, GUI objects, audio and rigs for studio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rustudio-core = { path = "../studio-core" }
-rustudio-physics = { path = "../studio-physics" }
-rustudio-render = { path = "../studio-render" }
+studio-core = { path = "../studio-core" }
+studio-physics = { path = "../studio-physics" }
+studio-render = { path = "../studio-render" }
 # theme.rs's dock_style and gui.rs's paint callback take egui's (and the dock's)
 # types; gui.rs hands the renderer egui_wgpu's RenderState.
 egui = "0.36"
@@ -35,7 +35,7 @@ chrono = { version = "0.4.35", default-features = false, features = ["clock"] }
 zstd = "0.13"
 # geometry_ops' convex hull (rapier's parry).
 rapier3d = { version = "0.36", features = ["parallel", "profiler"] }
-rustudio-account = { path = "../studio-account" }
+studio-account = { path = "../studio-account" }
 # gui.rs hinted_ellipsis: TextTruncate's ellipsis advances by its hinted
 # width (the skrifa epaint already shapes and draws with).
 skrifa = { version = "0.44", default-features = false, features = ["std", "autohint_shaping"] }
@@ -49,7 +49,7 @@ libc = "0.2"
 
 [target.'cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))'.dependencies]
 # luau-jit: Luau's code generator for --!native scripts (vendor mlua: only
-# those, as Roblox; RUSTUDIO_NO_NATIVE=1 turns it off). Disabled on iOS/Android
+# those, as Roblox; STUDIO_NO_NATIVE=1 turns it off). Disabled on iOS/Android
 # to avoid W^X / SELinux execmem restrictions on mobile devices.
 mlua = { version = "0.12", features = ["luau", "luau-jit"] }
 
@@ -72,7 +72,7 @@ js-sys = "0.3"
 web-sys = { version = "0.3", features = ["Headers", "RequestInit", "Response", "Window"] }
 
 [dev-dependencies]
-rustudio-physics = { path = "../studio-physics", features = ["test-support"] }
+studio-physics = { path = "../studio-physics", features = ["test-support"] }
 # egui types in vendor/egui-wgpu's renderer need its `capture` feature; the lib
 # tests build with it (the normal dependency above does not enable it).
 egui-wgpu = { version = "0.36", features = ["capture"] }

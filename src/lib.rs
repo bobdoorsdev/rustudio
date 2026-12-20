@@ -1,13 +1,13 @@
-//! rustudio: a native editor for Roblox place and model files.
+//! studio: a native editor for Roblox place and model files.
 //!
 //! This crate is the studio: the editor (`app::Editor`), its panels and
 //! viewport, the plugin host and plugin API, the toolbox, the self-test and
-//! project sync, plus the play code until it moves to `rustudio-player`.
-//! Everything it builds on is a crate under `crates/` — `rustudio-core`
-//! (document, math, assets, logging), `rustudio-physics` (solver, bodies,
-//! collision, queries), `rustudio-render` (wgpu renderer, scene, lighting),
-//! `rustudio-engine` (Luau runtime, API domains, replication, GUI, audio,
-//! rigs), `rustudio-account` (the Roblox session) and `rustudio-net` (Team
+//! project sync, plus the play code until it moves to `studio-player`.
+//! Everything it builds on is a crate under `crates/` — `studio-core`
+//! (document, math, assets, logging), `studio-physics` (solver, bodies,
+//! collision, queries), `studio-render` (wgpu renderer, scene, lighting),
+//! `studio-engine` (Luau runtime, API domains, replication, GUI, audio,
+//! rigs), `studio-account` (the Roblox session) and `studio-net` (Team
 //! Create) — and every use of them names the crate.
 //!
 //! What is not added here: code that belongs to a crate below (a domain, a
@@ -55,7 +55,7 @@ mod present_trace {
     /// (the web build has no native frame timeline)
     pub fn mark(_: &'static str) {}
 }
-pub use rustudio_player::{account, asset_report, emote_wheel, game, game_view, keys, offscreen, run_harness, player_app, play};
+pub use studio_player::{account, asset_report, emote_wheel, game, game_view, keys, offscreen, run_harness, player_app, play};
 #[cfg(not(target_arch = "wasm32"))]
 pub mod frame_watchdog;
 pub mod class_icons;
@@ -165,9 +165,9 @@ use std::path::PathBuf;
 
 #[cfg(not(target_arch = "wasm32"))]
 const USAGE: &str = "\
-rustudio — edit Roblox places (.rbxl/.rbxlx) and models (.rbxm/.rbxmx)
+studio — edit Roblox places (.rbxl/.rbxlx) and models (.rbxm/.rbxmx)
 
-usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT.json]
+usage: studio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT.json]
                 [--bench OUT.json [--seconds N]]
 
   FILE                 open a place or model on start
@@ -180,7 +180,7 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
   --play               start Play (F5) right after loading
   --team-create U P    join the live Team Create server for universe U, place P
   --read-only          with --team-create, join in Read-Only safe mode (no outgoing edits)
-  --no-ui              no rustudio UI: the window (exactly --window WxH) shows the
+  --no-ui              no studio UI: the window (exactly --window WxH) shows the
                        3D view alone, no menus, ribbon, Explorer, Properties,
                        Output or status bar (none of them is built). Without
                        --play: the place in Edit state through the edit camera
@@ -198,7 +198,7 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
   --play-host IP:PORT --play-invite FILE
                        host a private network Play session and create a new invite
   --play-connect IP:PORT --play-invite FILE
-                       join a trusted Rustudio host with its private invite
+                       join a trusted Studio host with its private invite
   --play-only          --no-ui --play
   --overlays           with --no-ui in Edit state: keep the editor's overlays
   --headless           no window, no compositor, no display server (no gamescope
@@ -206,7 +206,7 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
                        WxH and read back for shots; 60 frames a second (unpaced
                        with --bench). Silent unless --audio. Hides Play Core UI
                        (topbar, leaderboard, chat) by default unless --show-core-ui
-                       or RUSTUDIO_SHOW_CORE_UI=1. With --no-ui or --play-only only
+                       or STUDIO_SHOW_CORE_UI=1. With --no-ui or --play-only only
   --device-scale S     with --headless: draw at device pixel scale S (1.5, 2, ...)
                        as a Roblox client on a HiDPI display: --window WxH stays
                        the logical view the GUI lays out in (and --click / --ldrag
@@ -230,10 +230,10 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
                        in a fixed order. Not deterministic: when downloaded
                        assets arrive, table/function addresses in tostring,
                        GUIDs. tick / os.time / os.date / DateTime.now start at
-                       2026-01-01 00:00 UTC (RUSTUDIO_EPOCH=SECONDS to change)
+                       2026-01-01 00:00 UTC (STUDIO_EPOCH=SECONDS to change)
   --rtt MS             simulate round-trip network latency in milliseconds
                        (one-way lag = MS/2 on replication and remotes; also
-                       RUSTUDIO_RTT_MS)
+                       STUDIO_RTT_MS)
   --screenshot FILE    draw ~120 frames, save the window as PNG, exit
   --self-test FILE     drive the editor with scripted input, write results, exit
   --shot-after S       with --screenshot: take it S seconds after start
@@ -245,10 +245,10 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
                        is open, as a local plugin (user_<file name>); repeatable
   --plugins-dir DIR    load every plugin file in DIR, in Studio's order (.lua, .luau,
                        .rbxm, .rbxmx, each by name)
-  --no-plugins         no plugin loads at all (also RUSTUDIO_NO_PLUGINS=1)
-  --addon DIR          load a RusTudio addon directory for this run (repeatable)
+  --no-plugins         no plugin loads at all (also STUDIO_NO_PLUGINS=1)
+  --addon DIR          load a Studio addon directory for this run (repeatable)
   --with-addons        load installed user addons even in harness/deterministic runs
-  --no-addons          disable user addons (safe mode; also RUSTUDIO_NO_ADDONS=1)
+  --no-addons          disable user addons (safe mode; also STUDIO_NO_ADDONS=1)
   --bench-vsync        keep the interactive presentation mode with --bench
   --installed-plugin ID:FILE  load FILE as the installed plugin ID (cloud_<ID>)
   --action plugin-button:TOOLBAR/BUTTON@S, --action plugin-action:ACTIONID@S,
@@ -257,13 +257,13 @@ usage: rustudio [FILE] [--demo] [--play] [--screenshot OUT.png] [--self-test OUT
                        fire a plugin toolbar button's Click / a PluginAction's
                        Triggered at S seconds (works with --no-ui)
   --api-coverage OUT [GAPS…]  measure API coverage against app/api-dump.json
-                       (RUSTUDIO_GAPS files from real runs add call gaps)
+                       (STUDIO_GAPS files from real runs add call gaps)
   --dump-scripts PLACE DIR  write every script's source under DIR
   --log FILE           with --screenshot: write the Output lines to FILE
   --key NAME@S[:HOLD]  press a key at S seconds (held HOLD seconds)
   --shift S:HOLD       hold Shift from S seconds for HOLD seconds
   --clients N          number of simulated clients in Play (1..=8, default 1;
-                       also RUSTUDIO_CLIENTS). Target clients with
+                       also STUDIO_CLIENTS). Target clients with
                        --luau client:2 FILE@S
   --play-multi N       start Server & Clients with N players (0..=8)
   --luau server|client[:N] FILE@S  run the Luau in FILE on that side of Play at S
@@ -322,9 +322,9 @@ tools (no window; each exits when done):
   --script PLACE PATTERN  print the scripts whose full name contains PATTERN
   --fetch-assets DIR ID…  download public assets by id into DIR
   --install-studio-content  download Studio's built-in content from Roblox's CDN
-  --list-plugins [--json]   the local and installed plugins rustudio would load
+  --list-plugins [--json]   the local and installed plugins studio would load
   --install-plugin ID       Get (free) + download a Creator Store plugin; --update-plugin ID
-  --uninstall-plugin ID     remove an installed plugin from rustudio
+  --uninstall-plugin ID     remove an installed plugin from studio
   --enable-plugin ID / --disable-plugin ID   (cloud_<n>, user_<file>, asset id or file name)
   --sync-plugins            read your installed plugins from Roblox
   --import-studio-plugins [N]  list Studio installs / copy install N's plugins in
@@ -339,15 +339,15 @@ tools (no window; each exits when done):
                        and print every body's state
 
 physics (environment):
-  RUSTUDIO_SOLVER=studio   Studio's own (legacy) solver: the default when unset
-  RUSTUDIO_SOLVER=rapier   the old physics (rapier), as before the switch; use it
+  STUDIO_SOLVER=studio   Studio's own (legacy) solver: the default when unset
+  STUDIO_SOLVER=rapier   the old physics (rapier), as before the switch; use it
                        for a place that uses what the Studio solver does not
-                       cover yet (rustudio names the class once when it sees one)
+                       cover yet (studio names the class once when it sees one)
 ";
 
 /// Test runs (--screenshot / --self-test) re-launch themselves inside a headless
 /// gamescope so they never open a window on the user's screen.
-/// RUSTUDIO_VISIBLE_TESTS=1 keeps them on screen.
+/// STUDIO_VISIBLE_TESTS=1 keeps them on screen.
 #[cfg(target_os = "linux")]
 fn rerun_headless() -> Option<i32> {
     use std::os::unix::fs::OpenOptionsExt;
@@ -357,8 +357,8 @@ fn rerun_headless() -> Option<i32> {
     let offscreen = argv.iter().any(|a| a == "--headless" || a == "--no-render");
     if !testing
         || offscreen
-        || std::env::var_os("RUSTUDIO_HEADLESS_CHILD").is_some()
-        || std::env::var_os("RUSTUDIO_VISIBLE_TESTS").is_some()
+        || std::env::var_os("STUDIO_HEADLESS_CHILD").is_some()
+        || std::env::var_os("STUDIO_VISIBLE_TESTS").is_some()
     {
         return None;
     }
@@ -374,14 +374,14 @@ fn rerun_headless() -> Option<i32> {
         .unwrap_or(("1265".into(), h.into()));
     // gamescope's own lines (and its Xwayland's: swapchain notes, "failed to
     // read Wayland events" at exit) go to a file. gamescope closes inherited
-    // descriptors, so rustudio inside writes to two FIFOs (RUSTUDIO_PARENT_OUT
+    // descriptors, so studio inside writes to two FIFOs (STUDIO_PARENT_OUT
     // / _ERR, see restore_parent_fds) that this process copies to its own
     // stdout / stderr.
-    let tmp = std::env::temp_dir().join(format!("rustudio-headless-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("studio-headless-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
     let gs_log = tmp.join("gamescope.log");
     let gs_out = std::fs::File::create(&gs_log).ok();
-    rustudio_core::load_trace::mark("headless: starting gamescope");
+    studio_core::load_trace::mark("headless: starting gamescope");
     let mut cmd = std::process::Command::new("gamescope");
     let mut pumps = Vec::new();
     if let Some(f) = gs_out {
@@ -394,8 +394,8 @@ fn rerun_headless() -> Option<i32> {
         if let (true, Ok(f2)) = (made, f.try_clone()) {
             cmd.stdout(f)
                 .stderr(f2)
-                .env("RUSTUDIO_PARENT_OUT", &fifos[0])
-                .env("RUSTUDIO_PARENT_ERR", &fifos[1])
+                .env("STUDIO_PARENT_OUT", &fifos[0])
+                .env("STUDIO_PARENT_ERR", &fifos[1])
                 // (lsfg-vk's frame generation layer, when installed, only
                 // adds errors about its own config to a test run.)
                 .env("DISABLE_LSFGVK", "1");
@@ -404,7 +404,7 @@ fn rerun_headless() -> Option<i32> {
                 let (tx, rx) = std::sync::mpsc::channel::<()>();
                 std::thread::spawn(move || {
                     // (Line by line, leaving out the notes gamescope's Vulkan
-                    // WSI layer prints from inside rustudio's process.)
+                    // WSI layer prints from inside studio's process.)
                     if let Ok(r) = std::fs::File::open(&p) {
                         use std::io::{BufRead, Write};
                         let mut r = std::io::BufReader::new(r);
@@ -432,7 +432,7 @@ fn rerun_headless() -> Option<i32> {
     }
     // gamescope exits 0 even if its client panics or is killed.
     // Without the client status, a run with no screenshot looked successful.
-    // A shell inside records rustudio's own exit status (128 + signal when
+    // A shell inside records studio's own exit status (128 + signal when
     // killed); no status at all means the run was killed from outside.
     let status_file = tmp.join("status");
     let status = cmd
@@ -450,16 +450,16 @@ fn rerun_headless() -> Option<i32> {
             "--",
             "sh",
             "-c",
-            "\"$0\" \"$@\"; echo $? > \"$RUSTUDIO_HEADLESS_STATUS\"",
+            "\"$0\" \"$@\"; echo $? > \"$STUDIO_HEADLESS_STATUS\"",
         ])
         .args(&argv)
-        .env("RUSTUDIO_HEADLESS_CHILD", "1")
-        .env("RUSTUDIO_HEADLESS_STATUS", &status_file)
+        .env("STUDIO_HEADLESS_CHILD", "1")
+        .env("STUDIO_HEADLESS_STATUS", &status_file)
         .status()
         .ok(); // no gamescope: fall back to a normal window
     let inner: Option<i32> = std::fs::read_to_string(&status_file).ok().and_then(|s| s.trim().parse().ok());
     for (fifo, done) in pumps {
-        // (A FIFO rustudio never opened: open its write end so the copier's
+        // (A FIFO studio never opened: open its write end so the copier's
         // open returns, then let it see the end.)
         let _ = std::fs::OpenOptions::new()
             .write(true)
@@ -475,24 +475,24 @@ fn rerun_headless() -> Option<i32> {
     let code = match (inner, status.code()) {
         (Some(0), _) => 0,
         (Some(c), _) if c > 128 => {
-            eprintln!("rustudio: the test run was killed by signal {} (inside the headless gamescope)", c - 128);
+            eprintln!("studio: the test run was killed by signal {} (inside the headless gamescope)", c - 128);
             c
         }
         (Some(c), _) => c,
         (None, Some(_)) => {
             eprintln!(
-                "rustudio: the test run inside the headless gamescope ended without an exit status \
+                "studio: the test run inside the headless gamescope ended without an exit status \
                  (killed from outside, e.g. a pkill of gamescope / gamescopereaper)"
             );
             1
         }
         (None, None) => {
-            eprintln!("rustudio: the headless gamescope was killed by a signal before the test run finished");
+            eprintln!("studio: the headless gamescope was killed by a signal before the test run finished");
             1
         }
     };
     // A failed run shows gamescope's lines after all (it may never have
-    // started rustudio).
+    // started studio).
     if code != 0 && !gs_text.is_empty() {
         eprintln!("gamescope output:\n{gs_text}");
     }
@@ -505,10 +505,10 @@ fn rerun_headless() -> Option<i32> {
 }
 
 /// Inside the headless gamescope: write to the launching process's stdout /
-/// stderr (FIFOs it copies from, RUSTUDIO_PARENT_OUT / _ERR), not gamescope's.
+/// stderr (FIFOs it copies from, STUDIO_PARENT_OUT / _ERR), not gamescope's.
 #[cfg(target_os = "linux")]
 fn restore_parent_fds() {
-    for (var, to) in [("RUSTUDIO_PARENT_OUT", 1), ("RUSTUDIO_PARENT_ERR", 2)] {
+    for (var, to) in [("STUDIO_PARENT_OUT", 1), ("STUDIO_PARENT_ERR", 2)] {
         let Some(p) = std::env::var_os(var) else { continue };
         // (Our own children, e.g. a nested test run, don't inherit it.)
         std::env::remove_var(var);
@@ -547,10 +547,10 @@ fn window_arg(argv: &[String]) -> Option<(u32, u32)> {
 static PENDING_ANDROID_APP: std::sync::Mutex<Option<android_activity::AndroidApp>> =
     std::sync::Mutex::new(None);
 
-/// Android `NativeActivity` entry point called from `crates/rustudio-android`.
+/// Android `NativeActivity` entry point called from `crates/studio-android`.
 #[cfg(target_os = "android")]
 pub fn run_android(android_app: android_activity::AndroidApp) -> eframe::Result<()> {
-    rustudio_engine::mouse_lock::install_capture(|want| {
+    studio_engine::mouse_lock::install_capture(|want| {
         // Only engage Android OS pointer capture (`View.requestPointerCapture`)
         // when a physical hardware mouse is active. Driving capture for the
         // on-screen Virtual Mouse touchpad falsely trips hardware-mouse
@@ -558,18 +558,18 @@ pub fn run_android(android_app: android_activity::AndroidApp) -> eframe::Result<
         let engage = want && crate::virtual_mouse::is_physical_mouse_active();
         winit::platform::android::set_pointer_capture_active(engage);
         if engage || !want {
-            rustudio_core::android_ffi::set_pointer_capture(engage);
+            studio_core::android_ffi::set_pointer_capture(engage);
         }
     });
-    rustudio_engine::mouse_lock::install_cursor_visible(|visible| {
+    studio_engine::mouse_lock::install_cursor_visible(|visible| {
         crate::virtual_mouse::set_cursor_hidden(!visible);
     });
     if let Ok(mut slot) = PENDING_ANDROID_APP.lock() {
         *slot = Some(android_app);
     }
     let r = run();
-    if rustudio_core::android_ffi::is_test_loop() {
-        rustudio_core::android_ffi::finish_activity();
+    if studio_core::android_ffi::is_test_loop() {
+        studio_core::android_ffi::finish_activity();
     }
     r
 }
@@ -579,11 +579,11 @@ pub fn run_android(android_app: android_activity::AndroidApp) -> eframe::Result<
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run() -> eframe::Result<()> {
     #[cfg(target_os = "ios")]
-    rustudio_engine::mouse_lock::install_capture(|want| {
+    studio_engine::mouse_lock::install_capture(|want| {
         let engage = want && crate::virtual_mouse::is_physical_mouse_active();
-        rustudio_core::ios_ffi::set_pointer_capture(engage);
+        studio_core::ios_ffi::set_pointer_capture(engage);
     });
-    // `rustudio mcp`: the stdio MCP bridge to the open windows (src/mcp/
+    // `studio mcp`: the stdio MCP bridge to the open windows (src/mcp/
     // bridge.rs). No window, nothing else on stdout.
     {
         let argv: Vec<String> = std::env::args().collect();
@@ -595,8 +595,8 @@ pub fn run() -> eframe::Result<()> {
     {
         let argv: Vec<String> = std::env::args().collect();
         let headless = argv.iter().any(|a| a == "--headless" || a == "--no-render");
-        if headless && !argv.iter().any(|a| a == "--audio") && std::env::var_os("RUSTUDIO_NO_AUDIO").is_none() {
-            std::env::set_var("RUSTUDIO_NO_AUDIO", "1");
+        if headless && !argv.iter().any(|a| a == "--audio") && std::env::var_os("STUDIO_NO_AUDIO").is_none() {
+            std::env::set_var("STUDIO_NO_AUDIO", "1");
         }
         // (lsfg-vk's frame generation layer, when installed, only adds
         // errors about its own config to a run that presents nothing.)
@@ -606,30 +606,30 @@ pub fn run() -> eframe::Result<()> {
         // No update check (and so no "Update available" notice in the
         // corner) in headless and harness runs: their captures are compared
         // picture by picture.
-        if (headless || is_test_run(&argv)) && std::env::var_os("RUSTUDIO_NO_UPDATE_CHECK").is_none() {
-            std::env::set_var("RUSTUDIO_NO_UPDATE_CHECK", "1");
+        if (headless || is_test_run(&argv)) && std::env::var_os("STUDIO_NO_UPDATE_CHECK").is_none() {
+            std::env::set_var("STUDIO_NO_UPDATE_CHECK", "1");
         }
     }
     restore_parent_fds();
-    rustudio_core::diagnostics::init();
-    rustudio_core::log::record_boot(
+    studio_core::diagnostics::init();
+    studio_core::log::record_boot(
         env!("CARGO_PKG_VERSION"),
-        option_env!("RUSTUDIO_GIT_SHA").or(option_env!("RUSTUDIO_GIT")),
+        option_env!("STUDIO_GIT_SHA").or(option_env!("STUDIO_GIT")),
         std::env::consts::OS,
         std::env::consts::ARCH,
     );
     log::info!(
-        "Rustudio {} ({}) on {}/{}",
+        "Studio {} ({}) on {}/{}",
         env!("CARGO_PKG_VERSION"),
-        option_env!("RUSTUDIO_GIT_SHA")
-            .or(option_env!("RUSTUDIO_GIT"))
+        option_env!("STUDIO_GIT_SHA")
+            .or(option_env!("STUDIO_GIT"))
             .unwrap_or("unknown commit"),
         std::env::consts::OS,
         std::env::consts::ARCH
     );
-    rustudio_core::load_trace::init();
+    studio_core::load_trace::init();
     // First: a panic or fatal signal from here on leaves a report.
-    rustudio_core::crash::install();
+    studio_core::crash::install();
     // Studio's installations of the engine's start-up hooks (the plugin API
     // domain; see src/studio_hooks.rs). Before any command below makes a
     // runtime, so the engine's tables have the registered members.
@@ -638,13 +638,13 @@ pub fn run() -> eframe::Result<()> {
     if std::env::args().any(|a| matches!(a.as_str(), "--play-host" | "--play-connect")) {
         return player_app::run();
     }
-    // RUSTUDIO_CRASH_TEST=panic|segv|thread: check the reports themselves.
-    match std::env::var("RUSTUDIO_CRASH_TEST").as_deref() {
-        Ok("panic") => panic!("RUSTUDIO_CRASH_TEST panic"),
+    // STUDIO_CRASH_TEST=panic|segv|thread: check the reports themselves.
+    match std::env::var("STUDIO_CRASH_TEST").as_deref() {
+        Ok("panic") => panic!("STUDIO_CRASH_TEST panic"),
         Ok("thread") => {
             let _ = std::thread::Builder::new()
                 .name("crash-test".into())
-                .spawn(|| panic!("RUSTUDIO_CRASH_TEST thread panic"))
+                .spawn(|| panic!("STUDIO_CRASH_TEST thread panic"))
                 .map(|h| h.join());
         }
         // SAFETY: deliberately faults, to test the signal report.
@@ -652,14 +652,14 @@ pub fn run() -> eframe::Result<()> {
         _ => {}
     }
     // os.clock counts from here, as Studio's does from its process start.
-    let _ = rustudio_engine::runtime::process_start();
+    let _ = studio_engine::runtime::process_start();
     // Before any thread makes a Luau VM: the flags are process-global.
-    rustudio_engine::runtime::luau_flags();
-    rustudio_render::matpack::init_from_env();
-    // RUSTUDIO_PLACE_CONTEXT=ID: ask asset delivery in that Roblox place's
+    studio_engine::runtime::luau_flags();
+    studio_render::matpack::init_from_env();
+    // STUDIO_PLACE_CONTEXT=ID: ask asset delivery in that Roblox place's
     // context for a local file (a copy of a Roblox place).
-    if let Some(p) = std::env::var("RUSTUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok()) {
-        rustudio_account::session::set_place_context(p);
+    if let Some(p) = std::env::var("STUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok()) {
+        studio_account::session::set_place_context(p);
     }
     // Plugin store commands (src/plugin_store/cli.rs), no window.
     {
@@ -672,9 +672,9 @@ pub fn run() -> eframe::Result<()> {
         }
     }
     // `--install-studio-content`: download Studio's built-in content from
-    // Roblox's CDN into ~/.local/share/rustudio/studio, then exit.
+    // Roblox's CDN into ~/.local/share/studio/studio, then exit.
     if std::env::args().any(|a| a == "--install-studio-content") {
-        match rustudio_core::studio_content::install(&|s| eprintln!("studio content: {s}")) {
+        match studio_core::studio_content::install(&|s| eprintln!("studio content: {s}")) {
             Ok(_) => std::process::exit(0),
             Err(e) => {
                 eprintln!("studio content: {e}");
@@ -686,11 +686,11 @@ pub fn run() -> eframe::Result<()> {
     #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
     let mut argv: Vec<String> = std::env::args().collect();
     #[cfg(target_os = "android")]
-    if rustudio_core::android_ffi::is_test_loop() {
+    if studio_core::android_ffi::is_test_loop() {
         if argv.is_empty() {
-            argv.push("rustudio".into());
+            argv.push("studio".into());
         }
-        let out = rustudio_core::paths::home().join("test_loop_result.json");
+        let out = studio_core::paths::home().join("test_loop_result.json");
         argv.push("--demo".into());
         argv.push("--self-test".into());
         argv.push(out.to_string_lossy().into_owned());
@@ -706,11 +706,11 @@ pub fn run() -> eframe::Result<()> {
         }
     }
     // `--solver-ticks SCENE.json [--out FILE]`: one compiled physics scene
-    // stepped tick by tick, every body's state printed (crates/rustudio-physics/src/solver_ticks.rs).
+    // stepped tick by tick, every body's state printed (crates/studio-physics/src/solver_ticks.rs).
     if let Some(i) = argv.iter().position(|a| a == "--solver-ticks") {
         let scene = argv.get(i + 1).cloned().unwrap_or_default();
         let out = argv.iter().position(|a| a == "--out").and_then(|j| argv.get(j + 1)).map(|s| s.as_str());
-        match rustudio_physics::solver_ticks::run(&scene, out) {
+        match studio_physics::solver_ticks::run(&scene, out) {
             Ok(()) => std::process::exit(0),
             Err(e) => {
                 eprintln!("solver-ticks: {e}");
@@ -722,7 +722,7 @@ pub fn run() -> eframe::Result<()> {
     // place written out as a Rojo / Argon project folder (src/project_export.rs).
     if let Some(i) = argv.iter().position(|a| a == "--export-project") {
         let (Some(out), Some(src)) = (argv.get(i + 1), argv.get(i + 2)) else {
-            eprintln!("usage: rustudio --export-project OUT_DIR PLACE.rbxl [--lua] [--no-sourcemap] [--containers ReplicatedStorage,StarterPlayer/StarterPlayerScripts,...]");
+            eprintln!("usage: studio --export-project OUT_DIR PLACE.rbxl [--lua] [--no-sourcemap] [--containers ReplicatedStorage,StarterPlayer/StarterPlayerScripts,...]");
             std::process::exit(2);
         };
         let out = PathBuf::from(out);
@@ -735,7 +735,7 @@ pub fn run() -> eframe::Result<()> {
         if let Some(j) = argv.iter().position(|a| a == "--containers") {
             o.containers = argv.get(j + 1).map(|s| s.split(',').map(String::from).collect()).unwrap_or_default();
         }
-        let res = rustudio_core::doc::Document::open(std::path::Path::new(src)).and_then(|d| project_export::export(&d, &out, &o));
+        let res = studio_core::doc::Document::open(std::path::Path::new(src)).and_then(|d| project_export::export(&d, &out, &o));
         match res {
             Ok(r) => {
                 for w in &r.warnings {
@@ -756,7 +756,7 @@ pub fn run() -> eframe::Result<()> {
     // `--sourcemap FOLDER [OUT] [--include-non-scripts]`: Rojo's sourcemap.json.
     if let Some(i) = argv.iter().position(|a| a == "--sourcemap") {
         let Some(src) = argv.get(i + 1) else {
-            eprintln!("usage: rustudio --sourcemap FOLDER|FILE.project.json [OUT.json] [--include-non-scripts]");
+            eprintln!("usage: studio --sourcemap FOLDER|FILE.project.json [OUT.json] [--include-non-scripts]");
             std::process::exit(2);
         };
         let src = PathBuf::from(src);
@@ -792,7 +792,7 @@ pub fn run() -> eframe::Result<()> {
     // over the place file it names) saved as one place file, then exit.
     if let Some(i) = argv.iter().position(|a| a == "--build") {
         let (Some(out), Some(src)) = (argv.get(i + 1), argv.get(i + 2)) else {
-            eprintln!("usage: rustudio --build OUT.rbxl FOLDER|FILE.project.json");
+            eprintln!("usage: studio --build OUT.rbxl FOLDER|FILE.project.json");
             std::process::exit(2);
         };
         let src = PathBuf::from(src);
@@ -820,7 +820,7 @@ pub fn run() -> eframe::Result<()> {
     // in the background (never in test runs, which must be reproducible).
     let test_run = is_test_run(&std::env::args().collect::<Vec<_>>());
     if !test_run {
-        rustudio_core::studio_content::spawn_background_install_if_missing();
+        studio_core::studio_content::spawn_background_install_if_missing();
     }
     let mut open: Option<PathBuf> = None;
     let mut screenshot: Option<PathBuf> = None;
@@ -833,7 +833,7 @@ pub fn run() -> eframe::Result<()> {
     let mut profile_capture: Option<PathBuf> = None;
     let mut profile_instr = false;
     let mut camera: Option<[f32; 5]> = None;
-    let mut seconds = rustudio_core::mech::PERF_SECONDS;
+    let mut seconds = studio_core::mech::PERF_SECONDS;
     let mut shot_after: Option<f32> = None;
     let mut shots: Vec<f32> = Vec::new();
     let mut from_play = false;
@@ -999,7 +999,7 @@ pub fn run() -> eframe::Result<()> {
             "--clients" => {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<usize>() {
-                    Ok(n) if n >= 1 => rustudio_core::rustudio_settings::set_clients(n),
+                    Ok(n) if n >= 1 => studio_core::studio_settings::set_clients(n),
                     _ => {
                         eprintln!("--clients: expected integer >= 1, got {v:?}");
                         std::process::exit(2);
@@ -1029,8 +1029,8 @@ pub fn run() -> eframe::Result<()> {
             // The Device Simulator on that device (Studio's device ids).
             "--device" => {
                 let id = args.next().unwrap_or_default();
-                if rustudio_core::devices::preset(&id).is_none() {
-                    let ids: Vec<&str> = rustudio_core::devices::presets().iter().map(|d| d.id.as_str()).collect();
+                if studio_core::devices::preset(&id).is_none() {
+                    let ids: Vec<&str> = studio_core::devices::presets().iter().map(|d| d.id.as_str()).collect();
                     eprintln!("--device: no device {id:?}; one of: {}", ids.join(", "));
                     std::process::exit(2);
                 }
@@ -1054,7 +1054,7 @@ pub fn run() -> eframe::Result<()> {
             "--fail-on-error" => fail_on_error = true,
             "--fixed-dt" => {
                 let v = args.next().unwrap_or_default();
-                match rustudio_core::sim_clock::parse_dt(&v) {
+                match studio_core::sim_clock::parse_dt(&v) {
                     Some(dt) => fixed_dt = Some(dt),
                     None => {
                         eprintln!("--fixed-dt: can't read {v:?} (1/60, 0.0166 or 60hz)");
@@ -1066,7 +1066,7 @@ pub fn run() -> eframe::Result<()> {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<f64>() {
                     Ok(ms) if ms.is_finite() && ms >= 0.0 => {
-                        rustudio_core::rustudio_settings::set_rtt_ms(ms);
+                        studio_core::studio_settings::set_rtt_ms(ms);
                     }
                     _ => {
                         eprintln!("--rtt: expected non-negative milliseconds, got {v:?}");
@@ -1094,7 +1094,7 @@ pub fn run() -> eframe::Result<()> {
             "--stats" => {
                 // Counts of what's in a place (no window).
                 let path = args.next().map(PathBuf::from).unwrap_or_default();
-                match rustudio_core::doc::Document::open(&path) {
+                match studio_core::doc::Document::open(&path) {
                     Ok(d) => print!("{}", d.stats()),
                     Err(e) => eprintln!("{e}"),
                 }
@@ -1112,9 +1112,9 @@ pub fn run() -> eframe::Result<()> {
                         n => top = n.parse().unwrap_or(top),
                     }
                 }
-                match rustudio_core::profiler::export::open(&path) {
-                    Ok(cap) if json => println!("{}", serde_json::to_string_pretty(&rustudio_core::profiler::report::report_json(&cap, top, spikes)).unwrap_or_default()),
-                    Ok(cap) => print!("{}", rustudio_core::profiler::report::report_text(&cap, top, spikes)),
+                match studio_core::profiler::export::open(&path) {
+                    Ok(cap) if json => println!("{}", serde_json::to_string_pretty(&studio_core::profiler::report::report_json(&cap, top, spikes)).unwrap_or_default()),
+                    Ok(cap) => print!("{}", studio_core::profiler::report::report_text(&cap, top, spikes)),
                     Err(e) => {
                         eprintln!("{e}");
                         std::process::exit(1);
@@ -1133,10 +1133,10 @@ pub fn run() -> eframe::Result<()> {
                         n => top = n.parse().unwrap_or(top),
                     }
                 }
-                let open = |p: &PathBuf| rustudio_core::profiler::export::open(p);
+                let open = |p: &PathBuf| studio_core::profiler::export::open(p);
                 match (open(&a), open(&b)) {
-                    (Ok(ca), Ok(cb)) if json => println!("{}", serde_json::to_string_pretty(&rustudio_core::profiler::report::diff_json(&ca, &cb, top)).unwrap_or_default()),
-                    (Ok(ca), Ok(cb)) => print!("{}", rustudio_core::profiler::report::diff_text(&ca, &cb, top)),
+                    (Ok(ca), Ok(cb)) if json => println!("{}", serde_json::to_string_pretty(&studio_core::profiler::report::diff_json(&ca, &cb, top)).unwrap_or_default()),
+                    (Ok(ca), Ok(cb)) => print!("{}", studio_core::profiler::report::diff_text(&ca, &cb, top)),
                     (Err(e), _) | (_, Err(e)) => {
                         eprintln!("{e}");
                         std::process::exit(1);
@@ -1149,8 +1149,8 @@ pub fn run() -> eframe::Result<()> {
                 // OUT.rsprof native, anything else Chrome trace JSON.
                 let input = args.next().map(PathBuf::from).unwrap_or_default();
                 let out = args.next().map(PathBuf::from).unwrap_or_default();
-                match rustudio_core::profiler::export::open(&input)
-                    .and_then(|cap| rustudio_core::profiler::export::save(&cap, &out).map_err(|e| e.to_string()))
+                match studio_core::profiler::export::open(&input)
+                    .and_then(|cap| studio_core::profiler::export::save(&cap, &out).map_err(|e| e.to_string()))
                 {
                     Ok(()) => println!("{} -> {}", input.display(), out.display()),
                     Err(e) => eprintln!("{e}"),
@@ -1181,7 +1181,7 @@ pub fn run() -> eframe::Result<()> {
                 // Writes every script's full source under DIR as <Full.Name>.luau (no window).
                 let path = args.next().map(PathBuf::from).unwrap_or_default();
                 let dir = args.next().map(PathBuf::from).unwrap_or_default();
-                match rustudio_core::doc::Document::open(&path) {
+                match studio_core::doc::Document::open(&path) {
                     Ok(d) => {
                         let _ = std::fs::create_dir_all(&dir);
                         let mut n = 0;
@@ -1197,7 +1197,7 @@ pub fn run() -> eframe::Result<()> {
                 return Ok(());
             }
             "--fetch-assets" => {
-                // Downloads public assets by id (rustudio's cache path) into
+                // Downloads public assets by id (studio's cache path) into
                 // DIR as <id>.<ext>; a texture pack's maps come along. Used to
                 // give the offline Studio the terrain packs (round 21).
                 let dir = args.next().map(PathBuf::from).unwrap_or_default();
@@ -1208,7 +1208,7 @@ pub fn run() -> eframe::Result<()> {
                     if !done.insert(id) {
                         continue;
                     }
-                    match rustudio_core::assets::public_cached(id) {
+                    match studio_core::assets::public_cached(id) {
                         Ok(b) => {
                             let text = std::str::from_utf8(&b).ok();
                             let ext = if b.starts_with(b"\x89PNG") {
@@ -1220,7 +1220,7 @@ pub fn run() -> eframe::Result<()> {
                             } else {
                                 "bin"
                             };
-                            if let Some(p) = text.and_then(|t| rustudio_core::texture_pack::parse_pack(t).ok()) {
+                            if let Some(p) = text.and_then(|t| studio_core::texture_pack::parse_pack(t).ok()) {
                                 queue.extend([p.color, p.normal, p.roughness, p.metalness, p.height].into_iter().flatten());
                             }
                             let out = dir.join(format!("{id}.{ext}"));
@@ -1238,7 +1238,7 @@ pub fn run() -> eframe::Result<()> {
                 // Prints the source of scripts whose full name contains PATTERN (no window).
                 let path = args.next().map(PathBuf::from).unwrap_or_default();
                 let pat = args.next().unwrap_or_default();
-                match rustudio_core::doc::Document::open(&path) {
+                match studio_core::doc::Document::open(&path) {
                     Ok(d) => print!("{}", d.script_sources(&pat)),
                     Err(e) => eprintln!("{e}"),
                 }
@@ -1255,7 +1255,7 @@ pub fn run() -> eframe::Result<()> {
             "--read-only" => team_create_read_only = true,
             "--open-roblox" => {
                 let v = args.next().unwrap_or_default();
-                match rustudio_account::parse_place_ref(&v) {
+                match studio_account::parse_place_ref(&v) {
                     Ok(p) => open_roblox = Some(p.place_id),
                     Err(e) => {
                         eprintln!("--open-roblox: {e}");
@@ -1332,13 +1332,13 @@ pub fn run() -> eframe::Result<()> {
         demo = true;
     }
 
-    // --fixed-dt: simulated clocks from here (crates/rustudio-core/src/sim_clock.rs).
+    // --fixed-dt: simulated clocks from here (crates/studio-core/src/sim_clock.rs).
     if let Some(dt) = fixed_dt {
-        rustudio_core::sim_clock::enable(dt);
+        studio_core::sim_clock::enable(dt);
     }
     let (show_core_gui, show_core_gui_explicit) = run_harness::resolve_show_core_gui(
         show_core_ui,
-        std::env::var("RUSTUDIO_SHOW_CORE_UI").ok().as_deref(),
+        std::env::var("STUDIO_SHOW_CORE_UI").ok().as_deref(),
         headless,
     );
     let harness = app::Harness {
@@ -1346,7 +1346,7 @@ pub fn run() -> eframe::Result<()> {
             shot_after,
             log_out,
             input: run_harness::HarnessInput { actions, pointer: None, shift: false, mods: egui::Modifiers::NONE },
-            started: rustudio_core::sim_clock::now(),
+            started: studio_core::sim_clock::now(),
             held: 0.0,
             screenshot,
             screenshot_requested: false,
@@ -1377,9 +1377,9 @@ pub fn run() -> eframe::Result<()> {
                     .as_ref()
                     .map(|p| p.display().to_string())
                     .unwrap_or_else(|| "new place".into());
-                rustudio_core::bench::Bench::new(Some(out), &label, start_play, seconds)
+                studio_core::bench::Bench::new(Some(out), &label, start_play, seconds)
             }),
-            profile: profile_capture.map(|out| rustudio_core::profiler::cli::CliCapture::new(out, seconds, start_play, profile_instr)),
+            profile: profile_capture.map(|out| studio_core::profiler::cli::CliCapture::new(out, seconds, start_play, profile_instr)),
         },
         selftest: selftest.map(selftest::SelfTest::new),
         ui_shots: ui_shots.map(ui_shots::UiShots::new),
@@ -1403,7 +1403,7 @@ pub fn run() -> eframe::Result<()> {
     };
     // No vsync when measuring, so frame times show the real cost.
     // (--fixed-dt: as fast as the machine allows)
-    let bench_mode = harness.run.bench.is_some() || harness.selftest.is_some() || rustudio_core::sim_clock::on();
+    let bench_mode = harness.run.bench.is_some() || harness.selftest.is_some() || studio_core::sim_clock::on();
     let argv: Vec<String> = std::env::args().collect();
     let size = match window_arg(&argv) {
         Some((w, h)) => [w as f32, h as f32],
@@ -1415,18 +1415,18 @@ pub fn run() -> eframe::Result<()> {
     };
     // Studio Settings: the user's for plain runs (src/studio_settings.rs).
     studio_settings::init(layout_store::enabled(&harness));
-    // rustudio's own options: likewise only for runs a person drives, never
-    // under RUSTUDIO_DETERMINISTIC (crates/rustudio-core/src/rustudio_settings.rs).
-    rustudio_core::rustudio_settings::init(layout_store::enabled(&harness));
+    // studio's own options: likewise only for runs a person drives, never
+    // under STUDIO_DETERMINISTIC (crates/studio-core/src/studio_settings.rs).
+    studio_core::studio_settings::init(layout_store::enabled(&harness));
     if layout_store::enabled(&harness) {
-        android_bridge::set_orientation(rustudio_core::rustudio_settings::rotation_lock_mode());
+        android_bridge::set_orientation(studio_core::studio_settings::rotation_lock_mode());
     }
-    // RusTudio Addons: built-in themes always load; Desktop user addons auto-load
+    // Studio Addons: built-in themes always load; Desktop user addons auto-load
     // only for interactive, non-deterministic runs unless opted in via --addon / --with-addons.
     addons::init(addons::discovery_config_for_harness(&harness, layout_store::enabled(&harness)));
     // (a --profile-capture run keeps the settings it chose)
     if harness.run.profile.is_none() {
-        rustudio_core::profiler::load_saved_config();
+        studio_core::profiler::load_saved_config();
     }
     // The saved window (src/layout_store.rs), for plain interactive runs.
     let saved_layout = (!harness.run.no_ui && layout_store::enabled(&harness)).then(layout_store::load).flatten();
@@ -1436,8 +1436,8 @@ pub fn run() -> eframe::Result<()> {
         height: 64,
     };
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("rustudio")
-        .with_app_id("rustudio")
+        .with_title("studio")
+        .with_app_id("studio")
         .with_icon(icon);
     if !harness.run.no_ui && window_chrome::enabled() {
         viewport = viewport.with_decorations(false);
@@ -1466,7 +1466,7 @@ pub fn run() -> eframe::Result<()> {
     // Driven for comparison captures (src/control.rs): open without taking
     // focus and stay below other windows, so it never covers the person's
     // work (X11 keeps drawing covered windows, and shots read the frame back).
-    if std::env::var_os("RUSTUDIO_CONTROL").is_some() {
+    if std::env::var_os("STUDIO_CONTROL").is_some() {
         viewport = viewport.with_active(false).with_window_level(egui::WindowLevel::AlwaysOnBottom);
     }
     let mut wgpu_options = offscreen::wgpu_options(bench_mode && !(bench_vsync && harness.run.bench.is_some()));
@@ -1476,17 +1476,17 @@ pub fn run() -> eframe::Result<()> {
         let px = [size[0].round() as u32, size[1].round() as u32];
         let code = offscreen::run(
             wgpu_options,
-            // (RUSTUDIO_HEADLESS_HZ paces a bench too: frame work at a display's rate)
+            // (STUDIO_HEADLESS_HZ paces a bench too: frame work at a display's rate)
             offscreen::Options {
                 size: px,
                 render: !no_render,
-                paced: !bench_mode || std::env::var_os("RUSTUDIO_HEADLESS_HZ").is_some(),
+                paced: !bench_mode || std::env::var_os("STUDIO_HEADLESS_HZ").is_some(),
                 scale: device_scale.unwrap_or(1.0),
             },
-            move |ctx, rs| app::RustudioApp::new_in(ctx, rs, None, open, harness, demo),
-            app::RustudioApp::frame,
+            move |ctx, rs| app::StudioApp::new_in(ctx, rs, None, open, harness, demo),
+            app::StudioApp::frame,
         );
-        rustudio_core::telemetry::flush();
+        studio_core::telemetry::flush();
         drain_render_thread();
         std::process::exit(code.max(app::EXIT_CODE.load(std::sync::atomic::Ordering::Relaxed)));
     }
@@ -1494,7 +1494,7 @@ pub fn run() -> eframe::Result<()> {
         renderer: eframe::Renderer::Wgpu,
         viewport,
         wgpu_options: wgpu_options.clone(),
-        // macOS: rustudio sets the app menu itself (macos.rs).
+        // macOS: studio sets the app menu itself (macos.rs).
         #[cfg(target_os = "macos")]
         event_loop_builder: Some(Box::new(|b| {
             use winit::platform::macos::EventLoopBuilderExtMacOS;
@@ -1514,7 +1514,7 @@ pub fn run() -> eframe::Result<()> {
     #[cfg(target_os = "macos")]
     macos::install_open_handler();
     let r = native_loop::run(
-        "rustudio",
+        "studio",
         options,
         Box::new(move |cc: &eframe::CreationContext<'_>| {
             #[cfg(target_os = "macos")]
@@ -1522,7 +1522,7 @@ pub fn run() -> eframe::Result<()> {
                 macos::install_menu();
                 macos::set_wake(&cc.egui_ctx);
             }
-            Ok(Box::new(app::RustudioApp::new(cc, open, harness, demo)))
+            Ok(Box::new(app::StudioApp::new(cc, open, harness, demo)))
         }),
     );
     drain_render_thread();
@@ -1538,9 +1538,9 @@ pub fn run() -> eframe::Result<()> {
 /// Wait for the render thread and background GPU workers to finish before
 /// process exit so driver teardown never races live GPU work.
 fn drain_render_thread() {
-    let _ = std::panic::catch_unwind(rustudio_render::render_thread::wait);
-    let limit = std::time::Duration::from_secs_f32(rustudio_core::mech::GPU_WORKER_EXIT_WAIT_S);
-    if !rustudio_render::render_thread::quiesce(limit) {
-        eprintln!("rustudio: a GPU worker was still busy at exit");
+    let _ = std::panic::catch_unwind(studio_render::render_thread::wait);
+    let limit = std::time::Duration::from_secs_f32(studio_core::mech::GPU_WORKER_EXIT_WAIT_S);
+    if !studio_render::render_thread::quiesce(limit) {
+        eprintln!("studio: a GPU worker was still busy at exit");
     }
 }

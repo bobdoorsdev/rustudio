@@ -2,7 +2,7 @@
 //! No network. Usage: tc_csg_fixture /private/path/union.rbxl
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
 use rbx_types::{CFrame, Matrix3, NetAssetRef, Vector3};
-use rustudio_net::replicator::{split_stream, Decoder, RepOp};
+use studio_net::replicator::{split_stream, Decoder, RepOp};
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: tc_csg_fixture OUT.rbxl");

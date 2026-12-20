@@ -20,7 +20,7 @@ use rbx_dom_weak::types::{Ref, Variant};
 
 // FACS rigs, parsing and posing are core's (`mesh`): the renderer's skinning
 // reads them as well as this domain.
-use rustudio_core::mesh::{parse_mesh_facs, pose, Facs};
+use studio_core::mesh::{parse_mesh_facs, pose, Facs};
 
 use crate::runtime::*;
 
@@ -51,7 +51,7 @@ fn rig_for(id: u64) -> Option<Arc<Facs>> {
     g.insert(id, None);
     #[cfg(target_arch = "wasm32")]
     {
-        let r = rustudio_core::assets::public_cached(id)
+        let r = studio_core::assets::public_cached(id)
             .ok()
             .and_then(|b| parse_mesh_facs(&b))
             .map(Arc::new);
@@ -61,7 +61,7 @@ fn rig_for(id: u64) -> Option<Arc<Facs>> {
     #[cfg(not(target_arch = "wasm32"))]
     {
     std::thread::spawn(move || {
-        let r = rustudio_core::assets::public_cached(id)
+        let r = studio_core::assets::public_cached(id)
             .ok()
             .and_then(|b| parse_mesh_facs(&b))
             .map(Arc::new);
@@ -121,12 +121,12 @@ fn mesh_uri(lua: &Lua, part: Ref) -> mlua::Result<Option<String>> {
 
 fn rig_for_uri(uri: &str) -> (Option<Arc<Facs>>, bool) {
     if uri.starts_with("rbxtemp://") {
-        let r = rustudio_core::assets::generated(uri)
+        let r = studio_core::assets::generated(uri)
             .and_then(|b| parse_mesh_facs(&b))
             .map(Arc::new);
         return (r, false);
     }
-    let Some(id) = rustudio_core::assets::asset_ref(uri).map(|a| a.id) else {
+    let Some(id) = studio_core::assets::asset_ref(uri).map(|a| a.id) else {
         return (None, false);
     };
     if let Some(r) = rig_for(id) {
@@ -136,7 +136,7 @@ fn rig_for_uri(uri: &str) -> (Option<Arc<Facs>>, bool) {
     (None, loading)
 }
 
-fn v3(d: &rustudio_core::doc::Document, r: Ref, k: &str) -> Option<glam::Vec3> {
+fn v3(d: &studio_core::doc::Document, r: Ref, k: &str) -> Option<glam::Vec3> {
     match d.prop(r, k) {
         Some(Variant::Vector3(v)) => Some(glam::Vec3::new(v.x, v.y, v.z)),
         _ => None,
@@ -191,7 +191,7 @@ pub fn step(lua: &Lua) -> mlua::Result<()> {
         for (name, p, r) in pose(&rig, &|c| values.get(c).copied().unwrap_or(0.0)) {
             let Some(&b) = bones.get(&name) else { continue };
             let rot = glam::Mat3::from_euler(glam::EulerRot::XYZ, r[0].to_radians(), r[1].to_radians(), r[2].to_radians());
-            let xf = rustudio_core::math::Xform { pos: glam::Vec3::from(p) * scale, rot };
+            let xf = studio_core::math::Xform { pos: glam::Vec3::from(p) * scale, rot };
             store_prop(lua, b, "Transform", Variant::CFrame(xf.to_cframe()))?;
         }
     }

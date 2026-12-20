@@ -83,26 +83,26 @@ pub enum Reader {
     Query = 2,
     /// A project folder's file write-back (src/project.rs).
     Project = 3,
-    /// The client's own joints (crates/rustudio-physics/src/client_joints.rs).
+    /// The client's own joints (crates/studio-physics/src/client_joints.rs).
     ClientJoints = 4,
-    /// The SurfaceGuis / BillboardGuis under Workspace (crates/rustudio-engine/src/gui_input.rs).
+    /// The SurfaceGuis / BillboardGuis under Workspace (crates/studio-engine/src/gui_input.rs).
     Gui = 5,
-    /// FindFirstChild's name index (crates/rustudio-engine/src/runtime.rs).
+    /// FindFirstChild's name index (crates/studio-engine/src/runtime.rs).
     Children = 6,
-    /// The lights under Workspace (crates/rustudio-render/src/lighting.rs).
+    /// The lights under Workspace (crates/studio-render/src/lighting.rs).
     Lights = 7,
     /// The client DataModel's anchored parts its LocalScripts move
-    /// (crates/rustudio-physics/src/physics.rs follow_client).
+    /// (crates/studio-physics/src/physics.rs follow_client).
     ClientPhysics = 8,
-    /// ParticleEmitters, Beams and Trails under Workspace (crates/rustudio-render/src/effects.rs).
+    /// ParticleEmitters, Beams and Trails under Workspace (crates/studio-render/src/effects.rs).
     Effects = 9,
     /// Outgoing Team Create edits.
     TeamCreate = 10,
-    /// CollectionService's tag index (crates/rustudio-engine/src/runtime_ext.rs GetTagged).
+    /// CollectionService's tag index (crates/studio-engine/src/runtime_ext.rs GetTagged).
     Tags = 11,
-    /// Sounds, audio / video instances and Wires (crates/rustudio-engine/src/domains/media.rs).
+    /// Sounds, audio / video instances and Wires (crates/studio-engine/src/domains/media.rs).
     Media = 12,
-    /// Motors and IKControls (crates/rustudio-engine/src/domains/anim.rs).
+    /// Motors and IKControls (crates/studio-engine/src/domains/anim.rs).
     Anim = 13,
     /// GUI boxes scripts listen to (runtime_ext::fire_layout_changes).
     Layout = 14,
@@ -120,29 +120,29 @@ pub enum Reader {
     Highlights = 19,
     /// The Humanoids Play drives besides the player's (src/play_npc.rs).
     Npcs = 20,
-    /// The Play worker's presentation document (rustudio-render/src/snapshot.rs).
+    /// The Play worker's presentation document (studio-render/src/snapshot.rs).
     RenderSnapshot = 21,
     /// Animator bindings to joints and bones in a rig.
     AnimatorBindings = 22,
     /// Server-side anchored / AnimationController rigs posed from Motor6D.Transform.
     ServerJoints = 23,
     /// Edit-mode Sound preview playback and on-demand Sound loading
-    /// (crates/rustudio-player/src/edit_audio.rs).
+    /// (crates/studio-player/src/edit_audio.rs).
     EditAudio = 24,
-    /// Manual WorldRoot:StepPhysics simulation (crates/rustudio-engine/src/domains/world_part.rs).
+    /// Manual WorldRoot:StepPhysics simulation (crates/studio-engine/src/domains/world_part.rs).
     StepPhysics = 25,
     /// Solver joint marks for WorldRoot:StepPhysics.
     StepPhysicsJoints = 26,
     /// Property writes observed by the StyleSheet applier (`gui_input.rs`).
     StyleProps = 27,
     /// The BasePart lists of models scripts move or measure (PivotTo,
-    /// GetBoundingBox: crates/rustudio-engine/src/runtime.rs `model_parts`).
+    /// GetBoundingBox: crates/studio-engine/src/runtime.rs `model_parts`).
     ModelParts = 28,
-    /// ForceField instances under Workspace (crates/rustudio-player/src/game_view.rs).
+    /// ForceField instances under Workspace (crates/studio-player/src/game_view.rs).
     ForceFields = 29,
-    /// Lazy client-owned BasePart detector (crates/rustudio-physics/src/physics_client.rs).
+    /// Lazy client-owned BasePart detector (crates/studio-physics/src/physics_client.rs).
     ClientSim = 30,
-    /// Players / Teams / TextChatService dirty gate (crates/rustudio-engine/src/domains/players_chat.rs).
+    /// Players / Teams / TextChatService dirty gate (crates/studio-engine/src/domains/players_chat.rs).
     PlayersChat = 31,
     /// A connected Play client receives only changes to its filtered replica.
     PlayNetwork = 32,
@@ -199,7 +199,7 @@ struct Journal {
     styles: Option<Vec<Mark>>,
     /// Next sequence number each reader wants; None = hasn't read yet.
     read: [Option<u64>; JOURNAL_READERS],
-    /// The joint graph's position (crates/rustudio-engine/src/domains/world_part.rs), read through
+    /// The joint graph's position (crates/studio-engine/src/domains/world_part.rs), read through
     /// `&self`: 0 = not reading, else the next sequence number + 1.
     graph_pos: std::sync::atomic::AtomicU64,
 }
@@ -220,7 +220,7 @@ pub struct Command {
     display: Option<String>,
 }
 
-pub use rustudio_account::CloudOrigin;
+pub use studio_account::CloudOrigin;
 
 /// Disk-spilled property payloads removed from a paused edit `Document`
 /// during mobile Playtest to stay under RAM limits. Holds the open file
@@ -441,7 +441,7 @@ pub fn class_default(class: &str, name: &str) -> Option<Variant> {
 /// wrong. A Team Create server leaves a property out of a record when it
 /// equals this value, so the live model reads the same through it.
 /// Measured 2026-11-21 in Studio for every creatable class, compared with a
-/// bare rustudio instance (measuring Studio lists any
+/// bare studio instance (measuring Studio lists any
 /// difference left); services (Lighting, Terrain) from the Team Create mass
 /// test: values the server omitted that Studio reads.
 pub fn constructor_default(class: &str, name: &str) -> Option<Variant> {
@@ -920,7 +920,7 @@ pub fn is_archivable(inst: &rbx_dom_weak::Instance) -> bool {
 }
 
 /// Returns the legacy `MeshData2` bytes when a `PartOperation` has an older
-/// Rustudio-generated `MeshData2` (`CSGMDL` v5 with `nt == 0`, no tangents)
+/// Studio-generated `MeshData2` (`CSGMDL` v5 with `nt == 0`, no tangents)
 /// and no modern `SolidMeshHolder` or cloud `AssetId`/`Content`.
 ///
 /// Roblox's CSGMDL v5 mesh validation strictly rejects `nt == 0`
@@ -1951,10 +1951,10 @@ impl Document {
     fn from_dom(mut dom: WeakDom, kind: DocKind, path: Option<PathBuf>, title: String) -> Self {
         // Instances of a class share their common property values from here
         // on (rbx_dom_weak's PropMap): ~1 GB less on a 180 000 instance place.
-        // RUSTUDIO_NO_SHARE_PROPS=1 leaves every instance with its own
+        // STUDIO_NO_SHARE_PROPS=1 leaves every instance with its own
         // values, to rule the sharing in or out of a property bug.
         static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !*OFF.get_or_init(|| std::env::var_os("RUSTUDIO_NO_SHARE_PROPS").is_some()) {
+        if !*OFF.get_or_init(|| std::env::var_os("STUDIO_NO_SHARE_PROPS").is_some()) {
             // (a place's worth: the full-size maps / decode scratch buffers
             // are free now, and go back to the system)
             let shared = dom.share_properties();
@@ -2668,7 +2668,7 @@ impl Document {
     }
 
     /// A placeholder while the real document is lent to a script world: its two
-    /// roots take refs outside the creation counter (RUSTUDIO_DETERMINISTIC), since how
+    /// roots take refs outside the creation counter (STUDIO_DETERMINISTIC), since how
     /// many a frame makes depends on the frame's work.
     pub fn placeholder() -> Self {
         rbx_dom_weak::with_scratch_refs(Self::empty)
@@ -3303,7 +3303,7 @@ impl Document {
         }
         if let Err(e) = spill.file.seek(std::io::SeekFrom::Start(0)) {
             log::error!(
-                target: "rustudio::mem",
+                target: "studio::mem",
                 "failed to seek play spill file {:?}: {e}",
                 spill.path
             );
@@ -3313,7 +3313,7 @@ impl Document {
             Ok(d) => d,
             Err(e) => {
                 log::error!(
-                    target: "rustudio::mem",
+                    target: "studio::mem",
                     "failed to decode play spill file {:?}: {e}",
                     spill.path
                 );
@@ -3578,7 +3578,7 @@ impl Document {
                 }
             }
             if !ok {
-                log::error!(target: "rustudio::mem", "truncated play spill stream");
+                log::error!(target: "studio::mem", "truncated play spill stream");
                 break;
             }
             if let Some(r) = target_ref {
@@ -5120,7 +5120,7 @@ impl Document {
     /// Inserts a pre-decoded model DOM under `parent`; returns the new top-level refs.
     pub fn try_paste_dom(&mut self, mut tmp: WeakDom, parent: Ref, label: &str) -> Vec<Ref> {
         static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !*OFF.get_or_init(|| std::env::var_os("RUSTUDIO_NO_SHARE_PROPS").is_some())
+        if !*OFF.get_or_init(|| std::env::var_os("STUDIO_NO_SHARE_PROPS").is_some())
             && tmp.descendants().count() >= 10_000
         {
             tmp.share_properties();
@@ -6764,7 +6764,7 @@ pub fn content_twin(name: &str) -> Option<&'static str> {
         // scripts read Asset ("rbxassetid://…" in Studio, not "").
         "Asset" => "AudioContent",
         "AnimationId" => "AnimationContent",
-        // Sky (2026-11-05: Place B saves only these; rustudio
+        // Sky (2026-11-05: Place B saves only these; studio
         // drew the default sky instead of its own).
         "SkyboxBk" => "SkyboxBackContent",
         "SkyboxDn" => "SkyboxDownContent",
@@ -9196,7 +9196,7 @@ mod spill_tests {
             Some(Variant::Bool(true))
         );
 
-        let path = std::env::temp_dir().join(format!("rustudio-spill-test-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("studio-spill-test-{}.bin", std::process::id()));
         let spill = doc.spill_heavy_blobs(&path).expect("spill ok");
         assert!(spill.total_bytes > big_bin.len() + big_str.len());
         // Only own overrides (UniqueId + CFrame on 1050 parts, plus tombstone & Terrain/Target)
@@ -9298,7 +9298,7 @@ mod spill_tests {
             InstanceBuilder::new("ScreenGui").with_property("Enabled", false),
         );
 
-        let path = std::env::temp_dir().join(format!("rustudio-spill-pgs-test-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("studio-spill-pgs-test-{}.bin", std::process::id()));
         let spill = doc.spill_heavy_blobs(&path).expect("spill ok");
 
         // Place instances are spilled to disk, while UNSAVED_SERVICES stay resident
@@ -9336,7 +9336,7 @@ mod spill_tests {
         let orig_cf = doc.prop(bp, "CFrame").expect("Baseplate CFrame");
 
         let path = std::env::temp_dir().join(format!(
-            "rustudio-spill-unlinked-test-{}.bin",
+            "studio-spill-unlinked-test-{}.bin",
             std::process::id()
         ));
         let spill = doc.spill_heavy_blobs(&path).expect("spill ok");

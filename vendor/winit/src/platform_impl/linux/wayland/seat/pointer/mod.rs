@@ -228,7 +228,7 @@ pub struct WinitPointerData {
     viewport: Option<WpViewport>,
 }
 
-// rustudio: Convert Wayland axis scroll values to winit MouseScrollDelta.
+// studio: Convert Wayland axis scroll values to winit MouseScrollDelta.
 // Wayland wheel axis events report 15.0 surface-local units per detent (libinput standard).
 // When a wheel event arrives with `discrete == 0` (e.g. compositors omitting deprecated
 // `axis_discrete` or high-resolution sub-detent wheel events), emit fractional `LineDelta`

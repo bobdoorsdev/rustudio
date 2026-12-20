@@ -1,11 +1,11 @@
 //! Renders the profiler window on a capture file and saves a screenshot:
-//! `cargo run --profile agent -p rustudio-profiler-ui --example preview --
+//! `cargo run --profile agent -p studio-profiler-ui --example preview --
 //!   CAPTURE.rsprof OUT.png [TAB] [FRAME|A-B] [pin] [customize] [WxH]`
 //! (TAB: timeline, table, counters, gpu, scripts; FRAME: a frame index or
 //! a range of them; `pin`: pin the frame's longest script-or-other scope).
 
-use rustudio_profiler_ui::prefs::TabId;
-use rustudio_profiler_ui::ProfilerWindow;
+use studio_profiler_ui::prefs::TabId;
+use studio_profiler_ui::ProfilerWindow;
 
 struct App {
     w: ProfilerWindow,
@@ -66,7 +66,7 @@ fn main() {
         "profiler-preview",
         opts,
         Box::new(move |cc| {
-            rustudio_engine::ti::install(&cc.egui_ctx);
+            studio_engine::ti::install(&cc.egui_ctx);
             cc.egui_ctx.set_pixels_per_point(1.0);
             let mut w = ProfilerWindow::new();
             w.prefs = Default::default();

@@ -1,6 +1,6 @@
 //! Local, per-place scene history. Never publish or write to the user's .bee file.
 use super::BeeAnimatePlugin;
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -327,7 +327,7 @@ impl crate::app::Editor {
 mod tests {
     use super::*;
     use crate::bee_animate::extras::CameraKey;
-    use rustudio_render::camera::Camera;
+    use studio_render::camera::Camera;
 
     fn folder(test: &str) -> PathBuf {
         std::env::temp_dir().join(format!(

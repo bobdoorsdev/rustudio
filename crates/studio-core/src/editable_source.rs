@@ -12,9 +12,9 @@ use rbx_dom_weak::types::Ref;
 use crate::texture::Rgba;
 use crate::vertex::Vertex;
 
-pub const IMG_PREFIX: &str = "rbxtemp://rustudio/editable/img/";
-pub const MESH_OBJ_PREFIX: &str = "rbxtemp://rustudio/editable/mesh/";
-pub const OPAQUE_MESH_PREFIX: &str = "rbxtemp://rustudio/opaque/datamodel/mesh/";
+pub const IMG_PREFIX: &str = "rbxtemp://studio/editable/img/";
+pub const MESH_OBJ_PREFIX: &str = "rbxtemp://studio/editable/mesh/";
+pub const OPAQUE_MESH_PREFIX: &str = "rbxtemp://studio/opaque/datamodel/mesh/";
 
 /// Whether `id` is an EditableMesh-derived local mesh (either live/object
 /// `Content.fromObject(EditableMesh)` or an opaque DataModel mesh created by
@@ -26,7 +26,7 @@ pub fn is_raw_local_mesh(id: &str) -> bool {
 
 /// What the runtime keeps for EditableImages and EditableMeshes.
 pub trait EditableSource: Sync {
-    /// `rbxtemp://rustudio/editable/img/<n>@<gen>` for an EditableImage (or
+    /// `rbxtemp://studio/editable/img/<n>@<gen>` for an EditableImage (or
     /// the mesh form); `user` is the instance and property showing it.
     fn content_uri(&self, obj: Ref, user: Option<(Ref, &str)>) -> Option<String>;
     /// An editable image id's pixels and current generation.
@@ -70,7 +70,7 @@ pub fn live_bounds(id: &str) -> Option<(Vec3, Vec3)> {
     source()?.live_bounds(id)
 }
 
-/// For a texture cache: `rbxtemp://rustudio/editable/img/<n>@<gen>` → the
+/// For a texture cache: `rbxtemp://studio/editable/img/<n>@<gen>` → the
 /// key without the generation and the generation.
 pub fn image_key(id: &str) -> Option<(&str, u64)> {
     let rest = id.strip_prefix(IMG_PREFIX)?;

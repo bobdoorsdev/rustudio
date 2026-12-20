@@ -2,14 +2,14 @@
 //! Studio does it (checked in an offline Studio: the client's PlayerScripts and the
 //! character after Play start, source lengths matched file by file).
 //!
-//! Nothing is copied into rustudio: the scripts are read at Play start from
-//! the Studio install (read only), found as `RUSTUDIO_STUDIO_DIR`, else an
+//! Nothing is copied into studio: the scripts are read at Play start from
+//! the Studio install (read only), found as `STUDIO_STUDIO_DIR`, else an
 //! up-to-date Studio on this machine (Vinegar's newest version folder: it
 //! updates itself, so its scripts are the ones Studio runs today), else the
-//! folder the default content link (`~/.local/share/rustudio/content`) points
-//! into, else the copy rustudio downloaded from Roblox's CDN
-//! (`~/.local/share/rustudio/studio`, see studio_content.rs), else
-//! `~/.local/share/rustudio/studio`.
+//! folder the default content link (`~/.local/share/studio/content`) points
+//! into, else the copy studio downloaded from Roblox's CDN
+//! (`~/.local/share/studio/studio`, see studio_content.rs), else
+//! `~/.local/share/studio/studio`.
 //!
 //! Which player scripts a place gets is `Workspace.PlayerScriptsUseInput-
 //! ActionSystem` (Enum.RolloutState Default / Disabled / Enabled), read as
@@ -70,7 +70,7 @@ pub fn studio_dir() -> Option<PathBuf> {
         return Some(PathBuf::from(VFS_STUDIO_ROOT));
     }
     let has = |p: &Path| p.join("ExtraContent/scripts/PlayerScripts").is_dir();
-    if let Ok(p) = std::env::var("RUSTUDIO_STUDIO_DIR") {
+    if let Ok(p) = std::env::var("STUDIO_STUDIO_DIR") {
         let p = PathBuf::from(p);
         return has(&p).then_some(p);
     }
@@ -88,7 +88,7 @@ pub fn studio_dir() -> Option<PathBuf> {
         }
     }
     // The person's content link usually points 's own content/.
-    if let Ok(target) = std::fs::canonicalize(crate::paths::data().join("rustudio/content")) {
+    if let Ok(target) = std::fs::canonicalize(crate::paths::data().join("studio/content")) {
         if let Some(root) = target.parent() {
             if has(root) {
                 return Some(root.to_path_buf());
@@ -99,13 +99,13 @@ pub fn studio_dir() -> Option<PathBuf> {
     if let Some(d) = crate::paths::installed_studio() {
         return Some(d);
     }
-    // Studio's content downloaded by rustudio itself (studio_content.rs).
+    // Studio's content downloaded by studio itself (studio_content.rs).
     if let Some(d) = crate::studio_content::installed() {
         if has(&d) {
             return Some(d);
         }
     }
-    let bundled = crate::paths::data().join("rustudio/studio");
+    let bundled = crate::paths::data().join("studio/studio");
     has(&bundled).then_some(bundled)
 }
 
@@ -506,7 +506,7 @@ pub fn insert_player_scripts(doc: &mut Document) -> Result<Vec<&'static str>, St
 /// Exposes `:GetControls()` (`:Enable()/:Disable()/:GetMoveVector()`) and
 /// `:GetCameras()`, drives `Humanoid:Move()` from keyboard + touch thumbstick/jump,
 /// and provides a basic follow camera while `CameraType == Custom`.
-const FALLBACK_PLAYER_MODULE: &str = r#"-- rustudio built-in fallback PlayerModule when Studio content is unavailable.
+const FALLBACK_PLAYER_MODULE: &str = r#"-- studio built-in fallback PlayerModule when Studio content is unavailable.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -875,7 +875,7 @@ pub fn insert_fallback_player_scripts(doc: &mut Document) -> Vec<&'static str> {
     added
 }
 
-/// Roblox's PlayerScriptsLoader in rustudio's words: the client puts this
+/// Roblox's PlayerScriptsLoader in studio's words: the client puts this
 /// LocalScript next to PlayerModule, and all it does is require the module
 /// once, which starts its CameraModule and ControlModule. Used when Studio's
 /// content (the real loader) isn't at hand but a PlayerModule is: a place
@@ -883,7 +883,7 @@ pub fn insert_fallback_player_scripts(doc: &mut Document) -> Vec<&'static str> {
 /// all without the content, nothing required the fork, and its camera and
 /// controls never ran while the engine's keyboard stand-in moved the character.
 pub const PLAYER_SCRIPTS_LOADER: &str = "\
--- rustudio: stands in for Roblox's PlayerScriptsLoader, which the client\n\
+-- studio: stands in for Roblox's PlayerScriptsLoader, which the client\n\
 -- adds beside PlayerModule. Requiring the module once starts its camera\n\
 -- and control modules.\n\
 local playerModule = script.Parent:WaitForChild(\"PlayerModule\")\n\
@@ -909,7 +909,7 @@ fn insert_own_loader(doc: &mut Document) -> Vec<&'static str> {
 }
 
 const SA_FALLBACK_PLAYER_MODULE: &str = "\
--- rustudio built-in fallback PlayerModule when Studio content is unavailable
+-- studio built-in fallback PlayerModule when Studio content is unavailable
 -- in an AuthorityMode = Server place (mobile / standalone desktop).
 local PlayerModule = {}
 local Controls = {}
@@ -1306,7 +1306,7 @@ fn insert_player_scripts_from(doc: &mut Document, root_dir: &Path) -> Result<Vec
     );
     add(doc, "PlayerModule", player_module(root_dir));
     // Studio's loader file missing (a partial content folder) with a
-    // module to load: rustudio's own loader.
+    // module to load: studio's own loader.
     if child_named(doc, sps, "PlayerModule").is_some() {
         add(doc, "PlayerScriptsLoader", Some(script("LocalScript", "PlayerScriptsLoader", PLAYER_SCRIPTS_LOADER.to_string())));
     }
@@ -1765,7 +1765,7 @@ mod tests {
     }
 
     /// No Studio content: a place's own PlayerModule in StarterPlayerScripts
-    /// still gets a PlayerScriptsLoader, rustudio's, so the fork runs; a place
+    /// still gets a PlayerScriptsLoader, studio's, so the fork runs; a place
     /// without a module, or with its own loader, gets nothing; a second call
     /// adds nothing.
     #[test]
@@ -1798,7 +1798,7 @@ mod tests {
     fn player_scripts_layout_follows_the_rollout_flag() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-player-layout-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("studio-player-layout-{}-{unique}", std::process::id()));
         install_with_both_layouts(&root);
         let classic = ["PlayerScriptsLoader", "PlayerModule", "RbxCharacterSounds"];
         let check = |mut d: Document, expect: &[&str], classic_tree: bool| {
@@ -1852,7 +1852,7 @@ mod tests {
     fn own_character_sounds_keep_roblox_s_out() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-own-sounds-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("studio-own-sounds-{}-{unique}", std::process::id()));
         install_with_both_layouts(&root);
         let place = |flag: u32, holder: &str, name: &str| {
             let mut d = place_with_flag(flag);
@@ -1908,7 +1908,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-custom-player-{unique}"));
+        let root = std::env::temp_dir().join(format!("studio-custom-player-{unique}"));
         let base = root.join(PLAYER_SCRIPTS);
         let module = base.join("StarterPlayer/PlayerModule");
         std::fs::create_dir_all(&module).unwrap();
@@ -1963,7 +1963,7 @@ mod tests {
     fn project_imports_input_contexts_with_properties_and_rejects_missing_sources() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-player-project-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("studio-player-project-{}-{unique}", std::process::id()));
         let base = root.join(PLAYER_SCRIPTS);
         let module = base.join("StarterPlayer/PlayerModule");
         std::fs::create_dir_all(&module).unwrap();

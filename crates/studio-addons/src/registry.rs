@@ -145,9 +145,9 @@ pub struct RegisteredSnippetPack {
 pub struct DiscoveryConfig {
     /// True for interactive runs driven by a user (`layout_store::enabled` on Desktop, `true` on Web).
     pub interactive: bool,
-    /// True when `RUSTUDIO_DETERMINISTIC` is set.
+    /// True when `STUDIO_DETERMINISTIC` is set.
     pub deterministic: bool,
-    /// True when `--no-addons` or `RUSTUDIO_NO_ADDONS=1` disables all user addons.
+    /// True when `--no-addons` or `STUDIO_NO_ADDONS=1` disables all user addons.
     pub no_addons: bool,
     /// True when `--with-addons` explicitly opts into user addons even in deterministic/harness runs.
     pub with_addons: bool,
@@ -186,7 +186,7 @@ impl DiscoveryConfig {
         }
     }
 
-    /// Resolves whether user addons in `<data>/rustudio/addons/` should be auto-discovered.
+    /// Resolves whether user addons in `<data>/studio/addons/` should be auto-discovered.
     pub fn should_load_user_dir(&self) -> bool {
         if self.no_addons {
             return false;
@@ -210,7 +210,7 @@ impl DiscoveryConfig {
     }
 }
 
-/// Returns true if `RUSTUDIO_NO_ADDONS` env value requests disabling user addons.
+/// Returns true if `STUDIO_NO_ADDONS` env value requests disabling user addons.
 pub fn env_disables_addons(val: Option<&str>) -> bool {
     match val.map(str::trim) {
         Some(v) if !v.is_empty() => {
@@ -220,14 +220,14 @@ pub fn env_disables_addons(val: Option<&str>) -> bool {
     }
 }
 
-/// Default user addons folder (`RUSTUDIO_ADDONS_DIR` if set and non-empty,
-/// else `rustudio_core::paths::addons()`).
+/// Default user addons folder (`STUDIO_ADDONS_DIR` if set and non-empty,
+/// else `studio_core::paths::addons()`).
 pub fn default_addons_dir() -> PathBuf {
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(dir) = std::env::var_os("RUSTUDIO_ADDONS_DIR").filter(|v| !v.is_empty()) {
+    if let Some(dir) = std::env::var_os("STUDIO_ADDONS_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
-    rustudio_core::paths::addons()
+    studio_core::paths::addons()
 }
 
 #[derive(Default)]
@@ -910,7 +910,7 @@ mod tests {
 
     fn temp_dir(tag: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!(
-            "rustudio-addons-test-{}-{}-{tag}",
+            "studio-addons-test-{}-{}-{tag}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

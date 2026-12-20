@@ -19,9 +19,9 @@ pub enum Poll {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type Job = Box<dyn FnOnce(&rustudio_account::Client) -> Result<J, String> + Send>;
+type Job = Box<dyn FnOnce(&studio_account::Client) -> Result<J, String> + Send>;
 #[cfg(not(target_arch = "wasm32"))]
-type PublicJob = Box<dyn FnOnce(Option<&rustudio_account::Client>) -> Result<J, String> + Send>;
+type PublicJob = Box<dyn FnOnce(Option<&studio_account::Client>) -> Result<J, String> + Send>;
 #[cfg(target_arch = "wasm32")]
 type Job = std::pin::Pin<Box<dyn std::future::Future<Output = Result<J, String>> + 'static>>;
 #[cfg(target_arch = "wasm32")]
@@ -91,10 +91,10 @@ pub fn poll(key: &str, job: Job) -> Poll {
     {
         crate::runtime::domains::spawn_io(move || {
             let r = (|| {
-                if !rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
+                if !studio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
                     return Err("HTTP 401 (Unauthorized)".to_string());
                 }
-                let shared = rustudio_core::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
+                let shared = studio_core::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
                 let guard = shared.lock().map_err(|_| "account busy".to_string())?;
                 let c = guard.as_ref().ok_or("HTTP 401 (Unauthorized)")?;
                 job(c)
@@ -138,7 +138,7 @@ pub fn poll_public(key: &str, job: PublicJob) -> Poll {
     #[cfg(not(target_arch = "wasm32"))]
     {
         crate::runtime::domains::spawn_io(move || {
-            let r = match rustudio_core::assets::session_client() {
+            let r = match studio_core::assets::session_client() {
                 Some(shared) => match shared.lock() {
                     Ok(guard) => job(guard.as_ref()),
                     Err(_) => job(None),
@@ -158,7 +158,7 @@ mod wasm_jobs {
     use super::*;
 
     fn session_cookie() -> Option<String> {
-        rustudio_core::assets::session_client()
+        studio_core::assets::session_client()
             .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|cl| cl.session.downloader().cookie_value())))
     }
 
@@ -167,7 +167,7 @@ mod wasm_jobs {
         if require_auth && cookie.is_none() {
             return Err("HTTP 401 (Unauthorized)".to_string());
         }
-        let resp = rustudio_account::web::web_http::rbx_fetch(
+        let resp = studio_account::web::web_http::rbx_fetch(
             "GET",
             url,
             cookie.as_deref(),
@@ -189,7 +189,7 @@ mod wasm_jobs {
             return Err("HTTP 401 (Unauthorized)".to_string());
         }
         let bytes = serde_json::to_vec(body).map_err(|e| e.to_string())?;
-        let mut resp = rustudio_account::web::web_http::rbx_fetch(
+        let mut resp = studio_account::web::web_http::rbx_fetch(
             "POST",
             url,
             cookie.as_deref(),
@@ -201,7 +201,7 @@ mod wasm_jobs {
         .map_err(|e| e.to_string())?;
         if resp.status == 403 {
             if let Some(csrf) = resp.csrf.clone() {
-                resp = rustudio_account::web::web_http::rbx_fetch(
+                resp = studio_account::web::web_http::rbx_fetch(
                     "POST",
                     url,
                     cookie.as_deref(),
@@ -386,7 +386,7 @@ mod wasm_jobs {
     pub fn name_from_user_id(id: i64) -> Job {
         Box::pin(async move {
             let cookie = session_cookie();
-            let resp = rustudio_account::web::web_http::rbx_fetch(
+            let resp = studio_account::web::web_http::rbx_fetch(
                 "GET",
                 &format!("https://users.roblox.com/v1/users/{id}"),
                 cookie.as_deref(),
@@ -413,8 +413,8 @@ mod wasm_jobs {
     pub fn identity(uid: i64) -> Job {
         Box::pin(async move {
             let u = get_json(&format!("https://users.roblox.com/v1/users/{uid}"), false).await?;
-            let now_days = rustudio_core::time::SystemTime::now()
-                .duration_since(rustudio_core::time::UNIX_EPOCH)
+            let now_days = studio_core::time::SystemTime::now()
+                .duration_since(studio_core::time::UNIX_EPOCH)
                 .map(|d| d.as_secs() as i64 / 86400)
                 .unwrap_or(0);
             let age = u["created"].as_str().and_then(days_of).map(|d| (now_days - d).max(0)).unwrap_or(0);
@@ -441,7 +441,7 @@ pub use wasm_jobs::*;
 mod native_jobs {
 use super::*;
 
-pub fn get_json(c: &rustudio_account::Client, url: &str) -> Result<J, String> {
+pub fn get_json(c: &studio_account::Client, url: &str) -> Result<J, String> {
     let (status, body) = c.session.get(url).map_err(|e| e.to_string())?;
     if status != 200 {
         return Err(status_text(status));
@@ -449,7 +449,7 @@ pub fn get_json(c: &rustudio_account::Client, url: &str) -> Result<J, String> {
     serde_json::from_str(&body).map_err(|_| "Invalid response received".to_string())
 }
 
-pub fn post_json(c: &rustudio_account::Client, url: &str, body: &J) -> Result<J, String> {
+pub fn post_json(c: &studio_account::Client, url: &str, body: &J) -> Result<J, String> {
     let bytes = serde_json::to_vec(body).map_err(|e| e.to_string())?;
     let (status, text) = c
         .session
@@ -623,7 +623,7 @@ pub fn user_id_from_name(name: String) -> PublicJob {
         let v = if let Some(c) = c {
             post_json(c, url, &payload)?
         } else {
-            let mut resp = rustudio_account::api::agent()
+            let mut resp = studio_account::api::agent()
                 .post(url)
                 .header("Content-Type", "application/json")
                 .send(serde_json::to_vec(&payload).map_err(|e| e.to_string())?)
@@ -651,7 +651,7 @@ pub fn name_from_user_id(id: i64) -> PublicJob {
         let (status, body) = if let Some(c) = c {
             c.session.get(&url).map_err(|e| e.to_string())?
         } else {
-            let mut resp = rustudio_account::api::agent()
+            let mut resp = studio_account::api::agent()
                 .get(&url)
                 .call()
                 .map_err(|e| e.to_string())?;
@@ -681,8 +681,8 @@ pub fn name_from_user_id(id: i64) -> PublicJob {
 pub fn identity(uid: i64) -> Job {
     Box::new(move |c| {
         let u = get_json(c, &format!("https://users.roblox.com/v1/users/{uid}"))?;
-        let now_days = rustudio_core::time::SystemTime::now()
-            .duration_since(rustudio_core::time::UNIX_EPOCH)
+        let now_days = studio_core::time::SystemTime::now()
+            .duration_since(studio_core::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as i64 / 86400)
             .unwrap_or(0);
         let age = u["created"].as_str().and_then(days_of).map(|d| (now_days - d).max(0)).unwrap_or(0);

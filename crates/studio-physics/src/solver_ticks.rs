@@ -1,6 +1,6 @@
-//! `rustudio --solver-ticks SCENE.json [--out FILE]`: builds a compiled scene
+//! `studio --solver-ticks SCENE.json [--out FILE]`: builds a compiled scene
 //!  in a fresh place, steps the
-//! physics one 240 Hz tick at a time with whichever solver RUSTUDIO_SOLVER picks,
+//! physics one 240 Hz tick at a time with whichever solver STUDIO_SOLVER picks,
 //! and prints after every tick, per tracked body, the columns Studio's
 //! `workspace:StepPhysics(1/240, parts)` lab prints:
 //!
@@ -17,7 +17,7 @@ use rbx_dom_weak::types::{CFrame, CustomPhysicalProperties, Enum, Matrix3, Physi
 use rbx_dom_weak::{ustr, InstanceBuilder};
 use serde_json::Value;
 
-use rustudio_core::doc::{self, Document};
+use studio_core::doc::{self, Document};
 use crate::physics::Physics;
 
 fn f(v: &Value) -> f32 {
@@ -73,7 +73,7 @@ fn variant(v: &Value, refs: &HashMap<String, Ref>) -> Option<Variant> {
 pub fn run(path: &str, out: Option<&str>) -> Result<(), String> {
     let scene: Value = serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
     if scene.get("humanoid").is_some_and(|h| !h.is_null()) {
-        return Err("humanoid scenes run in Play: ticks/solver/run_rustudio.py --play".into());
+        return Err("humanoid scenes run in Play: ticks/solver/run_studio.py --play".into());
     }
     let name = scene["name"].as_str().unwrap_or("scene").to_string();
     let ticks = scene["ticks"].as_u64().unwrap_or(240) as usize;
@@ -149,7 +149,7 @@ pub fn run(path: &str, out: Option<&str>) -> Result<(), String> {
         None => Box::new(std::io::BufWriter::new(std::io::stdout())),
     };
     let solver = crate::solver::kind().name();
-    writeln!(w, "# scene {name} engine rustudio solver {solver} ticks {ticks}").ok();
+    writeln!(w, "# scene {name} engine studio solver {solver} ticks {ticks}").ok();
     let print = |w: &mut Box<dyn Write>, t: usize, d: &Document, p: &Physics| {
         for (n, r) in &track {
             let Some(cf) = (match d.prop(*r, "CFrame") {
@@ -174,8 +174,8 @@ pub fn run(path: &str, out: Option<&str>) -> Result<(), String> {
         }
     };
     print(&mut w, 0, &d, &p);
-    let h = 1.0 / rustudio_core::mech::PHYSICS_HZ;
-    let per_tick = std::env::var_os("RUSTUDIO_BENCH_INSTR").is_some();
+    let h = 1.0 / studio_core::mech::PHYSICS_HZ;
+    let per_tick = std::env::var_os("STUDIO_BENCH_INSTR").is_some();
     let mut last = 0.0;
     // `at`: Luau run before a tick's step in Studio's lab. The one form the scenes use,
     // `I["Name"].AssemblyLinearVelocity / AssemblyAngularVelocity = Vector3.new(x, y, z)`,
@@ -209,9 +209,9 @@ pub fn run(path: &str, out: Option<&str>) -> Result<(), String> {
             }
         }
     }
-    // Harness: RUSTUDIO_SOLVER_REPLAY=FILE:T[,T2..] puts every tracked body at the
+    // Harness: STUDIO_SOLVER_REPLAY=FILE:T[,T2..] puts every tracked body at the
     // recorded state of tick T (a Studio run's columns) before the step to T+1.
-    let replay: Option<(HashMap<(usize, String), Vec<f64>>, Vec<usize>)> = std::env::var("RUSTUDIO_SOLVER_REPLAY").ok().and_then(|v| {
+    let replay: Option<(HashMap<(usize, String), Vec<f64>>, Vec<usize>)> = std::env::var("STUDIO_SOLVER_REPLAY").ok().and_then(|v| {
         let (file, ts) = v.rsplit_once(':')?;
         let ts: Vec<usize> = ts.split(',').filter_map(|x| x.parse().ok()).collect();
         let raw = std::fs::read(file).ok()?;
@@ -251,18 +251,18 @@ pub fn run(path: &str, out: Option<&str>) -> Result<(), String> {
                     let pos = Vec3::new((c[0] + origin[0]) as f32, (c[1] + origin[1]) as f32, (c[2] + origin[2]) as f32);
                     let g = |i: usize| c[3 + i] as f32;
                     let rot = glam::Mat3::from_cols(Vec3::new(g(0), g(3), g(6)), Vec3::new(g(1), g(4), g(7)), Vec3::new(g(2), g(5), g(8)));
-                    let xf = rustudio_core::math::Xform { pos, rot };
+                    let xf = studio_core::math::Xform { pos, rot };
                     p.harness_set_state(*r, &xf, Vec3::new(c[12] as f32, c[13] as f32, c[14] as f32), Vec3::new(c[15] as f32, c[16] as f32, c[17] as f32));
                 }
             }
         }
-        if std::env::var_os("RUSTUDIO_SOLVER_CONTACT_TRACE").is_some() {
+        if std::env::var_os("STUDIO_SOLVER_CONTACT_TRACE").is_some() {
             eprintln!("# harness tick {t}");
         }
         p.step(&mut d, h);
         if per_tick {
-            let (v, _) = rustudio_core::bench::section_total("sv_collide");
-            let (a, _) = rustudio_core::bench::section_total("ph_step_thread");
+            let (v, _) = studio_core::bench::section_total("sv_collide");
+            let (a, _) = studio_core::bench::section_total("ph_step_thread");
             if v > 0.0 {
                 writeln!(w, "# tick {t} sv_collide {:.3}", v - last).ok();
                 last = v;
@@ -273,12 +273,12 @@ pub fn run(path: &str, out: Option<&str>) -> Result<(), String> {
         }
         print(&mut w, t, &d, &p);
     }
-    // RUSTUDIO_BENCH_INSTR=1 (with RUSTUDIO_SOLVER_SERIAL=1): the world steps'
+    // STUDIO_BENCH_INSTR=1 (with STUDIO_SOLVER_SERIAL=1): the world steps'
     // cost, and the Studio path's stages.
-    if std::env::var_os("RUSTUDIO_BENCH_INSTR").is_some() {
+    if std::env::var_os("STUDIO_BENCH_INSTR").is_some() {
         let mut line = String::from("# cost (M instr per tick)");
         for k in ["ph_step_thread", "sv_collide", "sv_gather", "sv_islands", "sv_solve", "sv_integrate"] {
-            let (v, n) = rustudio_core::bench::section_total(k);
+            let (v, n) = studio_core::bench::section_total(k);
             if n > 0 {
                 line += &format!(" {k} {:.4}", v / n as f64);
             }

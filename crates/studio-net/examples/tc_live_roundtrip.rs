@@ -1,6 +1,6 @@
 //! Verify outgoing replication using only our own collaborator camera.
 //! Opens two authorized live sessions; no place instances are edited.
-use rustudio_net::{
+use studio_net::{
     live::{LiveEvent, LiveSession},
     model::LiveModel,
     replicator::{PropValue, RepOp},

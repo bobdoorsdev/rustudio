@@ -253,7 +253,7 @@ impl LiveModel {
         self.refs.insert(id, reference);
     }
     /// Whether `reference` was on the server but no longer has a referent
-    /// rustudio can name it by: another instance took it (an id handed out
+    /// studio can name it by: another instance took it (an id handed out
     /// twice, or two instances sent with one referent). Edits of it can't be
     /// sent, and must be reported rather than dropped.
     pub fn lost_referent(&self, reference: Ref) -> bool {
@@ -716,7 +716,7 @@ fn clear_stale_local_twin(inst: &mut rbx_dom_weak::Instance, name: &str) {
         ("BodyColors", "RightArmColor3") => { inst.properties.remove(&ustr("RightArmColor")); }
         ("BodyColors", "RightLegColor3") => { inst.properties.remove(&ustr("RightLegColor")); }
         ("BodyColors", "TorsoColor3") => { inst.properties.remove(&ustr("TorsoColor")); }
-        (_, "Color") if rustudio_core::doc::is_a(class, "BasePart") => {
+        (_, "Color") if studio_core::doc::is_a(class, "BasePart") => {
             inst.properties.remove(&ustr("BrickColor"));
         }
         _ => {}
@@ -725,12 +725,12 @@ fn clear_stale_local_twin(inst: &mut rbx_dom_weak::Instance, name: &str) {
 
 /// The legacy names whose Content twin is `twin`.
 fn content_legacy_names(twin: &str) -> Vec<&'static str> {
-    rustudio_core::doc::content_legacy_names(twin)
+    studio_core::doc::content_legacy_names(twin)
 }
 
 /// The Name an instance has when the wire leaves it out: the class's
 /// constructor default (Studio 0.748; the same table as
-/// `rustudio_core::doc::default_instance_name`, which this crate can't
+/// `studio_core::doc::default_instance_name`, which this crate can't
 /// depend on: the app crate's test keeps the two equal).
 pub fn default_instance_name(class: &str) -> &str {
     match class {

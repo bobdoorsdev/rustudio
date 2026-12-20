@@ -145,7 +145,7 @@ impl<T> EventLoopBuilderExtAndroid for EventLoopBuilder<T> {
     }
 }
 
-/// rustudio: suppresses synthetic `MouseInput::Released` and `CursorMoved` on
+/// studio: suppresses synthetic `MouseInput::Released` and `CursorMoved` on
 /// `MotionAction::Cancel` while Android `View.requestPointerCapture()` is
 /// handing an in-progress mouse drag off to `OnCapturedPointerListener`.
 pub fn set_pointer_capture_active(active: bool) {
@@ -155,7 +155,7 @@ pub fn set_pointer_capture_active(active: bool) {
     let _ = active;
 }
 
-/// rustudio: returns true when the most recent Android `AInputQueue` motion
+/// studio: returns true when the most recent Android `AInputQueue` motion
 /// event came from a genuine hardware mouse (`Source::Mouse` or
 /// `ToolType::Mouse`), distinguishing real mouse hover from stylus hover.
 pub fn last_motion_is_mouse() -> bool {

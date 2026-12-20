@@ -14,7 +14,7 @@
 //!   position looking at focus and Focus to focus over `duration`, then
 //!   fires InterpolationFinished; a new Interpolate replaces a running one
 //!   without firing. (Studio's path curves about the focus and its final
-//!   Focus differs; rustudio's is straight.)
+//!   Focus differs; studio's is straight.)
 //! - ProjectionType / OrthographicMode / OrthographicSize / ViewStretch:
 //!   kept and read back (defaults Perspective, Vertical, 35, 1 — 35 as
 //!   Instance.new reads in Studio 0.748, doc::constructor_default;
@@ -23,7 +23,7 @@
 //! which refuses anything but Perspective while the flag at
 //! is off): an offline Studio has it off and ignores
 //!   the writes; with it on (as live Roblox) the camera renders
-//!   orthographic — rustudio behaves as the flag-on Studio: camera.rs
+//!   orthographic — studio behaves as the flag-on Studio: camera.rs
 //!   (projection, rays), render.rs (no sky), library.luau (rays / points).
 
 use std::collections::{HashMap, HashSet};
@@ -36,7 +36,7 @@ use rbx_dom_weak::types::{Ref, Variant};
 use super::util::*;
 use crate::ltypes::*;
 use crate::runtime::*;
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 struct Interp {
     from: Xform,
@@ -153,13 +153,13 @@ fn fov_radians(lua: &Lua, cam: Ref) -> mlua::Result<f32> {
 
 /// Half the orthographic view's width and height (studs), as the renderer
 /// sizes it, or None for a perspective camera.
-fn ortho_half(d: &rustudio_core::doc::Document, cam: Ref, (vw, vh): (f32, f32)) -> Option<(f32, f32)> {
-    if rustudio_render::scene::enum_u32(d.prop(cam, "ProjectionType")) != Some(1) {
+fn ortho_half(d: &studio_core::doc::Document, cam: Ref, (vw, vh): (f32, f32)) -> Option<(f32, f32)> {
+    if studio_render::scene::enum_u32(d.prop(cam, "ProjectionType")) != Some(1) {
         return None;
     }
-    Some(rustudio_render::camera::ortho_half_extents(
+    Some(studio_render::camera::ortho_half_extents(
         f32p(d, cam, "OrthographicSize", 35.0),
-        rustudio_render::scene::enum_u32(d.prop(cam, "OrthographicMode")).unwrap_or(0),
+        studio_render::scene::enum_u32(d.prop(cam, "OrthographicMode")).unwrap_or(0),
         vw / vh.max(1.0),
         f32p(d, cam, "ViewStretch", 1.0),
     ))
@@ -426,7 +426,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
             let roll = float_argument(lua, args, 1)?;
             let scriptable = {
                 let w = world(lua)?;
-                rustudio_render::scene::enum_u32(w.d().prop(this, "CameraType")) == Some(6)
+                studio_render::scene::enum_u32(w.d().prop(this, "CameraType")) == Some(6)
             };
             if scriptable {
                 with_cams(lua, |st| {
@@ -582,7 +582,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
                 (
                     xf(d, this, "CFrame").unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY }),
                     xf(d, this, "Focus").unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY }),
-                    rustudio_render::scene::enum_u32(d.prop(this, "CameraType")) == Some(6),
+                    studio_render::scene::enum_u32(d.prop(this, "CameraType")) == Some(6),
                 )
             };
             if !scriptable {
@@ -733,7 +733,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
             } else {
                 ("OrthographicMode", "Vertical")
             };
-            match rustudio_render::scene::enum_u32(world(lua)?.d().prop(r, key)).and_then(|v| LEnumItem::from_value(ty, v)) {
+            match studio_render::scene::enum_u32(world(lua)?.d().prop(r, key)).and_then(|v| LEnumItem::from_value(ty, v)) {
                 Some(e) => enum_value(lua, e)?,
                 None => enum_item(lua, ty, def)?,
             }
@@ -1064,7 +1064,7 @@ pub(crate) fn replenish_camera(lua: &Lua) -> mlua::Result<()> {
 mod tests {
     use super::*;
     use rbx_dom_weak::InstanceBuilder;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     #[test]
     fn api_tail_camera_offset_feeds_the_camera_script() {
@@ -1237,7 +1237,7 @@ mod tests {
 
     /// OrthographicMode Diagonal (2) fits OrthographicSize to the view's
     /// diagonal and MaxAxis (3) to its larger side (api-dump enum values,
-    /// rustudio-render `ortho_half_extents`), in WorldToViewportPoint and
+    /// studio-render `ortho_half_extents`), in WorldToViewportPoint and
     /// ViewportPointToRay alike. An offline Studio 0.750 ignores
     /// orthographic writes, so the renderer is the reference here.
     #[test]

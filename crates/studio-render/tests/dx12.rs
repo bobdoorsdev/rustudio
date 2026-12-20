@@ -17,10 +17,10 @@ fn renderer_builds_on_dx12_and_warp() {
     });
     for force_fallback_adapter in [false, true] {
         let options = wgpu::RequestAdapterOptions { force_fallback_adapter, ..Default::default() };
-        let Ok(adapter) = rustudio_render::gpu_caps::block_on(instance.request_adapter(&options)) else {
+        let Ok(adapter) = studio_render::gpu_caps::block_on(instance.request_adapter(&options)) else {
             eprintln!("no DX12 adapter here (fallback {force_fallback_adapter}): skipped");
             continue;
         };
-        rustudio_render::render::gpu_check::build_and_draw(&instance, &adapter, None);
+        studio_render::render::gpu_check::build_and_draw(&instance, &adapter, None);
     }
 }

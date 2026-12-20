@@ -1,5 +1,5 @@
-Info: rustudio 0.1.0 ready. Reflection database has 931 classes.
-Error: rustudio crashed last time: rustudio crashed: fatal signal SIGILL. Report: /home/user/.cache/rustudio/crash/20261108-163019-365056.txt
+Info: studio 0.1.0 ready. Reflection database has 931 classes.
+Error: studio crashed last time: studio crashed: fatal signal SIGILL. Report: /home/user/.cache/studio/crash/20261108-163019-365056.txt
 Info: Loaded the sample scene
 Info: Checking the Roblox session…
 Info: Signed in as @testuser1 (session from the login keyring)
@@ -9,7 +9,7 @@ Info: Not shown yet:  (MoodAnimation)
 Info: Avatar ready for Play (user 10000000001, R6): the next character uses it
 Info: Default player scripts from Studio: PlayerScriptsLoader, PlayerModule, RbxCharacterSounds
 Info: ▶ Play: a server and a client are running; WASD + Space to move, Shift+F5 to stop
-Info: [Server] Hello from rustudio  —  ServerScriptService.Main:1
+Info: [Server] Hello from studio  —  ServerScriptService.Main:1
 Info: Character: R15 (from the place setting)
 Info: Sky: 1024px faces, light from above 0.156 0.399 0.666
 Info: [Client] GLOBALS|client|setfenv.native|false | Players.testuser1.PlayerScripts.GlobalsExtra:4: 'setfenv' cannot change environment of given object  —  Players.testuser1.PlayerScripts.GlobalsExtra:2
@@ -38,5 +38,5 @@ Info: [Client] GLOBALS|client|gc.arg.boolean|false | Players.testuser1.PlayerScr
 Info: [Client] GLOBALS|client|gc.arg.number|false | Players.testuser1.PlayerScripts.GlobalsExtra:19: collectgarbage called with invalid option  —  Players.testuser1.PlayerScripts.GlobalsExtra:2
 Info: [Client] GLOBALS|client|clock.delta|true | 0.10084124200000044 | 0.11656087636947632 | 0.11656087636947632 | 0.10084080696105957  —  Players.testuser1.PlayerScripts.GlobalsExtra:2
 Info: [Client] GLOBALS|client|EXTRA_DONE|  —  Players.testuser1.PlayerScripts.GlobalsExtra:2
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/globals/extra-client.png
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/globals/extra-client.view.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/globals/extra-client.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/globals/extra-client.view.png

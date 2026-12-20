@@ -16,7 +16,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy}
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::window::WindowId;
 
-use crate::app::RustudioApp;
+use crate::app::StudioApp;
 
 #[cfg(any(test, target_os = "android"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +43,7 @@ impl AndroidGraphicsPref {
 
 #[cfg(target_os = "android")]
 pub(crate) fn android_graphics_startup_path() -> std::path::PathBuf {
-    rustudio_core::paths::cache().join(format!(
+    studio_core::paths::cache().join(format!(
         "graphics-{}-{}.state",
         std::env::consts::ARCH,
         env!("CARGO_PKG_VERSION"),
@@ -87,7 +87,7 @@ impl GraphicsStartup {
         let state = if gles { "starting-gles" } else { "starting-vulkan" };
         let _ = std::fs::write(&path, state);
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "Android graphics startup: {state} (pref: {pref:?}, fell_back: {fell_back}, previous: {prev})"
         );
         Self { path, gles, fell_back }
@@ -110,7 +110,7 @@ impl GraphicsStartup {
 }
 
 // Both eframe and the deadline callback access the app on the event-loop thread.
-struct SharedApp(Rc<RefCell<RustudioApp>>);
+struct SharedApp(Rc<RefCell<StudioApp>>);
 
 impl App for SharedApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
@@ -154,7 +154,7 @@ pub fn run(
     mut options: NativeOptions,
     create: impl FnOnce(
         &CreationContext<'_>,
-    ) -> Result<Box<RustudioApp>, Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Result<Box<StudioApp>, Box<dyn std::error::Error + Send + Sync>>,
 ) -> eframe::Result {
     let mut builder = EventLoop::<UserEvent>::with_user_event();
     if let Some(hook) = options.event_loop_builder.take() {
@@ -238,7 +238,7 @@ pub fn run(
         redraw_wanted: None,
         modifiers: ModifiersState::empty(),
         frame_start: None,
-        redraw_ms: VecDeque::with_capacity(rustudio_core::mech::PRESENT_CHAIN_SAMPLES),
+        redraw_ms: VecDeque::with_capacity(studio_core::mech::PRESENT_CHAIN_SAMPLES),
         deferred_redraw: None,
         suspended: false,
     })?;
@@ -258,7 +258,7 @@ struct NativeLoop<'a> {
     graphics_startup: Option<GraphicsStartup>,
     #[cfg(target_os = "android")]
     awaiting_surface: bool,
-    app_handle: &'a RefCell<Option<Weak<RefCell<RustudioApp>>>>,
+    app_handle: &'a RefCell<Option<Weak<RefCell<StudioApp>>>>,
     /// The editor's egui context (eframe's pass count: which repaint requests it keeps).
     egui_ctx: &'a RefCell<Option<egui::Context>>,
     /// True once `eframe` has run `resumed()` and created the app.
@@ -374,11 +374,11 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
         self.deferred_redraw = None;
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
-            rustudio_account::quick_login::set_app_suspended(false);
-            rustudio_core::android_telemetry::reset_perf_window();
-            rustudio_core::android_telemetry::push("lifecycle", "resumed");
+            studio_account::quick_login::set_app_suspended(false);
+            studio_core::android_telemetry::reset_perf_window();
+            studio_core::android_telemetry::push("lifecycle", "resumed");
             #[cfg(target_os = "android")]
-            rustudio_core::android_ffi::refresh_window_metrics();
+            studio_core::android_ffi::refresh_window_metrics();
         }
         self.eframe.resumed(event_loop);
         if let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) {
@@ -391,7 +391,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         // Wait for any in-flight background 3D render submission before eframe
         // destroys the native window surface (prevents Android/iOS GPU races).
-        rustudio_render::render_thread::wait();
+        studio_render::render_thread::wait();
         self.suspended = true;
         self.pace_next = None;
         self.root_window = None;
@@ -402,16 +402,16 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
         self.deferred_redraw = None;
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
-            rustudio_account::quick_login::set_app_suspended(true);
+            studio_account::quick_login::set_app_suspended(true);
             if let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) {
                 if let Ok(mut app) = app.try_borrow_mut() {
                     app.ed.app_suspended = true;
-                    app.ed.app_suspended_at = Some(rustudio_core::time::Instant::now());
+                    app.ed.app_suspended_at = Some(studio_core::time::Instant::now());
                     app.ed.autosave_on_suspend();
                 }
             }
         }
-        rustudio_core::rustudio_settings::flush();
+        studio_core::studio_settings::flush();
         crate::plugin_host::widgets_ui::on_exit();
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
@@ -420,8 +420,8 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             // memory pressure so 4 GB+ iPhones keep instant resume without
             // re-uploading textures.
             let should_trim = cfg!(target_os = "android")
-                || rustudio_core::platform::ios_is_low_ram()
-                || rustudio_core::platform::low_memory();
+                || studio_core::platform::ios_is_low_ram()
+                || studio_core::platform::low_memory();
             if should_trim {
                 if let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) {
                     if let Ok(mut app) = app.try_borrow_mut() {
@@ -429,20 +429,20 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
                         app.ed.game.textures.evict_all_loose();
                     }
                 }
-                rustudio_core::assets::clear_mesh_triangles_cache();
-                rustudio_core::mesh_bvh::clear_cache();
-                rustudio_physics::physics::clear_caches();
-                rustudio_engine::gui::clear_measured_cache();
-                rustudio_engine::bytecode_cache::clear_memory();
-                rustudio_core::core_scripts::clear_cache();
-                rustudio_engine::runtime::domains::media::clear_pcm_cache();
-                rustudio_core::heap::trim();
+                studio_core::assets::clear_mesh_triangles_cache();
+                studio_core::mesh_bvh::clear_cache();
+                studio_physics::physics::clear_caches();
+                studio_engine::gui::clear_measured_cache();
+                studio_engine::bytecode_cache::clear_memory();
+                studio_core::core_scripts::clear_cache();
+                studio_engine::runtime::domains::media::clear_pcm_cache();
+                studio_core::heap::trim();
             }
         }
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
-            rustudio_core::android_telemetry::push("lifecycle", "suspended");
-            rustudio_core::android_telemetry::flush_now();
+            studio_core::android_telemetry::push("lifecycle", "suspended");
+            studio_core::android_telemetry::flush_now();
         }
         self.eframe.suspended(event_loop);
     }
@@ -456,7 +456,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
         // deadline it set itself (the frame limit) rather than events.
         if let Some(at) = self.idle_since.take() {
             let ms = at.elapsed().as_secs_f64() * 1000.0;
-            rustudio_core::bench::add(
+            studio_core::bench::add(
                 if matches!(cause, StartCause::ResumeTimeReached { .. }) { "loop_sleep_deadline" } else { "loop_sleep_events" },
                 ms,
                 1,
@@ -501,7 +501,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             #[cfg(target_os = "android")]
             if !self.initialized.get() {
                 log::info!(
-                    target: "rustudio::android",
+                    target: "studio::android",
                     "Ignoring pre-resumed WindowEvent before eframe initialization: {event:?}"
                 );
             }
@@ -557,9 +557,9 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             // The display frame starts with the redraw (UI, paint, present);
             // app.rs leaves the boundary to this loop when it runs.
             NATIVE_FRAMES.store(true, std::sync::atomic::Ordering::Relaxed);
-            rustudio_core::profiler::frame(rustudio_core::profiler::FrameKind::Render);
+            studio_core::profiler::frame(studio_core::profiler::FrameKind::Render);
         }
-        let _redraw = rustudio_core::bench::scope(if redraw { "native_redraw" } else { "loop_window_event" });
+        let _redraw = studio_core::bench::scope(if redraw { "native_redraw" } else { "loop_window_event" });
         let started = (root && redraw).then(|| {
             crate::present_trace::redraw_begin();
             Instant::now()
@@ -590,12 +590,12 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
     }
 
     fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
-        let _s = rustudio_core::bench::scope("loop_device_event");
+        let _s = studio_core::bench::scope("loop_device_event");
         self.eframe.device_event(event_loop, id, event);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, mut event: UserEvent) {
-        let _s = rustudio_core::bench::scope("loop_user_event");
+        let _s = studio_core::bench::scope("loop_user_event");
         #[allow(irrefutable_let_patterns)]
         if cfg!(any(target_os = "ios", target_os = "android"))
             && self.suspended
@@ -659,7 +659,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             event_loop.set_control_flow(ControlFlow::Wait);
             return;
         }
-        let s = rustudio_core::bench::scope("loop_about_to_wait");
+        let s = studio_core::bench::scope("loop_about_to_wait");
         self.eframe.about_to_wait(event_loop);
         if event_loop.exiting() {
             return;
@@ -681,7 +681,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             }
         }
         self.idle_since = Some(Instant::now());
-        let _s = rustudio_core::bench::scope("loop_plugins_idle");
+        let _s = studio_core::bench::scope("loop_plugins_idle");
         // A redraw dispatched in this iteration has already ticked plugins.
         // If the compositor paused redraws, work from the deadline directly.
         let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) else {
@@ -707,7 +707,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
 
 impl NativeLoop<'_> {
     fn pace_period(&mut self, event_loop: &ActiveEventLoop) -> Option<Duration> {
-        let cap_mhz = rustudio_core::rustudio_settings::fps_limit().map_or(0, |f| (f * 1000.0).round() as u32);
+        let cap_mhz = studio_core::studio_settings::fps_limit().map_or(0, |f| (f * 1000.0).round() as u32);
         let mailbox = eframe::egui_wgpu::winit::root_surface_uses_mailbox();
         let refresh = if self.wayland {
             crate::present_pacing::refresh_mhz().unwrap_or_else(|| self.refresh_mhz(event_loop))
@@ -753,16 +753,16 @@ impl NativeLoop<'_> {
             return None;
         }
         let (vblank, period) = crate::present_pacing::vblank()?;
-        let redraw_ms = quantile(&self.redraw_ms, rustudio_core::mech::PRESENT_CHAIN_QUANTILE)?;
-        let chain = Duration::from_secs_f32((redraw_ms + rustudio_core::mech::PRESENT_GPU_MARGIN_MS) / 1000.0);
-        next_frame_start(vblank, period, chain, self.frame_start?, rustudio_core::mech::PRESENT_READY_PHASE)
+        let redraw_ms = quantile(&self.redraw_ms, studio_core::mech::PRESENT_CHAIN_QUANTILE)?;
+        let chain = Duration::from_secs_f32((redraw_ms + studio_core::mech::PRESENT_GPU_MARGIN_MS) / 1000.0);
+        next_frame_start(vblank, period, chain, self.frame_start?, studio_core::mech::PRESENT_READY_PHASE)
     }
 
     /// A root redraw that began at `started` has returned.
     fn redrawn(&mut self, started: Instant) {
         self.frame_start = Some(started);
         self.deferred_redraw = None;
-        if self.redraw_ms.len() >= rustudio_core::mech::PRESENT_CHAIN_SAMPLES {
+        if self.redraw_ms.len() >= studio_core::mech::PRESENT_CHAIN_SAMPLES {
             self.redraw_ms.pop_front();
         }
         self.redraw_ms.push_back(started.elapsed().as_secs_f32() * 1000.0);
@@ -862,7 +862,7 @@ fn next_frame_start(vblank: Instant, period: Duration, chain: Duration, last: In
 
 /// How early a paced redraw may run before its frame start.
 fn slot_early() -> Duration {
-    Duration::from_secs_f32(rustudio_core::mech::PRESENT_SLOT_EARLY_MS / 1000.0)
+    Duration::from_secs_f32(studio_core::mech::PRESENT_SLOT_EARLY_MS / 1000.0)
 }
 
 fn quantile(samples: &VecDeque<f32>, q: f32) -> Option<f32> {
@@ -874,7 +874,7 @@ fn quantile(samples: &VecDeque<f32>, q: f32) -> Option<f32> {
 
 fn wheel_trace_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("RUSTUDIO_INPUT_TRACE").is_some())
+    *ENABLED.get_or_init(|| std::env::var_os("STUDIO_INPUT_TRACE").is_some())
 }
 
 /// Whether `NativeLoop::window_event` should forward an event to `eframe`.
@@ -941,7 +941,7 @@ mod tests {
 
     #[test]
     fn android_recovers_from_interrupted_graphics_startup() {
-        let path = std::env::temp_dir().join(format!("rustudio-graphics-{}.state", std::process::id()));
+        let path = std::env::temp_dir().join(format!("studio-graphics-{}.state", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let launch = || GraphicsStartup::begin(path.clone());
         let normal = launch();
@@ -981,7 +981,7 @@ mod tests {
         assert_eq!(AndroidGraphicsPref::from_graphics_mode(GRAPHICS_MODE_METAL), AndroidGraphicsPref::Automatic);
         assert_eq!(AndroidGraphicsPref::from_graphics_mode(GRAPHICS_MODE_NO_GRAPHICS), AndroidGraphicsPref::Automatic);
 
-        let path = std::env::temp_dir().join(format!("rustudio-graphics-gl-{}.state", std::process::id()));
+        let path = std::env::temp_dir().join(format!("studio-graphics-gl-{}.state", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let launch = |pref| GraphicsStartup::begin_with_pref(path.clone(), pref);
 

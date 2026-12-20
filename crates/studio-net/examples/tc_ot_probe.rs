@@ -1,6 +1,6 @@
 //! Cross-account synchronization probe. Only use in an authorized test place.
-//! Requires the marked ModuleScript beneath Workspace.rustudio_tc_test.
-use rustudio_net::{
+//! Requires the marked ModuleScript beneath Workspace.studio_tc_test.
+use studio_net::{
     live::{LiveEvent, LiveSession},
     model::LiveModel,
     replicator::{PropValue, RepOp},
@@ -33,7 +33,7 @@ fn main() {
     let args:Vec<_>=std::env::args().skip(1).collect();
     let session=LiveSession::connect(args[0].parse().unwrap(),args[1].parse().unwrap()).unwrap();
     let (model,user)=load(&session);println!("OT probe ready: {} instances",model.instance_count());
-    let script=model.dom().descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="rustudio_script_probe" && matches!(i.properties.get(&"Attributes".into()),Some(rbx_types::Variant::Attributes(a)) if matches!(a.get("RustudioSyncProbe"),Some(rbx_types::Variant::Bool(true)))) && model.dom().get_by_ref(i.parent()).is_some_and(|p| p.name=="rustudio_tc_test" && p.class.as_str()=="Folder")).expect("marked test script");
+    let script=model.dom().descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="studio_script_probe" && matches!(i.properties.get(&"Attributes".into()),Some(rbx_types::Variant::Attributes(a)) if matches!(a.get("StudioSyncProbe"),Some(rbx_types::Variant::Bool(true)))) && model.dom().get_by_ref(i.parent()).is_some_and(|p| p.name=="studio_tc_test" && p.class.as_str()=="Folder")).expect("marked test script");
     let guid=match script.properties.get(&"ScriptGuid".into()) {Some(rbx_types::Variant::String(g))=>g.clone(),_=>panic!("script GUID unavailable")};
     let svc=model.dom().descendants().find(|i|i.class.as_str()=="LiveScriptingService").expect("live scripting service");
     let service=model.server_id(svc.referent()).unwrap();

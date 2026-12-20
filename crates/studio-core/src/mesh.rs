@@ -256,7 +256,7 @@ fn parse_impl(bytes: &[u8], lods: Option<&mut LodRequest>) -> Result<MeshData, S
 
 /// Whether `bytes` are a mesh in one of Roblox's own formats (what Studio
 /// can load as a MeshId: .mesh 1.00-7.00, possibly gzip-wrapped, a
-/// PartOperationAsset, the CSG / solid-model formats), not one only rustudio
+/// PartOperationAsset, the CSG / solid-model formats), not one only studio
 /// reads for local files (Wavefront OBJ). The same dispatch as `parse`.
 pub fn studio_format(bytes: &[u8]) -> bool {
     if bytes.starts_with(&[0x1f, 0x8b]) {
@@ -1723,8 +1723,8 @@ pub fn encode_solid_mesh_holder_from_mesh(m: &MeshData) -> Result<Vec<u8>, Strin
 }
 
 /// Returns `true` when `bytes` is a `CSGMDL` v5/v6 blob with vertices
-/// (`n > 0`) and missing tangents (`nt == 0`). Earlier Rustudio builds wrote
-/// this form into `MeshData2`, which Rustudio's own parser tolerated while
+/// (`n > 0`) and missing tangents (`nt == 0`). Earlier Studio builds wrote
+/// this form into `MeshData2`, which Studio's own parser tolerated while
 /// Roblox Studio / Player rejected it on upload/play.
 pub fn csgmdl_missing_tangents(bytes: &[u8]) -> bool {
     let Some(version) = csgmdl_header(bytes) else {
@@ -3416,7 +3416,7 @@ mod facs_tests {
             "csgk-dict".into(),
         );
         let asset = union_mesh(&doc2, u2r).expect("CSGDictionaryService lookup");
-        assert!(asset.id.starts_with("rbxtemp://rustudio/union/"));
+        assert!(asset.id.starts_with("rbxtemp://studio/union/"));
 
         // Unparseable embedded MeshData must fall back to AssetId / SolidModelContent
         // instead of poisoning the part with a failing rbxtemp:// mesh id.
@@ -3466,7 +3466,7 @@ mod facs_tests {
                 format!("holder-{label}"),
             );
             let asset = union_mesh(&doc, ur).unwrap_or_else(|| panic!("SolidMeshHolder ({label}) should resolve"));
-            assert!(asset.id.starts_with("rbxtemp://rustudio/union/"));
+            assert!(asset.id.starts_with("rbxtemp://studio/union/"));
         }
 
         // 2. Extended (>64 byte) multi-LOD header before "SolidMesh" magic.
@@ -3546,7 +3546,7 @@ mod facs_tests {
             "studio-ladder".into(),
         );
         let asset = union_mesh(&doc, lr).expect("ChildData2 fallback should solve Ladder geometry");
-        assert!(asset.id.starts_with("rbxtemp://rustudio/union/child-"));
+        assert!(asset.id.starts_with("rbxtemp://studio/union/child-"));
         let resolved_bytes = crate::assets::generated(&asset.id).expect("generated mesh registered");
         let parsed = parse(&resolved_bytes).expect("re-solved Ladder mesh parses");
         assert!(!parsed.positions.is_empty());
@@ -3566,7 +3566,7 @@ mod facs_tests {
         );
         assert_eq!(union_mesh(&doc_cloud, cur).unwrap().id, "rbxassetid://999888777");
         let child_fallback = union_mesh_from_child_data(&doc_cloud, cur).expect("cloud fallback solves ChildData");
-        assert!(child_fallback.id.starts_with("rbxtemp://rustudio/union/child-"));
+        assert!(child_fallback.id.starts_with("rbxtemp://studio/union/child-"));
 
         // Union with a NegateOperation in ChildData (4x4x4 box minus 2x4x4 right half -> 2x4x4).
         let mut neg_dom = WeakDom::new(InstanceBuilder::new("DataModel"));
@@ -3958,7 +3958,7 @@ pub fn union_mesh(doc: &Document, r: Ref) -> Option<MeshAsset> {
                 (std::borrow::Cow::Borrowed(raw), h)
             };
 
-        let base = format!("rbxtemp://rustudio/union/{hash}");
+        let base = format!("rbxtemp://studio/union/{hash}");
         if let Some(existing) = crate::assets::generated(&base) {
             let id = if suffix.is_empty() {
                 base
@@ -3997,7 +3997,7 @@ pub fn union_mesh(doc: &Document, r: Ref) -> Option<MeshAsset> {
             return None;
         }
 
-        if std::env::var_os("RUSTUDIO_UNION_DENSITY_TRACE").is_some() {
+        if std::env::var_os("STUDIO_UNION_DENSITY_TRACE").is_some() {
             static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
                 std::sync::OnceLock::new();
             if SEEN.get_or_init(Default::default).lock().unwrap().insert(hash.clone()) {
@@ -4096,7 +4096,7 @@ pub fn union_mesh(doc: &Document, r: Ref) -> Option<MeshAsset> {
 
 /// Re-solves a `PartOperation`'s geometry from its embedded `ChildData2` /
 /// `ChildData` source-part RBXM using `crate::csg`, caching the encoded mesh
-/// under `rbxtemp://rustudio/union/child-...`. Used both when a Studio `.rbxl`
+/// under `rbxtemp://studio/union/child-...`. Used both when a Studio `.rbxl`
 /// union lacks an embedded mesh blob / cloud id and as a renderer fallback when
 /// a private/offline cloud `AssetId` fails to download.
 pub fn union_mesh_from_child_data(doc: &Document, r: Ref) -> Option<MeshAsset> {
@@ -4166,7 +4166,7 @@ fn solve_child_data_cached(
     }
 
     let solved = solve_child_data_blob(parent_doc, bytes, op_class, off_centered, depth).map(|blob| {
-        let uri = format!("rbxtemp://rustudio/union/child-{key}");
+        let uri = format!("rbxtemp://studio/union/child-{key}");
         crate::assets::register_generated(&uri, blob);
         uri
     });

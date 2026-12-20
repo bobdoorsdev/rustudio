@@ -810,7 +810,7 @@ impl MobileLayoutConfig {
         Self {
             version: SCHEMA_VERSION,
             name: "Default (Ergonomic)".into(),
-            author: "Rustudio".into(),
+            author: "Studio".into(),
             haptics_enabled: true,
             double_tap_focus: true,
             long_press_menu: true,
@@ -1250,7 +1250,7 @@ impl MobileLayoutConfig {
         Ok(format!("{SHARE_PREFIX}{}", base64url_encode(&compressed)))
     }
 
-    /// Pretty-prints this layout as a safe `.rustudio-ui.json` file string.
+    /// Pretty-prints this layout as a safe `.studio-ui.json` file string.
     pub fn to_json_pretty(&self) -> Result<String, String> {
         let mut copy = self.clone();
         copy.sanitize();
@@ -1329,7 +1329,7 @@ impl MobileLayoutConfig {
     }
 
     pub fn config_path() -> PathBuf {
-        crate::paths::config().join("rustudio").join("mobile_layout.json")
+        crate::paths::config().join("studio").join("mobile_layout.json")
     }
 
     /// Applies one-time schema migrations for persisted layouts loaded from disk/localStorage.

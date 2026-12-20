@@ -4,7 +4,7 @@
 //! Derived from r-engine (Anime-Vanguards, <https://github.com/Anime-Vanguards/r-engine>),
 //! `src/services/json.rs`: the Grisu2 number writer, the JSON parser and the
 //! typed-object decoding. Copyright 2026 The r-engine authors, licensed
-//! GPL-2.0-or-later and used here under GPL-3.0; adapted to rustudio's mlua
+//! GPL-2.0-or-later and used here under GPL-3.0; adapted to studio's mlua
 //! runtime and error helpers.
 
 use mlua::{Lua, Value};

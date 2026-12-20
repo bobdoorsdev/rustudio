@@ -1,4 +1,4 @@
-//! `RUSTUDIO_PRESENT_TRACE=<file>`: the window's frame timeline, one line
+//! `STUDIO_PRESENT_TRACE=<file>`: the window's frame timeline, one line
 //! per event, times in µs of CLOCK_MONOTONIC (the clock Wayland
 //! presentation feedback reports in):
 //!
@@ -27,12 +27,12 @@ struct Trace {
 }
 
 static TRACE: LazyLock<Option<Trace>> = LazyLock::new(|| {
-    let path = std::env::var_os("RUSTUDIO_PRESENT_TRACE")?;
+    let path = std::env::var_os("STUDIO_PRESENT_TRACE")?;
     let file = std::fs::File::create(&path)
-        .map_err(|e| eprintln!("RUSTUDIO_PRESENT_TRACE: {}: {e}", path.to_string_lossy()))
+        .map_err(|e| eprintln!("STUDIO_PRESENT_TRACE: {}: {e}", path.to_string_lossy()))
         .ok()?;
     let (tx, rx) = std::sync::mpsc::channel::<GpuWait>();
-    let _ = std::thread::Builder::new().name("rustudio-present-trace".into()).spawn(move || {
+    let _ = std::thread::Builder::new().name("studio-present-trace".into()).spawn(move || {
         for (frame, index, device) in rx {
             let wait = wgpu::PollType::Wait {
                 submission_index: Some(index),

@@ -28,7 +28,7 @@ pub use client_link::{ClientLinkSync, LinkShape, RemoteLinkCollider, RemoteLinkP
 pub use hum_body::{ClientMoverProp, ClientMoverSpec, extract_client_movers};
 
 // Fixed hasher (FxHash): iteration over these maps decides body creation, removal and
-// stepping order, and under RUSTUDIO_DETERMINISTIC (counter refs) must be the same on every
+// stepping order, and under STUDIO_DETERMINISTIC (counter refs) must be the same on every
 // run; std's RandomState differs per process.
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use std::sync::Mutex;
@@ -39,12 +39,12 @@ use rapier3d::prelude as rp;
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::ustr;
 
-use rustudio_core::doc::{self, enum_u32, f32_of, vec3_of, xform_of, Document};
-use rustudio_core::math::Xform;
-use rustudio_core::mech;
-use rustudio_core::mech::PhysicalProperties;
-use rustudio_core::body::{attachment_part, is_rigid_joint, joint_enabled, joint_frames, joint_parts};
-use rustudio_core::terrain;
+use studio_core::doc::{self, enum_u32, f32_of, vec3_of, xform_of, Document};
+use studio_core::math::Xform;
+use studio_core::mech;
+use studio_core::mech::PhysicalProperties;
+use studio_core::body::{attachment_part, is_rigid_joint, joint_enabled, joint_frames, joint_parts};
+use studio_core::terrain;
 
 fn rv(v: Vec3) -> rp::Vector {
     rp::Vector::new(v.x, v.y, v.z)
@@ -66,14 +66,14 @@ fn joint_transform_pose(doc: &Document, j: Ref) -> rp::Pose {
     if !matches!(inst.class.as_str(), "Motor" | "Motor6D" | "AnimationConstraint") {
         return rp::Pose::IDENTITY;
     }
-    if let Some(Variant::CFrame(cf)) = inst.properties.get(&rustudio_core::ukey!("Transform")) {
+    if let Some(Variant::CFrame(cf)) = inst.properties.get(&studio_core::ukey!("Transform")) {
         let xf = Xform::from_cframe(cf);
         if xf.pos.length_squared() > 1e-12 || !xf.rot.abs_diff_eq(Mat3::IDENTITY, 1e-6) {
             return pose(&xf);
         }
     }
     if matches!(inst.class.as_str(), "Motor" | "Motor6D") {
-        let angle = match inst.properties.get(&rustudio_core::ukey!("CurrentAngle")) {
+        let angle = match inst.properties.get(&studio_core::ukey!("CurrentAngle")) {
             Some(Variant::Float32(v)) if v.is_finite() => *v,
             Some(Variant::Float64(v)) if v.is_finite() => *v as f32,
             _ => 0.0,
@@ -159,7 +159,7 @@ pub fn accessory_handle_on_character(d: &Document, r: Ref) -> bool {
         return false;
     }
     let Some(acc) = d.dom.get_by_ref(i.parent()) else { return false };
-    if !rustudio_core::doc::is_a(&acc.class, "Accoutrement") {
+    if !studio_core::doc::is_a(&acc.class, "Accoutrement") {
         return false;
     }
     d.dom
@@ -667,7 +667,7 @@ fn part_sig(doc: &Document, r: Ref) -> Option<(Xform, Sig)> {
                 piece_scale = crate::physics_mesh::scale(initial, size);
             }
         }
-        if pieces == 0 && rustudio_core::editable_source::is_raw_local_mesh(&id) {
+        if pieces == 0 && studio_core::editable_source::is_raw_local_mesh(&id) {
             let cofm = vec3_of(doc.prop(r, "UnscaledCofm")).unwrap_or(Vec3::ZERO);
             if cofm.is_finite() && cofm.length_squared() > 1e-10 {
                 box_offset = cofm * crate::physics_mesh::scale(initial, size);
@@ -678,7 +678,7 @@ fn part_sig(doc: &Document, r: Ref) -> Option<(Xform, Sig)> {
             fid,
         )
     } else if doc::is_a(class.as_str(), "PartOperation") {
-        let mesh = rustudio_core::mesh::union_mesh(doc, r).map(|m| std::sync::Arc::from(m.id));
+        let mesh = studio_core::mesh::union_mesh(doc, r).map(|m| std::sync::Arc::from(m.id));
         // A union collides with the convex pieces Studio stored in its
         // PhysicalConfigData, at the fidelity they were made for (the file
         // has no CollisionFidelity for unions either), anchored or not. Its
@@ -834,7 +834,7 @@ fn mesh_shape_uncached(sig: &Sig, id: &str) -> Option<(rp::SharedShape, bool)> {
     }
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
     {
-    // RUSTUDIO_DETERMINISTIC=1 (test runs): wait for the decomposition, so the part has
+    // STUDIO_DETERMINISTIC=1 (test runs): wait for the decomposition, so the part has
     // its final shape from its first tick on every run (the workers finish on wall time).
     let found = if rbx_dom_weak::deterministic() {
         col::wait_ready(id, sig.fidelity, std::time::Duration::from_secs(60))
@@ -863,7 +863,7 @@ fn rounded_cylinders() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
         crate::solver::kind() != crate::solver::SolverKind::Rapier
-            && std::env::var("RUSTUDIO_SOLVER_ROUND_CYLINDERS").as_deref() != Ok("0")
+            && std::env::var("STUDIO_SOLVER_ROUND_CYLINDERS").as_deref() != Ok("0")
     })
 }
 
@@ -960,7 +960,7 @@ fn collider(sig: &Sig) -> (rp::ColliderBuilder, rp::Pose, bool) {
     let off = if sig.pieces == 0 && sig.box_offset != Vec3::ZERO {
         sig.box_offset
     } else {
-        sig.mesh.as_deref().filter(|_| sig.pieces == 0).map(rustudio_core::mesh_bvh::union_offset).unwrap_or(Vec3::ZERO) * sig.size
+        sig.mesh.as_deref().filter(|_| sig.pieces == 0).map(studio_core::mesh_bvh::union_offset).unwrap_or(Vec3::ZERO) * sig.size
     };
     if off != Vec3::ZERO {
         offset = rp::Pose::from_parts(rp::Vector::new(off.x, off.y, off.z), rp::Rotation::IDENTITY);
@@ -1663,7 +1663,7 @@ impl PhysicsJob {
 
     /// Consume a completed job at the publication boundary.
     pub fn try_join(&self) -> Option<(Box<Physics>, PhysicsFrame)> {
-        let start = rustudio_core::time::Instant::now();
+        let start = studio_core::time::Instant::now();
         let result = match self.result.try_recv() {
             Ok(result) => result,
             Err(std::sync::mpsc::TryRecvError::Empty) => return None,
@@ -1674,7 +1674,7 @@ impl PhysicsJob {
 
     /// Whether hurrying the unfinished job gets the frame its world sooner: always once
     /// its own ticks are done (it is catching up the environment); before that, when
-    /// the rest of its ticks would take more than RUSTUDIO_PHYSICS_HURRY_MIN_MS (2) longer
+    /// the rest of its ticks would take more than STUDIO_PHYSICS_HURRY_MIN_MS (2) longer
     /// in full than hurried. A world whose Humanoid-only ticks cost about what its full
     /// ones do (a test place: ~100 NPCs, little else awake) is waited for as before.
     pub fn should_hurry(&self) -> bool {
@@ -1688,19 +1688,19 @@ impl PhysicsJob {
 
     /// Wait for the world when stopping or reading a final benchmark snapshot.
     pub fn join(self) -> (Box<Physics>, PhysicsFrame) {
-        let start = rustudio_core::time::Instant::now();
+        let start = studio_core::time::Instant::now();
         let result = self.result.recv().expect("physics worker disconnected");
         Self::finish_join(start, result)
     }
 
     fn finish_join(
-        start: rustudio_core::time::Instant,
+        start: studio_core::time::Instant,
         result: std::thread::Result<PhysicsJobOutput>,
     ) -> (Box<Physics>, PhysicsFrame) {
-        rustudio_core::bench::add("physics_join_wall", start.elapsed().as_secs_f64() * 1000.0, 1);
+        studio_core::bench::add("physics_join_wall", start.elapsed().as_secs_f64() * 1000.0, 1);
         let (world, frame, sections) = result.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
         for (name, work, calls) in sections {
-            rustudio_core::bench::add(name, work, calls);
+            studio_core::bench::add(name, work, calls);
         }
         (world, frame)
     }
@@ -1804,7 +1804,7 @@ pub struct Physics {
     dyn_version: u64,
     /// Movement of loose assemblies only. Humanoid motion is tracked separately.
     loose_motion: u64,
-    /// RUSTUDIO_SOLVER=studio: the connector descriptions of the last frame and what
+    /// STUDIO_SOLVER=studio: the connector descriptions of the last frame and what
     /// each was read from (physics_joints.rs `studio_constraints`).
     pub(super) sj_cache: Option<joints::SjCache>,
     /// Constraints' own properties as the per-frame scans read them (physics_joints.rs).
@@ -1823,7 +1823,7 @@ pub struct Physics {
     /// Off-centre unions' shape offsets (mesh_bvh::union_offset), kept for
     /// teleports.
     union_offsets: HashMap<rp::ColliderHandle, rp::Pose>,
-    mesh_checked: Option<rustudio_core::time::Instant>,
+    mesh_checked: Option<studio_core::time::Instant>,
     controller: KinematicCharacterController,
     /// The Humanoid's body box mover (no steps, no snapping: the floor
     /// rays and the hip spring do that, as in Studio).
@@ -1889,9 +1889,9 @@ pub struct Physics {
     terrain_empty_chunks: HashSet<[i32; 3]>,
     /// Hash signature of `Terrain.SmoothGrid` bytes + `use2022` last decoded.
     terrain_grid_sig: Option<(usize, u64)>,
-    /// The shared grid `voxels` copies (`rustudio_core::terrain_store`) and
+    /// The shared grid `voxels` copies (`studio_core::terrain_store`) and
     /// the revision the copy is at, when the SmoothGrid stands for one.
-    terrain_shared: Option<(std::sync::Arc<rustudio_core::terrain_store::Shared>, u64)>,
+    terrain_shared: Option<(std::sync::Arc<studio_core::terrain_store::Shared>, u64)>,
     /// Optional world-space focus point (camera / player spawn) for pre-streaming
     /// nearby terrain colliders.
     terrain_focus: Option<Vec3>,
@@ -1906,19 +1906,19 @@ pub struct Physics {
     terrain_bounds: Option<(Vec3, Vec3)>,
     /// PhysicsService collision groups (shared with the session's runtimes)
     /// and the version last applied to the colliders.
-    pub groups: rustudio_core::collision_groups::Shared,
+    pub groups: studio_core::collision_groups::Shared,
     groups_seen: u64,
     /// The player character's CollisionGroup (its HumanoidRootPart's).
     pub char_group: String,
     /// Humanoid characters as dynamic assemblies (physics_humanoid.rs).
     pub hums: hum_body::Hums,
-    /// RUSTUDIO_SOLVER=studio: the player's character and the client's own loose parts
+    /// STUDIO_SOLVER=studio: the player's character and the client's own loose parts
     /// (physics_client_link.rs).
     pub(crate) link: client_link::Link,
-    /// RUSTUDIO_SOLVER=studio: the Studio solver port steps the bodies and
+    /// STUDIO_SOLVER=studio: the Studio solver port steps the bodies and
     /// rapier only finds the contacts (src/solver). None = rapier's pipeline.
     pub studio: Option<Box<crate::solver::StudioSolver>>,
-    /// RUSTUDIO_SOLVER_STATS=1: bodies / contacts / islands counted after
+    /// STUDIO_SOLVER_STATS=1: bodies / contacts / islands counted after
     /// every world step (either solver).
     census: Option<Box<crate::solver::Census>>,
     /// Workspace.PhysicsEnvironmentalThrottle and its adaptive level (throttle.rs).
@@ -2066,24 +2066,24 @@ fn controller_assemblies<'a>(
     })
 }
 
-/// RUSTUDIO_PHYSICS_HURRY=0: a publication waits for the whole world's batch (A/B).
+/// STUDIO_PHYSICS_HURRY=0: a publication waits for the whole world's batch (A/B).
 pub fn hurry_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("RUSTUDIO_PHYSICS_HURRY").as_deref() != Ok("0"))
+    *ON.get_or_init(|| std::env::var("STUDIO_PHYSICS_HURRY").as_deref() != Ok("0"))
 }
 
-/// RUSTUDIO_PHYSICS_CATCHUP=0: a hurried frame's environment ticks are lost, as a
+/// STUDIO_PHYSICS_CATCHUP=0: a hurried frame's environment ticks are lost, as a
 /// throttled frame's are, instead of owed (A/B).
 fn catch_up_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("RUSTUDIO_PHYSICS_CATCHUP").as_deref() != Ok("0"))
+    *ON.get_or_init(|| std::env::var("STUDIO_PHYSICS_CATCHUP").as_deref() != Ok("0"))
 }
 
-/// RUSTUDIO_PHYSICS_HURRY_MIN_MS: the least saving a hurry must promise
+/// STUDIO_PHYSICS_HURRY_MIN_MS: the least saving a hurry must promise
 /// (`PhysicsJob::should_hurry`).
 fn hurry_min_ms() -> f32 {
     static M: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-    *M.get_or_init(|| std::env::var("RUSTUDIO_PHYSICS_HURRY_MIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(2.0))
+    *M.get_or_init(|| std::env::var("STUDIO_PHYSICS_HURRY_MIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(2.0))
 }
 
 fn ema(avg: &mut f32, ms: f32) {
@@ -2097,15 +2097,15 @@ fn find_path(doc: &Document, from: Ref, path: &str) -> Option<Ref> {
 
 fn tick_dump_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_TICK_DUMP").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_TICK_DUMP").is_some())
 }
 
 /// The world step: Studio's 1/240 s. (hz, iterations, max steps a frame)
-/// RUSTUDIO_HUM_DEBUG is set (read once: the Humanoid paths asked the
+/// STUDIO_HUM_DEBUG is set (read once: the Humanoid paths asked the
 /// environment per character per step).
 pub fn hum_debug() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_HUM_DEBUG").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_HUM_DEBUG").is_some())
 }
 
 pub fn step_rate() -> (f32, usize, usize) {
@@ -2129,7 +2129,7 @@ fn new_world(gravity: f32) -> rp::PhysicsWorld {
 }
 
 struct GroupSnapshot {
-    inner: rustudio_core::collision_groups::CollisionGroups,
+    inner: studio_core::collision_groups::CollisionGroups,
     default: rp::InteractionGroups,
 }
 
@@ -2137,11 +2137,11 @@ impl GroupSnapshot {
     #[inline]
     fn of_part(&self, doc: &Document, r: Ref) -> rp::InteractionGroups {
         let props = doc.dom.get_by_ref(r).map(|i| &i.properties);
-        let name = match props.and_then(|p| p.get(&rustudio_core::ukey!("CollisionGroup"))) {
+        let name = match props.and_then(|p| p.get(&studio_core::ukey!("CollisionGroup"))) {
             Some(Variant::String(s)) if !s.is_empty() => s.as_str(),
             _ => return self.default,
         };
-        if name == rustudio_core::collision_groups::DEFAULT {
+        if name == studio_core::collision_groups::DEFAULT {
             return self.default;
         }
         let (m, f) = self.inner.bits(name);
@@ -2274,13 +2274,13 @@ impl Physics {
             terrain_tris: 0,
             voxels: None,
             terrain_bounds: None,
-            groups: rustudio_core::collision_groups::shared(),
+            groups: studio_core::collision_groups::shared(),
             groups_seen: 0,
-            char_group: rustudio_core::collision_groups::DEFAULT.to_string(),
+            char_group: studio_core::collision_groups::DEFAULT.to_string(),
             hums: Default::default(),
             link: Default::default(),
             studio: (crate::solver::kind() != crate::solver::SolverKind::Rapier).then(|| Box::new(crate::solver::StudioSolver::new(crate::solver::kind()))),
-            census: std::env::var_os("RUSTUDIO_SOLVER_STATS").is_some().then(Default::default),
+            census: std::env::var_os("STUDIO_SOLVER_STATS").is_some().then(Default::default),
             throttle: Default::default(),
             realtime: false,
             fixed_step: false,
@@ -2498,7 +2498,7 @@ impl Physics {
     pub fn new_step_physics(
         doc: &mut Document,
         root: Ref,
-        groups: rustudio_core::collision_groups::Shared,
+        groups: studio_core::collision_groups::Shared,
         filter: Option<HashSet<Ref>>,
     ) -> Self {
         Self::filtered_world(doc, root, groups, filter, false)
@@ -2509,7 +2509,7 @@ impl Physics {
     pub fn new_prediction(
         doc: &mut Document,
         root: Ref,
-        groups: rustudio_core::collision_groups::Shared,
+        groups: studio_core::collision_groups::Shared,
         filter: HashSet<Ref>,
     ) -> Self {
         Self::filtered_world(doc, root, groups, Some(filter), true)
@@ -2518,7 +2518,7 @@ impl Physics {
     fn filtered_world(
         doc: &mut Document,
         root: Ref,
-        groups: rustudio_core::collision_groups::Shared,
+        groups: studio_core::collision_groups::Shared,
         filter: Option<HashSet<Ref>>,
         prediction: bool,
     ) -> Self {
@@ -2632,12 +2632,12 @@ impl Physics {
             terrain_bounds: None,
             groups,
             groups_seen: 0,
-            char_group: rustudio_core::collision_groups::DEFAULT.to_string(),
+            char_group: studio_core::collision_groups::DEFAULT.to_string(),
             hums: Default::default(),
             link: Default::default(),
             studio: (crate::solver::kind() != crate::solver::SolverKind::Rapier)
                 .then(|| Box::new(crate::solver::StudioSolver::new(crate::solver::kind()))),
-            census: std::env::var_os("RUSTUDIO_SOLVER_STATS").is_some().then(Default::default),
+            census: std::env::var_os("STUDIO_SOLVER_STATS").is_some().then(Default::default),
             throttle: Default::default(),
             realtime: false,
             fixed_step: false,
@@ -2849,7 +2849,7 @@ impl Physics {
             // forces fixed 240 Hz stepping so bodies never change adaptive level
             // mid-frame or diverge across rollback/resimulation.
             let fixed_stepping = self.fixed_step
-                || rustudio_core::authority::effective(doc).fixed_simulation
+                || studio_core::authority::effective(doc).fixed_simulation
                 || enum_u32(doc.prop(ws, "PhysicsSteppingMethod")) == Some(1);
             sv.cfg.max_level = if fixed_stepping {
                 1
@@ -2873,7 +2873,7 @@ impl Physics {
     fn prime(&mut self) {
         if self.studio.is_some() {
             // The Studio solver owns islands and sleep: rapier's pipeline never
-            // runs, so its island manager stays empty (crates/rustudio-physics/src/solver/step.rs).
+            // runs, so its island manager stays empty (crates/studio-physics/src/solver/step.rs).
             self.world.detect_collisions(&(), &self.collector);
         } else {
             self.world.integration_parameters.dt = 1e-6;
@@ -2991,9 +2991,9 @@ impl Physics {
     /// are only there as ends of a joint that changed.
     fn build(&mut self, doc: &Document, ws: Ref, seeds: HashSet<Ref>, ends: &HashSet<Ref>) {
         // 1. Close over welds and old assemblies.
-        let b1 = rustudio_core::bench::scope("pb_close");
+        let b1 = studio_core::bench::scope("pb_close");
         let mut all: HashSet<Ref> = HashSet::default();
-        // (Sets are walked in ref order: with RUSTUDIO_DETERMINISTIC refs follow
+        // (Sets are walked in ref order: with STUDIO_DETERMINISTIC refs follow
         // creation order, and rapier's arena indices — the solver's body and contact
         // order — come out the same on every run.)
         let mut stack: Vec<Ref> = seeds.iter().copied().collect();
@@ -3038,8 +3038,8 @@ impl Physics {
             stack.extend(self.neighbours(r));
         }
         drop(b1);
-        rustudio_core::bench::add("pb_parts", 0.0, all.len() as u64);
-        let b2 = rustudio_core::bench::scope("pb_drop");
+        studio_core::bench::add("pb_parts", 0.0, all.len() as u64);
+        let b2 = studio_core::bench::scope("pb_drop");
         // 2. Drop what's there now (remembering dynamic bodies' velocity so
         //    rebuilding an assembly, e.g. adding a Weld, preserves motion).
         let mut all: Vec<Ref> = all.into_iter().filter(|r| !support.contains(r)).collect();
@@ -3058,7 +3058,7 @@ impl Physics {
         }
         self.drop_parts(&all);
         drop(b2);
-        let b3 = rustudio_core::bench::scope("pb_sig");
+        let b3 = studio_core::bench::scope("pb_sig");
         // 3. Group the parts that should exist into assemblies.
         let mut info: HashMap<Ref, (Xform, Sig)> = HashMap::default();
         if all.len() >= 128 {
@@ -3093,7 +3093,7 @@ impl Physics {
             }
         }
         drop(b3);
-        let _b4 = rustudio_core::bench::scope("pb_asm");
+        let _b4 = studio_core::bench::scope("pb_asm");
         // Pre-build unique mesh/union collider shapes in parallel across CPU cores
         // so the deterministic sequential insertion loop below hits warm caches.
         if info.len() >= 64 {
@@ -3238,7 +3238,7 @@ impl Physics {
                     sv.note_collider(c, *r, co.shape());
                 }
                 if sig.box_offset != Vec3::ZERO
-                    || sig.mesh.as_deref().is_some_and(|m| rustudio_core::mesh_bvh::union_offset(m) != Vec3::ZERO)
+                    || sig.mesh.as_deref().is_some_and(|m| studio_core::mesh_bvh::union_offset(m) != Vec3::ZERO)
                 {
                     self.union_offsets.insert(c, offset);
                 }
@@ -3339,7 +3339,7 @@ impl Physics {
             .pose(root_pose)
             .linvel(rv(init_lin))
             .angvel(rv(init_ang))
-            .can_sleep(rustudio_core::rustudio_settings::studio_flag("PhysicsSettings", "AllowSleep", true));
+            .can_sleep(studio_core::studio_settings::studio_flag("PhysicsSettings", "AllowSleep", true));
         if upright {
             rb = rb.lock_rotations();
         }
@@ -3425,7 +3425,7 @@ impl Physics {
                 sv.note_collider(c, *r, co.shape());
             }
             if sig.box_offset != Vec3::ZERO
-                || sig.mesh.as_deref().is_some_and(|m| rustudio_core::mesh_bvh::union_offset(m) != Vec3::ZERO)
+                || sig.mesh.as_deref().is_some_and(|m| studio_core::mesh_bvh::union_offset(m) != Vec3::ZERO)
             {
                 self.union_offsets.insert(c, offset);
             }
@@ -3510,7 +3510,7 @@ impl Physics {
     /// part at the spawn into a 2048×1×2048 void catcher under the map). A
     /// journal read that comes back All (the client's start-up flood)
     /// compares every part instead of dropping the batch.
-    pub fn follow_client(&mut self, server: &Document, client: &mut Document, c2s: &rustudio_core::RefMap) {
+    pub fn follow_client(&mut self, server: &Document, client: &mut Document, c2s: &studio_core::RefMap) {
         self.follow_client_input(server, client, c2s, true, |_| false);
     }
 
@@ -3520,11 +3520,11 @@ impl Physics {
         &mut self,
         server: &Document,
         client: &mut Document,
-        c2s: &rustudio_core::RefMap,
+        c2s: &studio_core::RefMap,
         local_scenery: bool,
         owns: impl Fn(Ref) -> bool,
     ) {
-        let _b = rustudio_core::bench::scope("ps_follow_client");
+        let _b = studio_core::bench::scope("ps_follow_client");
         let cframe = ustr("CFrame");
         let size = ustr("Size");
         let can_collide = ustr("CanCollide");
@@ -3541,13 +3541,13 @@ impl Physics {
             all = true;
             changed.extend(c2s.keys().copied());
         }
-        // RUSTUDIO_SOLVER=studio: replicated parts the client took out of its Workspace
+        // STUDIO_SOLVER=studio: replicated parts the client took out of its Workspace
         // (physics_client_link.rs).
         if local_scenery && self.studio.is_some() && !client_link::off() && (all || !trees.is_empty()) {
-            let _l = rustudio_core::bench::scope("ps_link_trees");
+            let _l = studio_core::bench::scope("ps_link_trees");
             self.link_note_trees(server, client, c2s, &trees, all);
         }
-        // RUSTUDIO_SOLVER=studio: CanCollide the client changed on a replicated part
+        // STUDIO_SOLVER=studio: CanCollide the client changed on a replicated part
         // (physics_client_link.rs `nocollide`).
         if local_scenery && self.studio.is_some() && !client_link::off() {
             if all {
@@ -3559,10 +3559,10 @@ impl Physics {
                 }
             }
         }
-        rustudio_core::bench::add("count: pfc_changed", changed.len() as f64, 1);
-        rustudio_core::bench::add("count: pfc_trees", trees.len() as f64, 1);
+        studio_core::bench::add("count: pfc_changed", changed.len() as f64, 1);
+        studio_core::bench::add("count: pfc_trees", trees.len() as f64, 1);
         if all {
-            rustudio_core::bench::add("count: pfc_all", 1.0, 1);
+            studio_core::bench::add("count: pfc_all", 1.0, 1);
         }
         let mut seen: HashSet<Ref> = HashSet::default();
         let mut resized: HashSet<Ref> = HashSet::default();
@@ -3691,7 +3691,7 @@ impl Physics {
         };
         let marks = match marks {
             doc::Marks::All => {
-                let _p = rustudio_core::bench::scope("ps_reconcile");
+                let _p = studio_core::bench::scope("ps_reconcile");
                 // A WorldModel's cursor can fall behind when other readers drain
                 // the journal between frames; preserve dynamic velocities across
                 // the rebuild so repeated StepPhysics calls keep momentum.
@@ -3737,7 +3737,7 @@ impl Physics {
                 .mesh_checked
                 .is_none_or(|t| t.elapsed().as_secs_f32() > 0.25)
         {
-            self.mesh_checked = Some(rustudio_core::time::Instant::now());
+            self.mesh_checked = Some(studio_core::time::Instant::now());
             let done: Vec<Ref> = self
                 .mesh_pending
                 .iter()
@@ -3788,8 +3788,8 @@ impl Physics {
         for r in &seeds {
             self.note_other(doc, *r, &mut movers, &mut attachments, &mut terrain);
         }
-        let marks_scope = rustudio_core::bench::scope("ps_marks");
-        rustudio_core::bench::add("ps_mark_count", 0.0, marks.len() as u64);
+        let marks_scope = studio_core::bench::scope("ps_marks");
+        studio_core::bench::add("ps_mark_count", 0.0, marks.len() as u64);
         for m in marks {
             match m {
                 doc::Mark::Prop(r, name) => {
@@ -3890,7 +3890,7 @@ impl Physics {
             }
         }
         if terrain {
-            let _p = rustudio_core::bench::scope("ps_terrain");
+            let _p = studio_core::bench::scope("ps_terrain");
             self.build_terrain(doc);
         }
         // A part joining or leaving an owned unit (a wheel streamed in after
@@ -3904,8 +3904,8 @@ impl Physics {
                 || doc.class_of(*r).is_some_and(|c| doc::is_a(&c, "BasePart"))
         });
         if !seeds.is_empty() {
-            let _p = rustudio_core::bench::scope("ps_build");
-            rustudio_core::bench::add("ps_seeds", 0.0, seeds.len() as u64);
+            let _p = studio_core::bench::scope("ps_build");
+            studio_core::bench::add("ps_seeds", 0.0, seeds.len() as u64);
             self.build(doc, ws, seeds.clone(), &ends_only);
         }
         let mut reposed_asms: HashSet<u32> = HashSet::default();
@@ -3984,7 +3984,7 @@ impl Physics {
                 let forward = u == p0;
                 let v = if forward { p1 } else { p0 };
                 if new_local.contains_key(&v) || self.adj.get(&v).is_some_and(|links| {
-                    rustudio_core::body::redundant_manual_weld(doc, j, v, links, |p| new_local.contains_key(&p))
+                    studio_core::body::redundant_manual_weld(doc, j, v, links, |p| new_local.contains_key(&p))
                 }) {
                     continue;
                 }
@@ -4195,29 +4195,29 @@ impl Physics {
             self.sync_terrain_colliders();
             return;
         }
-        // A shared grid's stand-in (rustudio_core::terrain_store): the copy
+        // A shared grid's stand-in (studio_core::terrain_store): the copy
         // here takes only the chunks that changed since it last looked, and
         // only their colliders are built again.
         let shared = terrain
             .and_then(|_| terrain::Voxels::smooth_grid_bytes(&doc.dom))
             .and_then(Result::ok)
-            .and_then(rustudio_core::terrain_store::resolve)
+            .and_then(studio_core::terrain_store::resolve)
             .and_then(Result::ok);
         let followed = match (&shared, self.terrain_shared.as_mut(), self.voxels.as_mut()) {
             (Some(shared), Some((held, synced)), Some(voxels)) if terrain == self.terrain && held.id() == shared.id() => {
-                let _s = rustudio_core::bench::scope("pt_chunks");
+                let _s = studio_core::bench::scope("pt_chunks");
                 Some(shared.update(std::sync::Arc::make_mut(voxels), synced))
             }
             _ => None,
         };
         match followed {
-            Some(rustudio_core::terrain_store::Update::Whole) => {
+            Some(studio_core::terrain_store::Update::Whole) => {
                 // (too far behind to list the changes: everything is built
                 // again below)
                 self.voxels = None;
             }
             Some(update) => {
-                if let rustudio_core::terrain_store::Update::Chunks(changes) = update {
+                if let studio_core::terrain_store::Update::Chunks(changes) = update {
                     self.drop_terrain_chunks(&changes.solid);
                     self.terrain_bounds = self
                         .voxels
@@ -4232,7 +4232,7 @@ impl Physics {
             None => {}
         }
         let (voxels, synced) = {
-            let _dec = rustudio_core::bench::scope("pt_decode");
+            let _dec = studio_core::bench::scope("pt_decode");
             match &shared {
                 Some(shared) => {
                     let (voxels, rev) = shared.snapshot();
@@ -4478,7 +4478,7 @@ impl Physics {
         }
 
         if !to_build.is_empty() {
-            let _col_scope = rustudio_core::bench::scope("pt_stream_colliders");
+            let _col_scope = studio_core::bench::scope("pt_stream_colliders");
             type CachedTerrainChunk = Option<(rp::SharedShape, usize, std::sync::Arc<Vec<u8>>)>;
             static TERRAIN_CHUNK_SHAPE_CACHE: Mutex<
                 Option<((usize, u64), HashMap<[i32; 3], CachedTerrainChunk>)>,
@@ -4510,7 +4510,7 @@ impl Physics {
 
             if !uncached.is_empty() {
                 let meshes = {
-                    let _ms = rustudio_core::bench::scope("pt_mesh");
+                    let _ms = studio_core::bench::scope("pt_mesh");
                     terrain::chunk_solid_collision_meshes_with_mats_many(voxels, &uncached)
                 };
                 use rapier3d::rayon::prelude::*;
@@ -5091,7 +5091,7 @@ impl Physics {
         let mut out: Vec<(rp::RigidBodyHandle, Vec3, Vec3)> = Vec::new();
         let mut states: HashMap<rp::RigidBodyHandle, BodyState> = HashMap::default();
         let mut lv_axes: HashMap<rp::RigidBodyHandle, Vec<Vec3>> = HashMap::default();
-        // RUSTUDIO_SOLVER=studio: every mover class is the solver's (rows, a Solver::Force
+        // STUDIO_SOLVER=studio: every mover class is the solver's (rows, a Solver::Force
         // item, or a JOINT Open hook): studio_constraints. Still accumulate Force/Torque
         // movers on Humanoid bodies into `hums.fext` so the Humanoid controller sees
         // server-created BodyForce/VectorForce (e.g. Gravity Coil) without double-applying
@@ -5599,7 +5599,7 @@ impl Physics {
         self.asms.get(&id).map(|a| a.body)
     }
 
-    /// Harness (--solver-ticks RUSTUDIO_SOLVER_REPLAY).
+    /// Harness (--solver-ticks STUDIO_SOLVER_REPLAY).
     pub fn harness_set_state(&mut self, r: Ref, xf: &Xform, v: Vec3, w: Vec3) {
         self.restore_part_state(r, xf, v, w);
     }
@@ -5733,7 +5733,7 @@ impl Physics {
 
     /// Each contact uses the common assembly center, including when a
     /// rotating member's collider is offset from it.
-    pub fn refresh_server_surfaces(&mut self, server: &Physics, c2s: &rustudio_core::RefMap) {
+    pub fn refresh_server_surfaces(&mut self, server: &Physics, c2s: &studio_core::RefMap) {
         self.refresh_prediction_surfaces(|r| {
             let body = server.world.bodies.get(server.body_of(*c2s.get(&r)?)?)?;
             body.is_dynamic_or_kinematic().then(|| (gv(body.linvel()), gv(body.angvel()), gv(body.center_of_mass())))
@@ -5798,9 +5798,9 @@ impl Physics {
         let vector = |key, legacy| {
             vec3_of(get(key).or_else(|| get(legacy)).cloned()).filter(|v| v.is_finite()).unwrap_or(Vec3::ZERO)
         };
-        let v = vector(rustudio_core::ukey!("AssemblyLinearVelocity"), rustudio_core::ukey!("Velocity"));
-        let w = vector(rustudio_core::ukey!("AssemblyAngularVelocity"), rustudio_core::ukey!("RotVelocity"));
-        if matches!(get(rustudio_core::ukey!("Anchored")), Some(Variant::Bool(true))) {
+        let v = vector(studio_core::ukey!("AssemblyLinearVelocity"), studio_core::ukey!("Velocity"));
+        let w = vector(studio_core::ukey!("AssemblyAngularVelocity"), studio_core::ukey!("RotVelocity"));
+        if matches!(get(studio_core::ukey!("Anchored")), Some(Variant::Bool(true))) {
             self.set_conveyor(r, (v, w), wake.then_some(collider));
         } else if let Some(s) = &mut self.prediction_surfaces {
             if s.eligible.contains(&r) {
@@ -6049,11 +6049,11 @@ impl Physics {
         self.pending_explosion_impulses.push((r, linear, at, angular, 30));
     }
 
-    /// RUSTUDIO_TICK_DUMP=FILE ( character
+    /// STUDIO_TICK_DUMP=FILE ( character
     /// scenes in Play): once Workspace.StepLab holds a child named "Tick0", every
     /// world tick appends `tick name` + the 18 columns of --solver-ticks for the
-    /// parts named in RUSTUDIO_TICK_TRACK (comma-separated, searched under
-    /// StepLab), positions relative to RUSTUDIO_TICK_ORIGIN (default 3000,500,3000).
+    /// parts named in STUDIO_TICK_TRACK (comma-separated, searched under
+    /// StepLab), positions relative to STUDIO_TICK_ORIGIN (default 3000,500,3000).
     /// Only the world that first sees Tick0 with a moving tracked part dumps.
     fn dump_tick(&self, doc: &Document) {
         use std::io::Write;
@@ -6081,15 +6081,15 @@ impl Physics {
             if doc.find_named(lab, "Tick0").is_none() {
                 return;
             }
-            let names: Vec<String> = std::env::var("RUSTUDIO_TICK_TRACK").unwrap_or_default().split(',').filter(|n| !n.is_empty()).map(String::from).collect();
+            let names: Vec<String> = std::env::var("STUDIO_TICK_TRACK").unwrap_or_default().split(',').filter(|n| !n.is_empty()).map(String::from).collect();
             let moving = names.iter().filter_map(|n| find_path(doc, lab, n)).any(|r| self.part_motion(r).is_some());
-            let Ok(f) = std::fs::File::create(std::env::var("RUSTUDIO_TICK_DUMP").unwrap_or_default()) else { return };
+            let Ok(f) = std::fs::File::create(std::env::var("STUDIO_TICK_DUMP").unwrap_or_default()) else { return };
             if !moving {
                 return;
             }
-            let o: Vec<f64> = std::env::var("RUSTUDIO_TICK_ORIGIN").unwrap_or_else(|_| "3000,500,3000".into()).split(',').filter_map(|x| x.parse().ok()).collect();
+            let o: Vec<f64> = std::env::var("STUDIO_TICK_ORIGIN").unwrap_or_else(|_| "3000,500,3000".into()).split(',').filter_map(|x| x.parse().ok()).collect();
             let mut out = std::io::BufWriter::new(f);
-            writeln!(out, "# engine rustudio-play solver {} start step {}", crate::solver::kind().name(), self.steps).ok();
+            writeln!(out, "# engine studio-play solver {} start step {}", crate::solver::kind().name(), self.steps).ok();
             *g = Some(Dump { out, owner: me, start: self.steps, names, origin: [o[0], o[1], o[2]] });
         }
         let Some(d) = g.as_mut() else { return };
@@ -6345,7 +6345,7 @@ impl Physics {
     /// Studio tests a part's overlaps only when it has a TouchTransmitter (a script
     /// connected to its touch events): an NPC's 1271 CanCollide=false limbs and
     /// accessories in the NPC test place have none (204 weapon Handles do), and overlap tests
-    /// of such pairs were most of rustudio's collision step. A sensor pair between two
+    /// of such pairs were most of studio's collision step. A sensor pair between two
     /// parts nobody hears is never made (rapier `touch_quiet`); it would only have
     /// fired events with no listener. Contact pairs are unaffected.
     fn apply_touch_quiet(&mut self) {
@@ -6358,7 +6358,7 @@ impl Physics {
             }
         };
         if std::mem::take(&mut self.touch_refresh) {
-            rustudio_core::bench::add("ph_touch_refresh", 0.0, self.by_collider.len() as u64);
+            studio_core::bench::add("ph_touch_refresh", 0.0, self.by_collider.len() as u64);
             for (&c, &r) in &self.by_collider {
                 update(c, r);
             }
@@ -6426,21 +6426,21 @@ impl Physics {
                 }
             }
             if touched_count > 0 {
-                rustudio_core::bench::add("ph_touch_refresh", 0.0, touched_count);
+                studio_core::bench::add("ph_touch_refresh", 0.0, touched_count);
             }
         }
     }
 
     pub fn step(&mut self, doc: &mut Document, dt: f32) -> StepResult {
-        let solve = rustudio_core::bench::scope("physics_solve");
+        let solve = studio_core::bench::scope("physics_solve");
         let frame = self.prepare_frame(doc, dt);
         if frame.stepped {
             if let Some(pool) = self.step_pool() {
-                let start = rustudio_core::time::Instant::now();
+                let start = studio_core::time::Instant::now();
                 let sections = pool.install(|| self.measure_batch(Some(doc), &frame));
-                rustudio_core::bench::add("physics_join_wall", start.elapsed().as_secs_f64() * 1000.0, 1);
+                studio_core::bench::add("physics_join_wall", start.elapsed().as_secs_f64() * 1000.0, 1);
                 for (name, work, calls) in sections {
-                    rustudio_core::bench::add(name, work, calls);
+                    studio_core::bench::add(name, work, calls);
                 }
             } else {
                 with_inline_pool(|pool| match pool {
@@ -6468,7 +6468,7 @@ impl Physics {
         #[cfg(not(target_arch = "wasm32"))]
         {
         static PIPELINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let enabled = *PIPELINE.get_or_init(|| std::env::var("RUSTUDIO_PHYSICS_PIPELINE").as_deref() != Ok("0"));
+        let enabled = *PIPELINE.get_or_init(|| std::env::var("STUDIO_PHYSICS_PIPELINE").as_deref() != Ok("0"));
         if !enabled || self.studio.is_none() || !self.hums.foreign.is_empty() || tick_dump_on() {
             return Err(self);
         }
@@ -6480,7 +6480,7 @@ impl Physics {
         // one frame behind .
         let pool = self.step_pool().or_else(|| if self.all_external { step_thread() } else { None });
         let Some(pool) = pool else { return Err(self) };
-        let _solve = rustudio_core::bench::scope("physics_solve");
+        let _solve = studio_core::bench::scope("physics_solve");
         let frame = self.prepare_frame(doc, dt);
         self.hurry.store(false, std::sync::atomic::Ordering::Relaxed);
         let hurry = self.hurry.clone();
@@ -6508,27 +6508,27 @@ impl Physics {
     }
 
     fn measure_batch(&mut self, doc: Option<&Document>, frame: &PhysicsFrame) -> Vec<(&'static str, f64, u64)> {
-        let start = rustudio_core::time::Instant::now();
+        let start = studio_core::time::Instant::now();
         let before = self.steps;
         {
-            let _worker = rustudio_core::bench::scope("physics_solve_worker");
+            let _worker = studio_core::bench::scope("physics_solve_worker");
             if frame.stepped {
                 self.advance_world(doc, frame);
             }
         }
         let ticks = self.steps - before;
         if doc.is_none() {
-            rustudio_core::bench::add("physics_batch_ticks", 0.0, ticks);
+            studio_core::bench::add("physics_batch_ticks", 0.0, ticks);
             if ticks >= frame.max_steps as u64 {
-                rustudio_core::bench::add("physics_batch_tick_cap", 0.0, 1);
+                studio_core::bench::add("physics_batch_tick_cap", 0.0, 1);
             }
             if let Some(solver) = &self.studio {
-                rustudio_core::bench::add("physics_batch_awake", 0.0, u64::from(solver.stats.awake));
-                rustudio_core::bench::add("physics_batch_largest_island", 0.0, u64::from(solver.stats.largest_island));
+                studio_core::bench::add("physics_batch_awake", 0.0, u64::from(solver.stats.awake));
+                studio_core::bench::add("physics_batch_largest_island", 0.0, u64::from(solver.stats.largest_island));
             }
         }
-        rustudio_core::bench::add("physics_batch_wall", start.elapsed().as_secs_f64() * 1000.0, 1);
-        rustudio_core::bench::take_sections()
+        studio_core::bench::add("physics_batch_wall", start.elapsed().as_secs_f64() * 1000.0, 1);
+        studio_core::bench::take_sections()
     }
 
     fn prepare_frame(&mut self, doc: &mut Document, dt: f32) -> PhysicsFrame {
@@ -6550,10 +6550,10 @@ impl Physics {
                 _ => None,
             })
             .unwrap_or_default();
-        // Harness: RUSTUDIO_PHYSICS_ENV_THROTTLE=<enum value> overrides the property
+        // Harness: STUDIO_PHYSICS_ENV_THROTTLE=<enum value> overrides the property
         // (it is not scriptable; 2 = Always measures Humanoid-only ticks).
         static FORCE: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
-        if let Some(v) = *FORCE.get_or_init(|| std::env::var("RUSTUDIO_PHYSICS_ENV_THROTTLE").ok().and_then(|v| v.parse().ok())) {
+        if let Some(v) = *FORCE.get_or_init(|| std::env::var("STUDIO_PHYSICS_ENV_THROTTLE").ok().and_then(|v| v.parse().ok())) {
             self.throttle.mode = crate::throttle::Mode::from_value(v);
         }
         let h = 1.0 / step_rate().0;
@@ -6567,21 +6567,21 @@ impl Physics {
         if self.fixed_step {
             // A simulation frame is its whole ticks, no more and no fewer:
             // nothing carried in from the last frame, no partly covered
-            // tick run early (fixed simulation; Rustudio keeps 240 Hz ticks,
+            // tick run early (fixed simulation; Studio keeps 240 Hz ticks,
             // so a 1/60 s frame is four).
             let ticks = (dt.max(0.0) / h).round() as usize;
             self.accum = ticks as f32 * h;
             max_steps = max_steps.max(ticks);
             owed = 0;
         }
-        let jsc = rustudio_core::bench::scope("ph_joints");
+        let jsc = studio_core::bench::scope("ph_joints");
         // (Taken before apply_joints: what they name drops its kept reads.)
         let joint_marks = self.studio.is_some().then(|| self.journal.take_joints(doc));
         if let Some(marks) = &joint_marks {
             self.joint_reads.forget(marks);
         }
         {
-            let _a = rustudio_core::bench::scope("pj_apply_joints");
+            let _a = studio_core::bench::scope("pj_apply_joints");
             self.apply_joints(doc);
         }
         if !self.pending_explosion_impulses.is_empty() {
@@ -6606,11 +6606,11 @@ impl Physics {
             }
         }
         {
-            let _r = rustudio_core::bench::scope("pj_prune_ropes");
+            let _r = studio_core::bench::scope("pj_prune_ropes");
             self.prune_ropes(doc);
         }
         {
-            let _c = rustudio_core::bench::scope("pj_studio_constraints");
+            let _c = studio_core::bench::scope("pj_studio_constraints");
             if let Some(marks) = joint_marks {
                 self.studio_constraints(doc, marks);
             }
@@ -6641,7 +6641,7 @@ impl Physics {
             // last step (read between frames; counting after every world
             // step only overwrote it).
             let external = self.studio.as_ref().map_or(0, |sv| sv.external_touching());
-            rustudio_core::bench::perf::set_contacts(doc.id, self.world.narrow_phase.contact_pairs().filter(|p| p.has_any_active_contact()).count() + external);
+            studio_core::bench::perf::set_contacts(doc.id, self.world.narrow_phase.contact_pairs().filter(|p| p.has_any_active_contact()).count() + external);
         }
         if !self.is_prediction() {
             self.mover_events(doc);
@@ -6800,7 +6800,7 @@ impl Physics {
                 a.last_published = Some(pose_key);
             }
         }
-        rustudio_core::bench::add("ph_publish_unchanged", 0.0, same);
+        studio_core::bench::add("ph_publish_unchanged", 0.0, same);
         // Our own CFrame writes aren't news to us (even when concurrent edits
         // landed during the async job: otherwise an adaptive body's
         // interpolated shown_pose would be read back as a script teleport on
@@ -6880,7 +6880,7 @@ impl Physics {
             if self.accum <= due {
                 break;
             }
-            let tick_start = rustudio_core::time::Instant::now();
+            let tick_start = studio_core::time::Instant::now();
             if let Some(sv) = self.studio.as_mut() {
                 let hurried = can_hurry && self.hurry.load(std::sync::atomic::Ordering::Relaxed);
                 let was_throttled = sv.throttled;
@@ -6912,22 +6912,22 @@ impl Physics {
                     self.env_owed += 1;
                     if self.env_owed > ENV_OWED_MAX {
                         self.env_owed -= 4;
-                        rustudio_core::bench::add("physics_env_lost_ticks", 0.0, 4);
+                        studio_core::bench::add("physics_env_lost_ticks", 0.0, 4);
                     }
                 }
             }
-            let msc = rustudio_core::bench::scope("ph_movers");
+            let msc = studio_core::bench::scope("ph_movers");
             self.apply_movers(doc);
             self.apply_drags(doc_id);
             drop(msc);
-            let rsc = rustudio_core::bench::scope("ph_ropes_springs");
+            let rsc = studio_core::bench::scope("ph_ropes_springs");
             if let Some(doc) = doc {
                 self.apply_ropes(doc, h);
                 self.apply_springs(doc, h);
             }
             drop(rsc);
             {
-                let _hum = rustudio_core::bench::scope("ph_humanoid_forces");
+                let _hum = studio_core::bench::scope("ph_humanoid_forces");
                 self.humanoid_forces(h);
             }
             self.controller_forces(h);
@@ -6935,20 +6935,20 @@ impl Physics {
             self.apply_buoyancy(h);
             self.apply_aerodynamics(h);
             self.apply_vehicle_steering(h);
-            let wsc = rustudio_core::bench::scope("ph_world_step");
+            let wsc = studio_core::bench::scope("ph_world_step");
             self.world_step();
             drop(wsc);
             self.track_velocity_constraints();
             self.accum -= h;
             self.steps += 1;
-            rustudio_core::profiler::frame(rustudio_core::profiler::FrameKind::Physics);
+            studio_core::profiler::frame(studio_core::profiler::FrameKind::Physics);
             // simulated seconds per real second (1.0 = real time)
-            rustudio_core::profiler::rate("physics sim rate", rustudio_core::profiler::Cat::Physics, rustudio_core::profiler::Unit::Ratio, h as f64);
+            studio_core::profiler::rate("physics sim rate", studio_core::profiler::Cat::Physics, studio_core::profiler::Unit::Ratio, h as f64);
             if studio {
                 self.throttle.record_tick(tick_start.elapsed().as_secs_f32() * 1000.0);
                 let ms = tick_start.elapsed().as_secs_f64() * 1000.0;
                 if self.env_hurried {
-                    rustudio_core::bench::add("physics_hurried_tick", ms, 1);
+                    studio_core::bench::add("physics_hurried_tick", ms, 1);
                     ema(&mut self.tick_hurried_ms, ms as f32);
                 } else if self.studio.as_ref().is_some_and(|sv| !sv.throttled) {
                     ema(&mut self.tick_full_ms, ms as f32);
@@ -6965,16 +6965,16 @@ impl Physics {
         if self.controllers.is_empty() && !self.sensors.is_empty() {
             self.update_sensors();
         }
-        rustudio_core::bench::add("count: ph_ticks", (self.steps - ticks_before) as f64, 1);
+        studio_core::bench::add("count: ph_ticks", (self.steps - ticks_before) as f64, 1);
         if studio {
             // Studio publishes moved poses after the frame's world steps.
             self.humanoid_solved();
             if frame.adaptive {
                 self.throttle.adapt(1000.0 / 60.0, frame.owed);
             }
-            rustudio_core::bench::add("physics_throttle_pct", self.throttle.percent(), 1);
+            studio_core::bench::add("physics_throttle_pct", self.throttle.percent(), 1);
             if hurried_frames > 0 {
-                rustudio_core::bench::add("physics_hurried_frames", 0.0, hurried_frames);
+                studio_core::bench::add("physics_hurried_frames", 0.0, hurried_frames);
             }
             self.catch_up_environment(doc, doc_id, h);
         }
@@ -6989,7 +6989,7 @@ impl Physics {
             return;
         }
         if !catch_up_enabled() {
-            rustudio_core::bench::add("physics_env_lost_ticks", 0.0, u64::from(self.env_owed));
+            studio_core::bench::add("physics_env_lost_ticks", 0.0, u64::from(self.env_owed));
             self.env_owed = 0;
             return;
         }
@@ -7004,25 +7004,25 @@ impl Physics {
         // frame's worth even when hurried.
         let floor = if self.env_starved >= ENV_STARVE_MAX { 4 } else { 0 };
         while self.env_owed > 0 && (ticks < floor || !self.hurry.load(std::sync::atomic::Ordering::Relaxed)) {
-            let tick_start = rustudio_core::time::Instant::now();
+            let tick_start = studio_core::time::Instant::now();
             let phase = ((4 - self.env_owed % 4) % 4) as u8;
             if let Some(sv) = self.studio.as_mut() {
                 sv.env_phase = Some(phase);
             }
             {
-                let _m = rustudio_core::bench::scope("ph_movers");
+                let _m = studio_core::bench::scope("ph_movers");
                 self.apply_movers(doc);
                 self.apply_drags(doc_id);
             }
             if let Some(doc) = doc {
-                let _r = rustudio_core::bench::scope("ph_ropes_springs");
+                let _r = studio_core::bench::scope("ph_ropes_springs");
                 self.apply_ropes(doc, h);
                 self.apply_springs(doc, h);
             }
             self.apply_buoyancy(h);
             self.apply_aerodynamics(h);
             self.apply_vehicle_steering(h);
-            let wsc = rustudio_core::bench::scope("ph_world_step");
+            let wsc = studio_core::bench::scope("ph_world_step");
             self.world_step();
             drop(wsc);
             self.track_velocity_constraints();
@@ -7044,7 +7044,7 @@ impl Physics {
             for _ in 0..frames {
                 self.throttle.record_full_frame(frame_est);
             }
-            rustudio_core::bench::add("physics_env_catchup_ticks", 0.0, ticks);
+            studio_core::bench::add("physics_env_catchup_ticks", 0.0, ticks);
         }
     }
 
@@ -7052,7 +7052,7 @@ impl Physics {
     /// islands or contact pairs to keep more than one worker busy.
     fn step_pool(&self) -> Option<&'static rapier3d::rayon::ThreadPool> {
         static ALL_SERIAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *ALL_SERIAL.get_or_init(|| std::env::var_os("RUSTUDIO_SOLVER_SERIAL").is_some()) {
+        if *ALL_SERIAL.get_or_init(|| std::env::var_os("STUDIO_SOLVER_SERIAL").is_some()) {
             return None;
         }
         let parallel = match &self.studio {
@@ -7064,30 +7064,30 @@ impl Physics {
     }
 
     fn world_step(&mut self) {
-        let step = rustudio_core::bench::scope("ph_step_thread");
+        let step = studio_core::bench::scope("ph_step_thread");
         let (world, collector) = (&mut self.world, &self.collector);
         // (Contacts across the network-ownership boundary: physics_humanoid.rs.)
         let owner_hooks = hum_body::OwnerHooks(&self.hums.roles, self.gravity, &self.hums.mid, &self.link, &self.by_collider);
         let hooks: &dyn rp::PhysicsHooks = if self.hums.by_model.is_empty() && self.link.is_empty() { &() } else { &owner_hooks };
         if let Some(sv) = self.studio.as_mut() {
-            // RUSTUDIO_SOLVER=studio: rapier's collision detection, then
+            // STUDIO_SOLVER=studio: rapier's collision detection, then
             // src/solver for islands, rows, the solve and integration.
             sv.joint_instances.clear();
             for (r, l) in &self.live_joints {
                 sv.joint_instances.insert(l.handle(), *r);
             }
             let g = gv(world.gravity);
-            let ((), work) = rustudio_core::bench::measure(|| sv.step(world, g, hooks, collector));
+            let ((), work) = studio_core::bench::measure(|| sv.step(world, g, hooks, collector));
             if let Some(c) = self.census.as_ref() {
-                rustudio_core::bench::add(c.section(), work, 1);
+                studio_core::bench::add(c.section(), work, 1);
             }
             for (name, cost) in sv.take_costs() {
-                rustudio_core::bench::add(name, cost, 1);
+                studio_core::bench::add(name, cost, 1);
             }
         } else {
-            let ((), work) = rustudio_core::bench::measure(|| world.step_with_events(hooks, collector));
+            let ((), work) = studio_core::bench::measure(|| world.step_with_events(hooks, collector));
             if let Some(c) = self.census.as_ref() {
-                rustudio_core::bench::add(c.section(), work, 1);
+                studio_core::bench::add(c.section(), work, 1);
             }
         }
         drop(step);
@@ -7104,7 +7104,7 @@ impl Physics {
 
     fn snapshot_groups(&self) -> GroupSnapshot {
         let inner = self.groups.lock().map(|g| g.clone()).unwrap_or_default();
-        let (m, f) = inner.bits(rustudio_core::collision_groups::DEFAULT);
+        let (m, f) = inner.bits(studio_core::collision_groups::DEFAULT);
         let default = rp::InteractionGroups::new(
             rp::Group::from_bits_truncate(m),
             rp::Group::from_bits_truncate(f),
@@ -7118,9 +7118,9 @@ impl Physics {
         // (read in place: a copy of the name for every collider made was a
         // tenth of a streamed batch's collider building)
         let props = doc.dom.get_by_ref(r).map(|i| &i.properties);
-        let name = match props.and_then(|p| p.get(&rustudio_core::ukey!("CollisionGroup"))) {
+        let name = match props.and_then(|p| p.get(&studio_core::ukey!("CollisionGroup"))) {
             Some(Variant::String(s)) if !s.is_empty() => s.as_str(),
-            _ => rustudio_core::collision_groups::DEFAULT,
+            _ => studio_core::collision_groups::DEFAULT,
         };
         self.interaction(name)
     }
@@ -7817,7 +7817,7 @@ impl Physics {
                     _ => Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY },
                 };
                 let hit_normal = vec(doc, s, "HitNormal");
-                let floor_material = enum_u32(doc.prop(s, "SensedMaterial")).unwrap_or(rustudio_core::mech::MATERIAL_AIR);
+                let floor_material = enum_u32(doc.prop(s, "SensedMaterial")).unwrap_or(studio_core::mech::MATERIAL_AIR);
                 self.sensor_results.insert(
                     s,
                     crate::controller::SensorRuntime::Part(crate::controller::SensorHit {
@@ -7831,7 +7831,7 @@ impl Physics {
             }
             let group = match doc.prop(host_part, "CollisionGroup") {
                 Some(Variant::String(g)) if !g.is_empty() => g,
-                _ => rustudio_core::collision_groups::DEFAULT.to_string(),
+                _ => studio_core::collision_groups::DEFAULT.to_string(),
             };
             self.sensors.push(crate::controller::SensorCfg {
                 inst: s,
@@ -8142,7 +8142,7 @@ impl Physics {
     }
 }
 
-/// Simulation facts shared with the runtimes (crates/rustudio-engine/src/domains/world.rs) and
+/// Simulation facts shared with the runtimes (crates/studio-engine/src/domains/world.rs) and
 /// script requests going the other way, keyed by the simulated document's
 /// id (the server's DataModel in Play).
 pub mod live {
@@ -8259,7 +8259,7 @@ pub mod live {
 
     /// The client's copy of the server's stats (Play): parts mapped to the
     /// client's refs, so its scripts read angular velocities and awake counts.
-    pub fn mirror(from: u64, to: u64, s2c: &rustudio_core::RefMap) {
+    pub fn mirror(from: u64, to: u64, s2c: &studio_core::RefMap) {
         let mut sh = shared();
         let Some(st) = sh.stats.get(&from) else { return };
         let sensors = st
@@ -8697,11 +8697,11 @@ impl Physics {
             .anchored_vel
             .get(&part)
             .map(|m| m.0)
-            .or_else(|| get_v3(rustudio_core::ukey!("AssemblyLinearVelocity")))
-            .or_else(|| get_v3(rustudio_core::ukey!("Velocity")))
+            .or_else(|| get_v3(studio_core::ukey!("AssemblyLinearVelocity")))
+            .or_else(|| get_v3(studio_core::ukey!("Velocity")))
             .unwrap_or(Vec3::ZERO);
-        let ang = get_v3(rustudio_core::ukey!("AssemblyAngularVelocity"))
-            .or_else(|| get_v3(rustudio_core::ukey!("RotVelocity")))
+        let ang = get_v3(studio_core::ukey!("AssemblyAngularVelocity"))
+            .or_else(|| get_v3(studio_core::ukey!("RotVelocity")))
             .unwrap_or(Vec3::ZERO);
         if ang == Vec3::ZERO {
             return (lin, Vec3::ZERO);
@@ -9681,7 +9681,7 @@ mod tests {
         let r = server.find_named(server.workspace().unwrap(), "Followed").unwrap();
         let mut client = server.clone_for_play("Client".to_string());
         let c = client.find_named(client.workspace().unwrap(), "Followed").unwrap();
-        let mut refs = rustudio_core::RefMap::default();
+        let mut refs = studio_core::RefMap::default();
         refs.insert(c, r);
         let size = ustr("Size");
         let changed = Variant::Vector3(Vector3::new(5.0, 2.0, 3.0));
@@ -10695,7 +10695,7 @@ mod tests {
         let ws = d.workspace().unwrap();
         let floor = d.dom.insert(ws, part("Platform", Vec3::Y * 10., false)
             .with_property("AssemblyLinearVelocity", Vector3::new(8., 0., 0.)));
-        let mut p = Physics::new_prediction(&mut d, ws, rustudio_core::collision_groups::shared(), HashSet::default());
+        let mut p = Physics::new_prediction(&mut d, ws, studio_core::collision_groups::shared(), HashSet::default());
         let sample = |p: &Physics| p.prediction_surfaces.as_ref().unwrap().moving.get(&floor).map(|&(v, w, _)| (v, w));
         p.refresh_prediction_surfaces(|_| None);
         assert_eq!(sample(&p), Some((8. * Vec3::X, Vec3::ZERO)));
@@ -10756,7 +10756,7 @@ mod tests {
         let a = d.dom.insert(ws, part("Left", com - offset, false));
         let b = d.dom.insert(ws, part("Right", com + offset, false));
         d.dom.insert(a, InstanceBuilder::new("WeldConstraint").with_property("Part0", a).with_property("Part1", b));
-        let mut p = Physics::new_prediction(&mut d, ws, rustudio_core::collision_groups::shared(), HashSet::default());
+        let mut p = Physics::new_prediction(&mut d, ws, studio_core::collision_groups::shared(), HashSet::default());
         p.set_fixed_step(true);
         let (v, w) = (Vec3::Z * 3., Vec3::Y * 0.5);
         let velocities = [(a, v), (b, v)].into_iter().collect();
@@ -10800,7 +10800,7 @@ mod tests {
                 .with_property("Velocity", Vector3::new(10., 0., 0.))
                 .with_property("RotVelocity", Vector3::new(0., 1., 0.)),
         );
-        let mut p = Physics::new_prediction(&mut doc, ws, rustudio_core::collision_groups::shared(), HashSet::default());
+        let mut p = Physics::new_prediction(&mut doc, ws, studio_core::collision_groups::shared(), HashSet::default());
         let motion = (Vec3::X * 10., Vec3::Y);
         assert_eq!(p.anchored_vel.get(&belt), Some(&motion));
         let collider = p.parts[&belt].collider;
@@ -10827,7 +10827,7 @@ mod tests {
         let still = doc.dom.insert(ws, part("Still", Vec3::new(0., 5., 0.), true));
         let platform = doc.dom.insert(ws, part("Platform", Vec3::new(20., 10., 0.), true));
         let free_deck = doc.dom.insert(ws, part("FreeDeck", Vec3::new(40., 10., 0.), false));
-        let mut p = Physics::new_prediction(&mut doc, ws, rustudio_core::collision_groups::shared(), HashSet::default());
+        let mut p = Physics::new_prediction(&mut doc, ws, studio_core::collision_groups::shared(), HashSet::default());
         p.clear_unpredicted_changes();
 
         // Stationary frame: zero dirty entries, no work done.
@@ -10894,7 +10894,7 @@ mod tests {
         let mut p = Physics::new_prediction(
             &mut doc,
             ws,
-            rustudio_core::collision_groups::shared(),
+            studio_core::collision_groups::shared(),
             [box_ref].into_iter().collect(),
         );
         p.set_fixed_step(true);
@@ -11040,7 +11040,7 @@ mod tests {
         let mut client = Document::new_place();
         let cws = client.workspace().unwrap();
         let c = client.dom.insert(cws, part("Teleporter", Vec3::new(0.0, 150.0, 0.0), true));
-        let c2s: rustudio_core::RefMap = [(c, s)].into_iter().collect();
+        let c2s: studio_core::RefMap = [(c, s)].into_iter().collect();
         let mut p = Physics::new(&mut server);
         let aabb = |p: &Physics| {
             let col = &p.world.colliders[p.parts[&s].collider];
@@ -11079,11 +11079,11 @@ mod tests {
     #[test]
     fn mesh_part_collides_by_its_decomposition() {
         use rbx_dom_weak::types::{ContentId, Enum};
-        let id = "rbxtemp://rustudio/test/physics-l.obj";
-        rustudio_core::assets::register_generated(id, crate::collision::l_prism_obj().into_bytes());
+        let id = "rbxtemp://studio/test/physics-l.obj";
+        studio_core::assets::register_generated(id, crate::collision::l_prism_obj().into_bytes());
         std::env::set_var(
-            "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-physics-mesh-test"),
+            "STUDIO_CACHE_DIR",
+            std::env::temp_dir().join("studio-physics-mesh-test"),
         );
         let _ = crate::collision::wait_ready(
             id,
@@ -11125,10 +11125,10 @@ mod tests {
     #[test]
     fn anchored_mesh_part_uses_stored_physical_config_data_even_when_mesh_loaded() {
         use rbx_dom_weak::types::ContentId;
-        let id = "rbxtemp://rustudio/test/physics-anchored-pcd-l.obj";
+        let id = "rbxtemp://studio/test/physics-anchored-pcd-l.obj";
         let obj = crate::collision::l_prism_obj();
-        rustudio_core::assets::register_generated(id, obj.clone().into_bytes());
-        let (positions, _, _, _, _) = rustudio_core::assets::load_mesh(obj.as_bytes()).unwrap();
+        studio_core::assets::register_generated(id, obj.clone().into_bytes());
+        let (positions, _, _, _, _) = studio_core::assets::load_mesh(obj.as_bytes()).unwrap();
         let cfg = crate::physics_mesh::build_physical_config(
             &positions,
             Vec3::splat(8.0),
@@ -11212,7 +11212,7 @@ mod tests {
                     "CFrame",
                     CFrame::new(Vector3::new(20.0, 10.0, 0.0), CFrame::identity().orientation),
                 )
-                .with_property("MeshId", ContentId::from("rbxtemp://rustudio/test/thin-sheet"))
+                .with_property("MeshId", ContentId::from("rbxtemp://studio/test/thin-sheet"))
                 .with_property("PhysicalConfigData", Variant::SharedString(SharedString::new(blob))),
         );
         let box_part = floating(&mut doc, Vec3::new(20.0, 13.0, 0.0));
@@ -11661,7 +11661,7 @@ mod tests {
         b
     }
 
-    /// Run with: cargo test --release -p rustudio-physics --lib terrain_collider_perf -- --ignored --nocapture
+    /// Run with: cargo test --release -p studio-physics --lib terrain_collider_perf -- --ignored --nocapture
     #[test]
     #[ignore]
     fn terrain_collider_perf() {
@@ -11684,7 +11684,7 @@ mod tests {
         }
         let mut doc = Document::new_place();
         set_smooth_grid(&mut doc, rbx_dom_weak::types::BinaryString::from(b));
-        let t = rustudio_core::time::Instant::now();
+        let t = studio_core::time::Instant::now();
         let mut p = Physics::new(&mut doc);
         p.set_terrain_focus(Some(Vec3::new(64.0, 10.0, 64.0)));
         println!(
@@ -11713,7 +11713,7 @@ mod tests {
     /// same voxels ends.
     #[test]
     fn shared_terrain_colliders_follow_by_chunk_as_a_full_build() {
-        use rustudio_core::terrain_store::Shared;
+        use studio_core::terrain_store::Shared;
         let rock = terrain::material_index("Rock").unwrap();
         let cells = |x: std::ops::Range<i32>, y: std::ops::Range<i32>, z: std::ops::Range<i32>, mat: u8| {
             let mut out = Vec::new();
@@ -12274,7 +12274,7 @@ mod tests {
     #[test]
     fn pirate_island_ship_floats() {
         let Some(home) = std::env::var_os("HOME") else { return };
-        let path = std::path::PathBuf::from(home).join(".cache/rustudio/templates/264719325/v53.rbxl");
+        let path = std::path::PathBuf::from(home).join(".cache/studio/templates/264719325/v53.rbxl");
         if !path.exists() {
             return;
         }
@@ -12389,7 +12389,7 @@ mod tests {
     #[test]
     fn humanoid_r15_swimming_buoyancy_speed_and_surface_match_studio() {
         use crate::humanoid::{FrameIn, Humanoid, StepIn};
-        use rustudio_core::body::State;
+        use studio_core::body::State;
 
         let mut doc = Document::new_place();
         let ws = doc.workspace().unwrap();
@@ -12547,7 +12547,7 @@ mod tests {
     #[test]
     fn humanoid_r6_swimming_speed_and_buoyancy_match_studio() {
         use crate::humanoid::{FrameIn, Humanoid, StepIn};
-        use rustudio_core::body::State;
+        use studio_core::body::State;
 
         let mut doc = Document::new_place();
         let ws = doc.workspace().unwrap();
@@ -13078,7 +13078,7 @@ fn par_pool() -> Option<&'static rapier3d::rayon::ThreadPool> {
     static POOL: std::sync::OnceLock<Option<rapier3d::rayon::ThreadPool>> = std::sync::OnceLock::new();
     POOL.get_or_init(|| {
         let available = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let threads = std::env::var("RUSTUDIO_PHYSICS_THREADS").ok()
+        let threads = std::env::var("STUDIO_PHYSICS_THREADS").ok()
             .and_then(|value| value.parse::<usize>().ok())
             .filter(|&count| count > 0)
             .unwrap_or(4)

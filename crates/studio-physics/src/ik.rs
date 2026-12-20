@@ -24,13 +24,13 @@ use rapier3d::{parry, prelude as rp};
 use rbx_dom_weak::types::{Ref, Variant};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use rustudio_core::attachment::in_part;
-use rustudio_core::body::{attachment_part, is_rigid_joint_inst, joint_enabled, joint_frames, joint_parts};
-use rustudio_core::collision_groups;
-use rustudio_core::doc::{self, enum_u32, Document};
-use rustudio_core::math::Xform;
-use rustudio_core::mech::IK_STEP_ITERS;
-use rustudio_core::terrain;
+use studio_core::attachment::in_part;
+use studio_core::body::{attachment_part, is_rigid_joint_inst, joint_enabled, joint_frames, joint_parts};
+use studio_core::collision_groups;
+use studio_core::doc::{self, enum_u32, Document};
+use studio_core::math::Xform;
+use studio_core::mech::IK_STEP_ITERS;
+use studio_core::terrain;
 
 use crate::physics_mesh;
 use crate::query_shapes;
@@ -658,7 +658,7 @@ impl IkDragger {
             return Vec::new();
         }
         let mut cfg = ik_level_cfg();
-        cfg.ang_factor = rustudio_core::mech::CLIP_IK_ANGULAR_FACTOR;
+        cfg.ang_factor = studio_core::mech::CLIP_IK_ANGULAR_FACTOR;
         let base = JointCfg::for_level(1);
         let mut joints = ik_joint_cfg(f32::INFINITY, base.max_ang);
         joints.orient_max = base.orient_max;
@@ -1322,7 +1322,7 @@ mod tests {
     use super::*;
     use rbx_dom_weak::types::{CFrame, Matrix3, Vector3};
     use rbx_dom_weak::{InstanceBuilder, Ustr};
-    use rustudio_core::mech::{
+    use studio_core::mech::{
         IK_MOVE_ROTATE_STIFFNESS, IK_MOVE_TRANSLATE_STIFFNESS, IK_ROTATE_ROTATE_STIFFNESS,
         IK_ROTATE_TRANSLATE_STIFFNESS,
     };
@@ -1341,7 +1341,7 @@ mod tests {
     }
 
     fn add_part(doc: &mut Document, parent: Ref, name: &str, pos: Vec3, size: Vec3, anchored: bool) -> Ref {
-        let r = doc.dom.insert(parent, rustudio_core::doc::new_part(name, 1, pos, size, [163, 162, 165]));
+        let r = doc.dom.insert(parent, studio_core::doc::new_part(name, 1, pos, size, [163, 162, 165]));
         doc.set_prop_live(r, Ustr::from("Anchored"), Variant::Bool(anchored));
         r
     }

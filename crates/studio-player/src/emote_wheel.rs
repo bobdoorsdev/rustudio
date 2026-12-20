@@ -339,7 +339,7 @@ impl Game {
         let now = ctx.input(|i| i.time);
 
         // Drain any emote error notice emitted by Lua (e.g. "You can't use Emotes right now.").
-        if let Some(msg) = rustudio_engine::gui::share().emote_notice.take() {
+        if let Some(msg) = studio_engine::gui::share().emote_notice.take() {
             w.toast = Some(Toast { text: msg, started_at: now });
         }
 
@@ -406,8 +406,8 @@ impl Game {
                 w.asked.extend(want.iter().copied());
                 let tx = w.tx.clone();
                 std::thread::spawn(move || {
-                    let got = rustudio_account::characters::thumbnails(
-                        rustudio_account::characters::Thumb::Asset,
+                    let got = studio_account::characters::thumbnails(
+                        studio_account::characters::Thumb::Asset,
                         &want,
                     )
                     .unwrap_or_default();

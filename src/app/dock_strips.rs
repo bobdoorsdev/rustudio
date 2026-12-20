@@ -1,10 +1,10 @@
 //! Desktop UI on touch screens. Reserve the three edges before laying out
 //! the dock so neither the scene nor the panel contents sit under a button.
-use super::{native_tab_enabled, RustudioApp, Tab};
+use super::{native_tab_enabled, StudioApp, Tab};
 use crate::panels::Spot;
 use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Ui};
 use egui_dock::{Node, NodeIndex, Tree};
-use rustudio_engine::{theme, ti};
+use studio_engine::{theme, ti};
 
 /// The split separating a panel from the document group determines its edge.
 /// A vertical split *inside* a sidebar still belongs to that same sidebar.
@@ -155,7 +155,7 @@ fn remember_edges(strips: &mut Vec<(Tab, Spot)>, tree: &Tree<Tab>, doc: NodeInde
     }
 }
 
-impl RustudioApp {
+impl StudioApp {
     pub(super) fn reserve_dock_strips(&mut self, bounds: Rect) -> Rect {
         let Some((doc, _)) = self.dock.find_main_surface_tab(&Tab::Viewport) else {
             return bounds;
@@ -505,9 +505,9 @@ mod tests {
     #[test]
     fn touch_desktop_switches_same_spot_panels_and_keeps_vertical_pairs() {
         let _mode =
-            rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
-        let mut app = RustudioApp::new_in(
+        let mut app = StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -573,9 +573,9 @@ mod tests {
     #[test]
     fn touch_desktop_reserves_edges_and_shows_history_and_captions() {
         let _mode =
-            rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
-        let mut app = RustudioApp::new_in(
+        let mut app = StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -605,9 +605,9 @@ mod tests {
     #[test]
     fn touch_side_panel_switch_retains_each_panels_own_size() {
         let _mode =
-            rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
-        let mut app = RustudioApp::new_in(
+        let mut app = StudioApp::new_in(
             &ctx,
             None,
             None,

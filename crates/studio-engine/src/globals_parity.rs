@@ -3,11 +3,11 @@
 //!
 //! * A script's environment holds exactly `_G`, `shared` and `script`; its
 //!   metatable is locked ("The metatable is locked") and reads through to a
-//!   public table: the host globals minus rustudio's own helpers
+//!   public table: the host globals minus studio's own helpers
 //!   (`__rs_*`, `__ac_*`, …), which stay in the real globals where the
 //!   prelude, library.luau and the domains find them.
 //! * `_G` is its own per-VM table (not the environment), `shared` another.
-//! * Engine Lua (chunks named `=rustudio.*`) reads as C functions to
+//! * Engine Lua (chunks named `=studio.*`) reads as C functions to
 //!   scripts: the vendored Luau's `luaG_isengine` (debug.info, tracebacks,
 //!   getfenv/setfenv, error positions). Threads keep the host globals (mlua's
 //!   `Lua::globals` reads the running thread's), so getfenv never hands those
@@ -26,9 +26,9 @@ pub const VERSION: &str = "0.744.0.7441077";
 pub const LOCKED: &str = "The metatable is locked";
 
 unsafe extern "C-unwind" {
-    // vendor/luau0-src lapi.cpp (rustudio patch)
+    // vendor/luau0-src lapi.cpp (studio patch)
     fn lua_setcfunctionname(l: *mut ffi::lua_State, idx: c_int, name: *const c_char);
-    // vendor/luau0-src lbaselib.cpp (rustudio patch)
+    // vendor/luau0-src lbaselib.cpp (studio patch)
     fn lua_rsthreadenv(l: *mut ffi::lua_State) -> c_int;
 }
 
@@ -267,8 +267,8 @@ pub fn init_vm(lua: &Lua) {
         h.write_usize(i);
         h.write_usize(lua as *const Lua as usize);
         h.write_u128(
-            rustudio_core::time::SystemTime::now()
-                .duration_since(rustudio_core::time::UNIX_EPOCH)
+            studio_core::time::SystemTime::now()
+                .duration_since(studio_core::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())
                 .unwrap_or(0),
         );
@@ -281,7 +281,7 @@ pub fn init_vm(lua: &Lua) {
     }
 }
 
-/// Globals that are rustudio's and absent in Studio (Studio probes
+/// Globals that are studio's and absent in Studio (Studio probes
 /// "Internal globals visible to game scripts" and the inventory rows Studio
 /// reads as nil). `_G` and `shared` live in each script environment itself.
 pub fn hidden(name: &str) -> bool {
@@ -304,7 +304,7 @@ thread_local! {
     pub static TEST_INTERNALS: std::cell::Cell<bool> = const { std::cell::Cell::new(cfg!(test)) };
 }
 
-/// Shows (or hides) rustudio's `__…` internals to scripts in this thread's
+/// Shows (or hides) studio's `__…` internals to scripts in this thread's
 /// VMs. Studio's plugin and animation tests drive internals from scripts and
 /// call this; nothing in the shipped binary does.
 #[doc(hidden)]
@@ -488,7 +488,7 @@ unsafe extern "C-unwind" fn loadstring(l: *mut ffi::lua_State) -> c_int {
             let lua_fn = !ar.what.is_null()
                 && CStr::from_ptr(ar.what).to_bytes() != b"C"
                 && !ar.source.is_null()
-                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=rustudio.");
+                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=studio.");
             if lua_fn {
                 ffi::lua_getfenv(l, -1);
                 if ffi::lua_istable(l, -1) != 0 {
@@ -593,7 +593,7 @@ unsafe fn push_caller_env(l: *mut ffi::lua_State) -> bool {
             let lua_fn = !ar.what.is_null()
                 && CStr::from_ptr(ar.what).to_bytes() != b"C"
                 && !ar.source.is_null()
-                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=rustudio.");
+                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=studio.");
             if lua_fn {
                 ffi::lua_getfenv(l, -1);
                 if ffi::lua_istable(l, -1) != 0 {
@@ -658,7 +658,7 @@ fn extends(c: char) -> bool {
 }
 
 /// Installs the script-visible globals. `public` is the table script
-/// environments read through (the runtime's `rustudio_shared`).
+/// environments read through (the runtime's `studio_shared`).
 pub fn install(lua: &Lua, public: &Table) -> mlua::Result<()> {
     let g = lua.globals();
 
@@ -681,7 +681,7 @@ pub fn install(lua: &Lua, public: &Table) -> mlua::Result<()> {
     lua.set_named_registry_value("rs_env_mt", env_mt)?;
 
     // Names set on the host globals after a sync still resolve (unless
-    // they're rustudio's).
+    // they're studio's).
     let host = g.clone();
     let fallback = lua.create_function(move |_, (_t, k): (Value, Value)| {
         if let Value::String(s) = &k {
@@ -761,7 +761,7 @@ pub fn install(lua: &Lua, public: &Table) -> mlua::Result<()> {
         let mut outer = String::new();
         for level in 0.. {
             let Some(source) = lua.inspect_stack(level, |d| d.source().source.map(|s| s.into_owned())) else { break };
-            if let Some(s) = source.filter(|s| !s.contains("rustudio.") && s != "=[C]" && s != "[C]") {
+            if let Some(s) = source.filter(|s| !s.contains("studio.") && s != "=[C]" && s != "[C]") {
                 outer = s;
             }
         }
@@ -833,7 +833,7 @@ pub fn install(lua: &Lua, public: &Table) -> mlua::Result<()> {
         })
     })?;
     utf8.raw_set("graphemes", crate::cmeta::wrap_named(lua, "graphemes", graphemes)?)?;
-    // (No Unicode tables in rustudio: text passes through unchanged.)
+    // (No Unicode tables in studio: text passes through unchanged.)
     let nfc = lua.create_function(|_, s: mlua::LuaString| Ok(s))?;
     let nfd = lua.create_function(|_, s: mlua::LuaString| Ok(s))?;
     utf8.raw_set("nfcnormalize", crate::cmeta::wrap_named(lua, "nfcnormalize", nfc)?)?;
@@ -857,7 +857,7 @@ pub fn install(lua: &Lua, public: &Table) -> mlua::Result<()> {
 /// after the host globals change (bind_globals).
 pub fn sync(lua: &Lua) -> mlua::Result<()> {
     let g = lua.globals();
-    let public: Table = reg(lua, "rustudio_shared")?;
+    let public: Table = reg(lua, "studio_shared")?;
     // Aliases (ypcall = pcall, Spawn = spawn…) must not name the original.
     for n in ["spawn", "delay", "elapsedTime", "pcall", "typeof"] {
         if let Ok(f) = g.raw_get::<Function>(n) {
@@ -898,14 +898,14 @@ pub fn sync(lua: &Lua) -> mlua::Result<()> {
     // elapsedTime: seconds since the process started (Studio's includes its
     // whole session), not game time; tick(): local wall time.
     let since = crate::runtime::process_start();
-    // (--fixed-dt: both on the simulated clock, crates/rustudio-core/src/sim_clock.rs)
+    // (--fixed-dt: both on the simulated clock, crates/studio-core/src/sim_clock.rs)
     let elapsed = lua.create_function(move |_, ()| {
-        Ok(rustudio_core::sim_clock::seconds().unwrap_or_else(|| since.elapsed().as_secs_f64()))
+        Ok(studio_core::sim_clock::seconds().unwrap_or_else(|| since.elapsed().as_secs_f64()))
     })?;
     name_function(lua, &elapsed, "elapsedTime");
     public.raw_set("ElapsedTime", forwarder(lua, "ElapsedTime", elapsed.clone())?)?;
     public.raw_set("elapsedTime", elapsed)?;
-    let tick = lua.create_function(|_, ()| Ok(rustudio_core::sim_clock::epoch_secs() + local_offset()))?;
+    let tick = lua.create_function(|_, ()| Ok(studio_core::sim_clock::epoch_secs() + local_offset()))?;
     name_function(lua, &tick, "tick");
     public.raw_set("tick", tick)?;
     for (alias, of) in [("Spawn", "spawn"), ("Delay", "delay"), ("Wait", "wait"), ("Stats", "stats")] {
@@ -1011,7 +1011,7 @@ pub fn harness_env(lua: &Lua) -> mlua::Result<Table> {
     let env = lua.create_table()?;
     env.raw_set("_G", reg::<Table>(lua, "rs_script_G")?)?;
     env.raw_set("shared", lua.globals().raw_get::<Value>("shared")?)?;
-    if let Ok(public) = reg::<Table>(lua, "rustudio_shared") {
+    if let Ok(public) = reg::<Table>(lua, "studio_shared") {
         for name in [
             "loadstring",
             "collectgarbage",
@@ -1041,7 +1041,7 @@ pub fn harness_env(lua: &Lua) -> mlua::Result<Table> {
 
 #[cfg(test)]
 mod tests {
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
     use crate::runtime::{RunMode, Runtime, Side, World};
     use rbx_dom_weak::InstanceBuilder;
 
@@ -1161,7 +1161,7 @@ mod tests {
             end
             print("utf8", meta(utf8.graphemes), meta(utf8.nfcnormalize))
             local tb = debug.traceback()
-            print("tb clean", not tb:find("rustudio"), tb:find("ServerScriptService.T:") ~= nil)
+            print("tb clean", not tb:find("studio"), tb:find("ServerScriptService.T:") ~= nil)
         "#;
         let out = run(Side::Server, &[("T", src)], &[]);
         for name in [

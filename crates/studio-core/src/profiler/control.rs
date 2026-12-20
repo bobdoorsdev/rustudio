@@ -14,7 +14,7 @@ use super::record::{self, Name, Pending, ACTIVE, INSTR};
 use super::Cat;
 
 /// What bounds and triggers a capture (the window persists these in the
-/// rustudio settings and hands them over with `set_config`).
+/// studio settings and hands them over with `set_config`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -289,24 +289,24 @@ pub(crate) fn build() -> &'static str {
 /// The settings key the profiler's `Config` is saved under.
 pub const SETTINGS_KEY: &str = "profiler";
 
-/// Loads the saved `Config` (rustudio settings, key "profiler"), keeping
+/// Loads the saved `Config` (studio settings, key "profiler"), keeping
 /// defaults for anything missing. Runs that don't load the user's settings
 /// (tests, benches) get the defaults.
 pub fn load_saved_config() {
-    if let Some(v) = crate::rustudio_settings::saved_value(SETTINGS_KEY) {
+    if let Some(v) = crate::studio_settings::saved_value(SETTINGS_KEY) {
         match serde_json::from_value::<Config>(v) {
             Ok(cfg) => set_config(cfg),
-            Err(e) => eprintln!("rustudio: ignoring the saved profiler settings: {e}"),
+            Err(e) => eprintln!("studio: ignoring the saved profiler settings: {e}"),
         }
     }
 }
 
-/// Sets the config and saves it with the rustudio settings.
+/// Sets the config and saves it with the studio settings.
 pub fn set_and_save_config(cfg: Config) {
     let v = serde_json::to_value(&cfg).ok();
     set_config(cfg);
     let default = serde_json::to_value(Config::default()).ok();
-    crate::rustudio_settings::set(SETTINGS_KEY, v.filter(|v| Some(v) != default.as_ref()));
+    crate::studio_settings::set(SETTINGS_KEY, v.filter(|v| Some(v) != default.as_ref()));
 }
 
 /// A free-form note on what was profiled ("editor: Place.rbxl", "play").

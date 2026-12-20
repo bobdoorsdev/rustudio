@@ -1,21 +1,21 @@
 //! Plugin commands (no window, usable headless):
 //!
 //! ```text
-//! rustudio --list-plugins [--json]
-//! rustudio --install-plugin <assetId>      Get (if free and not owned) + download + store
-//! rustudio --uninstall-plugin <assetId>    remove from rustudio's store
-//! rustudio --enable-plugin <id>            id: cloud_<n>, user_<file>, an asset id or a file name
-//! rustudio --disable-plugin <id>
-//! rustudio --update-plugin <assetId>       install the newest version
-//! rustudio --sync-plugins                  read the account's installed plugins from Roblox
-//! rustudio --import-studio-plugins [N]     list Studio installs, or import install N
-//! rustudio --search-plugins <words>        Creator Store plugin search
-//! rustudio --publish-plugin <file.rbxm|rbxmx> <name> [--overwrite <assetId>] [--dry-run]
+//! studio --list-plugins [--json]
+//! studio --install-plugin <assetId>      Get (if free and not owned) + download + store
+//! studio --uninstall-plugin <assetId>    remove from studio's store
+//! studio --enable-plugin <id>            id: cloud_<n>, user_<file>, an asset id or a file name
+//! studio --disable-plugin <id>
+//! studio --update-plugin <assetId>       install the newest version
+//! studio --sync-plugins                  read the account's installed plugins from Roblox
+//! studio --import-studio-plugins [N]     list Studio installs, or import install N
+//! studio --search-plugins <words>        Creator Store plugin search
+//! studio --publish-plugin <file.rbxm|rbxmx> <name> [--overwrite <assetId>] [--dry-run]
 //! ```
-//! Plugin roots: `RUSTUDIO_PLUGIN_ROOT` overrides `<data>/rustudio`,
-//! `RUSTUDIO_PLUGIN_USER` the account id used for installed plugins.
+//! Plugin roots: `STUDIO_PLUGIN_ROOT` overrides `<data>/studio`,
+//! `STUDIO_PLUGIN_USER` the account id used for installed plugins.
 
-use rustudio_account::plugins as rp;
+use studio_account::plugins as rp;
 
 use super::{import, manager, Store};
 
@@ -47,7 +47,7 @@ pub fn run(argv: &[String]) -> Option<i32> {
         } else if has("--uninstall-plugin") {
             let a = id_arg("--uninstall-plugin")?;
             store.uninstall(a)?;
-            println!("removed cloud_{a} from rustudio (your Roblox account is unchanged)");
+            println!("removed cloud_{a} from studio (your Roblox account is unchanged)");
         } else if has("--import-studio-plugins") {
             let found = import::detect();
             match arg("--import-studio-plugins").and_then(|n| n.parse::<usize>().ok()) {
@@ -77,10 +77,10 @@ pub fn run(argv: &[String]) -> Option<i32> {
             }
         } else {
             // Commands that need the session.
-            if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+            if std::env::var_os("STUDIO_NO_SESSION").is_some() {
                 return Err(rp::Failure::SignedOut.describe());
             }
-            let client = rustudio_account::Client::open(rustudio_account::AccountConfig::load().map_err(|e| e.0)?)
+            let client = studio_account::Client::open(studio_account::AccountConfig::load().map_err(|e| e.0)?)
                 .map_err(|e| e.describe())?;
             let s = &client.session;
             if store.user_id != client.user_id() {
@@ -156,7 +156,7 @@ pub fn to_binary(bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
     let dom = rbx_xml::from_reader_default(bytes).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
-    rustudio_core::doc::binary_to_writer(&mut out, &dom, dom.root().children()).map_err(|e| e.to_string())?;
+    studio_core::doc::binary_to_writer(&mut out, &dom, dom.root().children()).map_err(|e| e.to_string())?;
     Ok(out)
 }
 

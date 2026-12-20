@@ -14,7 +14,7 @@
 //! A pack is fetched from public asset delivery (docs/MATERIALS.md: no login,
 //! gzip, two hops), its maps decoded, resized to one layer size and turned
 //! into mip chains on background threads; results are cached by asset id
-//! in ~/.cache/rustudio/assets. Studio's part shaders sample every map at
+//! in ~/.cache/studio/assets. Studio's part shaders sample every map at
 //! TEXCOORD0 × uvScale + uvOffset (DefaultUnified*VS, per-instance CB1 rows
 //! 5 and 6): a box face repeats every `consts(..)[5]` studs (8 with the 2022
 //! tables, 4–14.8 per material with the pre-2022 one; measured, mech.rs
@@ -227,9 +227,9 @@ pub fn entry(material: u32, use2022: bool) -> Option<&'static Entry> {
 /// tiling every STUDS_PER_TILE studs.
 pub fn consts(material: u32, use2022: bool) -> [f32; 6] {
     let rows = if use2022 {
-        &rustudio_core::mech::PART_MATERIAL_2022
+        &studio_core::mech::PART_MATERIAL_2022
     } else {
-        &rustudio_core::mech::PART_MATERIAL_PRE2022
+        &studio_core::mech::PART_MATERIAL_PRE2022
     };
     table(use2022)
         .iter()
@@ -244,9 +244,9 @@ pub fn consts(material: u32, use2022: bool) -> [f32; 6] {
 /// which use shader type 0.
 pub fn full_consts(pack: u64) -> Option<&'static [f32; 21]> {
     for (entries, rows) in [
-        (&PRE_2022, &rustudio_core::mech::PART_MATERIAL_FULL_PRE2022),
-        (&Y2022, &rustudio_core::mech::PART_MATERIAL_FULL_2022),
-        (&Y2022_4K, &rustudio_core::mech::PART_MATERIAL_FULL_2022),
+        (&PRE_2022, &studio_core::mech::PART_MATERIAL_FULL_PRE2022),
+        (&Y2022, &studio_core::mech::PART_MATERIAL_FULL_2022),
+        (&Y2022_4K, &studio_core::mech::PART_MATERIAL_FULL_2022),
     ] {
         if let Some(i) = entries.iter().position(|e| {
             (e.pack != 0 && e.pack == pack) || (e.pack == 0 && e.detail != 0 && e.detail == pack)
@@ -262,8 +262,8 @@ pub fn full_consts(pack: u64) -> Option<&'static [f32; 21]> {
 /// uses nearest/wrap, matching slot 9's filter=0.
 pub fn wang_index() -> Vec<[f32; 4]> {
     let mut out = vec![[0.0; 4]; 1024];
-    let img = rustudio_core::assets::read_local_bytes(rustudio_core::mech::WANG_INDEX, None)
-        .and_then(|b| rustudio_core::texture::decode(&b).ok());
+    let img = studio_core::assets::read_local_bytes(studio_core::mech::WANG_INDEX, None)
+        .and_then(|b| studio_core::texture::decode(&b).ok());
     if let Some(img) = img.filter(|i| i.width == 128 && i.height == 128) {
         for (i, px) in img.pixels.chunks_exact(4).enumerate() {
             let cell = (px[0] / 64) as u32 | (((px[3] / 64) as u32) << 2);
@@ -277,8 +277,8 @@ pub fn wang_index() -> Vec<[f32; 4]> {
 /// for WebGL2 devices with a 16 KiB `GL_MAX_UNIFORM_BLOCK_SIZE` (e.g. iOS Safari).
 pub fn wang_index_32() -> Vec<[f32; 4]> {
     let mut out = vec![[0.0; 4]; 64];
-    let img = rustudio_core::assets::read_local_bytes(rustudio_core::mech::WANG_INDEX, None)
-        .and_then(|b| rustudio_core::texture::decode(&b).ok());
+    let img = studio_core::assets::read_local_bytes(studio_core::mech::WANG_INDEX, None)
+        .and_then(|b| studio_core::texture::decode(&b).ok());
     if let Some(img) = img.filter(|i| i.width == 128 && i.height == 128) {
         for y in 0..32usize {
             for x in 0..32usize {
@@ -297,8 +297,8 @@ pub fn wang_index_32() -> Vec<[f32; 4]> {
 /// FNV-1a; turns the hash into the part's offset. The renderer
 /// supplies a stable random referent identity in place of Studio's address.
 pub fn uv_offset(size: glam::Vec3, material: u32, identity: u64) -> [f32; 2] {
-    let hash = identity.to_le_bytes().iter().fold(rustudio_core::mech::MATERIAL_UV_FNV_OFFSET,
-        |h, b| (h ^ *b as u64).wrapping_mul(rustudio_core::mech::MATERIAL_UV_FNV_PRIME));
+    let hash = identity.to_le_bytes().iter().fold(studio_core::mech::MATERIAL_UV_FNV_OFFSET,
+        |h, b| (h ^ *b as u64).wrapping_mul(studio_core::mech::MATERIAL_UV_FNV_PRIME));
     let u = ((hash >> 3) & 63) as usize;
     let v = ((hash >> 9) & 63) as usize;
     if matches!(material, 256 | 272) {
@@ -308,7 +308,7 @@ pub fn uv_offset(size: glam::Vec3, material: u32, identity: u64) -> [f32; 2] {
         return [u as f32, v as f32];
     }
     let k = (size.x + size.y + size.z) * 0.5;
-    [u, v].map(|i| (rustudio_core::mech::MATERIAL_UV_RANDOM[i] * 2.0 - 1.0) * k)
+    [u, v].map(|i| (studio_core::mech::MATERIAL_UV_RANDOM[i] * 2.0 - 1.0) * k)
 }
 
 /// Studio's detiling noise (mech::DETILE_NOISE, 32 × 32): its red channel,
@@ -317,8 +317,8 @@ pub fn detile_noise() -> &'static [f32; 1024] {
     static N: OnceLock<[f32; 1024]> = OnceLock::new();
     N.get_or_init(|| {
         let mut out = [0.0f32; 1024];
-        let img = rustudio_core::assets::read_local_bytes(rustudio_core::mech::DETILE_NOISE, None)
-            .and_then(|b| rustudio_core::texture::decode(&b).ok());
+        let img = studio_core::assets::read_local_bytes(studio_core::mech::DETILE_NOISE, None)
+            .and_then(|b| studio_core::texture::decode(&b).ok());
         if let Some(img) = img.filter(|i| i.width == 32 && i.height == 32) {
             for (i, v) in out.iter_mut().enumerate() {
                 *v = img.pixels[i * 4] as f32 / 255.0;
@@ -448,7 +448,7 @@ impl Maps {
         self.source_maps.is_some_and(|source| {
             source.into_iter().zip(maps).all(|(saved, uri)| match uri {
                 None => saved.is_none(),
-                Some(uri) => rustudio_core::assets::asset_ref(uri)
+                Some(uri) => studio_core::assets::asset_ref(uri)
                     .is_some_and(|asset| saved == Some(asset.id) && asset.version.is_none()),
             })
         })
@@ -550,7 +550,7 @@ impl Store {
                         s.generation.fetch_add(1, Ordering::Relaxed);
                         // Yield one frame between material packs so decoding +
                         // uploading stays smooth and never spikes WASM memory.
-                        rustudio_core::studio_vfs::sleep_ms(16).await;
+                        studio_core::studio_vfs::sleep_ms(16).await;
                     }
                 });
             }
@@ -576,12 +576,12 @@ impl Store {
 
 #[cfg(target_arch = "wasm32")]
 async fn ensure_web_rbx_asset(id: u64) -> Result<Arc<Vec<u8>>, String> {
-    if let Some(b) = rustudio_core::studio_vfs::read_rbx_asset(id) {
+    if let Some(b) = studio_core::studio_vfs::read_rbx_asset(id) {
         return Ok(b);
     }
     let url = format!("./rbx-assets/{id}.bin");
-    let bytes = Arc::new(rustudio_core::studio_vfs::fetch_url_bytes(&url).await?);
-    rustudio_core::studio_vfs::insert_rbx_asset(id, bytes.clone());
+    let bytes = Arc::new(studio_core::studio_vfs::fetch_url_bytes(&url).await?);
+    studio_core::studio_vfs::insert_rbx_asset(id, bytes.clone());
     Ok(bytes)
 }
 
@@ -589,23 +589,23 @@ async fn ensure_web_rbx_asset(id: u64) -> Result<Arc<Vec<u8>>, String> {
 async fn build_web_async(pack_id: u64, color: u32) -> Result<Maps, String> {
     if is_surface_appearance_pack(pack_id) {
         let base = pack_id & !SURFACE_APPEARANCE_BIT;
-        rustudio_core::assets::prefetch_content_async(&format!("rbxassetid://{base}")).await?;
-        let xml = rustudio_core::studio_vfs::read_rbx_asset(base)
+        studio_core::assets::prefetch_content_async(&format!("rbxassetid://{base}")).await?;
+        let xml = studio_core::studio_vfs::read_rbx_asset(base)
             .ok_or_else(|| format!("surface appearance pack {base}: unavailable"))?;
-        let source = rustudio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml))
+        let source = studio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml))
             .map_err(|e| format!("pack {base}: {e}"))?;
         let sub_ids: Vec<u64> = [source.color, source.normal, source.roughness, source.metalness]
             .into_iter()
             .flatten()
             .collect();
         for &id in &sub_ids {
-            let _ = rustudio_core::assets::prefetch_content_async(&format!("rbxassetid://{id}")).await;
+            let _ = studio_core::assets::prefetch_content_async(&format!("rbxassetid://{id}")).await;
         }
         let built = build_surface_appearance_loose(&source);
-        if rustudio_core::rustudio_settings::mobile_ui() {
-            rustudio_core::studio_vfs::remove_rbx_asset(base);
+        if studio_core::studio_settings::mobile_ui() {
+            studio_core::studio_vfs::remove_rbx_asset(base);
             for id in sub_ids {
-                rustudio_core::studio_vfs::remove_rbx_asset(id);
+                studio_core::studio_vfs::remove_rbx_asset(id);
             }
         }
         let (found, pixels) = built?;
@@ -614,12 +614,12 @@ async fn build_web_async(pack_id: u64, color: u32) -> Result<Maps, String> {
     if pack_id == PLASTIC_LOCAL_DETAIL_PACK {
         return Err("local plastic detail normal map is desktop-only".into());
     }
-    let base = pack_id & !TERRAIN_BIT & !rustudio_core::texture_pack::ACR_BIT;
-    let pack = if let Some(p) = rustudio_core::texture_pack::variant_pack(base) {
+    let base = pack_id & !TERRAIN_BIT & !studio_core::texture_pack::ACR_BIT;
+    let pack = if let Some(p) = studio_core::texture_pack::variant_pack(base) {
         p
     } else {
         let xml = ensure_web_rbx_asset(base).await?;
-        rustudio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml))
+        studio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml))
             .map_err(|e| format!("pack {base}: {e}"))?
     };
     let sub_ids: Vec<u64> = [
@@ -637,13 +637,13 @@ async fn build_web_async(pack_id: u64, color: u32) -> Result<Maps, String> {
         let _ = ensure_web_rbx_asset(id).await?;
     }
     // Strip ACR_BIT so build() uses the fetched XML + sub-textures directly.
-    let effective = pack_id & !rustudio_core::texture_pack::ACR_BIT;
+    let effective = pack_id & !studio_core::texture_pack::ACR_BIT;
     let built = build_pixels(effective, color);
     // On mobile browsers, drop the raw PBR sub-texture blobs immediately once
     // the 128x128 mip chain is built so 4K/1K source maps don't occupy WASM RAM.
-    if rustudio_core::rustudio_settings::mobile_ui() {
+    if studio_core::studio_settings::mobile_ui() {
         for id in sub_ids {
-            rustudio_core::studio_vfs::remove_rbx_asset(id);
+            studio_core::studio_vfs::remove_rbx_asset(id);
         }
     }
     let (found, pixels) = built?;
@@ -670,7 +670,7 @@ fn store() -> &'static Store {
                     };
                     // (at most 3 s: maps nothing uploads, as in tests or with
                     // their parts gone, must not hold up the rest)
-                    let t0 = rustudio_core::time::Instant::now();
+                    let t0 = studio_core::time::Instant::now();
                     while !cfg!(test) && HELD.load(Ordering::Relaxed) >= HELD_LIMIT && t0.elapsed().as_secs() < 3 {
                         std::thread::sleep(std::time::Duration::from_millis(5));
                     }
@@ -773,10 +773,10 @@ pub fn retry_surface_appearance_pack(pack: u64) -> bool {
     }
     let key = pack | SURFACE_APPEARANCE_BIT;
     let mut ids = vec![pack];
-    if let Some(xml) = rustudio_core::assets::cached_bytes(&format!("rbxassetid://{pack}"), None)
-        .or_else(|| rustudio_core::studio_vfs::read_rbx_asset(pack).map(|b| (*b).clone()))
+    if let Some(xml) = studio_core::assets::cached_bytes(&format!("rbxassetid://{pack}"), None)
+        .or_else(|| studio_core::studio_vfs::read_rbx_asset(pack).map(|b| (*b).clone()))
     {
-        if let Ok(parsed) = rustudio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml)) {
+        if let Ok(parsed) = studio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml)) {
             for id in [
                 parsed.color,
                 parsed.normal,
@@ -809,7 +809,7 @@ pub fn retry_surface_appearance_pack(pack: u64) -> bool {
         }
         _ => false,
     };
-    let cleared_refusal = rustudio_core::assets::forget_refusal_ids(&ids);
+    let cleared_refusal = studio_core::assets::forget_refusal_ids(&ids);
     if remove {
         states.remove(&key);
     }
@@ -857,10 +857,10 @@ fn lookup(pack: u64, color: u32, keep: bool) -> Lookup {
 
 static PACKS_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// RUSTUDIO_MATPACKS=0 turns material packs (parts and terrain) off for the
+/// STUDIO_MATPACKS=0 turns material packs (parts and terrain) off for the
 /// run: test runs compared with the offline Studio, which can't load them.
 pub fn init_from_env() {
-    if std::env::var("RUSTUDIO_MATPACKS").is_ok_and(|v| v == "0") {
+    if std::env::var("STUDIO_MATPACKS").is_ok_and(|v| v == "0") {
         set_enabled(false);
     }
 }
@@ -874,7 +874,7 @@ pub fn set_enabled(on: bool) {
     }
 }
 
-/// Material packs are on (RUSTUDIO_MATPACKS isn't 0).
+/// Material packs are on (STUDIO_MATPACKS isn't 0).
 pub fn enabled() -> bool {
     !PACKS_OFF.load(Ordering::Relaxed)
 }
@@ -887,7 +887,7 @@ pub fn generation() -> u64 {
 /// Blocks until a pack is ready or failed (tests).
 #[cfg(test)]
 pub fn wait(e: &Entry, timeout: std::time::Duration) -> Lookup {
-    let t0 = rustudio_core::time::Instant::now();
+    let t0 = studio_core::time::Instant::now();
     loop {
         match maps(e) {
             Lookup::Pending if t0.elapsed() < timeout => {
@@ -898,25 +898,25 @@ pub fn wait(e: &Entry, timeout: std::time::Duration) -> Lookup {
     }
 }
 
-fn image(id: u64) -> Result<rustudio_core::texture::Rgba, String> {
-    let bytes = rustudio_core::assets::public_cached(id)?;
-    let img = rustudio_core::texture::decode(&bytes).map_err(|e| format!("image {id}: {e}"))?;
+fn image(id: u64) -> Result<studio_core::texture::Rgba, String> {
+    let bytes = studio_core::assets::public_cached(id)?;
+    let img = studio_core::texture::decode(&bytes).map_err(|e| format!("image {id}: {e}"))?;
     Ok(resized(img, LAYER_SIZE))
 }
 
-fn resized(img: rustudio_core::texture::Rgba, size: u32) -> rustudio_core::texture::Rgba {
+fn resized(img: studio_core::texture::Rgba, size: u32) -> studio_core::texture::Rgba {
     if img.width == size && img.height == size {
         return img;
     }
     let Some(buf) = image::RgbaImage::from_raw(img.width, img.height, img.pixels) else {
-        return rustudio_core::texture::Rgba {
+        return studio_core::texture::Rgba {
             width: size,
             height: size,
             pixels: vec![255; (size * size * 4) as usize],
         };
     };
     let out = image::imageops::resize(&buf, size, size, image::imageops::FilterType::Triangle);
-    rustudio_core::texture::Rgba {
+    studio_core::texture::Rgba {
         width: size,
         height: size,
         pixels: out.into_raw(),
@@ -938,9 +938,9 @@ fn is_surface_appearance_pack(pack: u64) -> bool {
 
 fn build_pixels(pack_id: u64, color: u32) -> Result<([bool; 5], Pixels), String> {
     if pack_id == PLASTIC_LOCAL_DETAIL_PACK {
-        let bytes = rustudio_core::assets::read_studio_file("PlatformContent/pc/textures/plastic/normaldetail.dds")
+        let bytes = studio_core::assets::read_studio_file("PlatformContent/pc/textures/plastic/normaldetail.dds")
             .ok_or_else(|| "plastic/normaldetail.dds not found".to_string())?;
-        let decoded = rustudio_core::texture::decode(&bytes)
+        let decoded = studio_core::texture::decode(&bytes)
             .map_err(|e| format!("plastic/normaldetail.dds: {e}"))?;
         let img = resized(decoded, LAYER_SIZE);
         let n = (LAYER_SIZE * LAYER_SIZE) as usize;
@@ -982,21 +982,21 @@ fn build_pixels(pack_id: u64, color: u32) -> Result<([bool; 5], Pixels), String>
         }
         return Ok((found, terrain));
     }
-    if pack_id & rustudio_core::texture_pack::ACR_BIT != 0 {
+    if pack_id & studio_core::texture_pack::ACR_BIT != 0 {
         // Studio's own terrain textures, else the pack's maps.
-        let base = pack_id & !rustudio_core::texture_pack::ACR_BIT;
+        let base = pack_id & !studio_core::texture_pack::ACR_BIT;
         return build_acr(base).or_else(|why| {
             eprintln!("terrain pack {base}: {why}; using its maps");
             build_pixels(base, color)
         });
     }
-    let registered = rustudio_core::texture_pack::variant_pack(pack_id);
+    let registered = studio_core::texture_pack::variant_pack(pack_id);
     let pack = if let Some(pack) = registered { pack } else {
-        let xml = rustudio_core::assets::public_cached(pack_id)?;
-        rustudio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml)).map_err(|e| format!("pack {pack_id}: {e}"))?
+        let xml = studio_core::assets::public_cached(pack_id)?;
+        studio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml)).map_err(|e| format!("pack {pack_id}: {e}"))?
     };
     let n = (LAYER_SIZE * LAYER_SIZE) as usize;
-    let get = |id: Option<u64>| -> Result<Option<rustudio_core::texture::Rgba>, String> {
+    let get = |id: Option<u64>| -> Result<Option<studio_core::texture::Rgba>, String> {
         id.map(image).transpose()
     };
     let colour = get(pack.color)?;
@@ -1018,7 +1018,7 @@ fn build_pixels(pack_id: u64, color: u32) -> Result<([bool; 5], Pixels), String>
     let mut emission_tint = vec![0u8; n * 2];
     let mut height_level0 = vec![128u8; n];
     for i in 0..n {
-        let px = |m: &Option<rustudio_core::texture::Rgba>, c: usize, none: u8| {
+        let px = |m: &Option<studio_core::texture::Rgba>, c: usize, none: u8| {
             m.as_ref().map_or(none, |m| m.pixels[i * 4 + c])
         };
         albedo[i * 4] = px(&colour, 0, r);
@@ -1084,7 +1084,7 @@ fn halve_rgba_squared(src: &[u8], size: u32) -> Vec<u8> {
 
 /// Keep height linear through every mip; colour alpha remains a part tint mask.
 #[cfg(test)]
-fn height_chain(image: Option<&rustudio_core::texture::Rgba>) -> Vec<u8> {
+fn height_chain(image: Option<&studio_core::texture::Rgba>) -> Vec<u8> {
     let n = (LAYER_SIZE * LAYER_SIZE) as usize;
     let mut rgba = vec![128; n * 4];
     if let Some(image) = image {
@@ -1112,7 +1112,7 @@ fn terrain_key(pack: u64) -> u64 {
     // on the pack workers (it was a second copy of every pack's maps made
     // and kept on the main thread).
     let pack = if acr_enabled() && pack & (1u64 << 62) == 0 && pack != PLASTIC_LOCAL_DETAIL_PACK {
-        pack | rustudio_core::texture_pack::ACR_BIT
+        pack | studio_core::texture_pack::ACR_BIT
     } else {
         pack
     };
@@ -1183,7 +1183,7 @@ pub fn mip_levels() -> Vec<(usize, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::texture_pack::{is_variant_pack, parse_pack, register_terrain_variant, Pack};
+    use studio_core::texture_pack::{is_variant_pack, parse_pack, register_terrain_variant, Pack};
 
     /// Part MaterialVariants share the terrain variant registry; their ids
     /// must be told apart from table packs (which keep their random uvOffset)
@@ -1195,13 +1195,13 @@ mod tests {
         assert!(is_variant_pack(id));
         for e in PRE_2022.iter().chain(Y2022.iter()).chain(Y2022_4K.iter()) {
             assert!(!is_variant_pack(e.pack) && !is_variant_pack(e.detail));
-            assert!(!is_variant_pack(e.pack | rustudio_core::texture_pack::ACR_BIT));
+            assert!(!is_variant_pack(e.pack | studio_core::texture_pack::ACR_BIT));
         }
     }
 
     #[test]
     fn terrain_height_mips_are_linear_and_use_red() {
-        let image = rustudio_core::texture::Rgba {
+        let image = studio_core::texture::Rgba {
             width: LAYER_SIZE, height: LAYER_SIZE,
             pixels: [64, 190, 220, 255].repeat((LAYER_SIZE * LAYER_SIZE) as usize),
         };
@@ -1231,7 +1231,7 @@ mod tests {
         for e in PRE_2022.iter() {
             let (a, b) = (
                 fallback_albedo(e.material, false),
-                rustudio_core::mech::material_albedo(e.material),
+                studio_core::mech::material_albedo(e.material),
             );
             for c in 0..3 {
                 assert!((a[c] - b[c]).abs() < 0.015, "{} {a:?} {b:?}", e.material);
@@ -1277,7 +1277,7 @@ mod net_tests {
     #[ignore]
     fn loads_brick_2022_4k() {
         let e = entry(848, true).unwrap();
-        let t0 = rustudio_core::time::Instant::now();
+        let t0 = studio_core::time::Instant::now();
         match wait(e, std::time::Duration::from_secs(300)) {
             Lookup::Ready(m) => {
                 eprintln!(
@@ -1323,7 +1323,7 @@ mod material_shading_contract {
         for x in [0.0, 600.0] {
             let clip = projection * glam::Vec4::new(x, 0.0, -600.0, 1.0);
             let frag_w = 1.0 / clip.w;
-            let fade = 1.0 - (1.0 / frag_w) * rustudio_core::mech::ENV_SPEC_FADE;
+            let fade = 1.0 - (1.0 / frag_w) * studio_core::mech::ENV_SPEC_FADE;
             assert!((fade - 0.5).abs() < 1e-6);
         }
     }
@@ -1381,7 +1381,7 @@ fn top_level_mean(albedo: &[u8]) -> [f32; 3] {
 // - fidelity QkA= (42 40): G roughness, B emissive mask, A height.
 // Their albedo is not the pack's colour map: ~7 levels darker on Brick.
 // The raw maps stay the fallback (offline without a cache, or
-// RUSTUDIO_TERRAIN_ACR=0).
+// STUDIO_TERRAIN_ACR=0).
 
 
 /// The three representations: (priority list, base64 of
@@ -1398,11 +1398,11 @@ const ACR_REPS: [(&str, &str); 3] = [
 
 fn acr_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("RUSTUDIO_TERRAIN_ACR").is_ok_and(|v| v == "0"))
+    *ON.get_or_init(|| !std::env::var("STUDIO_TERRAIN_ACR").is_ok_and(|v| v == "0"))
 }
 
 fn acr_cache_path(pack: u64, fidelity: &str) -> std::path::PathBuf {
-    rustudio_core::assets::cache_dir().join("assets")
+    studio_core::assets::cache_dir().join("assets")
         .join(format!("{pack}_acr_ktx2-7rdo-{fidelity}.ktx2"))
 }
 
@@ -1421,7 +1421,7 @@ fn acr_bytes(pack: u64, rep: usize) -> Result<Vec<u8>, String> {
         return Ok(b);
     }
     use std::io::Read;
-    let agent = rustudio_account::api::agent();
+    let agent = studio_account::api::agent();
     let body = format!(
         "[{{\"assetId\":{pack},\"contentRepresentationPriorityList\":\"{list}\",\
          \"doNotFallbackToBaselineRepresentation\":\"true\",\"assetType\":\"TexturePack\",\"requestId\":\"0\"}}]"
@@ -1440,11 +1440,11 @@ fn acr_bytes(pack: u64, rep: usize) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("pack {pack} ktx2: {e}"))?;
     let mut text = r.body_mut().read_to_string().map_err(|e| format!("pack {pack} ktx2: {e}"))?;
     let mut loc = location(&text);
-    if loc.is_none() && rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(30)) {
-        let session = rustudio_core::assets::session_client()
+    if loc.is_none() && studio_core::assets::wait_for_session(std::time::Duration::from_secs(30)) {
+        let session = studio_core::assets::session_client()
             .and_then(|c| Some(c.lock().ok()?.as_ref()?.session.downloader()));
         if let Some(session) = session {
-            let place = rustudio_account::session::PLACE_CONTEXT.load(Ordering::Relaxed).to_string();
+            let place = studio_account::session::PLACE_CONTEXT.load(Ordering::Relaxed).to_string();
             let extra: Vec<(&str, &str)> = if place != "0" { vec![("Roblox-Place-Id", place.as_str())] } else { Vec::new() };
             match session.post_csrf_with("https://assetdelivery.roblox.com/v1/assets/batch", "application/json", body.as_bytes(), &extra) {
                 Ok((status, t)) => {
@@ -1661,7 +1661,7 @@ fn build_acr(pack: u64) -> Result<([bool; 5], Pixels), String> {
         .collect::<Result<Vec<_>, _>>()?;
     let (mut albedo, mut surface, mut height, mut emission_tint) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     // Pre-2022 packs come as YCoCg, 2022 packs as RGB + tint mask.
-    let ycocg = rustudio_core::terrain_mat::pre2022_pack(pack);
+    let ycocg = studio_core::terrain_mat::pre2022_pack(pack);
     for (_, size) in mip_levels() {
         let [a, n, s] = [0, 1, 2].map(|i| acr_level(&reps[i], size));
         for ((a, n), s) in a.chunks_exact(4).zip(n.chunks_exact(4)).zip(s.chunks_exact(4)) {
@@ -1681,19 +1681,19 @@ fn build_acr(pack: u64) -> Result<([bool; 5], Pixels), String> {
     Ok(([true, true, true, has_metal, true], Pixels { size: LAYER_SIZE, size_y: LAYER_SIZE, source_maps: None, albedo, surface, height, emission_tint, _held: Held::new() }))
 }
 
-fn resized_2d(img: rustudio_core::texture::Rgba, w: u32, h: u32) -> rustudio_core::texture::Rgba {
+fn resized_2d(img: studio_core::texture::Rgba, w: u32, h: u32) -> studio_core::texture::Rgba {
     if img.width == w && img.height == h {
         return img;
     }
     let Some(buf) = image::RgbaImage::from_raw(img.width, img.height, img.pixels) else {
-        return rustudio_core::texture::Rgba {
+        return studio_core::texture::Rgba {
             width: w,
             height: h,
             pixels: vec![255; (w * h * 4) as usize],
         };
     };
     let out = image::imageops::resize(&buf, w, h, image::imageops::FilterType::Triangle);
-    rustudio_core::texture::Rgba {
+    studio_core::texture::Rgba {
         width: w,
         height: h,
         pixels: out.into_raw(),
@@ -1709,7 +1709,7 @@ fn acr_level_2d(levels: &[(u32, u32, Vec<u8>)], w: u32, h: u32) -> Vec<u8> {
         .min_by_key(|(lw, lh, _)| lw.abs_diff(w) + lh.abs_diff(h))
         .unwrap_or(&levels[0]);
     resized_2d(
-        rustudio_core::texture::Rgba {
+        studio_core::texture::Rgba {
             width: *sw,
             height: *sh,
             pixels: px.clone(),
@@ -1723,11 +1723,11 @@ fn acr_level_2d(levels: &[(u32, u32, Vec<u8>)], w: u32, h: u32) -> Vec<u8> {
 /// Fallback when a SurfaceAppearance TexturePack's KTX2 ACR representations
 /// aren't available (e.g. freshly uploaded asset, missing rep, or unsupported
 /// KTX2 format): load the loose maps named inside the TexturePack XML.
-fn build_surface_appearance_loose(source: &rustudio_core::texture_pack::Pack) -> Result<([bool; 5], Pixels), String> {
-    let fetch = |id: Option<u64>| -> Option<rustudio_core::texture::Rgba> {
+fn build_surface_appearance_loose(source: &studio_core::texture_pack::Pack) -> Result<([bool; 5], Pixels), String> {
+    let fetch = |id: Option<u64>| -> Option<studio_core::texture::Rgba> {
         let id = id?;
-        let bytes = rustudio_core::assets::public_cached(id).ok()?;
-        rustudio_core::texture::decode(&bytes).ok()
+        let bytes = studio_core::assets::public_cached(id).ok()?;
+        studio_core::texture::decode(&bytes).ok()
     };
     let color = fetch(source.color);
     let normal = fetch(source.normal);
@@ -1751,7 +1751,7 @@ fn build_surface_appearance_loose(source: &rustudio_core::texture_pack::Pack) ->
             .fold((1u32, 1u32), |(mw, mh), im| (mw.max(im.width), mh.max(im.height)))
     };
     #[cfg(target_arch = "wasm32")]
-    let max_dim = if rustudio_core::rustudio_settings::mobile_ui() { 256 } else { 512 };
+    let max_dim = if studio_core::studio_settings::mobile_ui() { 256 } else { 512 };
     #[cfg(not(target_arch = "wasm32"))]
     let max_dim = LAYER_SIZE;
     let max_side = w.max(h);
@@ -1768,7 +1768,7 @@ fn build_surface_appearance_loose(source: &rustudio_core::texture_pack::Pack) ->
     let mut albedo_top = vec![0u8; n * 4];
     let mut surface_top = vec![0u8; n * 4];
     for i in 0..n {
-        let px = |m: &Option<rustudio_core::texture::Rgba>, c: usize, none: u8| {
+        let px = |m: &Option<studio_core::texture::Rgba>, c: usize, none: u8| {
             m.as_ref().map_or(none, |m| m.pixels[i * 4 + c])
         };
         albedo_top[i * 4] = px(&color, 0, 0);
@@ -1801,8 +1801,8 @@ fn build_surface_appearance_loose(source: &rustudio_core::texture_pack::Pack) ->
 /// draw. Preserve their mip levels, especially the baked roughness in G;
 /// fall back to the TexturePack XML's loose images when ACR fails.
 fn build_surface_appearance_acr(pack: u64) -> Result<([bool; 5], Pixels), String> {
-    let xml = rustudio_core::assets::public_cached(pack)?;
-    let source = rustudio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml))?;
+    let xml = studio_core::assets::public_cached(pack)?;
+    let source = studio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&xml))?;
     let acr = (|| -> Result<([bool; 5], Pixels), String> {
         let reps = (0..3)
             .map(|i| {
@@ -1947,12 +1947,12 @@ mod ktx2_tests {
             0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D,
             0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
         ];
-        rustudio_core::studio_vfs::insert_rbx_asset(normal_id, Arc::new(png_1x1));
+        studio_core::studio_vfs::insert_rbx_asset(normal_id, Arc::new(png_1x1));
         let xml = format!(
             "<roblox><texturepack_version>2</texturepack_version><color>{color_id}</color><normal>{normal_id}</normal></roblox>"
         );
-        rustudio_core::studio_vfs::insert_rbx_asset(pack_id, Arc::new(xml.into_bytes()));
-        let pack = rustudio_core::texture_pack::Pack {
+        studio_core::studio_vfs::insert_rbx_asset(pack_id, Arc::new(xml.into_bytes()));
+        let pack = studio_core::texture_pack::Pack {
             tiling: 1.0,
             color: Some(color_id),
             normal: Some(normal_id),
@@ -1972,7 +1972,7 @@ mod ktx2_tests {
         assert!(retry_surface_appearance_pack(pack_id));
         assert!(!is_surface_appearance_pack_failed(pack_id));
 
-        rustudio_core::studio_vfs::remove_rbx_asset(pack_id);
-        rustudio_core::studio_vfs::remove_rbx_asset(normal_id);
+        studio_core::studio_vfs::remove_rbx_asset(pack_id);
+        studio_core::studio_vfs::remove_rbx_asset(normal_id);
     }
 }

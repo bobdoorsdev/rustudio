@@ -25,15 +25,15 @@ use egui::{
 };
 use rbx_dom_weak::types::{Content, ContentId, Enum as RbxEnum, Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use rustudio_account::assistant::QuotaSummary;
-use rustudio_account::generation::{
+use studio_account::assistant::QuotaSummary;
+use studio_account::generation::{
     ImageInput, MaterialGenOutput, MaterialPreviewBatch, MaterialPreviewMaps, MaterialSample,
     ModelGenOutput, ModelGenRequest, SuggestedSize, TextureGenOutput, TextureGenRequest,
 };
-use rustudio_core::doc;
+use studio_core::doc;
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
-use rustudio_engine::{theme, ti};
+use studio_core::ios_dialog as rfd;
+use studio_engine::{theme, ti};
 
 use crate::app::Editor;
 use crate::assistant::gen_tools::{self, PREDEFINED_SCHEMAS};
@@ -75,7 +75,7 @@ const STUDIO_MATGEN_MATERIALS: &[&str] = &[
     "WoodPlanks",
 ];
 
-const PREVIEW_VARIANT_NAME: &str = "__RustudioMaterialGeneratorPreview";
+const PREVIEW_VARIANT_NAME: &str = "__StudioMaterialGeneratorPreview";
 
 /// Target generator surface used by actions, menus, and Assistant links.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -495,7 +495,7 @@ fn format_tri_count(n: u32) -> String {
 }
 
 fn temp_map_uri(op_id: &str, sample_idx: usize, channel: &str) -> String {
-    format!("rbxtemp://rustudio/matgen/{op_id}_{sample_idx}_{channel}.png")
+    format!("rbxtemp://studio/matgen/{op_id}_{sample_idx}_{channel}.png")
 }
 
 impl Editor {
@@ -588,13 +588,13 @@ impl Editor {
         );
     }
 
-    fn generator_session(&self) -> Option<rustudio_account::Session> {
+    fn generator_session(&self) -> Option<studio_account::Session> {
         let shared = self.game.account.shared_client()?;
         crate::plugin_store::manager::session_of(&shared).map(|(s, _)| s)
     }
 
-    fn generator_context(&self) -> rustudio_account::generation::GenerationContext {
-        rustudio_account::generation::GenerationContext {
+    fn generator_context(&self) -> studio_account::generation::GenerationContext {
+        studio_account::generation::GenerationContext {
             universe_id: self.game.doc.cloud.as_ref().map(|c| c.universe_id),
             place_id: self.game.doc.cloud.as_ref().map(|c| c.place_id),
         }
@@ -615,7 +615,7 @@ impl Editor {
         {
             let s = session.downloader();
             std::thread::spawn(move || {
-                let res = rustudio_account::generation::fetch_generation_quota(&s)
+                let res = studio_account::generation::fetch_generation_quota(&s)
                     .map_err(|e| e.to_string());
                 let _ = tx.send(GenPanelEvt::Quota(res));
                 c.request_repaint();
@@ -625,7 +625,7 @@ impl Editor {
         {
             let s = session.downloader();
             wasm_bindgen_futures::spawn_local(async move {
-                let res = rustudio_account::generation::fetch_generation_quota_async(&s)
+                let res = studio_account::generation::fetch_generation_quota_async(&s)
                     .await
                     .map_err(|e| e.to_string());
                 let _ = tx.send(GenPanelEvt::Quota(res));
@@ -646,19 +646,19 @@ impl Editor {
             return;
         }
         if let Some(b) = tile.pbr_maps.color.clone() {
-            rustudio_core::assets::register_generated(&temp_map_uri(op_id, sample_idx, "color"), b);
+            studio_core::assets::register_generated(&temp_map_uri(op_id, sample_idx, "color"), b);
         }
         if let Some(b) = tile.pbr_maps.normal.clone() {
-            rustudio_core::assets::register_generated(&temp_map_uri(op_id, sample_idx, "normal"), b);
+            studio_core::assets::register_generated(&temp_map_uri(op_id, sample_idx, "normal"), b);
         }
         if let Some(b) = tile.pbr_maps.metalness.clone() {
-            rustudio_core::assets::register_generated(
+            studio_core::assets::register_generated(
                 &temp_map_uri(op_id, sample_idx, "metalness"),
                 b,
             );
         }
         if let Some(b) = tile.pbr_maps.roughness.clone() {
-            rustudio_core::assets::register_generated(
+            studio_core::assets::register_generated(
                 &temp_map_uri(op_id, sample_idx, "roughness"),
                 b,
             );
@@ -667,7 +667,7 @@ impl Editor {
     }
 
     /// Restores all parts that were live-previewing an un-uploaded swatch and
-    /// removes the temporary `__RustudioMaterialGeneratorPreview` MaterialVariant.
+    /// removes the temporary `__StudioMaterialGeneratorPreview` MaterialVariant.
     pub fn clear_material_live_preview(&mut self) {
         let saved = std::mem::take(&mut self.generator.mat_live_preview.saved_parts);
         let var_ref = self.generator.mat_live_preview.variant_ref.take();
@@ -1264,7 +1264,7 @@ impl Editor {
     // -----------------------------------------------------------------------
 
     /// Renders the standalone **Material Generator** dock panel (`Tab::Generator`),
-    /// matching Roblox Studio's `MaterialGenerator.rbxm` layout 1:1 in Rustudio chrome.
+    /// matching Roblox Studio's `MaterialGenerator.rbxm` layout 1:1 in Studio chrome.
     pub fn generator_panel_ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.generator_poll_events(&ctx);
@@ -2267,7 +2267,7 @@ impl Editor {
         {
             let s = session.downloader();
             std::thread::spawn(move || {
-                let res = rustudio_account::generation::generate_material_previews(
+                let res = studio_account::generation::generate_material_previews(
                     &s,
                     &prompt,
                     4,
@@ -2286,7 +2286,7 @@ impl Editor {
         {
             let s = session.downloader();
             wasm_bindgen_futures::spawn_local(async move {
-                let res = rustudio_account::generation::generate_material_previews_async(
+                let res = studio_account::generation::generate_material_previews_async(
                     &s,
                     &prompt,
                     4,
@@ -2373,7 +2373,7 @@ impl Editor {
         {
             let s = session.downloader();
             std::thread::spawn(move || {
-                let res = rustudio_account::generation::upload_material_sample(
+                let res = studio_account::generation::upload_material_sample(
                     &s,
                     &op_id,
                     sample_idx,
@@ -2397,7 +2397,7 @@ impl Editor {
         {
             let s = session.downloader();
             wasm_bindgen_futures::spawn_local(async move {
-                let res = rustudio_account::generation::upload_material_sample_async(
+                let res = studio_account::generation::upload_material_sample_async(
                     &s,
                     &op_id,
                     sample_idx,
@@ -3130,7 +3130,7 @@ impl Editor {
         {
             let s = session.downloader();
             std::thread::spawn(move || {
-                let res = rustudio_account::generation::generate_model(
+                let res = studio_account::generation::generate_model(
                     &s,
                     &req,
                     publish,
@@ -3154,7 +3154,7 @@ impl Editor {
         {
             let s = session.downloader();
             wasm_bindgen_futures::spawn_local(async move {
-                let res = rustudio_account::generation::generate_model_async(
+                let res = studio_account::generation::generate_model_async(
                     &s,
                     &req,
                     publish,
@@ -3842,7 +3842,7 @@ impl Editor {
         {
             let s = session.downloader();
             std::thread::spawn(move || {
-                let res = rustudio_account::generation::generate_texture(
+                let res = studio_account::generation::generate_texture(
                     &s,
                     &req,
                     true,
@@ -3867,7 +3867,7 @@ impl Editor {
         {
             let s = session.downloader();
             wasm_bindgen_futures::spawn_local(async move {
-                let res = rustudio_account::generation::generate_texture_async(
+                let res = studio_account::generation::generate_texture_async(
                     &s,
                     &req,
                     true,

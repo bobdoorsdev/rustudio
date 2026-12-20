@@ -15,14 +15,14 @@ use super::analysis;
 use super::capture::{Capture, FrameRec, TrackKind};
 use super::{Cat, FrameKind};
 
-pub const REPORT_SCHEMA: &str = "rustudio-profile-report/1";
-pub const DIFF_SCHEMA: &str = "rustudio-profile-diff/1";
+pub const REPORT_SCHEMA: &str = "studio-profile-report/1";
+pub const DIFF_SCHEMA: &str = "studio-profile-diff/1";
 
 /// One scope name across the capture (all lanes it ran on).
 pub struct ScopeAgg {
     pub name: String,
     pub cat: Cat,
-    /// rustudio source location of the scope ("crates/…/x.rs:12"), the
+    /// studio source location of the scope ("crates/…/x.rs:12"), the
     /// first one seen; `sources` counts the distinct sites with this name.
     pub source: Option<String>,
     pub sources: usize,
@@ -256,7 +256,7 @@ fn scripts_json(cap: &Capture, top: usize) -> Value {
     })
 }
 
-/// The JSON report (schema `rustudio-profile-report/1`).
+/// The JSON report (schema `studio-profile-report/1`).
 pub fn report_json(cap: &Capture, top: usize, spikes_n: usize) -> Value {
     let d = collect(cap);
     let n = d.frames.len().max(1) as f64;
@@ -502,7 +502,7 @@ fn verdict(a: &[f64], b: &[f64], floor: f64, min_pct: f64) -> (f64, f64, &'stati
     (d, pct, tag)
 }
 
-/// The diff of two captures (schema `rustudio-profile-diff/1`).
+/// The diff of two captures (schema `studio-profile-diff/1`).
 pub fn diff_json(a: &Capture, b: &Capture, top: usize) -> Value {
     let da = collect(a);
     let db = collect(b);

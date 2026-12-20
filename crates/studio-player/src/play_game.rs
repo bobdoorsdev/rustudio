@@ -9,9 +9,9 @@ use std::sync::Arc;
 use egui::{Color32, Rect};
 
 use super::*;
-use rustudio_engine::audio::Audio;
-use rustudio_engine::runtime::ext::SoundCmd;
-use rustudio_render::scene::vec3_of;
+use studio_engine::audio::Audio;
+use studio_engine::runtime::ext::SoundCmd;
+use studio_render::scene::vec3_of;
 
 #[path = "game_menu.rs"]
 pub mod game_menu;
@@ -152,7 +152,7 @@ fn track_doppler_factor(
     let Some(e_vel) = sample_velocity(prev_emitter, emit_pos, now) else {
         return 1.0;
     };
-    rustudio_engine::audio_scene::doppler_factor_with_velocity(d, r, ear, l_vel, Some(e_vel))
+    studio_engine::audio_scene::doppler_factor_with_velocity(d, r, ear, l_vel, Some(e_vel))
 }
 
 #[test]
@@ -284,7 +284,7 @@ pub struct GameState {
     tracks: HashMap<u64, Track>,
     last_listener: Option<(Vec3, f64)>,
     occlusion_ema: HashMap<u64, f32>,
-    removed_sounds: Vec<rustudio_engine::audio_scene::RemovedSound>,
+    removed_sounds: Vec<studio_engine::audio_scene::RemovedSound>,
     /// SoundService:PlayLocalSound calls so far (keys their copies).
     local_plays: u64,
     pub flashes: Vec<Flash>,
@@ -292,7 +292,7 @@ pub struct GameState {
     pub explosion_cleanups: Vec<(Side, Ref, f64)>,
     pub chat_open: bool,
     /// True once Roblox's real CoreScripts started in this Play session
-    /// (suppresses rustudio's native fallback HUD / Escape menu / hotbar).
+    /// (suppresses studio's native fallback HUD / Escape menu / hotbar).
     pub core_scripts_active: bool,
     /// Frames the playtest view had chat available but closed: where the
     /// old "Press / to chat" hint was drawn (the self-test checks none is).
@@ -307,7 +307,7 @@ pub struct GameState {
     pub last_activity: f64,
     idled_at: f64,
     warned: HashSet<String>,
-    /// Audio::play starts per sound key (RUSTUDIO_AUDIO_LOG measurement).
+    /// Audio::play starts per sound key (STUDIO_AUDIO_LOG measurement).
     pub audio_starts: HashMap<u64, u32>,
     /// The same per SoundId, and how often each id was fetched (self-test).
     pub audio_starts_by_id: HashMap<String, u32>,
@@ -315,11 +315,11 @@ pub struct GameState {
     /// Sound ids that came back unavailable: not fetched again this session.
     sound_unavailable: HashSet<String>,
     /// GUI events from the viewport, fired on the client next tick.
-    pub gui_events: Vec<rustudio_engine::gui::GuiEvent>,
+    pub gui_events: Vec<studio_engine::gui::GuiEvent>,
     /// Highest `GuiEvent::TextBoxUpdate::seq` processed by this client so far.
     pub tb_ack_seq: u64,
     /// Where the client's GUI objects were drawn (AbsolutePosition / AbsoluteSize).
-    pub gui_layout: HashMap<Ref, rustudio_engine::gui::GuiBox>,
+    pub gui_layout: HashMap<Ref, studio_engine::gui::GuiBox>,
     pub(crate) gui_layout_changed: bool,
     pub(crate) input_active: bool,
     /// Mouse buttons for UserInputService: (button, down, gameProcessedEvent).
@@ -432,16 +432,16 @@ fn mouse_input_object_for_event(
         ("KeyCode", "KeyCode", "Unknown"),
     ] {
         if let Some(k) = LEnumItem::from_name(en, item) {
-            t.set(prop, rustudio_engine::ltypes::enum_value(lua, k)?)?;
+            t.set(prop, studio_engine::ltypes::enum_value(lua, k)?)?;
         }
     }
     t.set(
         "Position",
-        rustudio_engine::ltypes::LVector3(Vec3::new(x, y, z)).into_value(),
+        studio_engine::ltypes::LVector3(Vec3::new(x, y, z)).into_value(),
     )?;
     t.set(
         "Delta",
-        rustudio_engine::ltypes::LVector3(Vec3::ZERO).into_value(),
+        studio_engine::ltypes::LVector3(Vec3::ZERO).into_value(),
     )?;
     // As a real InputObject (a userdata), like UserInputService's.
     match lua.globals().get::<mlua::Function>("__rs_new_input_object") {
@@ -452,15 +452,15 @@ fn mouse_input_object_for_event(
 
 /// Fires the viewport's GUI events on the client: clicks, hover, text,
 /// selection and scrolling. Returns the highest `TextBoxUpdate::seq` processed.
-pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>, gui_service: Option<Ref>) -> u64 {
-    use rustudio_engine::gui::{GuiArg, GuiEvent};
+pub fn fire_gui_events(rt: &Runtime, events: Vec<studio_engine::gui::GuiEvent>, gui_service: Option<Ref>) -> u64 {
+    use studio_engine::gui::{GuiArg, GuiEvent};
     let lua = &rt.lua;
-    let debug = std::env::var_os("RUSTUDIO_GUI_DEBUG").is_some();
+    let debug = std::env::var_os("STUDIO_GUI_DEBUG").is_some();
     let mut max_tb_seq = 0u64;
-    rustudio_engine::runtime::domains::gui_input::focus_now(lua);
+    studio_engine::runtime::domains::gui_input::focus_now(lua);
     let is_visible_now = |r: Ref, require_core: bool| -> bool {
         rt.world_mut().is_some_and(|w| {
-            rustudio_engine::runtime::domains::gui_input::gui_is_effectively_visible(
+            studio_engine::runtime::domains::gui_input::gui_is_effectively_visible(
                 w.d(),
                 r,
                 require_core,
@@ -526,7 +526,7 @@ pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>
                         }
                         GuiArg::TouchPositions(pts) => lua.create_table().ok().map(|tbl| {
                             for (i, &[x, y]) in pts.iter().enumerate() {
-                                if let Ok(v) = lua.create_userdata(rustudio_engine::ltypes::LVector2(glam::Vec2::new(x, y))) {
+                                if let Ok(v) = lua.create_userdata(studio_engine::ltypes::LVector2(glam::Vec2::new(x, y))) {
                                     let _ = tbl.set(i + 1, v);
                                 }
                             }
@@ -543,7 +543,7 @@ pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>
                 }
                 rt.fire(r, name, vals);
                 if matches!(name, "MouseButton1Down" | "MouseButton1Up") {
-                    rustudio_engine::runtime::domains::gui_input::ui_button(lua, rt.inst(r), name == "MouseButton1Down");
+                    studio_engine::runtime::domains::gui_input::ui_button(lua, rt.inst(r), name == "MouseButton1Down");
                 } else if name == "InputEnded"
                     && args.iter().any(|a| {
                         matches!(
@@ -552,7 +552,7 @@ pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>
                         )
                     })
                 {
-                    rustudio_engine::runtime::domains::gui_input::ui_button(lua, rt.inst(r), false);
+                    studio_engine::runtime::domains::gui_input::ui_button(lua, rt.inst(r), false);
                 }
                 // UserInputService.TextBoxFocused / TextBoxFocusReleased(textBox)
                 // go with a TextBox's Focused / FocusLost.
@@ -584,7 +584,7 @@ pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>
                 seq,
             } => {
                 max_tb_seq = max_tb_seq.max(seq);
-                rustudio_engine::runtime::domains::gui_input::apply_textbox_edit(
+                studio_engine::runtime::domains::gui_input::apply_textbox_edit(
                     lua, r, text, cursor, selection,
                 );
             }
@@ -609,9 +609,9 @@ pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>
                     }
                 }
                 if let Some(gs) = gui_service {
-                    let _ = rustudio_engine::runtime::security::with_main_identity(
+                    let _ = studio_engine::runtime::security::with_main_identity(
                         lua,
-                        rustudio_engine::runtime::security::CORE,
+                        studio_engine::runtime::security::CORE,
                         || {
                             rt.set(
                                 gs,
@@ -624,7 +624,7 @@ pub fn fire_gui_events(rt: &Runtime, events: Vec<rustudio_engine::gui::GuiEvent>
                 }
             }
             GuiEvent::GuiStateChanged(r) => {
-                rustudio_engine::runtime::domains::gui_input::check_gui_state(lua, r);
+                studio_engine::runtime::domains::gui_input::check_gui_state(lua, r);
             }
             GuiEvent::Scroll(r, d) => scroll_by(rt, r, d),
             GuiEvent::TouchScroll(r, d) => scroll_direct(rt, r, d),
@@ -662,7 +662,7 @@ fn scrolls_mut(lua: &mlua::Lua) -> mlua::AppDataRefMut<'_, SmoothScrolls> {
 /// less the frame), from its last layout and its CanvasSize as it is now
 /// (so a canvas a script resized is seen before the next layout). None
 /// when the frame is gone.
-fn scroll_range(rt: &rustudio_engine::runtime::Runtime, r: Ref) -> Option<(glam::Vec2, glam::Vec2)> {
+fn scroll_range(rt: &studio_engine::runtime::Runtime, r: Ref) -> Option<(glam::Vec2, glam::Vec2)> {
     let w = rt.world_mut()?;
     let doc = w.d();
     if !doc.exists(r) {
@@ -679,7 +679,7 @@ fn scroll_range(rt: &rustudio_engine::runtime::Runtime, r: Ref) -> Option<(glam:
         Some(Variant::UDim2(u)) => Some([u.x.scale, u.x.offset as f32, u.y.scale, u.y.offset as f32]),
         _ => None,
     };
-    let sd = rustudio_render::scene::enum_u32(doc.prop(r, "ScrollingDirection")).unwrap_or(4);
+    let sd = studio_render::scene::enum_u32(doc.prop(r, "ScrollingDirection")).unwrap_or(4);
     // The drawn canvas (AutomaticCanvasSize included), redone with the
     // current CanvasSize when the layout recorded how.
     let cs = match (laid.and_then(|b| cs_prop.and_then(|c| b.canvas_for(c))), laid.and_then(|b| b.canvas), cs_prop) {
@@ -698,7 +698,7 @@ fn scroll_range(rt: &rustudio_engine::runtime::Runtime, r: Ref) -> Option<(glam:
 /// glides there in `step_smooth_scrolls`. Another notch during a glide
 /// adds to its target (Studio's two-notch capture); after a script wrote
 /// CanvasPosition the next notch starts from the script's value.
-fn scroll_by(rt: &rustudio_engine::runtime::Runtime, r: Ref, d: [f32; 2]) {
+fn scroll_by(rt: &studio_engine::runtime::Runtime, r: Ref, d: [f32; 2]) {
     let Some((cur, max)) = scroll_range(rt, r) else {
         return;
     };
@@ -737,7 +737,7 @@ fn step_scroll_spring_axis(freq_hz: f32, target: f32, dt: f32, pos: &mut f32, ve
     }
 }
 
-fn scroll_direct(rt: &rustudio_engine::runtime::Runtime, r: Ref, d: [f32; 2]) {
+fn scroll_direct(rt: &studio_engine::runtime::Runtime, r: Ref, d: [f32; 2]) {
     let Some((cur, max)) = scroll_range(rt, r) else {
         return;
     };
@@ -745,7 +745,7 @@ fn scroll_direct(rt: &rustudio_engine::runtime::Runtime, r: Ref, d: [f32; 2]) {
         .clamp(glam::Vec2::ZERO, max);
     scrolls_mut(&rt.lua).0.remove(&r);
     if (next - cur).length_squared() > 1e-4 {
-        if let Ok(u) = rt.lua.create_userdata(rustudio_engine::ltypes::LVector2(next)) {
+        if let Ok(u) = rt.lua.create_userdata(studio_engine::ltypes::LVector2(next)) {
             rt.set(r, "CanvasPosition", Value::UserData(u));
         }
     }
@@ -756,7 +756,7 @@ fn scroll_direct(rt: &rustudio_engine::runtime::Runtime, r: Ref, d: [f32; 2]) {
 /// snapping to whole pixels during motion and landing cleanly on the clamped
 /// target. The scroll range is re-checked each frame so a canvas resize pulls
 /// the target in and bounds are never exceeded.
-pub fn step_smooth_scrolls(rt: &rustudio_engine::runtime::Runtime, dt: f32) {
+pub fn step_smooth_scrolls(rt: &studio_engine::runtime::Runtime, dt: f32) {
     let lua = &rt.lua;
     let todo: Vec<Ref> = match lua.app_data_ref::<SmoothScrolls>() {
         Some(m) if !m.0.is_empty() => m.0.keys().copied().collect(),
@@ -800,7 +800,7 @@ pub fn step_smooth_scrolls(rt: &rustudio_engine::runtime::Runtime, dt: f32) {
             }
         };
         if let Some(v) = next {
-            if let Ok(u) = lua.create_userdata(rustudio_engine::ltypes::LVector2(v)) {
+            if let Ok(u) = lua.create_userdata(studio_engine::ltypes::LVector2(v)) {
                 rt.set(r, "CanvasPosition", Value::UserData(u));
             }
             // Keep `s.written` synced with the clamped DOM CanvasPosition so a subtle
@@ -826,8 +826,8 @@ fn f32_prop(d: &Document, r: Ref, name: &str, default: f32) -> f32 {
     f32_of(d.prop(r, name)).unwrap_or(default)
 }
 
-/// Source of the stand-in ChatService module (rustudio's own code).
-const CHAT_SERVICE_STUB: &str = r#"-- rustudio stand-in for the chat system's ChatService module.
+/// Source of the stand-in ChatService module (studio's own code).
+const CHAT_SERVICE_STUB: &str = r#"-- studio stand-in for the chat system's ChatService module.
 -- The calls exist so scripts that wait for it keep running; messages go to Output.
 local Players = game:GetService("Players")
 local ChatService = {}
@@ -919,7 +919,7 @@ impl Game {
     /// server's (Chatted, ShouldDeliverCallback) and back to the client
     /// (MessageReceived, the window and the bubble). Player:Kick too.
     fn pump_text_chat(&mut self) {
-        use rustudio_engine::runtime::domains::players_chat as pc;
+        use studio_engine::runtime::domains::players_chat as pc;
         let Some(player) = self.play.as_ref().map(|p| p.player) else {
             return;
         };
@@ -1255,7 +1255,7 @@ impl Game {
             let root = self
                 .doc
                 .find_named(c.model, "HumanoidRootPart")
-                .and_then(|r| rustudio_render::scene::xform_of(&self.doc, r));
+                .and_then(|r| studio_render::scene::xform_of(&self.doc, r));
             return Some(root.map_or(c.body.pos, |xf| xf.pos));
         }
         if s.server.is_none() {
@@ -1268,7 +1268,7 @@ impl Game {
                     Some(Variant::Ref(r)) if r.is_some() && cd.exists(r) => Some(r),
                     _ => None,
                 })?;
-            return rustudio_render::scene::xform_of(cd, root).map(|xf| xf.pos);
+            return studio_render::scene::xform_of(cd, root).map(|xf| xf.pos);
         }
         None
     }
@@ -1370,7 +1370,7 @@ impl Game {
         for msg in input.chat {
             let tcs = self
                 .with_side(Side::Client, |rt, _, _| {
-                    rustudio_engine::runtime::domains::players_chat::chat_input(&rt.lua, &msg)
+                    studio_engine::runtime::domains::players_chat::chat_input(&rt.lua, &msg)
                 })
                 .unwrap_or(false);
             if tcs {
@@ -1728,9 +1728,9 @@ impl Game {
                         .into_iter()
                         .take(4)
                         .filter(|n| n.is_finite())
-                        .map(rustudio_engine::gui::GuiArg::Num)
+                        .map(studio_engine::gui::GuiArg::Num)
                         .collect();
-                    self.fire_server_gui_buttons(vec![rustudio_engine::gui::GuiEvent::Fire(
+                    self.fire_server_gui_buttons(vec![studio_engine::gui::GuiEvent::Fire(
                         button, ev_name, gui_args,
                     )]);
                 }
@@ -1757,7 +1757,7 @@ impl Game {
             // TextChatService chat: the line goes out through the target
             // channel's SendAsync (players_chat.luau), which fires Chatted.
             let tcs = self
-                .with_side(Side::Client, |rt, _, _| rustudio_engine::runtime::domains::players_chat::chat_input(&rt.lua, &msg))
+                .with_side(Side::Client, |rt, _, _| studio_engine::runtime::domains::players_chat::chat_input(&rt.lua, &msg))
                 .unwrap_or(false);
             if tcs {
                 continue;
@@ -1965,7 +1965,7 @@ impl Game {
         w.input.mouse_target = hit.map(|h| h.0);
         w.input.mouse_hit = Some(Xform {
             pos: hit.map(|h| h.1).unwrap_or(p.origin + p.dir * 1000.0),
-            rot: rustudio_engine::ltypes::look_at(p.origin, p.origin + p.dir, Vec3::Y).rot,
+            rot: studio_engine::ltypes::look_at(p.origin, p.origin + p.dir, Vec3::Y).rot,
         });
     }
 
@@ -2418,13 +2418,13 @@ impl Game {
             .filter(|i| doc::is_a(&i.class, "BasePart"))
             .map(|i| i.referent())
             .collect();
-        let base = handle.and_then(|h| rustudio_render::scene::xform_of(&self.doc, h));
+        let base = handle.and_then(|h| studio_render::scene::xform_of(&self.doc, h));
         let offsets: Vec<(Ref, Xform)> = match base {
             Some(b) => parts
                 .iter()
                 .filter_map(|p| {
-                    rustudio_render::scene::xform_of(&self.doc, *p)
-                        .map(|x| (*p, rustudio_engine::ltypes::cf_mul(&rustudio_engine::ltypes::cf_inv(&b), &x)))
+                    studio_render::scene::xform_of(&self.doc, *p)
+                        .map(|x| (*p, studio_engine::ltypes::cf_mul(&studio_engine::ltypes::cf_inv(&b), &x)))
                 })
                 .collect(),
             None => Vec::new(),
@@ -2463,11 +2463,11 @@ impl Game {
         let Some(cd) = s.other_doc.as_ref() else { return };
         let parts: Vec<Ref> = cd.dom.descendants_of(tool).filter(|i| doc::is_a(&i.class, "BasePart")).map(|i| i.referent()).collect();
         let handle = tool_handle(cd, tool);
-        let base = handle.and_then(|h| rustudio_render::scene::xform_of(cd, h));
+        let base = handle.and_then(|h| studio_render::scene::xform_of(cd, h));
         let offsets: Vec<(Ref, Xform)> = match base {
             Some(b) => parts
                 .iter()
-                .filter_map(|p| rustudio_render::scene::xform_of(cd, *p).map(|x| (*p, rustudio_engine::ltypes::cf_mul(&rustudio_engine::ltypes::cf_inv(&b), &x))))
+                .filter_map(|p| studio_render::scene::xform_of(cd, *p).map(|x| (*p, studio_engine::ltypes::cf_mul(&studio_engine::ltypes::cf_inv(&b), &x))))
                 .collect(),
             None => Vec::new(),
         };
@@ -2519,10 +2519,10 @@ impl Game {
         let model = ch.model;
         let d = &self.doc;
         let Some(hand) = d.find_named(model, "RightHand").or_else(|| d.find_named(model, "Right Arm")) else { return };
-        let Some(hx) = rustudio_render::scene::xform_of(d, hand) else { return };
+        let Some(hx) = studio_render::scene::xform_of(d, hand) else { return };
         let posed = self.client_tool_pose(&[(hand, hx)]);
         if let Some(cd) = self.play.as_mut().and_then(|s| s.other_doc.as_mut()) {
-            rustudio_engine::rig::write_pose(cd, &posed, None);
+            studio_engine::rig::write_pose(cd, &posed, None);
         }
     }
 
@@ -2534,15 +2534,15 @@ impl Game {
         let Some(s) = self.play.as_mut() else { return };
         let (Some(e), Some(cd)) = (s.game.client_tool.as_mut(), s.other_doc.as_ref()) else { return };
         let Some(handle) = tool_handle(cd, e.tool) else { return };
-        let Some(hx) = rustudio_render::scene::xform_of(cd, handle) else { return };
+        let Some(hx) = studio_render::scene::xform_of(cd, handle) else { return };
         let mut edges: Vec<(Ref, Ref)> = Vec::new();
         let mut in_tool: HashSet<Ref> = HashSet::new();
         for i in cd.dom.descendants_of(e.tool) {
             let r = i.referent();
             if doc::is_a(&i.class, "BasePart") {
                 in_tool.insert(r);
-            } else if rustudio_core::body::is_rigid_joint(&i.class) && rustudio_core::body::joint_enabled(cd, r) {
-                if let Some(ends) = rustudio_core::body::joint_parts(cd, r) {
+            } else if studio_core::body::is_rigid_joint(&i.class) && studio_core::body::joint_enabled(cd, r) {
+                if let Some(ends) = studio_core::body::joint_parts(cd, r) {
                     edges.push(ends);
                 }
             }
@@ -2560,11 +2560,11 @@ impl Game {
             }
         }
         let known: HashSet<Ref> = e.offsets.iter().map(|(r, _)| *r).collect();
-        let inv = rustudio_engine::ltypes::cf_inv(&hx);
+        let inv = studio_engine::ltypes::cf_inv(&hx);
         let mut added = Vec::new();
         for r in reach.iter().filter(|r| !known.contains(r)) {
-            if let Some(x) = rustudio_render::scene::xform_of(cd, *r) {
-                e.offsets.push((*r, rustudio_engine::ltypes::cf_mul(&inv, &x)));
+            if let Some(x) = studio_render::scene::xform_of(cd, *r) {
+                e.offsets.push((*r, studio_engine::ltypes::cf_mul(&inv, &x)));
                 added.push(*r);
             }
         }
@@ -2862,7 +2862,7 @@ impl Game {
     pub(super) fn client_tool_pose(&self, pose: &[(Ref, Xform)]) -> Vec<(Ref, Xform)> {
         let Some(s) = self.play.as_ref() else { return Vec::new() };
         let (Some(e), Some(cd)) = (s.game.client_tool.as_ref(), s.other_doc.as_ref()) else { return Vec::new() };
-        let rg = rustudio_engine::tool_grip::right_grip_of(cd, e.tool);
+        let rg = studio_engine::tool_grip::right_grip_of(cd, e.tool);
         let grip = rg
             .and_then(|w| match cd.prop(w, "C1") {
                 Some(Variant::CFrame(cf)) => Some(Xform::from_cframe(&cf)),
@@ -2874,7 +2874,7 @@ impl Game {
             })
             .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
         let Some(hand) = self.grip_frame(pose) else { return Vec::new() };
-        use rustudio_engine::ltypes::{cf_inv, cf_mul};
+        use studio_engine::ltypes::{cf_inv, cf_mul};
         let handle_xf = cf_mul(&hand, &cf_inv(&grip));
         e.offsets.iter().map(|(r, off)| (*r, cf_mul(&handle_xf, off))).collect()
     }
@@ -2895,7 +2895,7 @@ impl Game {
         if c0.rot.abs_diff_eq(Mat3::IDENTITY, 1e-4) {
             c0.rot = Mat3::from_rotation_x(-std::f32::consts::FRAC_PI_2);
         }
-        Some(rustudio_engine::ltypes::cf_mul(&hand_xf, &c0))
+        Some(studio_engine::ltypes::cf_mul(&hand_xf, &c0))
     }
 
     /// Forgets the equipped tool without putting it back in the Backpack
@@ -2967,7 +2967,7 @@ impl Game {
                 if let Some(h_xf) = drop_handle_xf {
                     if !e.offsets.is_empty() {
                         for &(part, off) in &e.offsets {
-                            let xf = rustudio_engine::ltypes::cf_mul(&h_xf, &off);
+                            let xf = studio_engine::ltypes::cf_mul(&h_xf, &off);
                             rt.apply_prop(part, "CFrame", Variant::CFrame(xf.to_cframe()));
                         }
                     } else if let Some(h) = handle {
@@ -3011,7 +3011,7 @@ impl Game {
             self.with_side(Side::Client, |rt, _, _| {
                 if let Some(h_xf) = drop_handle_xf {
                     for &(part, off) in &offsets {
-                        let xf = rustudio_engine::ltypes::cf_mul(&h_xf, &off);
+                        let xf = studio_engine::ltypes::cf_mul(&h_xf, &off);
                         rt.apply_prop(part, "CFrame", Variant::CFrame(xf.to_cframe()));
                     }
                 }
@@ -3032,12 +3032,12 @@ impl Game {
             .find_named(model, "HumanoidRootPart")
             .or_else(|| self.doc.find_named(model, "Torso"))
             .or_else(|| self.doc.find_named(model, "UpperTorso"));
-        if let Some(r) = root.and_then(|p| rustudio_render::scene::xform_of(&self.doc, p)) {
+        if let Some(r) = root.and_then(|p| studio_render::scene::xform_of(&self.doc, p)) {
             let look = (-r.rot.z_axis).normalize_or_zero();
             let pos = r.pos + look * 4.5 + Vec3::Y * 0.5;
             return Some(Xform { pos, rot: r.rot });
         }
-        tool_handle(&self.doc, tool).and_then(|h| rustudio_render::scene::xform_of(&self.doc, h))
+        tool_handle(&self.doc, tool).and_then(|h| studio_render::scene::xform_of(&self.doc, h))
     }
 
     /// Where the equipped tool's parts go, given this frame's body pose.
@@ -3058,7 +3058,7 @@ impl Game {
         };
         // RightGrip: hand * C0 * C1⁻¹. Prefer the live RightGrip Weld's C0/C1
         // when present (kept in sync with Tool.Grip writes and direct Weld edits).
-        let rg = rustudio_engine::tool_grip::right_grip_of(d, e.tool);
+        let rg = studio_engine::tool_grip::right_grip_of(d, e.tool);
         let c0 = rg
             .and_then(|w| match d.prop(w, "C0") {
                 Some(Variant::CFrame(cf)) => Some(Xform::from_cframe(&cf)),
@@ -3085,7 +3085,7 @@ impl Game {
             .as_ref()
             .zip(s.map.s2c.get(&e.tool).copied())
             .and_then(|(cd, ct)| {
-                let crg = rustudio_engine::tool_grip::right_grip_of(cd, ct);
+                let crg = studio_engine::tool_grip::right_grip_of(cd, ct);
                 crg.and_then(|w| match cd.prop(w, "C1") {
                     Some(Variant::CFrame(cf)) => Some(Xform::from_cframe(&cf)),
                     _ => None,
@@ -3113,7 +3113,7 @@ impl Game {
                 rot: Mat3::IDENTITY,
             },
         };
-        use rustudio_engine::ltypes::{cf_inv, cf_mul};
+        use studio_engine::ltypes::{cf_inv, cf_mul};
         let handle_xf = cf_mul(&cf_mul(&hand_xf, &c0), &cf_inv(&grip));
         e.offsets
             .iter()
@@ -3165,7 +3165,7 @@ impl Game {
         }
 
         /// Sphere-vs-OBB overlap test.
-        fn sphere_intersects_obb(center: Vec3, radius: f32, xf: &rustudio_core::math::Xform, size: Vec3) -> bool {
+        fn sphere_intersects_obb(center: Vec3, radius: f32, xf: &studio_core::math::Xform, size: Vec3) -> bool {
             let half = size.max(Vec3::splat(0.05)) * 0.5;
             let local = xf.rot.transpose() * (center - xf.pos);
             let closest = local.clamp(-half, half);
@@ -3208,7 +3208,7 @@ impl Game {
             };
             let time_scale = f32_prop(d, e, "TimeScale", 1.0);
 
-            let mut hits: Vec<(Ref, f32, rustudio_core::math::Xform, Vec3, f32)> = Vec::new();
+            let mut hits: Vec<(Ref, f32, studio_core::math::Xform, Vec3, f32)> = Vec::new();
             if radius > 0.0 {
                 let max_prim_r = mech::EXPLOSION_MAX_PART_RADIUS_RATIO * radius;
                 let cg_guard = groups.as_ref().and_then(|g| g.lock().ok());
@@ -3228,13 +3228,13 @@ impl Game {
                         let cg_prop = d.prop(r, "CollisionGroup");
                         let part_group = match cg_prop.as_ref() {
                             Some(Variant::String(s)) => s.as_str(),
-                            _ => rustudio_core::collision_groups::DEFAULT,
+                            _ => studio_core::collision_groups::DEFAULT,
                         };
-                        if !cg.collidable(rustudio_core::collision_groups::DEFAULT, part_group) {
+                        if !cg.collidable(studio_core::collision_groups::DEFAULT, part_group) {
                             continue;
                         }
                     }
-                    let Some(xf) = rustudio_render::scene::xform_of(d, r) else {
+                    let Some(xf) = studio_render::scene::xform_of(d, r) else {
                         continue;
                     };
                     let size = vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::ONE);
@@ -3385,7 +3385,7 @@ impl Game {
                 if in_bounds {
                     let carve_on = |d: &mut Document| -> Option<Ref> {
                         let terrain_ref = d.find_child(ws, "Terrain")?;
-                        let mut voxels = match rustudio_core::terrain::Voxels::from_dom(&d.dom) {
+                        let mut voxels = match studio_core::terrain::Voxels::from_dom(&d.dom) {
                             Some(Ok(v)) => v,
                             _ => return None,
                         };
@@ -3432,9 +3432,9 @@ impl Game {
 
     // ------------------------------------------------------------- sounds
 
-    fn sound_bytes(&mut self, id: &str) -> rustudio_core::assets::Fetch {
-        use rustudio_core::assets::Fetch;
-        if !rustudio_core::assets::place_content_ok(id) {
+    fn sound_bytes(&mut self, id: &str) -> studio_core::assets::Fetch {
+        use studio_core::assets::Fetch;
+        if !studio_core::assets::place_content_ok(id) {
             return Fetch::Unavailable(format!("{id}: local files aren't place content while scripts run"));
         }
         let dir = self
@@ -3443,23 +3443,23 @@ impl Game {
             .as_ref()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf());
-        if let Some(b) = rustudio_core::studio_vfs::read_uri(id) {
+        if let Some(b) = studio_core::studio_vfs::read_uri(id) {
             return Fetch::Ready(b);
         }
-        if let Some(a) = rustudio_core::assets::asset_ref(id) {
+        if let Some(a) = studio_core::assets::asset_ref(id) {
             return self.assets.fetch(a);
         }
         #[cfg(target_arch = "wasm32")]
         if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
-            if rustudio_core::studio_vfs::is_bg_loading() || !rustudio_core::studio_vfs::is_loaded() {
+            if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
                 return Fetch::Pending;
             }
-            if id.starts_with("rbxasset://sounds/") && rustudio_core::studio_vfs::ensure_sounds_loading() {
+            if id.starts_with("rbxasset://sounds/") && studio_core::studio_vfs::ensure_sounds_loading() {
                 return Fetch::Pending;
             }
             return Fetch::Unavailable(format!("{id}: not in loaded web Studio bundle"));
         }
-        if let Some(path) = rustudio_core::assets::resolve(id, dir.as_deref()) {
+        if let Some(path) = studio_core::assets::resolve(id, dir.as_deref()) {
             return match std::fs::read(&path) {
                 Ok(b) => Fetch::Ready(Arc::new(b)),
                 Err(e) => Fetch::Unavailable(format!("{}: {e}", path.display())),
@@ -3574,7 +3574,7 @@ impl Game {
                         Some(Variant::Ref(r)) if cd.exists(r) => Some(r),
                         _ => cd.find_child(ws, "Camera"),
                     };
-                    if let Some(xf) = cam.and_then(|c| rustudio_render::scene::xform_of(cd, c)) {
+                    if let Some(xf) = cam.and_then(|c| studio_render::scene::xform_of(cd, c)) {
                         return (xf.pos, xf.rot.x_axis);
                     }
                 }
@@ -3703,7 +3703,7 @@ impl Game {
         None
     }
 
-    fn audio_listener(&self) -> Option<(u32, Option<rustudio_core::math::Xform>, Option<Ref>)> {
+    fn audio_listener(&self) -> Option<(u32, Option<studio_core::math::Xform>, Option<Ref>)> {
         let s = self.play.as_ref()?;
         s.client
             .as_ref()
@@ -3731,12 +3731,12 @@ impl Game {
                     d.prop(r, "PlaybackRegionsEnabled"),
                     Some(Variant::Bool(true))
                 ) {
-                    rustudio_engine::audio::Region {
+                    studio_engine::audio::Region {
                         play: range("PlaybackRegion"),
                         looped: range("LoopRegion"),
                     }
                 } else {
-                    rustudio_engine::audio::Region::default()
+                    studio_engine::audio::Region::default()
                 };
                 let id = match d.prop(r, "SoundId") {
                     Some(Variant::ContentId(c)) => c.as_str().to_string(),
@@ -3798,10 +3798,10 @@ impl Game {
             *s.game.sound_fetches.entry(id.clone()).or_insert(0) += 1;
         }
         match self.sound_bytes(&id) {
-            rustudio_core::assets::Fetch::Ready(bytes) => {
+            studio_core::assets::Fetch::Ready(bytes) => {
                 let (cam_pos, cam_right) = self.active_client_cam_pos_right();
                 let graph = self.sound_doc(server, client).map(|(d, r)| {
-                    rustudio_engine::audio_scene::settings(
+                    studio_engine::audio_scene::settings(
                         d,
                         r,
                         cam_pos,
@@ -3849,12 +3849,12 @@ impl Game {
                     self.reset_sound_doc_time(server, client);
                 }
             }
-            rustudio_core::assets::Fetch::Pending => {
+            studio_core::assets::Fetch::Pending => {
                 if let Some(t) = self.play.as_mut().and_then(|s| s.game.tracks.get_mut(&key)) {
                     t.pending = Some(id);
                 }
             }
-            rustudio_core::assets::Fetch::Unavailable(why) => {
+            studio_core::assets::Fetch::Unavailable(why) => {
                 // Given up on: no per-frame retry, one warning, the game goes on.
                 if let Some(s) = self.play.as_mut() {
                     s.game.tracks.remove(&key);
@@ -3875,7 +3875,7 @@ impl Game {
         let Some(s) = self.play.as_mut() else { return };
         let removed = std::mem::take(&mut s.game.removed_sounds);
         for sound in removed {
-            use rustudio_core::assets::Fetch;
+            use studio_core::assets::Fetch;
             match self.sound_bytes(&sound.id) {
                 Fetch::Ready(bytes) => {
                     let audible = self.active_client_audible();
@@ -3911,7 +3911,7 @@ impl Game {
         }
     }
 
-    /// RUSTUDIO_AUDIO_LOG=FILE: one line per Audio::play start (key, sound id,
+    /// STUDIO_AUDIO_LOG=FILE: one line per Audio::play start (key, sound id,
     /// frame, how many times this key has started), to tell a caller that
     /// re-triggers from a mixer that repeats.
     fn log_audio_start(&mut self, key: u64, id: &str) {
@@ -3922,7 +3922,7 @@ impl Game {
         *n += 1;
         let n = *n;
         let live = s.game.audio.as_ref().map_or(0, |a| a.playing_count());
-        if let Some(path) = std::env::var_os("RUSTUDIO_AUDIO_LOG") {
+        if let Some(path) = std::env::var_os("STUDIO_AUDIO_LOG") {
             use std::io::Write;
             if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
                 let _ = writeln!(f, "start key={key:016x} id={id} frame={frame} t={:.3} count={n} live={live}", s.time);
@@ -3935,7 +3935,7 @@ impl Game {
         &mut self,
         server: Option<Ref>,
         client: Option<Ref>,
-        f: impl Fn(&mut rustudio_engine::runtime::ext::Inputs, Ref),
+        f: impl Fn(&mut studio_engine::runtime::ext::Inputs, Ref),
     ) {
         let Some(s) = self.play.as_mut() else { return };
         if let (Some(r), Some(w)) = (server, s.server.as_mut().and_then(|server| server.world.as_mut())) {
@@ -4045,7 +4045,7 @@ impl Game {
             }
             let (root_opt, pos_opt, live_target, speed, hum_in_ws) = if side == Side::Client {
                 self.with_side(Side::Client, |rt, _, _| {
-                    let Ok(w) = rustudio_engine::runtime::world(&rt.lua) else {
+                    let Ok(w) = studio_engine::runtime::world(&rt.lua) else {
                         return (None, None, None, mech::WALK_SPEED, None);
                     };
                     let doc = w.d();
@@ -4054,11 +4054,11 @@ impl Game {
                         p.children().iter().copied().find(|c| {
                             doc.dom.get_by_ref(*c).is_some_and(|i| {
                                 (i.name == "HumanoidRootPart" || i.name == "Torso" || i.name == "UpperTorso")
-                                    && rustudio_core::doc::is_a(&i.class, "BasePart")
+                                    && studio_core::doc::is_a(&i.class, "BasePart")
                             })
                         })
                     });
-                    let pos = root.and_then(|r| rustudio_render::scene::xform_of(doc, r).map(|x| x.pos));
+                    let pos = root.and_then(|r| studio_render::scene::xform_of(doc, r).map(|x| x.pos));
                     let spd = f32_prop(doc, h, "WalkSpeed", mech::WALK_SPEED);
                     let wp = match doc.prop(h, "WalkToPart") {
                         Some(Variant::Ref(pr)) if !pr.is_none() => Some(pr),
@@ -4068,8 +4068,8 @@ impl Game {
                         Some(pr) => {
                             if !doc.exists(pr) || !under_workspace(doc, pr) {
                                 None
-                            } else if let Some(xf) = rustudio_render::scene::xform_of(doc, pr) {
-                                let lp = rustudio_render::scene::vec3_of(doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
+                            } else if let Some(xf) = studio_render::scene::xform_of(doc, pr) {
+                                let lp = studio_render::scene::vec3_of(doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
                                 Some(xf.pos + xf.rot * lp)
                             } else {
                                 Some(target)
@@ -4082,7 +4082,7 @@ impl Game {
                 .unwrap_or((None, None, None, mech::WALK_SPEED, None))
             } else {
                 let root = self.npc_root(h);
-                let pos = root.and_then(|r| rustudio_render::scene::xform_of(&self.doc, r).map(|x| x.pos));
+                let pos = root.and_then(|r| studio_render::scene::xform_of(&self.doc, r).map(|x| x.pos));
                 let spd = f32_prop(&self.doc, h, "WalkSpeed", mech::WALK_SPEED);
                 let wp = match self.doc.prop(h, "WalkToPart") {
                     Some(Variant::Ref(pr)) if !pr.is_none() => Some(pr),
@@ -4092,8 +4092,8 @@ impl Game {
                     Some(pr) => {
                         if !self.doc.exists(pr) || !under_workspace(&self.doc, pr) {
                             None
-                        } else if let Some(xf) = rustudio_render::scene::xform_of(&self.doc, pr) {
-                            let lp = rustudio_render::scene::vec3_of(self.doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
+                        } else if let Some(xf) = studio_render::scene::xform_of(&self.doc, pr) {
+                            let lp = studio_render::scene::vec3_of(self.doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
                             Some(xf.pos + xf.rot * lp)
                         } else {
                             Some(target)
@@ -4328,7 +4328,7 @@ impl Game {
             // Attenuation, Doppler and occlusion must all follow SoundService's
             // chosen listener. Camera motion cannot move a fixed CFrame listener.
             let listener_doc = self.play.as_ref().and_then(|s| s.other_doc.as_ref()).unwrap_or(&self.doc);
-            let (ear, right) = rustudio_engine::audio_scene::listener_frame(
+            let (ear, right) = studio_engine::audio_scene::listener_frame(
                 listener_doc, cam, cam_right, self.audio_listener(),
             );
             let listener_vel = self.play.as_mut().and_then(|s| {
@@ -4361,7 +4361,7 @@ impl Game {
                     .and_then(|t| t.last_emitter);
                 let settings = self.sound_doc(server, client).map(|(d, r)| {
                     let base_speed = f32_prop(d, r, "PlaybackSpeed", 1.);
-                    let emitter = rustudio_engine::audio_scene::emitter_pos_and_part(d, r);
+                    let emitter = studio_engine::audio_scene::emitter_pos_and_part(d, r);
                     let doppler = track_doppler_factor(
                         d,
                         r,
@@ -4372,7 +4372,7 @@ impl Game {
                         now,
                     );
                     let (groups, s_cfg) =
-                        rustudio_engine::audio_scene::settings(d, r, ear, right, None);
+                        studio_engine::audio_scene::settings(d, r, ear, right, None);
                     let occ_raw = if let Some((emit_pos, emit_part)) = emitter {
                         self.play
                             .as_ref()
@@ -4404,7 +4404,7 @@ impl Game {
                         .entry(k)
                         .and_modify(|e| *e += (occ_raw - *e) * 0.25)
                         .or_insert(occ_raw);
-                    rustudio_engine::audio_scene::apply_occlusion(&mut settings, *smoothed);
+                    studio_engine::audio_scene::apply_occlusion(&mut settings, *smoothed);
                     if let Some(a) = ps.game.audio.as_mut() {
                         a.configure(k, groups, settings);
                         a.set_volume(k, vol);
@@ -4681,7 +4681,7 @@ impl Game {
             .filter(|p| {
                 p.mode == RunMode::Play
                     && p.showing == Side::Client
-                    && !rustudio_core::profiler::pixel_inspect::armed()
+                    && !studio_core::profiler::pixel_inspect::armed()
             })
             .map(|p| p.showing)
         else {
@@ -4697,12 +4697,12 @@ impl Game {
         };
         let ctx = ui.ctx().clone();
         let touch_mode = self.touch_mode();
-        let vm_active = rustudio_engine::mouse_lock::virtual_mouse_active();
+        let vm_active = studio_engine::mouse_lock::virtual_mouse_active();
         let allow_mouse = !touch_mode || vm_active;
         let native_touch = touch_mode
             && (self.multi_touch_active_frame || (self.native_touch_mode() && !vm_active));
         let vm_buttons = if native_touch && vm_active {
-            rustudio_engine::mouse_lock::virtual_mouse_frame_buttons()
+            studio_engine::mouse_lock::virtual_mouse_frame_buttons()
         } else {
             Vec::new()
         };
@@ -4739,7 +4739,7 @@ impl Game {
         });
         let threaded = self.play_thread.is_some();
         let pos = touch_pos.map(|p| self.gui_pos_to_window(p)).or_else(|| {
-            rustudio_engine::mouse_lock::game_pointer(self.lock_center_held(), rect, resp.hover_pos())
+            studio_engine::mouse_lock::game_pointer(self.lock_center_held(), rect, resp.hover_pos())
         });
         let pointer = pos.map(|p| {
             let ray = self.cam.ray(rect, p);
@@ -4753,7 +4753,7 @@ impl Game {
                 side,
             }
         });
-        let core_menu = rustudio_engine::gui::share().core_menu_open;
+        let core_menu = studio_engine::gui::share().core_menu_open;
         let menu = self.show_core_gui && self.play.as_ref().is_some_and(|s| s.game.menu_open);
         let over_gui = gui_took || self.gui.pointer_over_sink() || core_menu || menu;
         let mut pointer = if threaded {
@@ -5068,7 +5068,7 @@ impl Game {
         }
         // Handle fallback TopBar Pause Menu / Emotes requests from players_chat_ui.luau
         let (want_pause_menu, want_emotes) = {
-            let mut sh = rustudio_engine::gui::share();
+            let mut sh = studio_engine::gui::share();
             (
                 std::mem::take(&mut sh.toggle_pause_menu_req),
                 std::mem::take(&mut sh.toggle_emotes_req),
@@ -5077,7 +5077,7 @@ impl Game {
         if want_pause_menu {
             if self.gui.focus.is_some() {
                 self.gui.focus = None;
-                let mut sh = rustudio_engine::gui::share();
+                let mut sh = studio_engine::gui::share();
                 sh.focus = None;
             }
             if let Some(s) = self.play.as_mut() {
@@ -5093,7 +5093,7 @@ impl Game {
             if !menu {
                 self.emote_wheel(ui, rect, &mut slots);
             }
-        } else if self.show_core_gui && rustudio_engine::gui::share().inspect.is_some() {
+        } else if self.show_core_gui && studio_engine::gui::share().inspect.is_some() {
             self.inspect_menu(ui, rect);
         }
         // Touch input: on real touchscreens (mobile web / Android), real
@@ -5341,7 +5341,7 @@ impl Game {
         true
     }
 
-    /// Screen-space slot rects of rustudio's native fallback hotbar when visible
+    /// Screen-space slot rects of studio's native fallback hotbar when visible
     /// in the viewport `rect`, or empty if CoreScripts / menu / Backpack-off hides it.
     pub(crate) fn native_hotbar_rects(&self, rect: egui::Rect) -> Vec<egui::Rect> {
         let Some(s) = self.play.as_ref() else {
@@ -5355,7 +5355,7 @@ impl Game {
             return Vec::new();
         }
         let menu = s.game.menu_open;
-        let core_menu = rustudio_engine::gui::share().core_menu_open;
+        let core_menu = studio_engine::gui::share().core_menu_open;
         if menu || core_menu {
             return Vec::new();
         }
@@ -5380,7 +5380,7 @@ impl Game {
         } else {
             rect
         };
-        rustudio_engine::gui::Gui::hotbar_rects(hotbar_rect, count)
+        studio_engine::gui::Gui::hotbar_rects(hotbar_rect, count)
     }
 
     pub(crate) fn play_hotbar(&self) -> Vec<(String, String, bool)> {
@@ -5404,7 +5404,7 @@ impl Game {
                 .filter_map(|&tool| {
                     let inst = cd.dom.get_by_ref(tool)?;
                     let name = inst.name.clone();
-                    let texture = rustudio_render::scene::content_string(cd.prop(tool, "TextureId"))
+                    let texture = studio_render::scene::content_string(cd.prop(tool, "TextureId"))
                         .unwrap_or_default();
                     let is_eq = cmodel.is_some() && Some(inst.parent()) == cmodel;
                     Some((name, texture, is_eq))
@@ -5416,7 +5416,7 @@ impl Game {
             // Slots hold server refs even when the client is shown.
             let d = if self.doc.exists(tool) { Some(&self.doc) } else { self.play_other_doc() };
             let name = d.and_then(|d| d.dom.get_by_ref(tool)).map(|i| i.name.clone()).unwrap_or_default();
-            let texture = rustudio_render::scene::content_string(d.and_then(|d| d.prop(tool, "TextureId")))
+            let texture = studio_render::scene::content_string(d.and_then(|d| d.prop(tool, "TextureId")))
                 .unwrap_or_default();
             (name, texture, Some(tool) == equipped)
         }).collect()
@@ -5435,11 +5435,11 @@ impl Game {
     }
 
     pub(crate) fn resolve_play_pointer(&mut self, mut pointer: Pointer) -> Pointer {
-        let ray = rustudio_core::math::Ray { origin: pointer.origin, dir: pointer.dir };
+        let ray = studio_core::math::Ray { origin: pointer.origin, dir: pointer.dir };
         pointer.hit = self.mouse_pick(pointer.side, &ray).map(|(r, t)| (r, ray.at(t)));
         let terrain = self.with_play_side(pointer.side, |rt, _, _| {
-            rustudio_engine::runtime::ext::mouse_terrain_hit(
-                &rt.lua, ray.origin, ray.dir, rustudio_core::mech::MOUSE_RAY_LENGTH,
+            studio_engine::runtime::ext::mouse_terrain_hit(
+                &rt.lua, ray.origin, ray.dir, studio_core::mech::MOUSE_RAY_LENGTH,
             )
         }).flatten();
         let near = |hit: Option<(Ref, Vec3)>| match terrain {
@@ -5455,7 +5455,7 @@ impl Game {
     /// Transparency above 0.95 and no ClickDetector (Studio: a 0.95 part in
     /// front blocks the click, a 0.96 one doesn't; a Transparency 1 part
     /// with its own ClickDetector is still clicked).
-    fn click_pick(&mut self, side: Side, ray: &rustudio_core::math::Ray, first: Option<(Ref, Vec3)>) -> Option<(Ref, Vec3)> {
+    fn click_pick(&mut self, side: Side, ray: &studio_core::math::Ray, first: Option<(Ref, Vec3)>) -> Option<(Ref, Vec3)> {
         let mut hit = first;
         let mut skip = self.own_parts();
         for _ in 0..32 {
@@ -5467,7 +5467,7 @@ impl Game {
             let (o, d) = (ray.origin, ray.dir);
             self.server_front();
             let next = self.with_side(side, |rt, _, _| {
-                rustudio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, rustudio_core::mech::MOUSE_RAY_LENGTH, skip.clone())
+                studio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, studio_core::mech::MOUSE_RAY_LENGTH, skip.clone())
             });
             self.shown_front();
             hit = next.flatten().map(|(r, t)| (r, ray.at(t)));
@@ -5489,13 +5489,13 @@ impl Game {
     /// The part under the game's mouse: the shown side's world query, as
     /// workspace:Raycast meets it; the drawn boxes only when that side has no
     /// runtime.
-    fn mouse_pick(&mut self, side: Side, ray: &rustudio_core::math::Ray) -> Option<(Ref, f32)> {
+    fn mouse_pick(&mut self, side: Side, ray: &studio_core::math::Ray) -> Option<(Ref, f32)> {
         let skip = self.own_parts();
         let (o, d) = (ray.origin, ray.dir);
         // (with_side wants the server in front; the viewport has the shown side there)
         self.server_front();
         let hit = self.with_side(side, |rt, _, _| {
-            rustudio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, rustudio_core::mech::MOUSE_RAY_LENGTH, skip)
+            studio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, studio_core::mech::MOUSE_RAY_LENGTH, skip)
         });
         self.shown_front();
         match hit {
@@ -5541,7 +5541,7 @@ impl Game {
     }
 
     /// The nearest drawn part box along a ray (any part, locked or not).
-    fn pick_any(&self, ray: &rustudio_core::math::Ray) -> Option<(Ref, f32)> {
+    fn pick_any(&self, ray: &studio_core::math::Ray) -> Option<(Ref, f32)> {
         let own = self.own_parts();
         let mut best: Option<(f32, Ref)> = None;
         for (sp, b) in self.scene.parts.iter().zip(&self.scene.bounds) {
@@ -5615,7 +5615,7 @@ fn error_prompt_font(painter: &egui::Painter, text_size: f32, semibold: bool) ->
         .ctx()
         .fonts_mut(|f| f.row_height(&egui::FontId::new(100.0, fam.clone())))
         / 100.0;
-    let em = (text_size * rustudio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5)).max(1.0);
+    let em = (text_size * studio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5)).max(1.0);
     egui::FontId::new(em, fam)
 }
 
@@ -5902,7 +5902,7 @@ mod tool_tests {
         "#), None);
     }
 
-    /// Roblox's Backpack CoreScript (what RUSTUDIO_CORE_SCRIPTS=1 runs)
+    /// Roblox's Backpack CoreScript (what STUDIO_CORE_SCRIPTS=1 runs)
     /// equips a hotbar slot with `tool.Parent = Character` from the client.
     /// In local Play that is the character's equip: Equipped fires on both
     /// sides and the server's tool is in the character. (The tool only moved
@@ -5910,7 +5910,7 @@ mod tool_tests {
     #[test]
     fn a_client_moving_a_tool_into_its_character_equips_it() {
         use crate::game::Game;
-        use rustudio_engine::runtime::{RunMode, Side};
+        use studio_engine::runtime::{RunMode, Side};
         let mut game = Game::new(None);
         let pack = game.doc.find_child(game.doc.dom.root_ref(), "StarterPack").unwrap();
         let tool = game.doc.dom.insert(pack, InstanceBuilder::new("Tool").with_name("Gear"));
@@ -5960,7 +5960,7 @@ mod tool_tests {
 mod secondary_activated_tests {
     use super::*;
     use rbx_dom_weak::types::{UDim, UDim2};
-    use rustudio_engine::gui::{DrawIn, Gui, Roots};
+    use studio_engine::gui::{DrawIn, Gui, Roots};
 
     /// GuiButton.SecondaryActivated through the real input path: egui
     /// pointer events -> `Gui::input` -> `fire_gui_events` -> a LocalScript.
@@ -6011,8 +6011,8 @@ script.Parent.Activated:Connect(function() print("gui activated") end)
 
         let ctx = egui::Context::default();
         let mut gui = Gui::default();
-        let cam = rustudio_render::camera::Camera::default();
-        let mut store = rustudio_core::assets::AssetStore::default();
+        let cam = studio_render::camera::Camera::default();
+        let mut store = studio_core::assets::AssetStore::default();
         let rect = Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
         let mut t = 0.0;
         let mut frame = |gui: &mut Gui, events: Vec<egui::Event>| {
@@ -6228,12 +6228,12 @@ mod world_mouse_tests {
         let terrain_ref = game.doc.find_child(ws, "Terrain").unwrap_or_else(|| {
             game.doc.dom.insert(ws, InstanceBuilder::new("Terrain"))
         });
-        let mut vox = rustudio_core::terrain::Voxels::empty();
+        let mut vox = studio_core::terrain::Voxels::empty();
         const ROCK: u8 = 8; // MATERIALS[8] == "Rock"
         vox.fill([-12.0, -4.0, -12.0], [12.0, 8.0, 12.0], ROCK, |p| {
             (p[0].abs() - 12.0).max(p[1] - 8.0).max(-4.0 - p[1]).max(p[2].abs() - 12.0)
         });
-        vox.fill([4.0, -4.0, -12.0], [12.0, 8.0, 12.0], rustudio_core::terrain::WATER, |p| {
+        vox.fill([4.0, -4.0, -12.0], [12.0, 8.0, 12.0], studio_core::terrain::WATER, |p| {
             (4.0 - p[0]).max(p[0] - 12.0).max(p[1] - 8.0).max(-4.0 - p[1]).max(p[2].abs() - 12.0)
         });
         let blob = vox.encode();
@@ -6408,15 +6408,15 @@ mod world_mouse_tests {
         );
 
         // Verify terrain crater carved Rock at (-2, 2, 0) while preserving Water at (6, 2, 0).
-        let after = rustudio_core::terrain::Voxels::from_dom(&game.doc.dom)
+        let after = studio_core::terrain::Voxels::from_dom(&game.doc.dom)
             .expect("terrain SmoothGrid")
             .expect("decode SmoothGrid");
-        let rock_cell = rustudio_core::terrain::Voxels::world_to_cell([-2.0, 2.0, 0.0]);
-        let water_cell = rustudio_core::terrain::Voxels::world_to_cell([6.0, 2.0, 0.0]);
+        let rock_cell = studio_core::terrain::Voxels::world_to_cell([-2.0, 2.0, 0.0]);
+        let water_cell = studio_core::terrain::Voxels::world_to_cell([6.0, 2.0, 0.0]);
         assert_eq!(after.get_raw(rock_cell).0, 0, "Rock voxel inside crater should be carved to Air");
         assert_eq!(
             after.get_raw(water_cell).0,
-            rustudio_core::terrain::WATER,
+            studio_core::terrain::WATER,
             "Water voxel inside crater must be preserved"
         );
         game.stop_play(&mut ());
@@ -6800,9 +6800,9 @@ mod world_mouse_tests {
 
         let mut game = Game::new(None);
         game.start_play_joined();
-        let cp = game.with_side(rustudio_engine::runtime::Side::Client, |client_rt, _, _| {
+        let cp = game.with_side(studio_engine::runtime::Side::Client, |client_rt, _, _| {
             let sf_ref = {
-                let mut w = rustudio_engine::runtime::world(&client_rt.lua).unwrap();
+                let mut w = studio_engine::runtime::world(&client_rt.lua).unwrap();
                 let root = w.d().dom.root_ref();
                 let sg = w.d().find_child(root, "StarterGui").unwrap();
                 let screen = w.doc.as_mut().unwrap().dom.insert(sg, InstanceBuilder::new("ScreenGui").with_name("ScrollTest"));
@@ -6816,7 +6816,7 @@ mod world_mouse_tests {
                 );
                 w.input.gui_layout.insert(
                     r,
-                    rustudio_engine::gui::GuiBox {
+                    studio_engine::gui::GuiBox {
                         size: [409.0, 258.3],
                         canvas: Some([409.0, 606.8]),
                         window: Some([409.0, 258.3]),
@@ -6830,7 +6830,7 @@ mod world_mouse_tests {
             for _ in 0..180 {
                 step_smooth_scrolls(client_rt, 1.0 / 144.0);
             }
-            let w = rustudio_engine::runtime::world(&client_rt.lua).unwrap();
+            let w = studio_engine::runtime::world(&client_rt.lua).unwrap();
             match w.d().prop(sf_ref, "CanvasPosition") {
                 Some(Variant::Vector2(v)) => v.y,
                 other => panic!("unexpected CanvasPosition: {other:?}"),
@@ -6874,13 +6874,13 @@ mod world_mouse_tests {
         struct VmResetGuard;
         impl Drop for VmResetGuard {
             fn drop(&mut self) {
-                rustudio_engine::mouse_lock::set_virtual_mouse_active(false);
-                rustudio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
+                studio_engine::mouse_lock::set_virtual_mouse_active(false);
+                studio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
             }
         }
         let _vm_guard = VmResetGuard;
-        rustudio_engine::mouse_lock::set_virtual_mouse_active(true);
-        rustudio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
+        studio_engine::mouse_lock::set_virtual_mouse_active(true);
+        studio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
 
         let mut game = Game::new(None);
         game.force_native_touch = true;
@@ -6933,7 +6933,7 @@ mod world_mouse_tests {
         }
         assert_eq!(
             game.run_luau(
-                rustudio_engine::runtime::Side::Client,
+                studio_engine::runtime::Side::Client,
                 r#"
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -7060,8 +7060,8 @@ end)
             force: Some(1.0),
         };
         run_frame(&mut game, vec![mk_touch(egui::TouchPhase::Start)]);
-        rustudio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
-        rustudio_engine::mouse_lock::push_virtual_mouse_frame_button(world_pos, 1, true);
+        studio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
+        studio_engine::mouse_lock::push_virtual_mouse_frame_button(world_pos, 1, true);
         run_frame(
             &mut game,
             vec![
@@ -7075,8 +7075,8 @@ end)
                 },
             ],
         );
-        rustudio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
-        rustudio_engine::mouse_lock::push_virtual_mouse_frame_button(world_pos, 1, false);
+        studio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
+        studio_engine::mouse_lock::push_virtual_mouse_frame_button(world_pos, 1, false);
         run_frame(
             &mut game,
             vec![
@@ -7090,13 +7090,13 @@ end)
                 },
             ],
         );
-        rustudio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
+        studio_engine::mouse_lock::clear_virtual_mouse_frame_buttons();
         run_frame(&mut game, vec![mk_touch(egui::TouchPhase::End)]);
         run_frame(&mut game, vec![]);
 
         let err = game
             .run_luau(
-                rustudio_engine::runtime::Side::Client,
+                studio_engine::runtime::Side::Client,
                 r#"error("OUT[" .. table.concat(_G.vm_log or {}, "|") .. "]", 0)"#,
             )
             .unwrap_or_default();
@@ -7156,10 +7156,10 @@ end)
     #[test]
     fn fire_gui_events_skips_stale_mouse_enter_on_hidden_ancestor() {
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::doc::Document;
-        use rustudio_core::log::Level;
-        use rustudio_engine::gui::{GuiArg, GuiEvent};
-        use rustudio_engine::runtime::{RunMode, Runtime, Side, World, security};
+        use studio_core::doc::Document;
+        use studio_core::log::Level;
+        use studio_engine::gui::{GuiArg, GuiEvent};
+        use studio_engine::runtime::{RunMode, Runtime, Side, World, security};
 
         let mut d = Document::new_place();
         let root = d.dom.root_ref();

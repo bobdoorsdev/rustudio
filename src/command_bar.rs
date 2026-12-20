@@ -22,10 +22,10 @@ use serde::{Deserialize, Serialize};
 use crate::plugin_host::native::{
     NativeHostCtx, NativePlugin, NativePluginEntry, NativePluginMeta, NativePluginRequest,
 };
-use rustudio_engine::theme;
+use studio_engine::theme;
 
 /// Stable plugin id under [`crate::plugin_host::PluginHost`].
-pub const PLUGIN_ID: &str = "rustudio_CommandBar";
+pub const PLUGIN_ID: &str = "studio_CommandBar";
 /// Shell capability / ribbon action id owned by this plugin.
 pub const CAPABILITY: &str = "command_bar";
 
@@ -110,7 +110,7 @@ fn popup_border() -> Color32 {
     theme::divider()
 }
 
-/// Static manifest for Rustudio's modular Command Bar plugin.
+/// Static manifest for Studio's modular Command Bar plugin.
 pub const META: NativePluginMeta = NativePluginMeta {
     id: PLUGIN_ID,
     display_name: "Command Bar",
@@ -199,8 +199,8 @@ impl Default for CommandBarPlugin {
 
 impl CommandBarPlugin {
     fn default_state_path() -> PathBuf {
-        rustudio_core::paths::config()
-            .join("rustudio")
+        studio_core::paths::config()
+            .join("studio")
             .join("command_bar.json")
     }
 
@@ -209,7 +209,7 @@ impl CommandBarPlugin {
             return;
         }
         self.initialized = true;
-        if interactive && !rustudio_core::deterministic() {
+        if interactive && !studio_core::deterministic() {
             let path = Self::default_state_path();
             let loaded = load_state(&path);
             self.open = loaded.open;
@@ -417,7 +417,7 @@ impl CommandBarPlugin {
                                         if presp.hovered() {
                                             ui.painter().rect_filled(pr, 3.0, icon_btn_hover());
                                         }
-                                        rustudio_engine::ti::paint(
+                                        studio_engine::ti::paint(
                                             ui.painter(),
                                             pr.shrink(5.0),
                                             "player-play-filled",
@@ -530,7 +530,7 @@ impl CommandBarPlugin {
                                         if presp.hovered() {
                                             ui.painter().rect_filled(pr, 3.0, icon_btn_hover());
                                         }
-                                        rustudio_engine::ti::paint(
+                                        studio_engine::ti::paint(
                                             ui.painter(),
                                             pr.shrink(5.0),
                                             "player-play-filled",
@@ -543,7 +543,7 @@ impl CommandBarPlugin {
                                         if dresp.hovered() {
                                             ui.painter().rect_filled(dr, 3.0, icon_btn_hover());
                                         }
-                                        rustudio_engine::ti::paint(
+                                        studio_engine::ti::paint(
                                             ui.painter(),
                                             dr.shrink(5.0),
                                             "trash",
@@ -664,9 +664,9 @@ impl NativePlugin for CommandBarPlugin {
         let mut run_clicked = false;
         let mut history_anchor: Option<Rect> = None;
         let mut bookmark_anchor: Option<Rect> = None;
-        let input_id = egui::Id::new("rustudio_command_bar_input");
+        let input_id = egui::Id::new("studio_command_bar_input");
 
-        let (side_l, side_r) = if rustudio_core::rustudio_settings::touch_device() {
+        let (side_l, side_r) = if studio_core::studio_settings::touch_device() {
             let insets = crate::android_bridge::safe_insets_for(&ctx);
             (
                 insets[0].round().clamp(0.0, 120.0) as i8,
@@ -870,7 +870,7 @@ impl NativePlugin for CommandBarPlugin {
                 } else {
                     icon_dim()
                 };
-                rustudio_engine::ti::paint(ui.painter(), bm_rect.shrink(5.0), bm_icon, bm_color);
+                studio_engine::ti::paint(ui.painter(), bm_rect.shrink(5.0), bm_icon, bm_color);
                 if bm_resp.clicked() {
                     self.popup = if self.popup == ActivePopup::Bookmarks {
                         ActivePopup::None
@@ -892,7 +892,7 @@ impl NativePlugin for CommandBarPlugin {
                     icon_btn_bg()
                 };
                 ui.painter().rect_filled(hist_rect, CornerRadius::same(4), hist_bg);
-                rustudio_engine::ti::paint(ui.painter(), hist_rect.shrink(5.0), "history", icon_bright());
+                studio_engine::ti::paint(ui.painter(), hist_rect.shrink(5.0), "history", icon_bright());
                 if hist_resp.clicked() {
                     self.popup = if self.popup == ActivePopup::History {
                         ActivePopup::None
@@ -923,7 +923,7 @@ impl NativePlugin for CommandBarPlugin {
                     egui::pos2(run_rect.left() + 14.0, run_rect.center().y),
                     Vec2::splat(13.0),
                 );
-                rustudio_engine::ti::paint(ui.painter(), tri_rect, "player-play-filled", run_fg);
+                studio_engine::ti::paint(ui.painter(), tri_rect, "player-play-filled", run_fg);
                 ui.painter().text(
                     egui::pos2(run_rect.left() + 26.0, run_rect.center().y),
                     egui::Align2::LEFT_CENTER,
@@ -1002,7 +1002,7 @@ mod tests {
     #[test]
     fn command_bar_executes_luau_in_edit_vm_logs_output_and_supports_undo() {
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,

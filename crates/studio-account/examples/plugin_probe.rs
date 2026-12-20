@@ -10,11 +10,11 @@
 //!   plugin_probe owns ID              inventory check
 //!   plugin_probe acquire ID           take a FREE plugin into the inventory (writes to the account)
 //!   plugin_probe publish-url NAME     print the Upload.ashx request Publish as Plugin would send
-use rustudio_account::plugins as p;
+use studio_account::plugins as p;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let c = rustudio_account::Client::open(rustudio_account::AccountConfig::load().unwrap()).unwrap_or_else(|e| {
+    let c = studio_account::Client::open(studio_account::AccountConfig::load().unwrap()).unwrap_or_else(|e| {
         eprintln!("{}", e.describe());
         std::process::exit(2)
     });

@@ -1,4 +1,4 @@
-//! What the GPU can do and what rustudio asks of it: the device limits
+//! What the GPU can do and what studio asks of it: the device limits
 //! (only what the adapter offers), whether the renderer builds its reduced
 //! binding set (adapters under 24 sampled textures per stage, and OpenGL),
 //! weak-GPU mode (software adapters, OpenGL, integrated GPUs, low-VRAM
@@ -8,7 +8,7 @@ use egui_wgpu::wgpu;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 /// Process-wide GPU VRAM & low-VRAM flags populated once `decide_lowend` runs,
-/// so `rustudio-engine` (`gui.rs`) and `world_gui.rs` share the same budgets.
+/// so `studio-engine` (`gui.rs`) and `world_gui.rs` share the same budgets.
 static GLOBAL_VRAM_BYTES: AtomicU64 = AtomicU64::new(0);
 static GLOBAL_LOW_VRAM: AtomicBool = AtomicBool::new(false);
 static GLOBAL_DISCRETE: AtomicBool = AtomicBool::new(false);
@@ -227,7 +227,7 @@ fn android_low_ram_for(pointer_bits: u32, total: Option<u64>, low_memory: bool) 
 pub fn android_is_low_ram() -> bool {
     #[cfg(target_os = "android")]
     {
-        android_low_ram_for(usize::BITS, android_total_ram_bytes(), rustudio_core::android_ffi::low_memory())
+        android_low_ram_for(usize::BITS, android_total_ram_bytes(), studio_core::android_ffi::low_memory())
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -260,7 +260,7 @@ pub fn android_vram_budgets_for(total_ram_bytes: Option<u64>, low_memory: bool) 
 pub fn ios_is_low_ram() -> bool {
     #[cfg(target_os = "ios")]
     {
-        rustudio_core::platform::ios_is_low_ram() || rustudio_core::ios_ffi::low_memory()
+        studio_core::platform::ios_is_low_ram() || studio_core::ios_ffi::low_memory()
     }
     #[cfg(not(target_os = "ios"))]
     {
@@ -275,10 +275,10 @@ pub fn ios_is_low_ram() -> bool {
 /// - `> 3.5 GB` (4 GB+ iPhones/iPads) or unknown RAM: `(160 MiB, 96 MiB)` (unchanged)
 pub fn ios_vram_budgets_for(total_ram_bytes: Option<u64>, low_memory: bool) -> (usize, usize) {
     const MIB: usize = 1024 * 1024;
-    if low_memory || rustudio_core::platform::ios_is_ultra_low_ram_for(total_ram_bytes) {
+    if low_memory || studio_core::platform::ios_is_ultra_low_ram_for(total_ram_bytes) {
         return (64 * MIB, 32 * MIB);
     }
-    if rustudio_core::platform::ios_is_low_ram_for(total_ram_bytes) {
+    if studio_core::platform::ios_is_low_ram_for(total_ram_bytes) {
         return (96 * MIB, 48 * MIB);
     }
     (160 * MIB, 96 * MIB)
@@ -350,10 +350,10 @@ pub struct GpuCaps {
     pub vram_bytes: Option<u64>,
 }
 
-/// Query dedicated GPU memory in bytes for `adapter` (`RUSTUDIO_VRAM_MB`
+/// Query dedicated GPU memory in bytes for `adapter` (`STUDIO_VRAM_MB`
 /// overrides for testing).
 pub fn adapter_vram_bytes(adapter: &wgpu::Adapter) -> Option<u64> {
-    if let Ok(v) = std::env::var("RUSTUDIO_VRAM_MB") {
+    if let Ok(v) = std::env::var("STUDIO_VRAM_MB") {
         if let Ok(mb) = v.trim().parse::<u64>() {
             return (mb > 0).then_some(mb.saturating_mul(1024 * 1024));
         }
@@ -574,9 +574,9 @@ impl GpuCaps {
 
     /// Approximate GPU memory budget (bytes) reserved for part textures so
     /// large places cannot exhaust VRAM and starve viewport targets / egui.
-    /// `RUSTUDIO_TEXTURE_VRAM_MB=0` disables the cap.
+    /// `STUDIO_TEXTURE_VRAM_MB=0` disables the cap.
     pub fn texture_vram_budget(&self) -> usize {
-        if let Ok(v) = std::env::var("RUSTUDIO_TEXTURE_VRAM_MB") {
+        if let Ok(v) = std::env::var("STUDIO_TEXTURE_VRAM_MB") {
             if let Ok(mb) = v.trim().parse::<u64>() {
                 return if mb == 0 { usize::MAX } else { (mb as usize).saturating_mul(1024 * 1024) };
             }
@@ -588,13 +588,13 @@ impl GpuCaps {
         #[cfg(target_os = "ios")]
         {
             return ios_vram_budgets_for(
-                rustudio_core::platform::ios_total_ram_bytes(),
-                rustudio_core::ios_ffi::low_memory(),
+                studio_core::platform::ios_total_ram_bytes(),
+                studio_core::ios_ffi::low_memory(),
             )
             .0;
         }
         #[cfg(target_arch = "wasm32")]
-        if rustudio_core::rustudio_settings::mobile_ui() {
+        if studio_core::studio_settings::mobile_ui() {
             return 32 * 1024 * 1024;
         }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -613,7 +613,7 @@ impl GpuCaps {
             return if ios_is_low_ram() { 256 } else { 512 };
         }
         #[cfg(target_arch = "wasm32")]
-        if rustudio_core::rustudio_settings::mobile_ui() {
+        if studio_core::studio_settings::mobile_ui() {
             return 256;
         }
         #[cfg(target_arch = "wasm32")]
@@ -629,7 +629,7 @@ impl GpuCaps {
     }
 
     /// Why this adapter runs in weak-GPU mode, if it does (before the
-    /// RUSTUDIO_LOWEND override).
+    /// STUDIO_LOWEND override).
     pub fn weak_reason(&self) -> Option<String> {
         #[cfg(target_os = "ios")]
         {
@@ -642,7 +642,7 @@ impl GpuCaps {
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             #[cfg(target_arch = "wasm32")]
-            if rustudio_core::rustudio_settings::mobile_ui() {
+            if studio_core::studio_settings::mobile_ui() {
                 return Some("mobile browser memory budget".into());
             }
             #[cfg(target_arch = "wasm32")]
@@ -723,7 +723,7 @@ pub(crate) fn texture_vram_budget_for(
 }
 
 /// GPU memory budget (bytes) for GUI + 3D effect (`egui_texid_Managed`)
-/// textures. `RUSTUDIO_GUI_VRAM_MB=0` disables the cap.
+/// textures. `STUDIO_GUI_VRAM_MB=0` disables the cap.
 pub(crate) fn gui_vram_budget_for(
     device_type: wgpu::DeviceType,
     vram_bytes: Option<u64>,
@@ -757,7 +757,7 @@ pub fn is_low_vram_global() -> bool {
 
 /// Process-wide GPU memory budget (bytes) for GUI & 3D effect textures.
 pub fn gui_vram_budget() -> usize {
-    if let Ok(v) = std::env::var("RUSTUDIO_GUI_VRAM_MB") {
+    if let Ok(v) = std::env::var("STUDIO_GUI_VRAM_MB") {
         if let Ok(mb) = v.trim().parse::<u64>() {
             return if mb == 0 { usize::MAX } else { (mb as usize).saturating_mul(1024 * 1024) };
         }
@@ -769,13 +769,13 @@ pub fn gui_vram_budget() -> usize {
     #[cfg(target_os = "ios")]
     {
         return ios_vram_budgets_for(
-            rustudio_core::platform::ios_total_ram_bytes(),
-            rustudio_core::ios_ffi::low_memory(),
+            studio_core::platform::ios_total_ram_bytes(),
+            studio_core::ios_ffi::low_memory(),
         )
         .1;
     }
     #[cfg(target_arch = "wasm32")]
-    if rustudio_core::rustudio_settings::mobile_ui() {
+    if studio_core::studio_settings::mobile_ui() {
         return 24 * 1024 * 1024;
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
@@ -787,7 +787,7 @@ pub fn gui_vram_budget() -> usize {
         } else {
             wgpu::DeviceType::IntegratedGpu
         };
-        gui_vram_budget_for(dtype, vram, rustudio_core::rustudio_settings::weak_gpu())
+        gui_vram_budget_for(dtype, vram, studio_core::studio_settings::weak_gpu())
     }
 }
 
@@ -800,7 +800,7 @@ pub fn world_gui_mips_budget() -> usize {
         return 0;
     }
     #[cfg(target_arch = "wasm32")]
-    if rustudio_core::rustudio_settings::weak_gpu() {
+    if studio_core::studio_settings::weak_gpu() {
         // Mobile browsers (especially iOS Safari) run under strict ~350–500 MB
         // process Jetsam limits; skip duplicate mipmapped copies of world GUI /
         // particle textures and sample the base textures directly instead.
@@ -890,7 +890,7 @@ pub fn old_amd_apu(vendor: u32, name: &str) -> bool {
     false
 }
 
-/// The limits rustudio asks of `adapter`: wgpu's defaults with 24 sampled
+/// The limits studio asks of `adapter`: wgpu's defaults with 24 sampled
 /// textures per stage and 8192-pixel textures where the adapter has them
 /// (every Vulkan / DX12 / Metal GPU of the last decade: unchanged), else
 /// the same with each limit lowered to what the adapter offers, so the
@@ -908,16 +908,16 @@ pub fn required_limits(adapter_limits: &wgpu::Limits) -> wgpu::Limits {
     }
 }
 
-/// RUSTUDIO_LOWEND=1 forces weak-GPU mode, =0 turns it off.
+/// STUDIO_LOWEND=1 forces weak-GPU mode, =0 turns it off.
 pub fn lowend_override() -> Option<bool> {
-    match std::env::var("RUSTUDIO_LOWEND").ok()?.trim() {
+    match std::env::var("STUDIO_LOWEND").ok()?.trim() {
         "1" | "true" | "on" | "yes" => Some(true),
         "0" | "false" | "off" | "no" => Some(false),
         _ => None,
     }
 }
 
-/// Decide weak-GPU mode for this device and log it under `rustudio::gpu`.
+/// Decide weak-GPU mode for this device and log it under `studio::gpu`.
 /// Returns whether it is on.
 pub fn decide_lowend(caps: &GpuCaps) -> bool {
     GLOBAL_VRAM_BYTES.store(caps.vram_bytes.unwrap_or(0), Ordering::Relaxed);
@@ -927,15 +927,15 @@ pub fn decide_lowend(caps: &GpuCaps) -> bool {
     let forced = lowend_override();
     let on = forced.unwrap_or(reason.is_some());
     let why = match (forced, &reason) {
-        (Some(true), _) => "RUSTUDIO_LOWEND=1".to_string(),
-        (Some(false), Some(r)) => format!("RUSTUDIO_LOWEND=0 (would be on: {r})"),
-        (Some(false), None) => "RUSTUDIO_LOWEND=0".to_string(),
+        (Some(true), _) => "STUDIO_LOWEND=1".to_string(),
+        (Some(false), Some(r)) => format!("STUDIO_LOWEND=0 (would be on: {r})"),
+        (Some(false), None) => "STUDIO_LOWEND=0".to_string(),
         (None, Some(r)) => r.clone(),
         (None, None) => "capable GPU".to_string(),
     };
     if let Some(vram) = caps.vram_bytes {
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "GPU memory: {} MiB (part textures {} MiB, GUI/FX textures {} MiB, FX mips {} MiB)",
             vram >> 20,
             caps.texture_vram_budget() >> 20,
@@ -945,28 +945,28 @@ pub fn decide_lowend(caps: &GpuCaps) -> bool {
     }
     if on {
         log::info!(
-            target: "rustudio::gpu",
-            "weak-GPU mode on ({why}): Automatic quality from level 1 (no HBAO, sun or light shadows, clouds, grass, depth of field, bloom or scene probe until frame times allow); RUSTUDIO_LOWEND=0 turns it off"
+            target: "studio::gpu",
+            "weak-GPU mode on ({why}): Automatic quality from level 1 (no HBAO, sun or light shadows, clouds, grass, depth of field, bloom or scene probe until frame times allow); STUDIO_LOWEND=0 turns it off"
         );
     } else {
-        log::info!(target: "rustudio::gpu", "weak-GPU mode off ({why})");
+        log::info!(target: "studio::gpu", "weak-GPU mode off ({why})");
     }
     if !caps.sampled_msaa() {
-        log::info!(target: "rustudio::gpu", "no sampled multisample textures ({:?}): 3D view without MSAA", caps.backend);
+        log::info!(target: "studio::gpu", "no sampled multisample textures ({:?}): 3D view without MSAA", caps.backend);
     }
     if !caps.compute() {
-        log::info!(target: "rustudio::gpu", "no compute shaders: skinned meshes drawn at rest");
+        log::info!(target: "studio::gpu", "no compute shaders: skinned meshes drawn at rest");
     }
     if caps.reduced_bindings() {
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "reduced shader bindings ({:?}, {} sampled textures per stage): no local light shadows, scene probe blending or BRDF table (analytic fit)",
             caps.backend, caps.limits.max_sampled_textures_per_shader_stage
         );
     }
     if caps.tight_bindings() {
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "tight shader bindings ({:?}, {}): dropping glass refraction, indoor probe, and voxel occupancy textures to stay <= 13 fragment texture units",
             caps.backend, caps.name
         );
@@ -1031,7 +1031,7 @@ pub fn rank_adapters(adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface<
         ranked.push((adapter_rank(&info, fallback, wanted), i, a.clone()));
     }
     if let Some(w) = wanted.filter(|_| !found) {
-        log::warn!(target: "rustudio::gpu", "WGPU_ADAPTER_NAME={w}: no adapter that can draw here has that name; taking the default one");
+        log::warn!(target: "studio::gpu", "WGPU_ADAPTER_NAME={w}: no adapter that can draw here has that name; taking the default one");
     }
     ranked.sort_by_key(|(rank, i, _)| (*rank, *i));
     ranked.into_iter().map(|(_, _, a)| a).collect()
@@ -1248,7 +1248,7 @@ pub fn pop_error_scope(scope: wgpu::ErrorScopeGuard) -> Option<wgpu::Error> {
         match fut.as_mut().poll(&mut cx) {
             std::task::Poll::Ready(err) => err,
             std::task::Poll::Pending => {
-                rustudio_core::task::spawn_local(async move {
+                studio_core::task::spawn_local(async move {
                     if let Some(err) = fut.await {
                         log::error!("wgpu async error scope: {err}");
                     }

@@ -13,19 +13,19 @@ use egui::{Context, Event, UserData, ViewportId, ViewportIdMap, ViewportIdSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-// rustudio: whether the root window surface actually configured Mailbox
+// studio: whether the root window surface actually configured Mailbox
 // (false when the surface lacked Mailbox and fell back to Fifo, e.g. Metal
 // or OpenGL, so native_loop.rs doesn't double-pace Fifo with a software timer).
 static ROOT_SURFACE_MAILBOX: AtomicBool = AtomicBool::new(false);
 
-/// rustudio: returns whether the root window's configured surface is actually
+/// studio: returns whether the root window's configured surface is actually
 /// presenting in `PresentMode::Mailbox` (as opposed to falling back to `Fifo`).
 pub fn root_surface_uses_mailbox() -> bool {
     ROOT_SURFACE_MAILBOX.load(Ordering::Relaxed)
 }
 
-/// rustudio: a stage of painting the root window, for `RUSTUDIO_PRESENT_TRACE`
-/// (rustudio's src/present_trace.rs).
+/// studio: a stage of painting the root window, for `STUDIO_PRESENT_TRACE`
+/// (studio's src/present_trace.rs).
 #[derive(Debug)]
 pub enum PresentStage {
     /// About to acquire the swapchain image.
@@ -40,12 +40,12 @@ pub enum PresentStage {
     Presented,
 }
 
-/// rustudio: sees each [`PresentStage`] of the root window's paint.
+/// studio: sees each [`PresentStage`] of the root window's paint.
 pub type PresentObserver = fn(PresentStage, &winit::window::Window, &RenderState);
 
 static PRESENT_OBSERVER: std::sync::OnceLock<PresentObserver> = std::sync::OnceLock::new();
 
-/// rustudio: installs the observer of the root window's paint stages.
+/// studio: installs the observer of the root window's paint stages.
 pub fn set_present_observer(observer: PresentObserver) {
     let _ = PRESENT_OBSERVER.set(observer);
 }
@@ -71,7 +71,7 @@ fn is_windows_software_adapter(info: &wgpu::AdapterInfo) -> bool {
 struct SurfaceState {
     surface: wgpu::Surface<'static>,
     alpha_mode: wgpu::CompositeAlphaMode,
-    // rustudio: the surface's present modes, so a Mailbox request falls back
+    // studio: the surface's present modes, so a Mailbox request falls back
     // to Fifo where the surface has no mailbox (wgpu refuses a mode the
     // surface doesn't list unless it is one of the Auto modes).
     present_modes: Vec<wgpu::PresentMode>,
@@ -178,7 +178,7 @@ impl Painter {
 
         let width = surface_state.width;
         let height = surface_state.height;
-        // rustudio: Mailbox where the surface offers it, otherwise Fifo.
+        // studio: Mailbox where the surface offers it, otherwise Fifo.
         // Secondary OS viewports (multi-window Server & Clients) prefer
         // non-blocking Mailbox/Immediate so they never serialize VSync waits
         // against the root window on the event-loop thread.
@@ -210,7 +210,7 @@ impl Painter {
         static SHOWN: std::sync::Once = std::sync::Once::new();
         SHOWN.call_once(|| {
             eprintln!(
-                "rustudio: present mode {present_mode:?} (surface offers {:?})",
+                "studio: present mode {present_mode:?} (surface offers {:?})",
                 surface_state.present_modes
             );
         });
@@ -446,7 +446,7 @@ impl Painter {
                         Ok(()) => "Surface::configure failed".to_owned(),
                     };
                     log::warn!(
-                        target: "rustudio::gpu",
+                        target: "studio::gpu",
                         "Android {primary_name} initialization failed ({reason}); falling back to {fallback_name}"
                     );
                     // Drop the primary surface & device before creating the fallback
@@ -497,7 +497,7 @@ impl Painter {
                     {
                         Ok(()) => return Ok(()),
                         Err(err) => log::warn!(
-                            target: "rustudio::gpu",
+                            target: "studio::gpu",
                             "Windows DX12 hardware init failed ({err}); trying Vulkan"
                         ),
                     }
@@ -515,7 +515,7 @@ impl Painter {
                     {
                         Ok(()) => return Ok(()),
                         Err(err) => log::warn!(
-                            target: "rustudio::gpu",
+                            target: "studio::gpu",
                             "Windows Vulkan hardware init failed ({err}); trying OpenGL"
                         ),
                     }
@@ -533,7 +533,7 @@ impl Painter {
                     {
                         Ok(()) => return Ok(()),
                         Err(err) => log::warn!(
-                            target: "rustudio::gpu",
+                            target: "studio::gpu",
                             "Windows OpenGL hardware init failed ({err}); falling back to DX12 software adapter"
                         ),
                     }
@@ -1172,7 +1172,7 @@ impl Painter {
         {
             let renderer = render_state.renderer.read();
 
-            // rustudio: split at backdrop meshes so each sees exactly the
+            // studio: split at backdrop meshes so each sees exactly the
             // scene and UI already painted, including previous effects.
             let intermediate = renderer.has_backdrops(clipped_primitives);
             let target_texture = if capture || intermediate {

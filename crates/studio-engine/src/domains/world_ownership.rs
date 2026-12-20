@@ -3,8 +3,8 @@
 
 use super::*;
 use rustc_hash::FxHashMap;
-use rustudio_core::mech;
-use rustudio_physics::physics::Physics;
+use studio_core::mech;
+use studio_physics::physics::Physics;
 use std::sync::Arc;
 
 struct Region {
@@ -61,7 +61,7 @@ impl Region {
             .and_then(|root| xf(d, root, "CFrame"))
             .map(|x| x.pos);
         let explicit = |key| {
-            rustudio_render::scene::f32_of(
+            studio_render::scene::f32_of(
                 d.dom
                     .get_by_ref(self.player)?
                     .properties
@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn network_ownership_weld_repose_updates_the_extent_without_moving_the_root() {
         use rbx_dom_weak::{types::Vector3, InstanceBuilder};
-        use rustudio_core::math::Xform;
+        use studio_core::math::Xform;
         let mut doc = Document::new_place();
         let ws = doc.workspace().unwrap();
         let pose = |x| {

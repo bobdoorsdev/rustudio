@@ -8,21 +8,21 @@
 //! labels, order and defaults are generated into studio_settings_schema.rs.
 //!
 //! One store for the process: the dialog edits it, settings().Studio and
-//! friends read and write it from Luau (crates/rustudio-engine/src/domains/services.rs), and the
+//! friends read and write it from Luau (crates/studio-engine/src/domains/services.rs), and the
 //! editor reads the wired ones where it used fixed numbers before (camera
 //! speeds, selection / hover outline, script editor and Output fonts and
 //! colours, script timeout, soft snap margin, physics sleep, main volume…).
 //!
-//! Kept in `$XDG_CONFIG_HOME/rustudio/studio-settings.json` (only values
+//! Kept in `$XDG_CONFIG_HOME/studio/studio-settings.json` (only values
 //! that differ from the defaults), for runs a person drives
 //! (`layout_store::enabled`); tests and harness runs use the defaults and
-//! never write. `RUSTUDIO_STUDIO_SETTINGS=<file>` picks the file for any
+//! never write. `STUDIO_STUDIO_SETTINGS=<file>` picks the file for any
 //! run (the persistence test uses it).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use egui::{Color32, FontId, Pos2, Rect, Sense, Vec2};
 
@@ -57,12 +57,12 @@ pub enum Dflt {
     C(f64, f64, f64),
     S(&'static str),
     F(&'static str, f64),
-    /// A folder under rustudio's data directory (Studio: %LOCALAPPDATA%\Roblox\<name>).
+    /// A folder under studio's data directory (Studio: %LOCALAPPDATA%\Roblox\<name>).
     Dir(&'static str),
     Live,
 }
 
-/// The settings rustudio acts on (camera, selection, Output, script editor,
+/// The settings studio acts on (camera, selection, Output, script editor,
 /// plugins, audio, physics sleep, script timeout…). Every other row is
 /// greyed out in the dialog. Read-only Diagnostics rows always count.
 const HAS_EFFECT: &[(&str, &str)] = &[
@@ -148,12 +148,12 @@ pub struct Def {
 /// The dialog's pages in order.
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
-/// The page after Studio's: rustudio's own options (crates/rustudio-core/src/rustudio_settings.rs).
-pub const RUSTUDIO_PAGE: usize = PAGES.len();
-const RUSTUDIO_PAGE_NAME: &str = "rustudio";
+/// The page after Studio's: studio's own options (crates/studio-core/src/studio_settings.rs).
+pub const STUDIO_PAGE: usize = PAGES.len();
+const STUDIO_PAGE_NAME: &str = "studio";
 
 fn page_name(i: usize) -> &'static str {
-    PAGES.get(i).copied().unwrap_or(RUSTUDIO_PAGE_NAME)
+    PAGES.get(i).copied().unwrap_or(STUDIO_PAGE_NAME)
 }
 
 
@@ -188,8 +188,8 @@ impl Def {
 
 fn default_dir(name: &str) -> String {
     let dir = match name {
-        "Plugins" => rustudio_core::paths::plugins(),
-        _ => rustudio_core::paths::data().join("rustudio").join(name),
+        "Plugins" => studio_core::paths::plugins(),
+        _ => studio_core::paths::data().join("studio").join(name),
     };
     dir.display().to_string()
 }
@@ -214,7 +214,7 @@ struct Store {
 fn store() -> &'static RwLock<Store> {
     static S: OnceLock<RwLock<Store>> = OnceLock::new();
     S.get_or_init(|| {
-        let file = std::env::var_os("RUSTUDIO_STUDIO_SETTINGS").map(PathBuf::from);
+        let file = std::env::var_os("STUDIO_STUDIO_SETTINGS").map(PathBuf::from);
         let mut s = Store { vals: DEFS.iter().map(Def::default_val).collect(), file: None, dirty: None };
         if let Some(f) = file {
             load_into(&mut s, &f);
@@ -225,13 +225,13 @@ fn store() -> &'static RwLock<Store> {
 }
 
 fn default_file() -> PathBuf {
-    rustudio_core::paths::config().join("rustudio").join("studio-settings.json")
+    studio_core::paths::config().join("studio").join("studio-settings.json")
 }
 
 static STARTUP_GRAPHICS_MODE: OnceLock<u32> = OnceLock::new();
 
 /// Startup: a run a person drives reads and keeps the user's settings
-/// (RUSTUDIO_STUDIO_SETTINGS already chose a file otherwise).
+/// (STUDIO_STUDIO_SETTINGS already chose a file otherwise).
 pub fn init(persist: bool) {
     install_hooks();
     let mut s = store().write().unwrap();
@@ -253,32 +253,32 @@ pub fn init(persist: bool) {
 
 /// The hooks the code below studio reads this store through, installed once:
 /// the engine's settings() store and ScriptTimeoutLength
-/// (crates/rustudio-engine/src/domains/settings_host.rs) and the flag reader physics and Play use
-/// (`rustudio_settings::studio_flag`). Every start-up path that builds a
+/// (crates/studio-engine/src/domains/settings_host.rs) and the flag reader physics and Play use
+/// (`studio_settings::studio_flag`). Every start-up path that builds a
 /// runtime calls this (through `init`; `#[cfg(test)]` code that builds one
 /// without the app's start-up calls it too).
 pub fn install_hooks() {
     // The engine's view of the store (settings() items and the runtime's
-    // ScriptTimeoutLength, crates/rustudio-engine/src/domains/settings_host.rs): this is that hook.
-    rustudio_engine::runtime::domains::settings_host::install(&HOST);
+    // ScriptTimeoutLength, crates/studio-engine/src/domains/settings_host.rs): this is that hook.
+    studio_engine::runtime::domains::settings_host::install(&HOST);
     // Physics and Play read Studio Settings from below the engine crate
-    // through rustudio_settings (core): this is that reader.
-    rustudio_core::rustudio_settings::install_studio_flag(|class, prop| match get(class, prop) {
+    // through studio_settings (core): this is that reader.
+    studio_core::studio_settings::install_studio_flag(|class, prop| match get(class, prop) {
         Some(Val::Bool(b)) => Some(b),
         _ => None,
     });
-    rustudio_core::rustudio_settings::install_studio_enum(|class, prop| match get(class, prop) {
+    studio_core::studio_settings::install_studio_enum(|class, prop| match get(class, prop) {
         Some(Val::Enum(v)) => Some(v),
         _ => None,
     });
-    rustudio_core::rustudio_settings::install_studio_num(|class, prop| match get(class, prop) {
+    studio_core::studio_settings::install_studio_num(|class, prop| match get(class, prop) {
         Some(Val::Num(n)) if n.is_finite() => Some(n),
         _ => None,
     });
 }
 
 #[cfg(target_arch = "wasm32")]
-const WEB_STORAGE_KEY: &str = "rustudio_studio_settings_v1";
+const WEB_STORAGE_KEY: &str = "studio_studio_settings_v1";
 
 fn load_into(s: &mut Store, f: &std::path::Path) {
     #[cfg(target_arch = "wasm32")]
@@ -297,7 +297,7 @@ fn load_into(s: &mut Store, f: &std::path::Path) {
     let map: serde_json::Map<String, serde_json::Value> = match serde_json::from_str(&text) {
         Ok(m) => m,
         Err(e) => {
-            eprintln!("rustudio: ignoring {}: {e}", f.display());
+            eprintln!("studio: ignoring {}: {e}", f.display());
             return;
         }
     };
@@ -433,7 +433,7 @@ pub fn reset_all() {
 fn apply(i: usize) {
     let d = &DEFS[i];
     if (d.class, d.prop) == ("Studio", "Main Volume") {
-        rustudio_engine::audio::set_studio_main(num("Studio", "Main Volume", 1.0) as f32);
+        studio_engine::audio::set_studio_main(num("Studio", "Main Volume", 1.0) as f32);
     }
 }
 
@@ -510,7 +510,7 @@ pub fn apply_graphics_mode(options: &mut egui_wgpu::WgpuConfiguration) {
         Some(backends) => {
             setup.instance_descriptor.backends = backends;
             log::info!(
-                target: "rustudio::gpu",
+                target: "studio::gpu",
                 "RenderSettings.GraphicsMode={} -> wgpu backend {:?}",
                 graphics_mode_name(mode),
                 backends
@@ -518,7 +518,7 @@ pub fn apply_graphics_mode(options: &mut egui_wgpu::WgpuConfiguration) {
         }
         None => {
             log::warn!(
-                target: "rustudio::gpu",
+                target: "studio::gpu",
                 "RenderSettings.GraphicsMode={} is not supported on {}; using Automatic",
                 graphics_mode_name(mode),
                 std::env::consts::OS
@@ -553,7 +553,7 @@ pub fn color(class: &str, prop: &str, or: Color32) -> Color32 {
     }
 }
 
-/// A QFont setting's size in egui points (Studio's 10 pt = rustudio's
+/// A QFont setting's size in egui points (Studio's 10 pt = studio's
 /// 13 px text, the size the editor used before the setting existed).
 pub fn font_px(class: &str, prop: &str) -> f32 {
     match get(class, prop) {
@@ -605,23 +605,23 @@ pub fn auto_recovery_interval_minutes() -> u32 {
 
 /// Studio Settings > Camera > Camera Speed: fly studs/s (mech::FLY_SPEED at 1.5).
 pub fn fly_speed() -> f32 {
-    rustudio_core::mech::FLY_BASE_STEP * studio("Camera Speed", rustudio_core::mech::CAMERA_SPEED as f64) as f32 * rustudio_core::mech::FLY_TICK_HZ
+    studio_core::mech::FLY_BASE_STEP * studio("Camera Speed", studio_core::mech::CAMERA_SPEED as f64) as f32 * studio_core::mech::FLY_TICK_HZ
 }
 
 /// Camera > Shift Speed: the wheel's studs per notch with Shift, and the
 /// fly speed factor with Shift.
 pub fn camera_shift_speed() -> f32 {
-    studio("Camera Shift Speed", rustudio_core::mech::FLY_SHIFT_FACTOR as f64) as f32
+    studio("Camera Shift Speed", studio_core::mech::FLY_SHIFT_FACTOR as f64) as f32
 }
 
 /// Camera > Scroll Speed: studs per wheel notch.
 pub fn camera_scroll_speed() -> f32 {
-    studio("Camera Mouse Wheel Speed", rustudio_core::mech::WHEEL_STEP as f64) as f32
+    studio("Camera Mouse Wheel Speed", studio_core::mech::WHEEL_STEP as f64) as f32
 }
 
 /// Camera > Scroll Towards Cursor Position.
 pub fn camera_zoom_to_mouse() -> bool {
-    flag("Studio", "Camera Zoom to Mouse Position", rustudio_core::mech::WHEEL_ZOOM_TO_MOUSE)
+    flag("Studio", "Camera Zoom to Mouse Position", studio_core::mech::WHEEL_ZOOM_TO_MOUSE)
 }
 
 /// Camera > Pan Speed (a factor, default 1).
@@ -631,15 +631,15 @@ pub fn camera_pan_speed() -> f32 {
 
 /// The Camera page as the camera reads it (camera.rs takes a CameraPrefs:
 /// the store is not reachable from the renderer).
-pub fn camera_prefs() -> rustudio_render::camera::CameraPrefs {
-    rustudio_render::camera::CameraPrefs {
+pub fn camera_prefs() -> studio_render::camera::CameraPrefs {
+    studio_render::camera::CameraPrefs {
         fly_speed: fly_speed(),
         shift_speed: camera_shift_speed(),
         scroll_speed: camera_scroll_speed(),
         zoom_to_mouse: camera_zoom_to_mouse(),
         pan_speed: camera_pan_speed(),
-        look_sensitivity: rustudio_core::rustudio_settings::camera_sensitivity(),
-        invert_y: rustudio_core::rustudio_settings::camera_invert_y(),
+        look_sensitivity: studio_core::studio_settings::camera_sensitivity(),
+        invert_y: studio_core::studio_settings::camera_invert_y(),
     }
 }
 
@@ -675,12 +675,12 @@ pub fn script_colors() -> ScriptColors {
 
 /// Selection > Selection Line Thickness (2 = mech::SELECTION_OUTLINE_PX).
 pub fn selection_outline_px() -> f32 {
-    (rustudio_core::mech::SELECTION_OUTLINE_PX * studio("Selection Line Thickness", 2.0) as f32 / 2.0).clamp(0.0, 32.0)
+    (studio_core::mech::SELECTION_OUTLINE_PX * studio("Selection Line Thickness", 2.0) as f32 / 2.0).clamp(0.0, 32.0)
 }
 
 /// Selection > Hover Line Thickness (4 = mech::HOVER_OUTLINE_PX).
 pub fn hover_outline_px() -> f32 {
-    (rustudio_core::mech::HOVER_OUTLINE_PX * studio("Hover Line Thickness", 4.0) as f32 / 4.0).clamp(0.0, 32.0)
+    (studio_core::mech::HOVER_OUTLINE_PX * studio("Hover Line Thickness", 4.0) as f32 / 4.0).clamp(0.0, 32.0)
 }
 
 /// Studio shows Color3 as floor(c × 255).
@@ -713,7 +713,7 @@ pub fn live(prop: &str) -> Option<i64> {
 }
 
 pub fn version() -> String {
-    format!("{} (rustudio)", env!("CARGO_PKG_VERSION"))
+    format!("{} (studio)", env!("CARGO_PKG_VERSION"))
 }
 
 /// What a row shows in its value column.
@@ -777,7 +777,7 @@ pub fn parse(d: &Def, text: &str) -> Option<Val> {
 /// Dynamic theme-aware colors for the Studio Settings dialog.
 mod c {
     use egui::Color32;
-    use rustudio_engine::theme;
+    use studio_engine::theme;
     #[inline] pub fn bg() -> Color32 { theme::panel() }
     #[inline] pub fn list() -> Color32 { theme::menu_bar() }
     #[inline] pub fn list_sel() -> Color32 {
@@ -871,7 +871,7 @@ pub enum Hit {
     Page(usize),
     /// A row's value cell (DEFS index).
     Value(usize),
-    /// A rustudio option's value cell (rustudio_settings::OPTS index).
+    /// A studio option's value cell (studio_settings::OPTS index).
     Opt(usize),
     Close,
 }
@@ -895,8 +895,8 @@ impl Dialog {
         self.scroll_to = scroll.parse().ok();
         if let Some(i) = PAGES.iter().position(|p| p.eq_ignore_ascii_case(page)) {
             self.page = i;
-        } else if page.eq_ignore_ascii_case(RUSTUDIO_PAGE_NAME) {
-            self.page = RUSTUDIO_PAGE;
+        } else if page.eq_ignore_ascii_case(STUDIO_PAGE_NAME) {
+            self.page = STUDIO_PAGE;
         }
     }
 
@@ -905,14 +905,14 @@ impl Dialog {
         q.is_empty() || d.label.to_lowercase().contains(&q)
     }
 
-    fn matches_opt(&self, o: &rustudio_core::rustudio_settings::Opt) -> bool {
+    fn matches_opt(&self, o: &studio_core::studio_settings::Opt) -> bool {
         let q = self.search.trim().to_lowercase();
         q.is_empty()
             || (o.key == "resolution" && "quality preset".contains(&q))
             || (o.key == "rotation_lock" && "screen orientation".contains(&q))
             || o.cat.to_lowercase().contains(&q)
             || o.label.to_lowercase().contains(&q)
-            || RUSTUDIO_PAGE_NAME.contains(&q)
+            || STUDIO_PAGE_NAME.contains(&q)
     }
 
     pub fn ui(&mut self, ctx: &egui::Context) {
@@ -942,7 +942,7 @@ impl Dialog {
             self.open = false;
             self.editing = None;
             flush();
-            rustudio_core::rustudio_settings::flush();
+            studio_core::studio_settings::flush();
         }
     }
 
@@ -958,7 +958,7 @@ impl Dialog {
         // Search bar (Studio: 26 px, the magnifier, "Search...").
         let sr = Rect::from_min_size(full.min + Vec2::new(0.0, 10.0), Vec2::new(full.width(), 26.0));
         p.rect_filled(sr, 0.0, c::search());
-        rustudio_engine::ti::paint(&p, Rect::from_center_size(Pos2::new(sr.min.x + 15.0, sr.center().y), Vec2::splat(16.0)), "search", c::text_dim());
+        studio_engine::ti::paint(&p, Rect::from_center_size(Pos2::new(sr.min.x + 15.0, sr.center().y), Vec2::splat(16.0)), "search", c::text_dim());
         let te = Rect::from_min_max(Pos2::new(sr.min.x + 28.0, sr.min.y + 3.0), Pos2::new(sr.max.x - 26.0, sr.max.y - 3.0));
         let mut search = self.search.clone();
         ui.put(
@@ -973,7 +973,7 @@ impl Dialog {
         if !search.is_empty() {
             let xr = Rect::from_center_size(Pos2::new(sr.max.x - 14.0, sr.center().y), Vec2::splat(14.0));
             let x = ui.interact(xr, egui::Id::new("studio_settings_search_x"), Sense::click());
-            rustudio_engine::ti::paint(&p, xr, "x", if x.hovered() { c::text() } else { c::text_dim() });
+            studio_engine::ti::paint(&p, xr, "x", if x.hovered() { c::text() } else { c::text_dim() });
             if x.clicked() {
                 search.clear();
             }
@@ -987,8 +987,8 @@ impl Dialog {
         let mut visible: Vec<usize> = (0..PAGES.len())
             .filter(|&i| DEFS.iter().any(|d| d.page == PAGES[i] && self.matches(d)))
             .collect();
-        if rustudio_core::rustudio_settings::OPTS.iter().any(|o| self.matches_opt(o)) {
-            visible.push(RUSTUDIO_PAGE);
+        if studio_core::studio_settings::OPTS.iter().any(|o| self.matches_opt(o)) {
+            visible.push(STUDIO_PAGE);
         }
         if !visible.contains(&self.page) {
             if let Some(&f) = visible.first() {
@@ -1002,8 +1002,8 @@ impl Dialog {
         let list = Rect::from_min_max(Pos2::new(full.min.x, top), Pos2::new(full.min.x + list_w, bottom));
         p.rect_filled(list, 0.0, c::list());
         for (n, &i) in visible.iter().enumerate() {
-            // (rustudio's page sits apart from Studio's, below a rule.)
-            let gap = if i == RUSTUDIO_PAGE && n > 0 { 9.0 } else { 0.0 };
+            // (studio's page sits apart from Studio's, below a rule.)
+            let gap = if i == STUDIO_PAGE && n > 0 { 9.0 } else { 0.0 };
             let r = Rect::from_min_size(Pos2::new(list.min.x, list.min.y + n as f32 * LIST_ROW_H + gap), Vec2::new(list_w, LIST_ROW_H));
             if gap > 0.0 {
                 p.hline(list.min.x + 4.0..=list.max.x - 4.0, r.min.y - gap / 2.0, egui::Stroke::new(1.0, c::divider()));
@@ -1087,8 +1087,8 @@ impl Dialog {
 
     /// The page's property grid.
     fn grid(&mut self, ui: &mut egui::Ui) {
-        if self.page == RUSTUDIO_PAGE {
-            return self.rustudio_grid(ui);
+        if self.page == STUDIO_PAGE {
+            return self.studio_grid(ui);
         }
         let page = PAGES[self.page];
         let rows: Vec<usize> = (0..DEFS.len()).filter(|&i| DEFS[i].page == page && self.matches(&DEFS[i])).collect();
@@ -1130,7 +1130,7 @@ impl Dialog {
     }
 
     fn row_inner(&mut self, ui: &mut egui::Ui, i: usize, w: f32, col: f32) {
-        const NO_EFFECT_TIP: &str = "No effect in rustudio yet (scripts can still read it through settings())";
+        const NO_EFFECT_TIP: &str = "No effect in studio yet (scripts can still read it through settings())";
         let d = &DEFS[i];
         let no_effect = !has_effect(d);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
@@ -1144,7 +1144,7 @@ impl Dialog {
             c::row()
         };
         p.rect_filled(inner, 0.0, row_bg);
-        if !rustudio_engine::theme::is_dark() {
+        if !studio_engine::theme::is_dark() {
             p.hline(inner.x_range(), inner.max.y, egui::Stroke::new(1.0, c::col_divider().gamma_multiply(0.55)));
         }
         // The column divider.
@@ -1174,13 +1174,13 @@ impl Dialog {
         if label_elided && no_effect {
             resp.on_hover_text(format!("{}\n\n{NO_EFFECT_TIP}", d.label));
         } else if label_elided && restart {
-            resp.on_hover_text(format!("{}\n\nTakes effect after restarting rustudio.", d.label));
+            resp.on_hover_text(format!("{}\n\nTakes effect after restarting studio.", d.label));
         } else if label_elided {
             resp.on_hover_text(d.label);
         } else if no_effect {
             resp.on_hover_text(NO_EFFECT_TIP);
         } else if restart {
-            resp.on_hover_text("Takes effect after restarting rustudio.");
+            resp.on_hover_text("Takes effect after restarting studio.");
         }
         let v = store().read().unwrap().vals[i].clone();
         let vx = r.min.x + col;
@@ -1231,7 +1231,7 @@ impl Dialog {
                 if *b {
                     let on_fill = if dim { c::text_dim() } else { c::check_on() };
                     p.rect_filled(br, 2.0, on_fill);
-                    rustudio_engine::ti::paint(&p, br.shrink(1.0), "check", c::check_mark());
+                    studio_engine::ti::paint(&p, br.shrink(1.0), "check", c::check_mark());
                 } else {
                     p.rect(br, 2.0, c::check_off(), egui::Stroke::new(1.0, c::divider()), egui::StrokeKind::Inside);
                 }
@@ -1349,16 +1349,16 @@ impl Dialog {
     }
 }
 
-// ------------------------------------------------------------------ the rustudio page
+// ------------------------------------------------------------------ the studio page
 
 const DESC_FONT: f32 = 11.0;
 
 impl Dialog {
-    /// rustudio's own options (crates/rustudio-core/src/rustudio_settings.rs): the grid's look,
+    /// studio's own options (crates/studio-core/src/studio_settings.rs): the grid's look,
     /// each row followed by its description; a row an environment variable
     /// overrides shows that and can't be changed.
-    fn rustudio_grid(&mut self, ui: &mut egui::Ui) {
-        use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
+    fn studio_grid(&mut self, ui: &mut egui::Ui) {
+        use studio_core::studio_settings::{self as rs, OptKind, Shown, OPTS};
         let rows: Vec<usize> = (0..OPTS.len()).filter(|&i| self.matches_opt(&OPTS[i])).collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
@@ -1451,7 +1451,7 @@ impl Dialog {
                 c::row()
             };
             p.rect_filled(inner, 0.0, row_bg);
-            if !rustudio_engine::theme::is_dark() {
+            if !studio_engine::theme::is_dark() {
                 p.hline(inner.x_range(), inner.max.y, egui::Stroke::new(1.0, c::col_divider().gamma_multiply(0.55)));
             }
             let top = Rect::from_min_size(r.min, Vec2::new(w, ROW_H));
@@ -1473,7 +1473,7 @@ impl Dialog {
             let vr = Rect::from_min_max(Pos2::new(vx, top.min.y), Pos2::new(top.max.x, top.max.y - 1.0));
             let vresp = ui.interact(
                 vr,
-                egui::Id::new(("rustudio_option_value", i)),
+                egui::Id::new(("studio_option_value", i)),
                 if disabled || matches!(o.kind, OptKind::Float { .. } | OptKind::IntRange { .. } | OptKind::Action { .. }) {
                     Sense::hover()
                 } else {
@@ -1494,7 +1494,7 @@ impl Dialog {
                     let on = if dim { c::text_dim() } else { c::check_on() };
                     if effective_b {
                         p.rect_filled(br, 2.0, on);
-                        rustudio_engine::ti::paint(&p, br.shrink(1.0), "check", c::check_mark());
+                        studio_engine::ti::paint(&p, br.shrink(1.0), "check", c::check_mark());
                     } else {
                         p.rect(br, 2.0, c::check_off(), egui::Stroke::new(1.0, c::divider()), egui::StrokeKind::Inside);
                     }
@@ -1585,7 +1585,7 @@ impl Dialog {
                     let fmt = |f: f32| if f.fract() == 0.0 { format!("{}", f as u32) } else { format!("{f}") };
                     let current = rs::fps_limit();
                     let arrow = Rect::from_min_max(Pos2::new(top.max.x - 20.0, top.min.y + 1.0), Pos2::new(top.max.x - 2.0, top.max.y - 2.0));
-                    let id = egui::Id::new(("rustudio_option_choice", i));
+                    let id = egui::Id::new(("studio_option_choice", i));
                     let editing = self.editing.as_ref().is_some_and(|(e, _)| *e == ei);
                     if editing && !disabled {
                         let er = Rect::from_min_max(Pos2::new(vx + 1.0, top.min.y + 1.0), Pos2::new(arrow.min.x - 2.0, top.max.y - 2.0));
@@ -1593,7 +1593,7 @@ impl Dialog {
                         let te = ui.put(
                             er,
                             egui::TextEdit::singleline(&mut text)
-                                .id(egui::Id::new(("rustudio_option_edit", i)))
+                                .id(egui::Id::new(("studio_option_edit", i)))
                                 .hint_text("FPS (empty: Unlimited)")
                                 .font(font.clone())
                                 .margin(egui::Margin::symmetric(2, 1)),
@@ -1627,7 +1627,7 @@ impl Dialog {
                             egui::Popup::open_id(ui.ctx(), id);
                         }
                     }
-                    rustudio_engine::ti::paint(&p, arrow.shrink(3.0), "caret-down-filled", if disabled { c::text_dim() } else { tc });
+                    studio_engine::ti::paint(&p, arrow.shrink(3.0), "caret-down-filled", if disabled { c::text_dim() } else { tc });
                     let width = vr.width().clamp(140.0, 320.0);
                     let mut picked = None;
                     egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::Position(vr.left_bottom()), ui.layer_id())
@@ -1662,7 +1662,7 @@ impl Dialog {
                     if paint_elided_text(ui, &p, text_rect, text, &font, tc) {
                         vresp.clone().on_hover_text(text);
                     }
-                    let id = egui::Id::new(("rustudio_option_choice", i));
+                    let id = egui::Id::new(("studio_option_choice", i));
                     if vresp.clicked() {
                         egui::Popup::open_id(ui.ctx(), id);
                     }
@@ -1711,13 +1711,13 @@ impl Dialog {
                     if paint_elided_text(ui, &p, text_rect, &label, &font, tc) {
                         vresp.clone().on_hover_text(&label);
                     }
-                    rustudio_engine::ti::paint(
+                    studio_engine::ti::paint(
                         &p,
                         arrow.shrink(3.0),
                         "caret-down-filled",
                         if disabled { c::text_dim() } else { tc },
                     );
-                    let id = egui::Id::new(("rustudio_option_ui_theme", i));
+                    let id = egui::Id::new(("studio_option_ui_theme", i));
                     if vresp.clicked() && !disabled {
                         egui::Popup::open_id(ui.ctx(), id);
                     }
@@ -1783,13 +1783,13 @@ impl Dialog {
                     if paint_elided_text(ui, &p, text_rect, &label, &font, tc) {
                         vresp.clone().on_hover_text(&label);
                     }
-                    rustudio_engine::ti::paint(
+                    studio_engine::ti::paint(
                         &p,
                         arrow.shrink(3.0),
                         "caret-down-filled",
                         if disabled { c::text_dim() } else { tc },
                     );
-                    let id = egui::Id::new(("rustudio_option_addon_choice", i));
+                    let id = egui::Id::new(("studio_option_addon_choice", i));
                     if vresp.clicked() && !disabled {
                         egui::Popup::open_id(ui.ctx(), id);
                     }
@@ -1843,7 +1843,7 @@ impl Dialog {
                         let te = ui.put(
                             er,
                             egui::TextEdit::singleline(&mut text)
-                                .id(egui::Id::new(("rustudio_option_edit", i)))
+                                .id(egui::Id::new(("studio_option_edit", i)))
                                 .font(font.clone())
                                 .margin(egui::Margin::symmetric(2, 1)),
                         );
@@ -1942,7 +1942,7 @@ impl Dialog {
                             .hint_text("optional (e.g. discord)"),
                     );
                     if te.changed() {
-                        let clean = rustudio_core::log::sanitize_tag(&tag_buf);
+                        let clean = studio_core::log::sanitize_tag(&tag_buf);
                         tag_buf = clean;
                         tag_changed = true;
                     }
@@ -2097,7 +2097,7 @@ fn paint_elided_text(
 fn paint_category(ui: &egui::Ui, r: Rect, cat: &str, open: bool) {
     let p = ui.painter();
     let tri = Rect::from_center_size(Pos2::new(r.min.x + 9.0, r.center().y), Vec2::splat(12.0));
-    rustudio_engine::ti::paint(p, tri, if open { "caret-down-filled" } else { "caret-right-filled" }, c::text());
+    studio_engine::ti::paint(p, tri, if open { "caret-down-filled" } else { "caret-right-filled" }, c::text());
     let mut job = egui::text::LayoutJob::default();
     job.append(
         cat,
@@ -2126,22 +2126,22 @@ pub fn lua_get(lua: &mlua::Lua, class: &str, key: &str) -> mlua::Result<Option<m
     Ok(Some(match (d.kind, v) {
         (Kind::ReadOnly, _) => match key {
             "RobloxVersion" => Value::String(lua.create_string(version())?),
-            k => rustudio_engine::lua_int(live(k).unwrap_or(0)),
+            k => studio_engine::lua_int(live(k).unwrap_or(0)),
         },
         // Qt types have no Luau form (Studio: "Unable to get property Font, type QFont").
         (Kind::Font, _) => return Err(rt_err(format!("Unable to get property {key}, type QFont"))),
         (Kind::Dir, _) => return Err(rt_err(format!("Unable to get property {key}, type QDir"))),
         (Kind::Bool, Val::Bool(b)) => Value::Boolean(b),
-        (Kind::Int, Val::Num(n)) => rustudio_engine::lua_int(n.round() as i64),
+        (Kind::Int, Val::Num(n)) => studio_engine::lua_int(n.round() as i64),
         (Kind::Float, Val::Num(n)) => Value::Number(n),
         // Theme is a StudioTheme object and DisplayLanguage a string in
-        // Studio; rustudio has neither object, so they're left unanswered.
+        // Studio; studio has neither object, so they're left unanswered.
         (Kind::Enum(en, _), Val::Enum(_)) if en == "StudioTheme" || en == "Language" => return Ok(None),
-        (Kind::Enum(en, _), Val::Enum(e)) => match rustudio_engine::ltypes::LEnumItem::from_value(en, e) {
-            Some(item) => rustudio_engine::ltypes::enum_value(lua, item)?,
+        (Kind::Enum(en, _), Val::Enum(e)) => match studio_engine::ltypes::LEnumItem::from_value(en, e) {
+            Some(item) => studio_engine::ltypes::enum_value(lua, item)?,
             None => return Ok(None),
         },
-        (Kind::Color, Val::Color(c)) => Value::UserData(lua.create_userdata(rustudio_engine::ltypes::LColor3(c))?),
+        (Kind::Color, Val::Color(c)) => Value::UserData(lua.create_userdata(studio_engine::ltypes::LColor3(c))?),
         (Kind::Str, Val::Str(s)) => Value::String(lua.create_string(s)?),
         _ => return Ok(None),
     }))
@@ -2195,7 +2195,7 @@ pub fn lua_set(class: &str, key: &str, value: &mlua::Value) -> mlua::Result<Opti
             Val::Enum(e)
         }
         Kind::Color => match value {
-            Value::UserData(u) if u.borrow::<rustudio_engine::ltypes::LColor3>().is_ok() => Val::Color(u.borrow::<rustudio_engine::ltypes::LColor3>()?.0),
+            Value::UserData(u) if u.borrow::<studio_engine::ltypes::LColor3>().is_ok() => Val::Color(u.borrow::<studio_engine::ltypes::LColor3>()?.0),
             _ => return Err(bad("Color3")),
         },
     };
@@ -2203,14 +2203,14 @@ pub fn lua_set(class: &str, key: &str, value: &mlua::Value) -> mlua::Result<Opti
     Ok(Some(changed))
 }
 
-/// The store as the engine sees it (crates/rustudio-engine/src/domains/settings_host.rs): the hook
+/// The store as the engine sees it (crates/studio-engine/src/domains/settings_host.rs): the hook
 /// `init` installs, for the settings() items the `services` domain answers
 /// and the runtime's ScriptTimeoutLength. One for the process.
 struct Host;
 
 static HOST: Host = Host;
 
-impl rustudio_engine::runtime::domains::settings_host::StudioSettingsHost for Host {
+impl studio_engine::runtime::domains::settings_host::StudioSettingsHost for Host {
     fn lua_get(&self, lua: &mlua::Lua, class: &str, key: &str) -> mlua::Result<Option<mlua::Value>> {
         lua_get(lua, class, key)
     }
@@ -2228,7 +2228,7 @@ impl rustudio_engine::runtime::domains::settings_host::StudioSettingsHost for Ho
 fn enum_from_lua(v: &mlua::Value, en: &str, items: &[(&str, u32, &str)]) -> Option<u32> {
     match v {
         mlua::Value::UserData(u) => {
-            let e = u.borrow::<rustudio_engine::ltypes::LEnumItem>().ok()?;
+            let e = u.borrow::<studio_engine::ltypes::LEnumItem>().ok()?;
             (e.enum_type == en).then_some(e.value)
         }
         mlua::Value::Integer(n) => u32::try_from(*n).ok(),
@@ -2259,7 +2259,7 @@ mod tests {
         for d in DEFS {
             assert!(seen.insert((d.class, d.prop)), "{}.{} twice", d.class, d.prop);
             assert!(PAGES.contains(&d.page), "{}", d.page);
-            assert!(rustudio_engine::runtime::domains::settings_host::is_item_class(d.class), "{}", d.class);
+            assert!(studio_engine::runtime::domains::settings_host::is_item_class(d.class), "{}", d.class);
         }
         let count = |p: &str| DEFS.iter().filter(|d| d.page == p).count();
         assert_eq!(count("Selection"), 30);
@@ -2293,11 +2293,11 @@ mod tests {
 
     #[test]
     fn explicit_allow_sleep_false_keeps_dynamic_body_awake() {
-        use rustudio_core::doc::Document;
-        use rustudio_physics::physics::Physics;
+        use studio_core::doc::Document;
+        use studio_physics::physics::Physics;
 
         // The overrides are process-global. Run each case in a fresh store.
-        if let Ok(expected) = std::env::var("RUSTUDIO_TEST_EXPECT_AWAKE") {
+        if let Ok(expected) = std::env::var("STUDIO_TEST_EXPECT_AWAKE") {
             crate::studio_hooks::install();
             let mut doc = Document::new_place();
             let ws = doc.workspace().unwrap();
@@ -2317,14 +2317,14 @@ mod tests {
             return;
         }
 
-        let path = std::env::temp_dir().join(format!("rustudio-sleep-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("studio-sleep-{}.json", std::process::id()));
         for (allow_sleep, awake) in [(false, "1"), (true, "0")] {
             std::fs::write(&path, format!(r#"{{"PhysicsSettings.AllowSleep":{allow_sleep}}}"#)).unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "studio_settings::tests::explicit_allow_sleep_false_keeps_dynamic_body_awake"])
-                .env("RUSTUDIO_STUDIO_SETTINGS", &path)
-                .env("RUSTUDIO_SOLVER", "rapier")
-                .env("RUSTUDIO_TEST_EXPECT_AWAKE", awake)
+                .env("STUDIO_STUDIO_SETTINGS", &path)
+                .env("STUDIO_SOLVER", "rapier")
+                .env("STUDIO_TEST_EXPECT_AWAKE", awake)
                 .output().unwrap();
             let _ = std::fs::remove_file(&path);
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stdout));
@@ -2342,10 +2342,10 @@ mod tests {
     #[test]
     fn luau_settings_reads_and_writes_the_store() {
         let _guard = STORE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        use rustudio_engine::runtime::security::{with_main_identity, COMMAND, GAME};
+        use studio_engine::runtime::security::{with_main_identity, COMMAND, GAME};
         let rt = crate::studio_hooks::new_runtime().unwrap();
-        let mut w = rustudio_engine::runtime::World::new(rustudio_core::doc::Document::new_place(), rustudio_engine::runtime::RunMode::Run);
-        w.side = rustudio_engine::runtime::Side::Server;
+        let mut w = studio_engine::runtime::World::new(studio_core::doc::Document::new_place(), studio_engine::runtime::RunMode::Run);
+        w.side = studio_engine::runtime::Side::Server;
         rt.enter(w);
         rt.bind_globals().unwrap();
         let run = |id: u8, code: &str| -> String {
@@ -2431,7 +2431,7 @@ mod tests {
     fn search_finds_camera_sensitivity_options() {
         let mut dlg = Dialog::default();
         dlg.search = "sens".to_string();
-        let hits: Vec<&str> = rustudio_core::rustudio_settings::OPTS
+        let hits: Vec<&str> = studio_core::studio_settings::OPTS
             .iter()
             .filter(|o| dlg.matches_opt(o))
             .map(|o| o.key)
@@ -2449,7 +2449,7 @@ mod tests {
     #[test]
     fn elide_text_truncates_long_paths_to_fit() {
         let ctx = egui::Context::default();
-        let long_path = "/home/user/.local/share/rustudio/CustomIconDirectory/extra/nested/folder";
+        let long_path = "/home/user/.local/share/studio/CustomIconDirectory/extra/nested/folder";
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let font = FontId::proportional(FONT);
             let (short, short_elided) = elide_text(ui, "Default", &font, Color32::WHITE, 200.0);
@@ -2513,9 +2513,9 @@ mod tests {
         set("RenderSettings", "FrameRateManager", Val::Enum(2));
         set("RenderSettings", "AutoFRMLevel", Val::Num(4.0));
 
-        assert_eq!(rustudio_core::rustudio_settings::studio_enum("RenderSettings", "EditQualityLevel", 21), 1);
-        assert_eq!(rustudio_core::rustudio_settings::studio_enum("RenderSettings", "FrameRateManager", 0), 2);
-        assert_eq!(rustudio_core::rustudio_settings::studio_num("RenderSettings", "AutoFRMLevel", 21.0), 4.0);
+        assert_eq!(studio_core::studio_settings::studio_enum("RenderSettings", "EditQualityLevel", 21), 1);
+        assert_eq!(studio_core::studio_settings::studio_enum("RenderSettings", "FrameRateManager", 0), 2);
+        assert_eq!(studio_core::studio_settings::studio_num("RenderSettings", "AutoFRMLevel", 21.0), 4.0);
 
         // Restore previous values so parallel tests see defaults.
         set("RenderSettings", "EditQualityLevel", prev_eq);

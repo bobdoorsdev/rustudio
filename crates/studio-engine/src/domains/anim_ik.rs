@@ -35,8 +35,8 @@ use glam::{Mat3, Quat, Vec3};
 use mlua::{Lua, Value};
 use rbx_dom_weak::types::{CFrame, Ref, Variant};
 
-use rustudio_core::doc::{self, Document};
-use rustudio_core::math::Xform;
+use studio_core::doc::{self, Document};
+use studio_core::math::Xform;
 
 pub const REACH: f32 = 0.9913;
 
@@ -62,7 +62,7 @@ fn refp(d: &Document, r: Ref, k: &str) -> Option<Ref> {
     }
 }
 fn num(d: &Document, r: Ref, k: &str, def: f32) -> f32 {
-    rustudio_render::scene::f32_of(d.prop(r, k)).unwrap_or(def)
+    studio_render::scene::f32_of(d.prop(r, k)).unwrap_or(def)
 }
 fn is_a(d: &Document, r: Ref, base: &str) -> bool {
     d.class_of(r).is_some_and(|c| doc::is_a(&c, base))
@@ -137,7 +137,7 @@ fn joint_above(d: &Document, scope: Ref, part: Ref) -> Option<Link> {
         if matches!(d.prop(r, "Enabled"), Some(Variant::Bool(false))) {
             return None;
         }
-        let (p0, p1, c0, c1) = rustudio_core::body::joint_frames(d, r)?;
+        let (p0, p1, c0, c1) = studio_core::body::joint_frames(d, r)?;
         if p1 != part {
             return None;
         }
@@ -340,7 +340,7 @@ fn world_of(d: &Document, scope: Ref, node: Ref, depth: usize) -> Xform {
         }
     }
     if is_a(d, node, "Attachment") {
-        return rustudio_core::attachment::world(d, node, true).unwrap_or_else(ident);
+        return studio_core::attachment::world(d, node, true).unwrap_or_else(ident);
     }
     cf_or(d, node, "CFrame")
 }
@@ -357,7 +357,7 @@ fn resolve_root(d: &Document, r: Ref) -> Option<Ref> {
         return ancestor_bone_or_part(d, p).map(|(host, _)| host);
     }
     if crate::rig::is_animated_joint(&class) {
-        return rustudio_core::body::joint_frames(d, r).map(|(_, p1, _, _)| p1);
+        return studio_core::body::joint_frames(d, r).map(|(_, p1, _, _)| p1);
     }
     if doc::is_a(&class, "Model") {
         return refp(d, r, "PrimaryPart");
@@ -380,7 +380,7 @@ fn effector(d: &Document, ik: Ref) -> Option<(Ref, Xform)> {
         return Some((host, mul(&mul(&att_off, &cf_or(d, e, "CFrame")), &extra)));
     }
     if crate::rig::is_animated_joint(&class) {
-        let (_, p1, _, _) = rustudio_core::body::joint_frames(d, e)?;
+        let (_, p1, _, _) = studio_core::body::joint_frames(d, e)?;
         return Some((p1, extra));
     }
     if doc::is_a(&class, "Model") {
@@ -440,7 +440,7 @@ fn target_frame(d: &Document, ik: Ref) -> Option<Xform> {
     let base = if is_a(d, t, "BasePart") {
         cf_or(d, t, "CFrame")
     } else if is_a(d, t, "Attachment") {
-        rustudio_core::attachment::world(d, t, true)?
+        studio_core::attachment::world(d, t, true)?
     } else if is_a(d, t, "Model") {
         let pp = refp(d, t, "PrimaryPart")?;
         cf_or(d, pp, "CFrame")
@@ -455,7 +455,7 @@ fn pole_point(d: &Document, ik: Ref) -> Option<Vec3> {
     if is_a(d, p, "BasePart") {
         Some(cf_or(d, p, "CFrame").pos)
     } else if is_a(d, p, "Attachment") {
-        rustudio_core::attachment::world(d, p, true).map(|x| x.pos)
+        studio_core::attachment::world(d, p, true).map(|x| x.pos)
     } else {
         None
     }

@@ -5,9 +5,9 @@
 //! its GPU half is [`render::env_probe_gpu`] and stays here.
 //!
 //! What is not added here: anything that runs Luau or steps physics, editor
-//! state, and any reference to `rustudio-engine` or the studio crate — those
-//! do not compile. `cargo test -p rustudio-render` and
-//! `cargo build -p rustudio-render --example dof_regression` build without
+//! state, and any reference to `studio-engine` or the studio crate — those
+//! do not compile. `cargo test -p studio-render` and
+//! `cargo build -p studio-render --example dof_regression` build without
 //! the editor.
 
 pub mod quality;

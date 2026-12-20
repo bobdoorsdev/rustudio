@@ -1,6 +1,6 @@
-//! Entry point for `rustudio-web`.
+//! Entry point for `studio-web`.
 //!
-//! On `wasm32`, attaches `eframe::WebRunner` to `<canvas id="rustudio_canvas">`.
+//! On `wasm32`, attaches `eframe::WebRunner` to `<canvas id="studio_canvas">`.
 //! On native targets, starts a matching desktop `eframe` window so
 //! `cargo check --workspace` and local UI iteration work seamlessly.
 
@@ -17,7 +17,7 @@ extern "C" {
 
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
-pub extern "C" fn rustudio_wasi_clock_ns(clock_id: u32) -> u64 {
+pub extern "C" fn studio_wasi_clock_ns(clock_id: u32) -> u64 {
     if !WASM_MAIN_STARTED.load(std::sync::atomic::Ordering::Relaxed) {
         // Called from C++ static constructors (`__wasm_call_ctors`) before
         // wasm-bindgen's JS runtime is ready; return epoch 0.
@@ -80,7 +80,7 @@ fn main() {
                         ""
                     };
                     overlay.set_inner_html(&format!(
-                        "<div class=\"error-box\"><h2>Rustudio Web encountered an error</h2><pre></pre>{actions_html}</div>"
+                        "<div class=\"error-box\"><h2>Studio Web encountered an error</h2><pre></pre>{actions_html}</div>"
                     ));
                     if let Some(pre) = overlay.query_selector("pre").ok().flatten() {
                         pre.set_text_content(Some(&msg));
@@ -116,9 +116,9 @@ fn main() {
         }
     }));
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
-    rustudio_core::log::record_boot(
+    studio_core::log::record_boot(
         env!("CARGO_PKG_VERSION"),
-        option_env!("RUSTUDIO_GIT_SHA").or(option_env!("RUSTUDIO_GIT")),
+        option_env!("STUDIO_GIT_SHA").or(option_env!("STUDIO_GIT")),
         "web",
         std::env::consts::ARCH,
     );
@@ -128,7 +128,7 @@ fn main() {
         .and_then(|w| w.location().search().ok())
         .unwrap_or_default();
     if search_str.trim_start_matches('?').split('&').any(|p| p == "perf=1" || p == "perf=true") {
-        rustudio_core::load_trace::set_web_perf(true);
+        studio_core::load_trace::set_web_perf(true);
     }
     let is_mobile_boot = web_sys::window()
         .and_then(|w| js_sys::Reflect::get(&w, &"__rswIsMobile".into()).ok())
@@ -159,9 +159,9 @@ fn main() {
         .unwrap_or_else(|| {
             webgl_renderer
                 .as_deref()
-                .is_some_and(|r| rustudio_render::gpu_caps::is_mobile_gpu_renderer(r, &ua))
+                .is_some_and(|r| studio_render::gpu_caps::is_mobile_gpu_renderer(r, &ua))
         });
-    rustudio_render::gpu_caps::set_web_constrained_gpu(is_mobile_gpu_boot || is_xbox_boot);
+    studio_render::gpu_caps::set_web_constrained_gpu(is_mobile_gpu_boot || is_xbox_boot);
     let max_tex_override: Option<u32> = search_str
         .trim_start_matches('?')
         .split('&')
@@ -212,7 +212,7 @@ fn main() {
             create_new.instance_descriptor.backends = egui_wgpu::wgpu::Backends::GL;
         }
         create_new.device_descriptor = std::sync::Arc::new(move |adapter| {
-            let mut required_limits = rustudio_render::gpu_caps::required_limits(&adapter.limits());
+            let mut required_limits = studio_render::gpu_caps::required_limits(&adapter.limits());
             if let Some(cap) = max_tex_override {
                 required_limits.max_texture_dimension_2d =
                     required_limits.max_texture_dimension_2d.min(cap.max(256));
@@ -232,7 +232,7 @@ fn main() {
                 }
             }
             egui_wgpu::wgpu::DeviceDescriptor {
-                label: Some("rustudio-web wgpu device"),
+                label: Some("studio-web wgpu device"),
                 required_features: adapter.features() & egui_wgpu::wgpu::Features::DEPTH_CLIP_CONTROL,
                 required_limits,
                 ..Default::default()
@@ -250,8 +250,8 @@ fn main() {
             sub.set_text_content(Some("Loading Roblox Studio assets…"));
         }
         let mut use_cdn_packs = false;
-        match rustudio_core::studio_vfs::fetch_url_bytes("./studio-boot.pack.gz").await {
-            Ok(bytes) => match rustudio_core::studio_vfs::install_bundle(&bytes) {
+        match studio_core::studio_vfs::fetch_url_bytes("./studio-boot.pack.gz").await {
+            Ok(bytes) => match studio_core::studio_vfs::install_bundle(&bytes) {
                 Ok(n) => log::info!("Loaded Studio asset bundle ({n} files)"),
                 Err(e) => log::warn!("Studio asset bundle unpack failed: {e}"),
             },
@@ -261,7 +261,7 @@ fn main() {
                 if let Some(sub) = document.query_selector("#loading_overlay .subtitle").ok().flatten() {
                     sub.set_text_content(Some("Downloading Roblox Studio assets from CDN…"));
                 }
-                match rustudio_core::studio_vfs::cdn::load_boot_from_cdn().await {
+                match studio_core::studio_vfs::cdn::load_boot_from_cdn().await {
                     Ok(n) => log::info!("Loaded Studio boot assets from Roblox CDN ({n} files)"),
                     Err(cdn_err) => log::warn!("Roblox CDN Studio boot fetch failed: {cdn_err}"),
                 }
@@ -272,13 +272,13 @@ fn main() {
         }
 
         let canvas = document
-            .get_element_by_id("rustudio_canvas")
-            .expect("failed to find #rustudio_canvas")
+            .get_element_by_id("studio_canvas")
+            .expect("failed to find #studio_canvas")
             .dyn_into::<web_sys::HtmlCanvasElement>()
-            .expect("#rustudio_canvas is not an HtmlCanvasElement");
+            .expect("#studio_canvas is not an HtmlCanvasElement");
 
-        rustudio::studio_settings::init(true);
-        rustudio_core::rustudio_settings::init(true);
+        studio::studio_settings::init(true);
+        studio_core::studio_settings::init(true);
         let search = web_sys::window()
             .and_then(|w| w.location().search().ok())
             .unwrap_or_default();
@@ -303,17 +303,17 @@ fn main() {
         // treats not-yet-loaded `rbxasset://` textures/sounds as Pending instead
         // of permanently caching them as failed.
         if will_load_extra {
-            rustudio_core::studio_vfs::begin_bg_load();
+            studio_core::studio_vfs::begin_bg_load();
         }
         if will_load_core {
-            rustudio_core::studio_vfs::begin_bg_load();
+            studio_core::studio_vfs::begin_bg_load();
         }
 
         let start_result = eframe::WebRunner::new()
             .start(
                 canvas,
                 web_options,
-                Box::new(move |cc| Ok(Box::new(rustudio::app::RustudioApp::new_web(cc, open_demo)))),
+                Box::new(move |cc| Ok(Box::new(studio::app::StudioApp::new_web(cc, open_demo)))),
             )
             .await;
 
@@ -328,8 +328,8 @@ fn main() {
                     // sounds, UI textures) silently in the background once interactive.
                     wasm_bindgen_futures::spawn_local(async move {
                         let loaded_local = if !use_cdn_packs {
-                            match rustudio_core::studio_vfs::fetch_url_bytes("./studio-extra.pack.gz").await {
-                                Ok(bytes) => match rustudio_core::studio_vfs::install_bundle(&bytes) {
+                            match studio_core::studio_vfs::fetch_url_bytes("./studio-extra.pack.gz").await {
+                                Ok(bytes) => match studio_core::studio_vfs::install_bundle(&bytes) {
                                     Ok(n) => {
                                         log::info!("Loaded extra Studio assets in background ({n} files)");
                                         true
@@ -348,12 +348,12 @@ fn main() {
                             false
                         };
                         if !loaded_local {
-                            match rustudio_core::studio_vfs::cdn::load_extra_from_cdn().await {
+                            match studio_core::studio_vfs::cdn::load_extra_from_cdn().await {
                                 Ok(n) => log::info!("Loaded extra Studio assets from Roblox CDN ({n} files)"),
                                 Err(e) => log::warn!("Extra Studio CDN fetch failed: {e}"),
                             }
                         }
-                        rustudio_core::studio_vfs::end_bg_load();
+                        studio_core::studio_vfs::end_bg_load();
                     });
                 } else if is_xbox_boot {
                     log::info!("xbox_ctx: skipped 41MB studio-extra preload to stay responsive in Xbox Edge SRA sandbox (pass ?extra=1 to opt in)");
@@ -368,14 +368,14 @@ fn main() {
                 // Backpack without overlapping their peak WASM allocations at boot.
                 // On mobile browsers, skip by default (decoding the 17 MB DataModelPatch.rbxm
                 // on Play stalls single-threaded mobile WASM for 30+ seconds and trips Android
-                // WebGPU device-lost / iOS Jetsam OOM kills; Rustudio's built-in CoreGui runs
+                // WebGPU device-lost / iOS Jetsam OOM kills; Studio's built-in CoreGui runs
                 // instantaneously instead). Pass `?core=1` on mobile to opt back in.
                 if will_load_core {
                     wasm_bindgen_futures::spawn_local(async move {
                         let loaded_local_ui = if !use_cdn_packs {
-                            match rustudio_core::studio_vfs::fetch_url_bytes("./studio-coreui.pack.gz").await {
+                            match studio_core::studio_vfs::fetch_url_bytes("./studio-coreui.pack.gz").await {
                                 Ok(bytes) => {
-                                    let res = rustudio_core::studio_vfs::install_bundle(&bytes);
+                                    let res = studio_core::studio_vfs::install_bundle(&bytes);
                                     drop(bytes);
                                     match res {
                                         Ok(n) => {
@@ -394,12 +394,12 @@ fn main() {
                             false
                         };
                         if !loaded_local_ui {
-                            match rustudio_core::studio_vfs::cdn::load_coreui_from_cdn().await {
+                            match studio_core::studio_vfs::cdn::load_coreui_from_cdn().await {
                                 Ok(n) => log::info!("Loaded CoreGui UI sprites from Roblox CDN ({n} files)"),
                                 Err(e) => log::warn!("CoreGui UI sprites CDN fetch failed: {e}"),
                             }
                         }
-                        rustudio_core::studio_vfs::end_bg_load();
+                        studio_core::studio_vfs::end_bg_load();
                         let pre = web_sys::window().and_then(|w| {
                             let p = js_sys::Reflect::get(&w, &"__rswCorePatch".into())
                                 .ok()
@@ -418,22 +418,22 @@ fn main() {
                                         arr.copy_to(&mut buf);
                                         Ok(buf)
                                     }
-                                    _ => rustudio_core::studio_vfs::fetch_url_bytes("./DataModelPatch.rbxm").await,
+                                    _ => studio_core::studio_vfs::fetch_url_bytes("./DataModelPatch.rbxm").await,
                                 }
                             } else {
-                                rustudio_core::studio_vfs::fetch_url_bytes("./DataModelPatch.rbxm").await
+                                studio_core::studio_vfs::fetch_url_bytes("./DataModelPatch.rbxm").await
                             }
                         } else {
                             Err("static CDN mode".to_string())
                         };
                         let bytes_res = match bytes_res {
                             Ok(bytes) => Ok(bytes),
-                            Err(_) => rustudio_core::studio_vfs::cdn::load_core_patch_from_cdn().await,
+                            Err(_) => studio_core::studio_vfs::cdn::load_core_patch_from_cdn().await,
                         };
                         match bytes_res {
                             Ok(bytes) => {
                                 let mb = bytes.len() / (1024 * 1024);
-                                rustudio_core::studio_vfs::set_core_patch(bytes);
+                                studio_core::studio_vfs::set_core_patch(bytes);
                                 log::info!("Loaded DataModelPatch.rbxm ({mb} MB) — real Roblox CoreScripts ready for Play");
                             }
                             Err(e) => log::warn!("DataModelPatch.rbxm fetch failed: {e}"),
@@ -449,10 +449,10 @@ fn main() {
             }
             Err(err) => {
                 if will_load_extra {
-                    rustudio_core::studio_vfs::end_bg_load();
+                    studio_core::studio_vfs::end_bg_load();
                 }
                 if will_load_core {
-                    rustudio_core::studio_vfs::end_bg_load();
+                    studio_core::studio_vfs::end_bg_load();
                 }
                 let probe = document
                     .create_element("canvas")
@@ -469,7 +469,7 @@ fn main() {
                     .map(|w| w.is_secure_context())
                     .unwrap_or(false);
                 log::error!(
-                    "Failed to start Rustudio Web (secureContext={secure}, navigator.gpu={webgpu_present}, webgl2={webgl2_ok}): {err:?}"
+                    "Failed to start Studio Web (secureContext={secure}, navigator.gpu={webgpu_present}, webgl2={webgl2_ok}): {err:?}"
                 );
                 if let Some(loading) = document.get_element_by_id("loading_overlay") {
                     let hint = if !webgl2_ok && !webgpu_present {
@@ -486,7 +486,7 @@ fn main() {
                     };
                     loading.set_inner_html(&format!(
                         "<div class=\"error-box\">\
-                           <h2>Failed to start Rustudio Web</h2>\
+                           <h2>Failed to start Studio Web</h2>\
                            {hint}\
                            <p style=\"font-size:12px;opacity:.85\">Diagnostics: secureContext={secure}, navigator.gpu={webgpu_present}, webgl2={webgl2_ok}</p>\
                            <pre>{err:?}</pre>\
@@ -502,13 +502,13 @@ fn main() {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Rustudio Web (Native Preview)")
+            .with_title("Studio Web (Native Preview)")
             .with_inner_size([1280.0, 800.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "Rustudio Web",
+        "Studio Web",
         options,
-        Box::new(|cc| Ok(Box::new(rustudio_web::WebShellApp::new(cc)))),
+        Box::new(|cc| Ok(Box::new(studio_web::WebShellApp::new(cc)))),
     )
 }

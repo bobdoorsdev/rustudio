@@ -1,14 +1,14 @@
 //! Fuzzy-searchable Command Palette (`View > Command Palette…`, `F1` / `Ctrl+Shift+K`).
 //!
 //! Unifies curated built-in Studio commands, active programmable addon commands
-//! (`rustudio.commands.register`), and dockable addon panels in a single
+//! (`studio.commands.register`), and dockable addon panels in a single
 //! keyboard-driven floating modal.
 
 use egui::{
     Align, Align2, Color32, CornerRadius, FontId, Key, Layout, Margin, Pos2, Rect, RichText,
     Sense, Stroke, StrokeKind, Vec2,
 };
-use rustudio_engine::{theme, ti};
+use studio_engine::{theme, ti};
 
 use super::host::{RegisteredCommand, RegisteredPanel};
 use crate::shortcuts::ShortcutBindings;
@@ -63,7 +63,7 @@ const BUILTIN_PALETTE_SPECS: &[BuiltinPaletteSpec] = &[
     BuiltinPaletteSpec {
         id: "studio_settings",
         title: "Studio Settings",
-        description: "Open RusTudio and Studio preferences",
+        description: "Open Studio and Studio preferences",
         editor_action: false,
     },
     BuiltinPaletteSpec {
@@ -801,7 +801,7 @@ impl CommandPalette {
                                         );
                                         let title_col = if is_sel
                                             && theme::appearance()
-                                                == rustudio_engine::theme::Appearance::Dark
+                                                == studio_engine::theme::Appearance::Dark
                                         {
                                             theme::selection_text()
                                         } else {

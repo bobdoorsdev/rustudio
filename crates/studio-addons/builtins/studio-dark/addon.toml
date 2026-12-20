@@ -1,10 +1,10 @@
 schema = 1
-id = "rustudio.studio-dark"
+id = "studio.studio-dark"
 name = "Studio Dark"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "Default dark UI and Luau syntax theme modeled after Roblox Studio Dark."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

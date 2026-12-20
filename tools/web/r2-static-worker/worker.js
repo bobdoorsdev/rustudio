@@ -1,4 +1,4 @@
-// Cloudflare Worker serving Rustudio Web static assets (WASM, JS, Studio packs,
+// Cloudflare Worker serving Studio Web static assets (WASM, JS, Studio packs,
 // rbx-assets) directly from R2 with edge caching and automatic origin fallback.
 //
 // Pre-compressed `.br` and `.gz` variants are uploaded alongside raw assets with
@@ -36,7 +36,7 @@ function extOf(pathname) {
 
 function cacheControlFor(pathname) {
   if (
-    /\/rustudio-web-[0-9a-f]{10,}(_bg)?\.(wasm|js)$/.test(pathname) ||
+    /\/studio-web-[0-9a-f]{10,}(_bg)?\.(wasm|js)$/.test(pathname) ||
     pathname.startsWith("/rbx-assets/")
   ) {
     return "public, max-age=31536000, immutable";
@@ -89,7 +89,7 @@ export default {
     // Try Cloudflare edge cache first for non-Range requests.
     if (!hasRange) {
       for (const enc of candidates) {
-        const cacheUrl = new URL(`https://r2-cache.web.rustudio.org/v2/${enc || "raw"}/${key}`);
+        const cacheUrl = new URL(`https://r2-cache.web.studio.org/v2/${enc || "raw"}/${key}`);
         const cached = await cache.match(cacheUrl);
         if (cached) {
           const etag = cached.headers.get("ETag");
@@ -100,14 +100,14 @@ export default {
                 ETag: etag,
                 "Cache-Control": cached.headers.get("Cache-Control") || cacheControlFor(pathname),
                 Vary: "Accept-Encoding",
-                "X-Rustudio-Static": "r2-cache",
+                "X-Studio-Static": "r2-cache",
               },
             });
           }
           const hdrs = new Headers(cached.headers);
           const storedEnc = hdrs.get("X-R2-Encoding");
           hdrs.delete("X-R2-Encoding");
-          hdrs.set("X-Rustudio-Static", "r2-cache");
+          hdrs.set("X-Studio-Static", "r2-cache");
           const respInit = { status: cached.status, headers: hdrs };
           if (storedEnc) {
             hdrs.set("Content-Encoding", storedEnc);
@@ -150,7 +150,7 @@ export default {
           ETag: etag,
           "Cache-Control": cacheControl,
           Vary: "Accept-Encoding",
-          "X-Rustudio-Static": "r2",
+          "X-Studio-Static": "r2",
         },
       });
     }
@@ -160,7 +160,7 @@ export default {
     headers.set("Cache-Control", cacheControl);
     headers.set("ETag", etag);
     headers.set("Vary", "Accept-Encoding");
-    headers.set("X-Rustudio-Static", "r2");
+    headers.set("X-Studio-Static", "r2");
 
     let status = 200;
     if (hasRange && obj.range && "offset" in obj.range && "length" in obj.range) {
@@ -201,7 +201,7 @@ export default {
     // Cloudflare Cache API never decompresses and re-compresses the 69 MB WASM.
     if (!hasRange && status === 200 && obj.body) {
       const [clientBody, cacheBody] = obj.body.tee();
-      const cacheUrl = new URL(`https://r2-cache.web.rustudio.org/v2/${chosenEnc || "raw"}/${key}`);
+      const cacheUrl = new URL(`https://r2-cache.web.studio.org/v2/${chosenEnc || "raw"}/${key}`);
       const cacheHdrs = new Headers(headers);
       if (chosenEnc) {
         cacheHdrs.delete("Content-Encoding");

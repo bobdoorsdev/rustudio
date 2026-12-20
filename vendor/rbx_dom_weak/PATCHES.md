@@ -1,11 +1,11 @@
-# rbx_dom_weak 4.2.0, patched for rustudio
+# rbx_dom_weak 4.2.0, patched for studio
 
 Vendored from crates.io (`rbx_dom_weak` 4.2.0, part of
 [rbx-dom](https://github.com/rojo-rbx/rbx-dom), MIT; `LICENSE.txt` is
 upstream's licence). Used through `[patch.crates-io]` in the root
 `Cargo.toml`.
 
-Changes, in `src/dom.rs`, `src/instance.rs`, `src/lib.rs`, and `src/props.rs` (marked `rustudio:`):
+Changes, in `src/dom.rs`, `src/instance.rs`, `src/lib.rs`, and `src/props.rs` (marked `studio:`):
 
 - `WeakDom::detach_children(referent)`: detaches every child of an
   instance at once (each child's parent becomes none) and returns them in

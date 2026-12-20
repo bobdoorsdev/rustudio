@@ -3,7 +3,7 @@
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use gilrs::{Axis, Button, Gamepad, GamepadId, Gilrs};
 use glam::{Vec2, Vec3};
-use rustudio_engine::runtime::ext::GamepadDevice;
+use studio_engine::runtime::ext::GamepadDevice;
 
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 const BUTTONS: [(Button, &str); 16] = [
@@ -112,7 +112,7 @@ impl Gamepads {
     pub fn new() -> Self {
         // (unit tests read no host pads: each Gilrs starts a hotplug thread
         // that outlives it, one per test session — 374 seen in one run)
-        let host = if cfg!(test) || std::env::var_os("RUSTUDIO_NO_HOST_GAMEPADS").is_some() {
+        let host = if cfg!(test) || std::env::var_os("STUDIO_NO_HOST_GAMEPADS").is_some() {
             None
         } else {
             Gilrs::new().ok()
@@ -224,7 +224,7 @@ impl Gamepads {
 fn supported_keys(pad: Gamepad<'_>) -> Vec<&'static str> {
     let hat = |axis| pad.axis_code(axis).is_some();
     let mut stick_axes = [0usize; 2];
-    rustudio_engine::runtime::ext::STANDARD_GAMEPAD_KEYS
+    studio_engine::runtime::ext::STANDARD_GAMEPAD_KEYS
         .iter()
         .copied()
         .filter(|key| {

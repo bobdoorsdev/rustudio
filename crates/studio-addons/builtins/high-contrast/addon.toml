@@ -1,10 +1,10 @@
 schema = 1
-id = "rustudio.high-contrast"
+id = "studio.high-contrast"
 name = "High Contrast"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "High-contrast dark UI and Luau syntax theme with sharper borders and brighter text for readability."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

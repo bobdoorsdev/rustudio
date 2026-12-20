@@ -1,5 +1,5 @@
 //! Engine API domain: world (physics and the 3D world API). See
-//! crates/rustudio-engine/src/domains/mod.rs for the hook contract and checks/parity/world.md for
+//! crates/studio-engine/src/domains/mod.rs for the hook contract and checks/parity/world.md for
 //! what was measured in Studio (offline Studio 0.705) and what's left.
 //!
 //! Submodules:
@@ -234,7 +234,7 @@ pub const EVENTS: &[(&str, &str)] = &[
     ("Equipped", "SkateboardPlatform"),
     ("equipped", "SkateboardPlatform"),
     ("GridBackendReloadRequired", "Terrain"),
-    // world_drag.rs (server) and rustudio-player's play_drag.rs (client):
+    // world_drag.rs (server) and studio-player's play_drag.rs (client):
     // a press, each cursor move, the release.
     ("DragStart", "DragDetector"),
     ("DragContinue", "DragDetector"),
@@ -352,9 +352,9 @@ pub(crate) mod util {
     use mlua::{Lua, MultiValue, Value};
     use rbx_dom_weak::types::{Ref, Variant};
 
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
     use crate::ltypes::*;
-    use rustudio_core::math::Xform;
+    use studio_core::math::Xform;
 
     pub fn none() -> mlua::Result<MultiValue> {
         Ok(MultiValue::new())
@@ -432,21 +432,21 @@ pub(crate) mod util {
         }
     }
     pub fn f32p(d: &Document, r: Ref, name: &str, default: f32) -> f32 {
-        rustudio_render::scene::f32_of(d.prop(r, name)).unwrap_or(default)
+        studio_render::scene::f32_of(d.prop(r, name)).unwrap_or(default)
     }
     pub fn v3p(d: &Document, r: Ref, name: &str) -> Option<Vec3> {
-        rustudio_render::scene::vec3_of(d.prop(r, name))
+        studio_render::scene::vec3_of(d.prop(r, name))
     }
     /// An attachment's world frame (walking nested Attachment / Bone chains
     /// up to its hosting BasePart, Model, or Camera, applying Bone.Transform).
     pub fn attachment_world(d: &Document, a: Ref) -> Option<Xform> {
-        rustudio_core::attachment::world(d, a, true)
+        studio_core::attachment::world(d, a, true)
     }
     /// Whether `r` is under Workspace.
     pub fn in_workspace(d: &Document, r: Ref) -> bool {
         d.workspace().is_some_and(|ws| d.is_ancestor(ws, r))
     }
     pub fn is_part(d: &Document, r: Ref) -> bool {
-        d.class_of(r).is_some_and(|c| rustudio_core::doc::is_a(&c, "BasePart"))
+        d.class_of(r).is_some_and(|c| studio_core::doc::is_a(&c, "BasePart"))
     }
 }

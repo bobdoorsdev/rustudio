@@ -4,7 +4,7 @@
 //! Every Luau thread carries an identity in its thread data
 //! (`lua_setthreaddata`): 2 for game scripts (server Script, client
 //! LocalScript, the modules they require, everything they spawn) and 1 for
-//! the command bar (rustudio's `=harness`). A new thread copies its
+//! the command bar (studio's `=harness`). A new thread copies its
 //! parent's (Luau's `userthread` callback runs inside `lua_newthread`, so
 //! coroutine.create/wrap, task.spawn/defer/delay and spawn/delay all
 //! inherit); a script's first thread is set to 2 when it starts, and a
@@ -20,7 +20,7 @@
 //! member". The message is Studio's format string:
 //! `The current thread cannot {verb} '{name}' (lacking capability {cap})`.
 //!
-//! rustudio's own Lua (chunks named `rustudio.*` and a few other engine
+//! studio's own Lua (chunks named `studio.*` and a few other engine
 //! chunks) acts on behalf of scripts: when the nearest Lua frame belongs to
 //! it, the check passes. The prelude is transparent (its Signal:Connect /
 //! Wait are the script's own call), C frames are skipped, and a thread with
@@ -33,7 +33,7 @@ use std::sync::OnceLock;
 
 /// Game scripts (Script, LocalScript, their modules and threads).
 pub const GAME: u8 = 2;
-/// The command bar (rustudio's harness).
+/// The command bar (studio's harness).
 pub const COMMAND: u8 = 1;
 /// Roblox's own CoreScripts (the in-game menu's Settings writing
 /// UserGameSettings: MasterVolume and friends are RobloxScript members).
@@ -369,7 +369,7 @@ fn parse(text: &str) -> Option<Rules> {
 fn rules() -> Option<&'static Rules> {
     static RULES: OnceLock<Option<Rules>> = OnceLock::new();
     RULES
-        .get_or_init(|| parse(&rustudio_core::api::dump_text()?))
+        .get_or_init(|| parse(&studio_core::api::dump_text()?))
         .as_ref()
 }
 
@@ -464,7 +464,7 @@ pub fn rule(class: &str, name: &str) -> Option<&'static Rule> {
     if class == "AnimationClipProvider" && name == "ReloadAnimationClipAsync" {
         return Some(&RELOAD_CLIP_RULE);
     }
-    if rustudio_core::doc::is_a(class, "StatsItem") {
+    if studio_core::doc::is_a(class, "StatsItem") {
         if matches!(name, "GetValue" | "GetValueString") {
             return Some(&STATS_ITEM_FN_RULE);
         }
@@ -472,7 +472,7 @@ pub fn rule(class: &str, name: &str) -> Option<&'static Rule> {
             return Some(&STATS_ITEM_PROP_RULE);
         }
     }
-    if (rustudio_core::doc::is_a(class, "LayerCollector") && name == "InputSinkEnabled")
+    if (studio_core::doc::is_a(class, "LayerCollector") && name == "InputSinkEnabled")
         || (class == "Players" && matches!(name, "BanningEnabled" | "UseStrafingAnimations"))
         || (class == "Workspace"
             && matches!(
@@ -627,7 +627,7 @@ unsafe fn set_sandboxed_bit(l: *mut ffi::lua_State, on: bool) {
 }
 
 /// Whether `r` is currently parented under the DataModel root (or is the root itself).
-fn is_in_datamodel(d: &rustudio_core::doc::Document, r: Ref) -> bool {
+fn is_in_datamodel(d: &studio_core::doc::Document, r: Ref) -> bool {
     let root = d.dom.root_ref();
     let mut cur = r;
     for _ in 0..256 {
@@ -650,7 +650,7 @@ fn is_in_datamodel(d: &rustudio_core::doc::Document, r: Ref) -> bool {
 /// `r` is inside an `Instance.Sandboxed = true` container, returning
 /// `(is_sandboxed, effective_caps)` where `effective_caps` is the intersection
 /// of `Capabilities` across every sandboxed ancestor (and `r` itself).
-pub fn instance_sandbox(d: &rustudio_core::doc::Document, r: Ref) -> (bool, u64) {
+pub fn instance_sandbox(d: &studio_core::doc::Document, r: Ref) -> (bool, u64) {
     let mut cur = r;
     let mut sandboxed = false;
     let mut caps = ALL_GAME_SANDBOX_CAPS;
@@ -1019,7 +1019,7 @@ pub fn with_main_identity<R>(lua: &Lua, id: u8, f: impl FnOnce() -> R) -> R {
 
 // --------------------------------------------------------------- callers
 
-/// rustudio's own chunks (`=rustudio.*` and a few other engine names).
+/// studio's own chunks (`=studio.*` and a few other engine names).
 /// Place scripts compile as `@` + their full name (runtime::place_chunk_name)
 /// and never match: instance names are place-controlled.
 fn internal_chunk(src: &[u8]) -> bool {
@@ -1027,7 +1027,7 @@ fn internal_chunk(src: &[u8]) -> bool {
         return false;
     }
     let s = src.strip_prefix(b"=").unwrap_or(src);
-    s.starts_with(b"rustudio.")
+    s.starts_with(b"studio.")
         || s.starts_with(b"gui_input.")
         || s.starts_with(b"CoreGui.RobloxGui.CoreScripts/")
         // The data model patch's entry CoreScript (runtime start_core_script).
@@ -1040,7 +1040,7 @@ fn internal_chunk(src: &[u8]) -> bool {
         || s == b"stub-default"
 }
 
-/// Whether `f` was defined in rustudio's own engine Lua (`=rustudio.*`, etc.),
+/// Whether `f` was defined in studio's own engine Lua (`=studio.*`, etc.),
 /// rather than a place script, plugin, or CoreScript. Engine-internal signal
 /// listeners (e.g. `BindToRenderStep`'s shared `RenderStepped` hook) must not
 /// be owned by whichever game script first triggered their lazy setup.
@@ -1054,7 +1054,7 @@ pub(crate) fn is_engine_function(f: &Function) -> bool {
         return false;
     }
     let s = bytes.strip_prefix(b"=").unwrap_or(bytes);
-    s.starts_with(b"rustudio.")
+    s.starts_with(b"studio.")
         || s.starts_with(b"gui_input.")
         || s == b"StudioTestService"
         || s == b"geometry_ops"
@@ -1065,7 +1065,7 @@ pub(crate) fn is_engine_function(f: &Function) -> bool {
 }
 
 /// Zero-allocation check whether the Luau function at stack index `idx` on `l`
-/// was defined in rustudio's own engine Lua (matches `is_engine_function`).
+/// was defined in studio's own engine Lua (matches `is_engine_function`).
 #[inline]
 pub(crate) unsafe fn is_engine_function_at(l: *mut ffi::lua_State, idx: std::ffi::c_int) -> bool {
     unsafe {
@@ -1084,7 +1084,7 @@ pub(crate) unsafe fn is_engine_function_at(l: *mut ffi::lua_State, idx: std::ffi
             return false;
         }
         let s = bytes.strip_prefix(b"=").unwrap_or(bytes);
-        s.starts_with(b"rustudio.")
+        s.starts_with(b"studio.")
             || s.starts_with(b"gui_input.")
             || s == b"StudioTestService"
             || s == b"geometry_ops"
@@ -1095,7 +1095,7 @@ pub(crate) unsafe fn is_engine_function_at(l: *mut ffi::lua_State, idx: std::ffi
     }
 }
 
-/// Who is asking: Some(true) rustudio's own Lua, Some(false) a script (or
+/// Who is asking: Some(true) studio's own Lua, Some(false) a script (or
 /// the harness), None no Lua frame on this thread.
 fn caller_is_internal(l: *mut ffi::lua_State) -> Option<bool> {
     unsafe {
@@ -1112,7 +1112,7 @@ fn caller_is_internal(l: *mut ffi::lua_State) -> Option<bool> {
                 continue;
             }
             let src = std::ffi::CStr::from_ptr(ar.source).to_bytes();
-            if src == b"=rustudio.prelude" {
+            if src == b"=studio.prelude" {
                 continue;
             }
             return Some(internal_chunk(src));
@@ -1122,7 +1122,7 @@ fn caller_is_internal(l: *mut ffi::lua_State) -> Option<bool> {
 }
 
 /// Whether the running code may do something `id` lacks a capability for:
-/// rustudio's own Lua, or Rust driving the engine on the main thread.
+/// studio's own Lua, or Rust driving the engine on the main thread.
 pub(crate) fn internal(lua: &Lua) -> bool {
     let th = lua.current_thread();
     let l = state_of(&th);
@@ -1148,7 +1148,7 @@ fn check(lua: &Lua, verb: &str, name: &str, first: Option<Req>, req: Req) -> mlu
 }
 
 /// Checks `req` for the running thread's identity alone, with no bypass for
-/// rustudio's Lua: for C functions a script holds (settings, a gated
+/// studio's Lua: for C functions a script holds (settings, a gated
 /// method), which internal code may be handed as a callback (a
 /// BindableFunction's OnInvoke…) and must not then lend its trust to.
 fn check_identity(lua: &Lua, verb: &str, name: &str, req: Req) -> mlua::Result<()> {
@@ -1184,7 +1184,7 @@ pub fn missing_prop_cap(lua: &Lua, class: &str, name: &str, write: bool) -> Opti
     None
 }
 /// A global that wants a legacy capability (settings, PluginManager).
-/// rustudio's own Lua never calls either.
+/// studio's own Lua never calls either.
 pub fn check_global(lua: &Lua, name: &str) -> mlua::Result<()> {
     check_identity(lua, "call", name, Req { legacy: PLUGIN, sandbox: 0 })
 }
@@ -1262,7 +1262,7 @@ fn parse_sandbox_rules(text: &str) -> Option<SandboxRules> {
 /// or memory cost for unsandboxed sessions).
 fn sandbox_rules() -> Option<&'static SandboxRules> {
     static SR: OnceLock<Option<SandboxRules>> = OnceLock::new();
-    SR.get_or_init(|| parse_sandbox_rules(&rustudio_core::api::dump_text()?)).as_ref()
+    SR.get_or_init(|| parse_sandbox_rules(&studio_core::api::dump_text()?)).as_ref()
 }
 
 fn sandbox_rule(class: &str, name: &str) -> Option<&'static SandboxRule> {
@@ -1699,7 +1699,7 @@ pub fn index_hook(lua: &Lua, r: Ref, key: &str) -> mlua::Result<Option<Value>> {
             if check(lua, "connect", key, None, rule.read).is_ok() {
                 return Ok(None);
             }
-            // Studio's event exists even where rustudio has no behaviour:
+            // Studio's event exists even where studio has no behaviour:
             // a signal whose Connect / Wait refuse.
             match index(lua, r, key) {
                 Ok(v) => Ok(Some(v)),
@@ -1818,7 +1818,7 @@ fn lower_alias_rule<'a>(class: &str, key: &str, buf: &'a mut [u8; 64]) -> Option
     if rule.not_scriptable || !matches!(rule.kind, MKind::Function) {
         return None;
     }
-    if rustudio_core::api::get().is_some_and(|api| api.lookup(class, key).is_some()) {
+    if studio_core::api::get().is_some_and(|api| api.lookup(class, key).is_some()) {
         return None;
     }
     Some((cap, rule))
@@ -2069,7 +2069,7 @@ mod tests {
         ] {
             assert!(has(&out, want), "missing {want:?} in {out:#?}");
         }
-        // GetDebugId exists in Studio; rustudio may not implement it, but
+        // GetDebugId exists in Studio; studio may not implement it, but
         // the capability itself must not be what fails.
         assert!(!out.iter().any(|t| t.contains("cannot call 'GetDebugId'")), "{out:#?}");
     }
@@ -2118,13 +2118,13 @@ mod tests {
 
     /// A module's name can't impersonate an engine chunk (#16): game
     /// scripts' chunk names come from instance names, so a ModuleScript
-    /// parented to nil and named `rustudio.x` (or another engine chunk name)
+    /// parented to nil and named `studio.x` (or another engine chunk name)
     /// must still run as the game script it is. Script-facing names stay
     /// Studio's: debug.info "s" and error positions show the bare name.
     #[test]
     fn detached_module_names_do_not_grant_engine_trust() {
         const NAMES: [&str; 9] = [
-            "rustudio.audit", "rustudio.prelude", "gui_input.audit",
+            "studio.audit", "studio.prelude", "gui_input.audit",
             "CoreGui.RobloxGui.CoreScripts/audit", "StudioTestService",
             "geometry_ops", "geometry_nav", "web_social_http", "stub-default",
         ];
@@ -2187,8 +2187,8 @@ mod tests {
                 .unwrap();
             assert_eq!(place, engine);
         }
-        assert!(!internal_chunk(crate::runtime::place_chunk_name("rustudio.x").as_bytes()));
-        assert!(internal_chunk(b"=rustudio.x"));
+        assert!(!internal_chunk(crate::runtime::place_chunk_name("studio.x").as_bytes()));
+        assert!(internal_chunk(b"=studio.x"));
     }
 
     /// A content id gives a game script Roblox content, not the person's
@@ -2196,7 +2196,7 @@ mod tests {
     /// reaches the script.
     #[test]
     fn content_ids_do_not_read_local_files() {
-        let dir = std::env::temp_dir().join(format!("rustudio-content-ids-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-content-ids-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let png = dir.join("private.png");
         image::RgbaImage::from_pixel(1, 1, image::Rgba([12, 34, 56, 255]))
@@ -2244,7 +2244,7 @@ mod tests {
         assert!(has(&out, "game got game"), "{out:#?}");
     }
 
-    /// rustudio's own Lua reaches restricted members on a script's behalf;
+    /// studio's own Lua reaches restricted members on a script's behalf;
     /// the same access from the script, or through a restricted C function
     /// it hands internal code to call, is refused.
     #[test]
@@ -2263,7 +2263,7 @@ mod tests {
                 r#"function secTestPeek(f) return (pcall(function() return f.DataCost end)) end
                    function secTestCall(fn, ...) return fn(...) end"#,
             )
-            .set_name("=rustudio.test")
+            .set_name("=studio.test")
             .exec()
             .unwrap();
         rt.run_script(s);

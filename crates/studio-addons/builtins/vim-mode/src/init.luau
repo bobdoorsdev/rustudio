@@ -1,9 +1,9 @@
--- Built-in RusTudio Vim Mode addon (`rustudio.vim-mode`).
--- Demonstrates the Phase 2B `rustudio.editor` API:
---   * `rustudio.editor.on_key(fn)` (modal Normal / Insert / Visual / Visual Line)
---   * `rustudio.editor.set_cursor_style("block" | "line" | "underline")`
---   * `rustudio.editor.set_status(text, color)`
---   * `rustudio.commands.register(...)`
+-- Built-in Studio Vim Mode addon (`studio.vim-mode`).
+-- Demonstrates the Phase 2B `studio.editor` API:
+--   * `studio.editor.on_key(fn)` (modal Normal / Insert / Visual / Visual Line)
+--   * `studio.editor.set_cursor_style("block" | "line" | "underline")`
+--   * `studio.editor.set_status(text, color)`
+--   * `studio.commands.register(...)`
 
 local M = {}
 
@@ -352,7 +352,7 @@ local function handle_key(ev)
 		return nil
 	end
 
-	-- In Insert mode, let RusTudio handle all normal typing & shortcuts.
+	-- In Insert mode, let Studio handle all normal typing & shortcuts.
 	if mode == "insert" then
 		return nil
 	end
@@ -881,9 +881,9 @@ end
 function M.activate()
 	mode = "normal"
 	clear_pending()
-	rustudio.editor.set_cursor_style("block")
-	rustudio.editor.set_status("NORMAL", MODE_COLORS.normal)
-	rustudio.editor.on_key(handle_key)
+	studio.editor.set_cursor_style("block")
+	studio.editor.set_status("NORMAL", MODE_COLORS.normal)
+	studio.editor.on_key(handle_key)
 
 	local function toggle_vim_mode()
 		if mode == "insert" then
@@ -893,25 +893,25 @@ function M.activate()
 			mode = "insert"
 			clear_pending()
 		end
-		rustudio.editor.set_cursor_style(cursor_style_for_mode())
+		studio.editor.set_cursor_style(cursor_style_for_mode())
 		local st = status_table()
-		rustudio.editor.set_status(st.text, st.color)
-		if rustudio.has_capability("ui") then
-			rustudio.ribbon.set_button_state("vim_toggle", {
+		studio.editor.set_status(st.text, st.color)
+		if studio.has_capability("ui") then
+			studio.ribbon.set_button_state("vim_toggle", {
 				active = (mode ~= "insert"),
 				label = if mode == "insert" then "Vim: Ins" else "Vim Mode",
 			})
 		end
 	end
 
-	rustudio.commands.register("toggle_mode", {
+	studio.commands.register("toggle_mode", {
 		title = "Vim: Toggle Normal / Insert Mode",
 		category = "Vim Mode",
 		description = "Switch between Vim Normal mode and Insert mode in the Script Editor",
 	}, toggle_vim_mode)
 
-	if rustudio.has_capability("ui") then
-		rustudio.ribbon.register_button("vim_toggle", {
+	if studio.has_capability("ui") then
+		studio.ribbon.register_button("vim_toggle", {
 			label = "Vim Mode",
 			icon = "keyboard",
 			tab = "script",
@@ -923,9 +923,9 @@ function M.activate()
 end
 
 function M.deactivate()
-	rustudio.editor.on_key(nil)
-	rustudio.editor.set_cursor_style("line")
-	rustudio.editor.set_status(nil)
+	studio.editor.on_key(nil)
+	studio.editor.set_cursor_style("line")
+	studio.editor.set_status(nil)
 end
 
 return M

@@ -48,7 +48,7 @@ mod native {
     static REFRESH: AtomicBool = AtomicBool::new(false);
 
     fn path() -> PathBuf {
-        rustudio_core::assets::cache_dir().join("fonts/NotoSansCJKjp-2.004.otf")
+        studio_core::assets::cache_dir().join("fonts/NotoSansCJKjp-2.004.otf")
     }
 
     fn valid(bytes: &[u8]) -> bool {
@@ -114,7 +114,7 @@ mod native {
         std::thread::spawn(move || {
             // A partial system font may satisfy fontconfig while lacking the requested glyph.
             if cached().is_none() {
-                if rustudio_core::assets::offline() {
+                if studio_core::assets::offline() {
                     return;
                 }
                 match fetch() {

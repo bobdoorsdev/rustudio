@@ -25,7 +25,7 @@ use mlua::{Lua, MultiValue, Table, Value};
 
 use crate::ltypes::*;
 use crate::runtime::{RunMode, world};
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 pub const K_VERTEX: u64 = 1;
 pub const K_NORMAL: u64 = 2;
@@ -806,9 +806,9 @@ impl Mesh {
         (out, lo, hi)
     }
 
-    /// Builds a `rustudio_core::mesh::Facs` rig from this mesh's stored FACS
+    /// Builds a `studio_core::mesh::Facs` rig from this mesh's stored FACS
     /// poses and correctives (None when empty).
-    pub fn to_facs(&self) -> Option<rustudio_core::mesh::Facs> {
+    pub fn to_facs(&self) -> Option<studio_core::mesh::Facs> {
         if self.facs.is_empty() && self.correctives.is_empty() {
             return None;
         }
@@ -913,7 +913,7 @@ impl Mesh {
         for (i, pose) in three_poses.iter().enumerate() {
             write_col(&mut mats, three_base + i, pose);
         }
-        Some(rustudio_core::mesh::Facs { bones: bone_names, controls, mats, cols, two, three })
+        Some(studio_core::mesh::Facs { bones: bone_names, controls, mats, cols, two, three })
     }
 
     /// Selection-sort a vertex's up to 4
@@ -1111,7 +1111,7 @@ impl Mesh {
         }
         let nv = corners.len() as u32;
         let nf = nv / 3;
-        let facs_bytes = self.to_facs().map(|f| rustudio_core::mesh::encode_facs_block(&f));
+        let facs_bytes = self.to_facs().map(|f| studio_core::mesh::encode_facs_block(&f));
         let mut out = if facs_bytes.is_some() {
             b"version 5.00\n".to_vec()
         } else {
@@ -1177,9 +1177,9 @@ impl Mesh {
     /// slots as stored, zero weights included. A MeshPart made from it is
     /// skinned and deforms with Bones named like the mesh's.
     pub fn from_stored(
-        d: &rustudio_core::mesh::Stored,
-        skin: Option<&rustudio_core::mesh::Skin>,
-        facs: Option<&rustudio_core::mesh::Facs>,
+        d: &studio_core::mesh::Stored,
+        skin: Option<&studio_core::mesh::Skin>,
+        facs: Option<&studio_core::mesh::Facs>,
     ) -> Mesh {
         let mut m = Mesh::default();
         let bone_ids: Vec<u64> = match skin {
@@ -1215,12 +1215,12 @@ impl Mesh {
                     }
                     facs_bone_ids.push(bid);
                 }
-                let enum_items = rustudio_core::doc::db().enums.get("FacsActionUnit");
+                let enum_items = studio_core::doc::db().enums.get("FacsActionUnit");
                 let ctrl_actions: Vec<Option<u32>> = f
                     .controls
                     .iter()
                     .map(|c| {
-                        let prop = rustudio_core::mesh::control_property(c);
+                        let prop = studio_core::mesh::control_property(c);
                         enum_items.and_then(|e| e.items.get(prop).or_else(|| e.items.get(c.as_str())).copied())
                     })
                     .collect();
@@ -1357,7 +1357,7 @@ impl Mesh {
 
     /// A mesh file's triangles: corners at one position share a vertex, as
     /// the file's indices do.
-    pub fn from_mesh_data(d: &rustudio_core::mesh::MeshData) -> Mesh {
+    pub fn from_mesh_data(d: &studio_core::mesh::MeshData) -> Mesh {
         let mut m = Mesh::default();
         let key3 = |v: Vec3| [v.x.to_bits(), v.y.to_bits(), v.z.to_bits()];
         let mut vmap: HashMap<[u32; 3], u64> = HashMap::new();
@@ -3425,7 +3425,7 @@ fn facs_arg(v: &Value) -> mlua::Result<u32> {
         Value::Integer(_) | Value::Number(_) => Err(rt_err("Unable to cast double to FacsActionUnit")),
         Value::String(s) => {
             let name = s.to_str()?.to_string();
-            rustudio_core::doc::db()
+            studio_core::doc::db()
                 .enums
                 .get("FacsActionUnit")
                 .and_then(|e| e.items.get(name.as_str()).copied())
@@ -3504,7 +3504,7 @@ fn pose_in(m: &Mesh, bones: &Value, cframes: &Value) -> mlua::Result<Vec<(u64, X
         // Repeated ids compose in input order, not last-write-wins
         // (Studio measurements in roblox-engine-emulator, meshes.rs).
         if let Some((_, held)) = out.iter_mut().find(|(id, _)| *id == b) {
-            *held = rustudio_core::math::cf_mul(held, &x);
+            *held = studio_core::math::cf_mul(held, &x);
         } else {
             out.push((b, x));
         }
@@ -3544,8 +3544,8 @@ mod skinned_file_tests {
             &include_bytes!("../../../checks/mesh-deform/meshes/minifig-v400.mesh")[..],
             &include_bytes!("../../../checks/mesh-deform/meshes/minifig-v600.mesh")[..],
         ] {
-            let st = rustudio_core::mesh::stored(bytes).unwrap();
-            let skin = rustudio_core::mesh::parse(bytes).unwrap().skin;
+            let st = studio_core::mesh::stored(bytes).unwrap();
+            let skin = studio_core::mesh::parse(bytes).unwrap().skin;
             let m = Mesh::from_stored(&st, skin.as_ref(), None);
             let bones = m.bones.ids();
             assert_eq!(bones.len(), 23);
@@ -3586,8 +3586,8 @@ mod skinned_file_tests {
             x.bones = vec![b_jaw];
             x.weights = vec![255];
         }
-        let jaw_drop = rustudio_core::doc::db().enums["FacsActionUnit"].items["JawDrop"];
-        let pucker = rustudio_core::doc::db().enums["FacsActionUnit"].items["Pucker"];
+        let jaw_drop = studio_core::doc::db().enums["FacsActionUnit"].items["JawDrop"];
+        let pucker = studio_core::doc::db().enums["FacsActionUnit"].items["Pucker"];
         let mut corr = vec![jaw_drop, pucker];
         corr.sort_unstable();
         m.facs.insert(
@@ -3607,8 +3607,8 @@ mod skinned_file_tests {
 
         let (bytes, _, _) = m.to_mesh_bytes();
         assert!(bytes.starts_with(b"version 5.00\n"));
-        let facs = rustudio_core::mesh::parse_mesh_facs(&bytes).expect("v5.00 FACS block parsed");
-        let posed = rustudio_core::mesh::pose(&facs, &|c| match c {
+        let facs = studio_core::mesh::parse_mesh_facs(&bytes).expect("v5.00 FACS block parsed");
+        let posed = studio_core::mesh::pose(&facs, &|c| match c {
             "JawDrop" => 1.0,
             "Pucker" => 0.5,
             _ => 0.0,
@@ -3619,8 +3619,8 @@ mod skinned_file_tests {
         assert!((posed[0].2[0] - 20.0).abs() < 1e-3, "expected rx=20 deg, got {:?}", posed[0].2);
 
         // Round-trip back through Mesh::from_stored keeps FACS poses, correctives, and virtual flag.
-        let st = rustudio_core::mesh::stored(&bytes).unwrap();
-        let skin = rustudio_core::mesh::parse(&bytes).unwrap().skin;
+        let st = studio_core::mesh::stored(&bytes).unwrap();
+        let skin = studio_core::mesh::parse(&bytes).unwrap().skin;
         let round = Mesh::from_stored(&st, skin.as_ref(), Some(&facs));
         let bid = round.bones.ids()[0];
         assert!(round.bones.get(bid).unwrap().virt);
@@ -3677,7 +3677,7 @@ mod skinned_file_tests {
             }
         }
         let (bytes, _, _) = m.to_mesh_bytes();
-        let parsed = rustudio_core::mesh::parse(&bytes).expect("parse skinned v4.00");
+        let parsed = studio_core::mesh::parse(&bytes).expect("parse skinned v4.00");
         let skin = parsed.skin.expect("skin present");
         assert_eq!(skin.bones.len(), 40);
         for (i, w) in skin.vertex_weights.iter().enumerate() {
@@ -3690,7 +3690,7 @@ mod skinned_file_tests {
     fn set_vertex_bone_weights_matches_studio_quantization_and_validation() {
         use crate::runtime::{RunMode, Runtime, World};
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(rustudio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         rt.lua
             .load(
@@ -3758,7 +3758,7 @@ mod batch_tests {
     #[test]
     fn mesh_color_setters_share_byte_precision_and_preserve_other_channels() {
         use crate::runtime::{RunMode, Runtime, World};
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         let rt = Runtime::new().unwrap();
         rt.enter(World::new(Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
@@ -3802,7 +3802,7 @@ mod batch_tests {
     fn mesh_batches_reject_mixed_kinds_after_writing_the_valid_prefix() {
         use crate::runtime::{RunMode, Runtime, World};
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(rustudio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         rt.lua.load(r#"
             local m=game:GetService('AssetService'):CreateEditableMesh()

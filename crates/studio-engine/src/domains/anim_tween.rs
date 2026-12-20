@@ -245,14 +245,14 @@ fn lerp(lua: &Lua, a: &Value, b: &Value, k: f64, int: bool) -> mlua::Result<Valu
     if let (Some(x), Some(y)) = (ud::<LCFrame>(a), ud::<LCFrame>(b)) {
         // CFrame:Lerp's own float32 math (REE tween_order "cframe Linear
         // rot=lerp half=lerp ... far=lerp").
-        use rustudio_core::math::cf32;
+        use studio_core::math::cf32;
         let pos = glam::Vec3::new(
             cf32::lerp(x.0.pos.x, y.0.pos.x, kf),
             cf32::lerp(x.0.pos.y, y.0.pos.y, kf),
             cf32::lerp(x.0.pos.z, y.0.pos.z, kf),
         );
         let rot = cf32::mat3_of(cf32::lerp_rotation(&cf32::rot_of(&x.0.rot), &cf32::rot_of(&y.0.rot), kf));
-        return LCFrame(rustudio_core::math::Xform { pos, rot }).into_lua(lua);
+        return LCFrame(studio_core::math::Xform { pos, rot }).into_lua(lua);
     }
     if let (Some(x), Some(y)) = (ud::<LColor3>(a), ud::<LColor3>(b)) {
         return LColor3([0, 1, 2].map(|i| x.0[i] + (y.0[i] - x.0[i]) * kf)).into_lua(lua);
@@ -834,7 +834,7 @@ mod replay_tests {
     #[test]
     fn cancelled_prompt_fades_retain_goals_on_replay() {
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(rustudio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         let exec = |source: &str| rt.lua.load(source).exec().unwrap();
         exec(r#"
@@ -868,7 +868,7 @@ mod replay_tests {
     #[test]
     fn replay_restores_partially_overwritten_tween_properties() {
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(rustudio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         let exec = |source: &str| rt.lua.load(source).exec().unwrap();
         exec(r#"

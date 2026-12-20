@@ -46,7 +46,7 @@ pub struct AddonManifest {
     #[serde(default)]
     pub description: String,
     #[serde(default)]
-    pub min_rustudio: Option<String>,
+    pub min_studio: Option<String>,
     #[serde(default = "default_platforms")]
     pub platforms: Vec<Platform>,
     #[serde(default)]
@@ -199,7 +199,7 @@ pub struct RuntimeSpec {
 pub enum Capability {
     /// Register commands in the Command Palette and bind keyboard shortcuts.
     Commands,
-    /// Create custom dockable panels inside the RusTudio workspace.
+    /// Create custom dockable panels inside the Studio workspace.
     Ui,
     /// Store and retrieve per-addon persistent key-value data.
     Storage,
@@ -292,7 +292,7 @@ impl Capability {
                 "Register commands in the Command Palette and attach optional keyboard shortcuts."
             }
             Capability::Ui => {
-                "Create and render custom dockable panels inside the RusTudio workspace."
+                "Create and render custom dockable panels inside the Studio workspace."
             }
             Capability::Storage => {
                 "Save and load small per-addon persistent settings and state on this device."
@@ -527,7 +527,7 @@ name = "Catppuccin Mocha"
 version = "1.0.0"
 author = "Example"
 description = "Soothing pastel theme"
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

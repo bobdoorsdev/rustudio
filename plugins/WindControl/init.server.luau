@@ -1,6 +1,6 @@
 --!strict
 --[[
-    Rustudio Built-in Suite: Wind Direction / WindControl (Luau / Vide)
+    Studio Built-in Suite: Wind Direction / WindControl (Luau / Vide)
 
     1:1 recreation of Roblox Studio's WindControl built-in plugin
     (MainGui, Windhose, WindspeedDisplay, MakeTheme):
@@ -313,7 +313,7 @@ local function WindControlHud()
 	end
 
 	return create "ScreenGui" {
-		Name = "RustudioWindControlGui",
+		Name = "StudioWindControlGui",
 		DisplayOrder = 10,
 		ResetOnSpawn = false,
 		{

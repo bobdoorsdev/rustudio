@@ -21,8 +21,8 @@ use std::sync::{Arc, Mutex};
 use glam::{Mat3, Vec2, Vec3, Vec4};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use rustudio_core::doc::Document;
-use rustudio_core::math::Xform;
+use studio_core::doc::Document;
+use studio_core::math::Xform;
 
 /// A skinned mesh in the renderer's normalized space (unit box), with what
 /// is needed to deform it.
@@ -33,12 +33,12 @@ pub struct Base {
     pub colors: Vec<Vec4>,
     pub extent: Vec3,
     pub center: Vec3,
-    pub skin: rustudio_core::mesh::Skin,
+    pub skin: studio_core::mesh::Skin,
     /// Unique vertices: the first corner of each, and each corner's vertex.
     pub firsts: Vec<u32>,
     pub corner_unique: Vec<u32>,
     /// The mesh's FACS rig (dynamic heads), posed by a FaceControls child.
-    pub facs: Option<rustudio_core::mesh::Facs>,
+    pub facs: Option<studio_core::mesh::Facs>,
     /// Every corner's weights sum to 255/255 (else even the rest pose
     /// moves: Studio pulls the missing weight toward the world origin).
     pub whole: bool,
@@ -50,7 +50,7 @@ static BASES: std::sync::LazyLock<Mutex<HashMap<String, Option<Arc<Base>>>>> =
 
 /// The skinned base of a mesh, parsed once from its bytes.
 pub fn base(id: &str, bytes: &[u8]) -> Option<Arc<Base>> {
-    if !rustudio_core::assets::place_content_ok(id) {
+    if !studio_core::assets::place_content_ok(id) {
         return None;
     }
     if let Some(b) = BASES.lock().ok()?.get(id) {
@@ -60,7 +60,7 @@ pub fn base(id: &str, bytes: &[u8]) -> Option<Arc<Base>> {
     if let Ok(mut g) = BASES.lock() {
         g.insert(id.to_string(), b.clone());
     }
-    rustudio_core::assets::bump_mesh_generation();
+    studio_core::assets::bump_mesh_generation();
     b
 }
 
@@ -82,13 +82,13 @@ pub fn base_generation() -> u64 {
 /// parses meshes on its worker, asset_work.rs): Some once parsed (None
 /// inside: not skinned), None while it parses.
 pub fn base_async(id: &str, bytes: Arc<Vec<u8>>) -> Option<Option<Arc<Base>>> {
-    if !rustudio_core::assets::place_content_ok(id) {
+    if !studio_core::assets::place_content_ok(id) {
         return Some(None);
     }
     if let Some(b) = BASES.lock().ok()?.get(id) {
         return Some(b.clone());
     }
-    if rustudio_core::assets::sync_decode() {
+    if studio_core::assets::sync_decode() {
         return Some(base(id, &bytes));
     }
     let mut p = PARSING.lock().ok()?;
@@ -99,7 +99,7 @@ pub fn base_async(id: &str, bytes: Arc<Vec<u8>>) -> Option<Option<Arc<Base>>> {
     let ticket = p.0;
     p.1.insert(id.to_string(), ticket);
     let id = id.to_string();
-    rustudio_core::asset_work::spawn(move || {
+    studio_core::asset_work::spawn(move || {
         let b = parse_base(&bytes);
         let Ok(mut p) = PARSING.lock() else { return };
         if p.1.get(&id) != Some(&ticket) {
@@ -110,14 +110,14 @@ pub fn base_async(id: &str, bytes: Arc<Vec<u8>>) -> Option<Option<Arc<Base>>> {
             g.insert(id, b);
         }
         drop(p);
-        rustudio_core::assets::bump_mesh_generation();
+        studio_core::assets::bump_mesh_generation();
         BASE_GEN.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
     });
     None
 }
 
 fn parse_base(bytes: &[u8]) -> Option<Arc<Base>> {
-    rustudio_core::mesh::parse(bytes).ok().and_then(|m| {
+    studio_core::mesh::parse(bytes).ok().and_then(|m| {
         let skin = m.skin.clone()?;
         if skin.corner_bones.len() != m.positions.len() || skin.bones.is_empty() {
             return None;
@@ -138,7 +138,7 @@ fn parse_base(bytes: &[u8]) -> Option<Arc<Base>> {
             extent,
             center,
             skin,
-            facs: rustudio_core::mesh::parse_mesh_facs(bytes),
+            facs: studio_core::mesh::parse_mesh_facs(bytes),
         }))
     })
 }
@@ -152,7 +152,7 @@ pub fn forget_base(id: &str) {
     if let Ok(mut p) = PARSING.lock() {
         p.1.remove(id);
     }
-    rustudio_core::assets::bump_mesh_generation();
+    studio_core::assets::bump_mesh_generation();
     rig_changed();
 }
 
@@ -237,7 +237,7 @@ fn rig_scope(doc: &Document, part: Ref) -> Option<Ref> {
         if matches!(cls, "Workspace" | "DataModel" | "WorldModel" | "ViewportFrame") {
             break;
         }
-        if rustudio_core::doc::is_a(cls, "Model") {
+        if studio_core::doc::is_a(cls, "Model") {
             best = Some(cur);
         }
         let p = i.parent();
@@ -255,8 +255,8 @@ fn local_joint_edges(doc: &Document, part: Ref, out: &mut Vec<(Ref, Ref, Ref)>) 
     let Some(inst) = doc.dom.get_by_ref(part) else { return };
     for &c in inst.children() {
         let Some(ci) = doc.dom.get_by_ref(c) else { continue };
-        if rustudio_core::body::is_rigid_joint(&ci.class) && rustudio_core::body::joint_enabled(doc, c) {
-            if let Some((a, b)) = rustudio_core::body::joint_parts(doc, c) {
+        if studio_core::body::is_rigid_joint(&ci.class) && studio_core::body::joint_enabled(doc, c) {
+            if let Some((a, b)) = studio_core::body::joint_parts(doc, c) {
                 if a != b {
                     out.push((a, b, c));
                 }
@@ -272,8 +272,8 @@ pub fn bone_hosts(doc: &Document, part: Ref) -> Vec<Ref> {
     let mut edges = Vec::new();
     if let Some(model) = rig_scope(doc, part) {
         for i in doc.dom.descendants_of(model) {
-            if rustudio_core::body::is_rigid_joint(&i.class) && rustudio_core::body::joint_enabled(doc, i.referent()) {
-                if let Some((a, b)) = rustudio_core::body::joint_parts(doc, i.referent()) {
+            if studio_core::body::is_rigid_joint(&i.class) && studio_core::body::joint_enabled(doc, i.referent()) {
+                if let Some((a, b)) = studio_core::body::joint_parts(doc, i.referent()) {
                     edges.push((a, b));
                 }
             }
@@ -343,7 +343,7 @@ pub fn has_bones(doc: &Document, part: Ref) -> bool {
         return hosts.into_iter().skip(1).any(|h| rigged_below(doc, h, false));
     };
     let rig = index.models.entry(model).or_insert_with(|| {
-        let _s = rustudio_core::bench::scope("skin_model_rig");
+        let _s = studio_core::bench::scope("skin_model_rig");
         rigged_below(doc, model, false).then(|| ModelRig::build(doc, model))
     });
     rig.as_ref().is_some_and(|rig| rig.group.get(&part).is_some_and(|g| rig.with_bones[*g as usize]))
@@ -370,7 +370,7 @@ pub fn part_in_jointed_model(doc: &Document, part: Ref) -> bool {
     // all without bones, as has_bones would have them)
     let rig = index.models.entry(model).or_insert(None);
     if rig.is_none() {
-        let _s = rustudio_core::bench::scope("skin_model_rig");
+        let _s = studio_core::bench::scope("skin_model_rig");
         *rig = Some(ModelRig::build(doc, model));
     }
     rig.as_ref().is_some_and(|rig| rig.group.contains_key(&part))
@@ -393,7 +393,7 @@ fn assembly_rest_poses(doc: &Document, part: Ref) -> (HashMap<Ref, Xform>, Vec<R
         let mut cur = a;
         while cur != p {
             let Some(i) = doc.dom.get_by_ref(cur) else { break };
-            if rustudio_core::doc::is_a(&i.class, "Attachment") {
+            if studio_core::doc::is_a(&i.class, "Attachment") {
                 chain.push(cf(doc, cur, "CFrame"));
             }
             cur = i.parent();
@@ -406,7 +406,7 @@ fn assembly_rest_poses(doc: &Document, part: Ref) -> (HashMap<Ref, Xform>, Vec<R
     };
     let joint_edge = |j: Ref, class: &str| -> Option<(Ref, Ref, Xform)> {
         if class == "WeldConstraint" {
-            rustudio_core::body::joint_parts(doc, j).map(|(p0, p1)| {
+            studio_core::body::joint_parts(doc, j).map(|(p0, p1)| {
                 let rel = mul(&inv(&cf(doc, p0, "CFrame")), &cf(doc, p1, "CFrame"));
                 (p0, p1, rel)
             })
@@ -418,13 +418,13 @@ fn assembly_rest_poses(doc: &Document, part: Ref) -> (HashMap<Ref, Xform>, Vec<R
                 _ => None,
             };
             pr("Attachment0").zip(pr("Attachment1")).and_then(|(a0, a1)| {
-                let p0 = rustudio_core::body::attachment_part(doc, a0)?;
-                let p1 = rustudio_core::body::attachment_part(doc, a1)?;
+                let p0 = studio_core::body::attachment_part(doc, a0)?;
+                let p1 = studio_core::body::attachment_part(doc, a1)?;
                 let rel = mul(&att_local(a0, p0), &inv(&att_local(a1, p1)));
                 Some((p0, p1, rel))
             })
         } else {
-            rustudio_core::body::joint_frames(doc, j)
+            studio_core::body::joint_frames(doc, j)
                 .map(|(p0, p1, c0, c1)| (p0, p1, mul(&c0, &inv(&c1))))
         }
     };
@@ -432,8 +432,8 @@ fn assembly_rest_poses(doc: &Document, part: Ref) -> (HashMap<Ref, Xform>, Vec<R
     if let Some(model) = rig_scope(doc, part) {
         for i in doc.dom.descendants_of(model) {
             let j = i.referent();
-            if !rustudio_core::body::is_rigid_joint(&i.class)
-                || !rustudio_core::body::joint_enabled(doc, j)
+            if !studio_core::body::is_rigid_joint(&i.class)
+                || !studio_core::body::joint_enabled(doc, j)
             {
                 continue;
             }
@@ -449,8 +449,8 @@ fn assembly_rest_poses(doc: &Document, part: Ref) -> (HashMap<Ref, Xform>, Vec<R
             let Some(inst) = doc.dom.get_by_ref(h) else { continue };
             for &c in inst.children() {
                 let Some(ci) = doc.dom.get_by_ref(c) else { continue };
-                if !rustudio_core::body::is_rigid_joint(&ci.class)
-                    || !rustudio_core::body::joint_enabled(doc, c)
+                if !studio_core::body::is_rigid_joint(&ci.class)
+                    || !studio_core::body::joint_enabled(doc, c)
                 {
                     continue;
                 }
@@ -520,8 +520,8 @@ impl ModelRig {
             i
         }
         for i in doc.dom.descendants_of(model) {
-            if rustudio_core::body::is_rigid_joint(&i.class) && rustudio_core::body::joint_enabled(doc, i.referent()) {
-                if let Some((a, b)) = rustudio_core::body::joint_parts(doc, i.referent()) {
+            if studio_core::body::is_rigid_joint(&i.class) && studio_core::body::joint_enabled(doc, i.referent()) {
+                if let Some((a, b)) = studio_core::body::joint_parts(doc, i.referent()) {
                     let mut at = |r: Ref| {
                         *slot.entry(r).or_insert_with(|| {
                             parent.push(parent.len() as u32);
@@ -616,7 +616,7 @@ pub fn bone_class(class: &str) -> bool {
 /// (including articulating ragdoll constraints like `BallSocketConstraint`).
 pub fn rig_class(class: &str) -> bool {
     bone_class(class)
-        || rustudio_core::body::is_rigid_joint(class)
+        || studio_core::body::is_rigid_joint(class)
         || matches!(
             class,
             "BallSocketConstraint"
@@ -666,7 +666,7 @@ pub fn lookup(doc: &Document, part: Ref, base: &Base) -> Arc<Lookup> {
             return l;
         }
     }
-    let _s = rustudio_core::bench::scope("skin_lookup");
+    let _s = studio_core::bench::scope("skin_lookup");
     let mut own_bones: HashMap<&str, Ref> = HashMap::new();
     let mut other_bones: HashMap<&str, Ref> = HashMap::new();
     fn collect_bones<'d>(doc: &'d Document, h: Ref, dst: &mut HashMap<&'d str, Ref>) {
@@ -736,10 +736,10 @@ pub fn lookup(doc: &Document, part: Ref, base: &Base) -> Arc<Lookup> {
                 // The Bone and the Bones / Attachments above it (its frame's chain).
                 let mut cur = b;
                 while let Some(i) = doc.dom.get_by_ref(cur) {
-                    if rustudio_core::doc::is_a(&i.class, "BasePart") || !seen.insert(cur) {
+                    if studio_core::doc::is_a(&i.class, "BasePart") || !seen.insert(cur) {
                         break;
                     }
-                    if i.class == "Bone" || rustudio_core::doc::is_a(&i.class, "Attachment") {
+                    if i.class == "Bone" || studio_core::doc::is_a(&i.class, "Attachment") {
                         deps.push(cur);
                     }
                     cur = i.parent();
@@ -859,7 +859,7 @@ fn facs_offsets(doc: &Document, part: Ref, base: &Base, scale: Vec3) -> HashMap<
             _ => 0.0,
         }
     };
-    for (name, p, r) in rustudio_core::mesh::pose(f, &value) {
+    for (name, p, r) in studio_core::mesh::pose(f, &value) {
         if p == [0.0; 3] && r == [0.0; 3] {
             continue;
         }
@@ -942,14 +942,14 @@ impl Frames<'_> {
         let mut up = i.parent();
         let parent = loop {
             let Some(p) = doc.dom.get_by_ref(up) else { break id };
-            if rustudio_core::doc::is_a(&p.class, "Attachment") {
+            if studio_core::doc::is_a(&p.class, "Attachment") {
                 break self.world_with_facs(up, facs);
             }
-            if rustudio_core::doc::is_a(&p.class, "BasePart") {
+            if studio_core::doc::is_a(&p.class, "BasePart") {
                 break if p.class == "Terrain" {
                     id
                 } else {
-                    rustudio_core::doc::xform_of(doc, up).unwrap_or(id)
+                    studio_core::doc::xform_of(doc, up).unwrap_or(id)
                 };
             }
             up = p.parent();
@@ -1003,7 +1003,7 @@ pub fn matrices_with_offset(
         .collect();
     let bind_inv: Vec<Xform> = bind.iter().map(inv).collect();
     let ident = Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY };
-    let part_xf = rustudio_core::doc::xform_of(doc, part).unwrap_or(ident);
+    let part_xf = studio_core::doc::xform_of(doc, part).unwrap_or(ident);
     let draw_xf = if draw_offset == Vec3::ZERO {
         part_xf
     } else {
@@ -1029,7 +1029,7 @@ pub fn matrices_with_offset(
                     let m = if p == part {
                         ident
                     } else if let Some(pr) = look.part_rest[i] {
-                        let p_xf = rustudio_core::doc::xform_of(doc, p).unwrap_or(ident);
+                        let p_xf = studio_core::doc::xform_of(doc, p).unwrap_or(ident);
                         mul(&part_inv, &mul(&p_xf, &pr))
                     } else {
                         ident
@@ -1134,7 +1134,7 @@ pub fn origin_of(doc: &Document, part: Ref) -> Vec3 {
 
 /// The world origin in a draw-offset part's space (studs).
 pub fn origin_of_with_offset(doc: &Document, part: Ref, draw_offset: Vec3) -> Vec3 {
-    let xf = rustudio_core::doc::xform_of(doc, part)
+    let xf = studio_core::doc::xform_of(doc, part)
         .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
     let draw_xf = if draw_offset == Vec3::ZERO {
         xf
@@ -1211,7 +1211,7 @@ pub fn r15_clothing_base(base: &Base, key: &str, part_name: &str) -> Option<Arc<
     if let Some(b) = CLOTHING.lock().ok()?.get(&k) {
         return b.clone();
     }
-    let b = rustudio_core::assets::r15_atlas_uvs(part_name, &base.uvs).map(|uvs| {
+    let b = studio_core::assets::r15_atlas_uvs(part_name, &base.uvs).map(|uvs| {
         Arc::new(Base {
             positions: base.positions.clone(),
             normals: base.normals.clone(),
@@ -1232,11 +1232,11 @@ pub fn r15_clothing_base(base: &Base, key: &str, part_name: &str) -> Option<Arc<
     b
 }
 
-/// RUSTUDIO_SKIN_CPU=1: deform on the CPU and re-upload (the old path,
+/// STUDIO_SKIN_CPU=1: deform on the CPU and re-upload (the old path,
 /// kept for comparison and for machines without compute).
 pub fn cpu_skinning() -> bool {
     static CPU: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CPU.get_or_init(|| std::env::var_os("RUSTUDIO_SKIN_CPU").is_some_and(|v| v != "0"))
+    *CPU.get_or_init(|| std::env::var_os("STUDIO_SKIN_CPU").is_some_and(|v| v != "0"))
 }
 
 /// This frame's pose of a skinned part: the palette (current × bind⁻¹ per
@@ -1247,7 +1247,7 @@ pub fn pose(doc: &Document, part: Ref, base: &Base) -> Option<(Vec<Xform>, Vec3,
 
 pub fn pose_with_offset(doc: &Document, part: Ref, base: &Base, draw_offset: Vec3) -> Option<(Vec<Xform>, Vec3, Vec3)> {
     let scale = scale_of(doc, part, base);
-    let _sc = rustudio_core::bench::scope("skin_matrices");
+    let _sc = studio_core::bench::scope("skin_matrices");
     let mats = matrices_with_offset(doc, part, base, scale, draw_offset)?;
     Some((mats, scale, origin_of_with_offset(doc, part, draw_offset)))
 }
@@ -1294,7 +1294,7 @@ pub fn decal_base(base: &Base, key: &str, face: u32) -> Option<Arc<Base>> {
         colors: Vec::new(),
         extent: base.extent,
         center: base.center,
-        skin: rustudio_core::mesh::Skin {
+        skin: studio_core::mesh::Skin {
             bones: base.skin.bones.clone(),
             corner_bones: Vec::new(),
             corner_weights: Vec::new(),
@@ -1358,14 +1358,14 @@ pub fn skinned_mesh(
     upload: &mut dyn FnMut(Option<u32>, &[Vec3], &[Vec3], &[Vec2], &[Vec4]) -> u32,
 ) -> Option<u32> {
     let (mats, scale, origin) = pose(doc, part, base)?;
-    let sc = rustudio_core::bench::scope("skin_deform");
+    let sc = studio_core::bench::scope("skin_deform");
     let (p, n) = deform(base, &mats, scale, origin);
     drop(sc);
     let have = slot_of(part, p.len());
-    let _sc = rustudio_core::bench::scope("skin_upload");
+    let _sc = studio_core::bench::scope("skin_upload");
     let idx = upload(have, &p, &n, &base.uvs, &base.colors);
     // Bench: vertex bytes sent (a full Vertex per corner).
-    rustudio_core::bench::add("skin_upload_bytes", 0.0, p.len() as u64 * 64);
+    studio_core::bench::add("skin_upload_bytes", 0.0, p.len() as u64 * 64);
     set_slot(part, idx, p.len());
     Some(idx)
 }
@@ -1373,7 +1373,7 @@ pub fn skinned_mesh(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::mesh::{Skin, SkinBone};
+    use studio_core::mesh::{Skin, SkinBone};
 
     fn base() -> Base {
         // Two corners: one fully on bone 0, one fully on bone 1 (child).
@@ -1425,13 +1425,13 @@ mod tests {
     #[test]
     fn deps_of_early_out_matches_the_walk() {
         use rbx_dom_weak::InstanceBuilder;
-        let walk = |doc: &rustudio_core::doc::Document, part: Ref| {
+        let walk = |doc: &studio_core::doc::Document, part: Ref| {
             let mut out = face_controls(doc, part);
             out.extend(bones_of(doc, part));
             out
         };
         for case in 0..5 {
-            let mut doc = rustudio_core::doc::Document::new_place();
+            let mut doc = studio_core::doc::Document::new_place();
             let ws = doc.workspace().unwrap();
             let model = doc.dom.insert(ws, InstanceBuilder::new("Model"));
             let parts: Vec<Ref> = (0..6)
@@ -1467,7 +1467,7 @@ mod tests {
     fn rest_pose_joins_through_bones_without_their_transforms() {
         use rbx_dom_weak::InstanceBuilder;
         let cfv = |p: Vec3, r: Mat3| Variant::CFrame(Xform { pos: p, rot: r }.to_cframe());
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let model = doc.dom.insert(ws, InstanceBuilder::new("Model"));
         let torso = doc.dom.insert(model, InstanceBuilder::new("MeshPart").with_name("UpperTorso"));
@@ -1491,7 +1491,7 @@ mod tests {
     #[test]
     fn bone_instances_drive_the_mesh() {
         use rbx_dom_weak::InstanceBuilder;
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let part = doc.dom.insert(ws, InstanceBuilder::new("MeshPart").with_name("Head")
             .with_property("Size", rbx_dom_weak::types::Vector3::new(1.0, 1.0, 1.0))
@@ -1519,7 +1519,7 @@ mod tests {
     #[test]
     fn s15_baseparts_deform_seamlessly_across_motor6d() {
         use rbx_dom_weak::InstanceBuilder;
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let model = doc.dom.insert(ws, InstanceBuilder::new("Model").with_name("Avatar"));
         let lower_rest = Xform { pos: Vec3::new(0.0, 2.0, 0.0), rot: Mat3::IDENTITY };
@@ -1629,7 +1629,7 @@ mod tests {
         use rbx_dom_weak::InstanceBuilder;
         let v3 = |x: f32, y: f32, z: f32| rbx_dom_weak::types::Vector3::new(x, y, z);
         let at = |p: Vec3| Xform { pos: p, rot: Mat3::IDENTITY };
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let model = doc.dom.insert(ws, InstanceBuilder::new("Model").with_name("Character"));
         let upper_rest = at(Vec3::new(1.5, 0.5, 0.0));
@@ -1709,7 +1709,7 @@ mod tests {
         let lower_base = arm_base(vec![Vec3::new(0.3, 0.5, 0.2)], vec![[2, 3, 0, 0]], vec![half], -0.5);
 
         // AnimationConstraint-jointed parts are one jointed model: skinned.
-        assert_eq!(rustudio_core::body::joint_parts(&doc, doc.dom.get_by_ref(lower).unwrap().children()[1]), Some((upper, lower)));
+        assert_eq!(studio_core::body::joint_parts(&doc, doc.dom.get_by_ref(lower).unwrap().children()[1]), Some((upper, lower)));
         assert!(part_in_jointed_model(&doc, upper));
         assert!(lookup(&doc, upper, &upper_base).any);
         assert!(lookup(&doc, upper, &upper_base).deps.contains(&lower));
@@ -1761,7 +1761,7 @@ mod tests {
     fn s15_part_beats_dynamic_head_bone_of_same_name() {
         use rbx_dom_weak::types::Vector3;
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::mesh::{Skin, SkinBone};
+        use studio_core::mesh::{Skin, SkinBone};
 
         let mut doc = Document::new_place();
         let ws = doc.workspace().unwrap();
@@ -1831,7 +1831,7 @@ mod tests {
     #[test]
     fn facs_composes_onto_animated_bones_without_double_applying() {
         use rbx_dom_weak::{InstanceBuilder, WeakDom};
-        use rustudio_core::mesh::{Facs, Skin, SkinBone};
+        use studio_core::mesh::{Facs, Skin, SkinBone};
         let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
         let root = dom.root_ref();
         let ws = dom.insert(root, InstanceBuilder::new("Workspace"));
@@ -1986,7 +1986,7 @@ mod tests {
 
     #[test]
     fn deform_non_uniform_scale_preserves_rotated_normal() {
-        use rustudio_core::mesh::{Skin, SkinBone};
+        use studio_core::mesh::{Skin, SkinBone};
 
         // Rest normal points along +X; mesh extent is (1, 1, 1), part scale is (2, 1, 1),
         // and the bone rotates +90° around Z so +X rotates to +Y.
@@ -2021,12 +2021,12 @@ mod tests {
 
     #[test]
     fn imported_fbx_rig_is_at_rest_and_deforms_when_bone_transforms() {
-        let bytes = rustudio_core::fbx::sample_rigged(false);
-        let dom = rustudio_core::asset_import::import_local_bytes(
+        let bytes = studio_core::fbx::sample_rigged(false);
+        let dom = studio_core::asset_import::import_local_bytes(
             "Hero.fbx",
             &bytes,
             None,
-            rustudio_core::asset_import::TargetKind::Workspace,
+            studio_core::asset_import::TargetKind::Workspace,
         )
         .expect("import rigged FBX");
         let mut doc = Document::from_play_dom(dom, "fbx-skin".into());
@@ -2042,8 +2042,8 @@ mod tests {
             .find(|i| i.class == "Bone" && i.name == "Head")
             .expect("Head Bone")
             .referent();
-        let mesh_id = rustudio_core::doc::content_string(doc.prop(body_r, "MeshId")).unwrap();
-        let mesh_bytes = rustudio_core::assets::generated(&mesh_id).expect("generated skinned mesh");
+        let mesh_id = studio_core::doc::content_string(doc.prop(body_r, "MeshId")).unwrap();
+        let mesh_bytes = studio_core::assets::generated(&mesh_id).expect("generated skinned mesh");
         let base = super::base(&mesh_id, &mesh_bytes).expect("skin::base parses imported v4.00 mesh");
         assert!(base.whole);
         assert_eq!(base.skin.bones.len(), 3);
@@ -2078,14 +2078,14 @@ mod cache_probe {
     fn probe_mesh_file() {
         let Ok(p) = std::env::var("SKIN_PROBE") else { return };
         let b = std::fs::read(p).unwrap();
-        let m = rustudio_core::mesh::parse(&b).unwrap();
+        let m = studio_core::mesh::parse(&b).unwrap();
         println!("corners {} skin {:?}", m.positions.len(), m.skin.as_ref().map(|s| (s.bones.len(), s.corner_bones.len())));
         if let Some(s) = &m.skin {
             for bn in s.bones.iter().take(8) {
                 println!("bone {} parent {:?} pos {:?}", bn.name, bn.parent, bn.pos);
             }
         }
-        let f = rustudio_core::mesh::parse_mesh_facs(&b);
+        let f = studio_core::mesh::parse_mesh_facs(&b);
         println!("facs {:?}", f.as_ref().map(|f| (f.bones.len(), f.controls.len(), f.cols, f.two.len(), f.three.len())));
         if let Some(f) = f {
             println!("controls {:?}", &f.controls);

@@ -3,7 +3,7 @@
 //! not fully read (an unknown item kind, an unknown value type or any other
 //! decode error) with byte offsets and hex, per battery step.
 //!
-//!   cargo run -p rustudio-net --example tc_mass_replay -- \
+//!   cargo run -p studio-net --example tc_mass_replay -- \
 //!       [--json OUT.json] [--corpus DIR] [--step-attr NAME] [--lanes DIR]
 //!       [--trace NAME_PREFIX]... STREAM...
 //!
@@ -12,8 +12,8 @@
 //! - `--show A-B`: prints messages A..=B (index in each stream): packet,
 //!   length, decoded ops, the item kinds inside, the first bytes.
 //!
-//! - STREAM: a primary-lane capture (`RUSTUDIO_TC_STREAM_OUT`), a
-//!   `RUSTUDIO_TC_BAD_FRAME` file or a saved `tc-unknown/*.stream` (schema
+//! - STREAM: a primary-lane capture (`STUDIO_TC_STREAM_OUT`), a
+//!   `STUDIO_TC_BAD_FRAME` file or a saved `tc-unknown/*.stream` (schema
 //!   message + the message). Each file is its own session (own decoder).
 //! - Battery steps: the harness sets the attribute `tcmass_step` (a string)
 //!   before each step, so every message after it belongs to that step.
@@ -22,14 +22,14 @@
 //!   the message (byte 0 = the packet id). The item boundary is found by
 //!   decoding one item at a time (the shortest prefix that decodes cleanly is
 //!   one item), so it is exact for well-formed items before it.
-//! - `--lanes DIR` (a `RUSTUDIO_TC_LANES_OUT` folder): its other channel-4
+//! - `--lanes DIR` (a `STUDIO_TC_LANES_OUT` folder): its other channel-4
 //!   lanes and `datagrams.bin` are decoded too, with the first STREAM's schema.
 //! - `--corpus DIR`: writes each problem message as a fixture in the
-//!   `RUSTUDIO_TC_BAD_FRAME` format (header, schema message, the message).
+//!   `STUDIO_TC_BAD_FRAME` format (header, schema message, the message).
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rustudio_net::replicator::{packet_id, split_stream, Decoder, RepOp};
+use studio_net::replicator::{packet_id, split_stream, Decoder, RepOp};
 use serde_json::{json, Value as J};
 
 /// The longest single item the boundary probe looks for.
@@ -235,7 +235,7 @@ fn replay(
         }
         let unwrapped;
         let m: &[u8] = if m[0] == packet_id::COMPRESSED {
-            match rustudio_net::replicator::decompress_packet(&m[1..]) {
+            match studio_net::replicator::decompress_packet(&m[1..]) {
                 Ok(inner) => {
                     unwrapped = inner;
                     &unwrapped
@@ -408,7 +408,7 @@ fn trace_ops(ctx: &mut Ctx, step: &str, msg: usize, ops: &[RepOp]) {
         let line = match op {
             RepOp::NewInstance { id, class, parent, props } => {
                 let name = props.iter().find_map(|(n, v)| match (n.as_str(), v) {
-                    ("Name", rustudio_net::replicator::PropValue::String(s)) => Some(s.clone()),
+                    ("Name", studio_net::replicator::PropValue::String(s)) => Some(s.clone()),
                     _ => None,
                 });
                 let parent_name = parent.and_then(|p| ctx.traced.get(&p).cloned());
@@ -481,7 +481,7 @@ const TERRAIN_MATERIALS: [&str; 23] = [
 fn apply_terrain_chunks(
     grid: &mut std::collections::HashMap<[i32; 3], (u8, u8, u16)>,
     lods: &mut std::collections::HashMap<[i32; 3], u8>,
-    chunks: &[rustudio_net::replicator::TerrainChunk],
+    chunks: &[studio_net::replicator::TerrainChunk],
 ) {
     for chunk in chunks {
         let authoritative = chunk.runs.is_empty() || matches!(chunk.mode, None | Some(2));
@@ -489,13 +489,13 @@ fn apply_terrain_chunks(
             continue;
         }
         lods.insert(chunk.origin, chunk.lod);
-        let empty_run = [rustudio_net::replicator::TerrainRun {
+        let empty_run = [studio_net::replicator::TerrainRun {
             length: 1 << (3 * chunk.size_log2),
             material: 0,
             occupancy: 0,
             water: 0,
         }];
-        let runs: &[rustudio_net::replicator::TerrainRun] =
+        let runs: &[studio_net::replicator::TerrainRun] =
             if chunk.runs.is_empty() { &empty_run } else { &chunk.runs };
         let edge = 1i32 << chunk.size_log2;
         let scale = 1i32 << chunk.lod;

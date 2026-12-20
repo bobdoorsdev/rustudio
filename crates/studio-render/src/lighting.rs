@@ -8,20 +8,20 @@ use glam::Vec3;
 use rbx_dom_weak::types::{Ref, Variant};
 
 use crate::camera::Camera;
-use rustudio_core::doc::{self, Document};
-use rustudio_core::mech;
+use studio_core::doc::{self, Document};
+use studio_core::mech;
 use crate::render::{mat_cols, Globals, LightRaw};
 use crate::scene::{enum_u32, f32_of, vec3_of, xform_of};
 
-/// RUSTUDIO_SHADE_DEBUG: one view (`albedo`), or views by run time
+/// STUDIO_SHADE_DEBUG: one view (`albedo`), or views by run time
 /// (`light@80,local@85,sun@90`: each from that many seconds after start).
 fn shade_debug() -> Option<String> {
-    static START: std::sync::OnceLock<rustudio_core::time::Instant> = std::sync::OnceLock::new();
-    let v = std::env::var("RUSTUDIO_SHADE_DEBUG").ok()?;
+    static START: std::sync::OnceLock<studio_core::time::Instant> = std::sync::OnceLock::new();
+    let v = std::env::var("STUDIO_SHADE_DEBUG").ok()?;
     if !v.contains('@') {
         return Some(v);
     }
-    let t = START.get_or_init(rustudio_core::time::Instant::now).elapsed().as_secs_f32();
+    let t = START.get_or_init(studio_core::time::Instant::now).elapsed().as_secs_f32();
     let mut cur = None;
     for item in v.split(',') {
         let (m, at) = item.split_once('@')?;
@@ -32,13 +32,13 @@ fn shade_debug() -> Option<String> {
     cur
 }
 
-/// RUSTUDIO_LIGHT_OVERRIDE (lighting checks): `Brightness=0;Ambient=128,128,128;nolocal;nopost;noatmos`
+/// STUDIO_LIGHT_OVERRIDE (lighting checks): `Brightness=0;Ambient=128,128,128;nolocal;nopost;noatmos`
 /// overrides Lighting properties (numbers, or colours as 0–255 r,g,b) and
 /// drops local lights / post effects / the Atmosphere, in any mode.
 fn light_overrides() -> &'static Vec<(String, String)> {
     static O: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
     O.get_or_init(|| {
-        std::env::var("RUSTUDIO_LIGHT_OVERRIDE")
+        std::env::var("STUDIO_LIGHT_OVERRIDE")
             .unwrap_or_default()
             .split(';')
             .filter(|t| !t.is_empty())
@@ -155,7 +155,7 @@ pub fn soft_style(d: &Document) -> bool {
     let Some(i) = d.dom.get_by_ref(l) else { return false };
     match enum_u32(i.properties.get(&rbx_dom_weak::ustr("LightingStyle")).cloned()) {
         Some(style) => style == 1,
-        None => rustudio_core::doc::lighting_style_default(i).0 == 1,
+        None => studio_core::doc::lighting_style_default(i).0 == 1,
     }
 }
 
@@ -170,7 +170,7 @@ pub fn prioritize_lighting_quality(d: &Document) -> bool {
     let Some(i) = d.dom.get_by_ref(l) else { return true };
     match i.properties.get(&rbx_dom_weak::ustr("PrioritizeLightingQuality")) {
         Some(Variant::Bool(b)) => *b,
-        _ => rustudio_core::doc::lighting_style_default(i).1,
+        _ => studio_core::doc::lighting_style_default(i).1,
     }
 }
 
@@ -664,7 +664,7 @@ pub fn globals(
         sun_casc: [[[0.0; 4]; 4]; 4],
         sun_sphere: [[0.0; 4]; 4],
         sun_rect: [[0.0; 4]; 4],
-        // x: Sky.StarCount (0 when hidden or 0); z: RUSTUDIO_SHADE_DEBUG.
+        // x: Sky.StarCount (0 when hidden or 0); z: STUDIO_SHADE_DEBUG.
         sky_rot: [
             star_count,
             fx.blur,
@@ -745,25 +745,25 @@ pub fn globals(
         perf: [
             // Shading detail: 2 high, 1 medium, 0 low (the Performance page's
             // choice list is high, medium, low).
-            match rustudio_core::rustudio_settings::performance_value("detail") {
+            match studio_core::studio_settings::performance_value("detail") {
                 "low" => 0.0,
                 "medium" => 1.0,
                 _ => 2.0,
             },
-            if std::env::var_os("RUSTUDIO_PROBE_FLAT").is_some() || std::env::var_os("RUSTUDIO_PROBE_FLAT_PARTS").is_some() { 1.0 } else { 0.0 },
-            if std::env::var_os("RUSTUDIO_PROBE_FLAT_TERRAIN").is_some() { 1.0 } else { 0.0 },
+            if std::env::var_os("STUDIO_PROBE_FLAT").is_some() || std::env::var_os("STUDIO_PROBE_FLAT_PARTS").is_some() { 1.0 } else { 0.0 },
+            if std::env::var_os("STUDIO_PROBE_FLAT_TERRAIN").is_some() { 1.0 } else { 0.0 },
             0.0,
         ],
 
     };
-    if std::env::var_os("RUSTUDIO_GLOBALS_DEBUG").is_some() {
-        static LAST: std::sync::Mutex<Vec<(u32, rustudio_core::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+    if std::env::var_os("STUDIO_GLOBALS_DEBUG").is_some() {
+        static LAST: std::sync::Mutex<Vec<(u32, studio_core::time::Instant)>> = std::sync::Mutex::new(Vec::new());
         let mut last = LAST.lock().unwrap();
         let key = (clock * 100.0) as u32 ^ (tech << 24);
         let due = match last.iter_mut().find(|e| e.0 == key) {
             Some(e) if e.1.elapsed().as_secs_f32() < 5.0 => false,
-            Some(e) => { e.1 = rustudio_core::time::Instant::now(); true }
-            None => { last.push((key, rustudio_core::time::Instant::now())); true }
+            Some(e) => { e.1 = studio_core::time::Instant::now(); true }
+            None => { last.push((key, studio_core::time::Instant::now())); true }
         };
         if due {
             eprintln!("ATMOS| irr {:?} cube {:?} c0 {:?} c1 {:?}", sky_irr, globals.atmos_cube, c0, c1);
@@ -1063,7 +1063,7 @@ impl LightCache {
             let dist = if soft { 0.0 } else { (centre - cam.pos).length() };
             out.push((dist, raw, l));
         }
-        rustudio_core::bench::add("lt_records_rebuilt", 0.0, rebuilt);
+        studio_core::bench::add("lt_records_rebuilt", 0.0, rebuilt);
         if !soft {
             out.sort_by(|a, b| a.0.total_cmp(&b.0));
             out.truncate(mech::MAX_LIGHTS);
@@ -1073,7 +1073,7 @@ impl LightCache {
         // Future clustered lights). Sorting by effective distance to the light's
         // influence sphere ensures large-range SurfaceLights reaching the view
         // aren't starved by distant small-range lights.
-        if !soft && !(cfg!(target_arch = "wasm32") && rustudio_core::rustudio_settings::mobile_ui()) {
+        if !soft && !(cfg!(target_arch = "wasm32") && studio_core::studio_settings::mobile_ui()) {
             let mut order: Vec<(f32, f32, usize)> = out
                 .iter()
                 .enumerate()
@@ -1099,7 +1099,7 @@ impl LightCache {
                 out[idx].1.extra[3] = self.shadow_slots[&out[idx].2] as f32;
             }
         }
-        if std::env::var_os("RUSTUDIO_LIGHT_DEBUG").is_some() {
+        if std::env::var_os("STUDIO_LIGHT_DEBUG").is_some() {
             for (dist, l, _) in out.iter().take(8) {
                 eprintln!("light d={dist:.1} {:?}", l);
             }
@@ -1176,7 +1176,7 @@ fn prepare_light(d: &Document, l: Ref, soft: bool) -> Option<CachedLight> {
             vec3_of(d.prop(host, "Size")).unwrap_or(Vec3::ONE),
         )
     } else if doc::is_a(&hclass, "Attachment") {
-        let Some(xf) = rustudio_core::attachment::world(d, host, true) else { return None };
+        let Some(xf) = studio_core::attachment::world(d, host, true) else { return None };
         (xf.pos, xf.rot, Vec3::ZERO)
     } else {
         return None;
@@ -1790,7 +1790,7 @@ mod tests {
     /// covers the frames themselves; this is the light that reads them).
     #[test]
     fn bone_light_uses_transformed_frame() {
-        use rustudio_core::math::Xform;
+        use studio_core::math::Xform;
         use glam::Mat3;
         use rbx_dom_weak::InstanceBuilder;
         let cf = |p: Vec3, r: Mat3| Variant::CFrame(Xform { pos: p, rot: r }.to_cframe());

@@ -22,11 +22,11 @@ use glam::{Mat3, Quat, Vec3};
 use rbx_dom_weak::types::{Attributes, CFrame, Matrix3, Ref, Variant, Vector3};
 use rbx_dom_weak::{ustr, Instance, Ustr};
 use rustc_hash::{FxHashMap, FxHashSet};
-use rustudio_core::{doc, mech};
+use studio_core::{doc, mech};
 
 use crate::runtime::domains::world::part::with_graph;
 use crate::runtime::{world, Side, World};
-use rustudio_core::log::Level;
+use studio_core::log::Level;
 
 /// Enum.PredictionStatus values.
 pub const AUTHORITATIVE: u32 = 0;
@@ -275,7 +275,7 @@ pub fn can_predict_class(class: &str) -> bool {
     ) {
         return true;
     }
-    let Some(api) = rustudio_core::api::get() else {
+    let Some(api) = studio_core::api::get() else {
         return doc::is_a(class, "BasePart") || doc::is_a(class, "Humanoid");
     };
     let mut cur = Some(class);
@@ -288,7 +288,7 @@ pub fn can_predict_class(class: &str) -> bool {
         if info
             .members
             .values()
-            .any(|m| m.kind == rustudio_core::api::Kind::Property && m.simulation_access)
+            .any(|m| m.kind == studio_core::api::Kind::Property && m.simulation_access)
         {
             return true;
         }
@@ -654,7 +654,7 @@ pub fn capture_snapshot(w: &World, frame: u64) -> FrameSnapshot {
 /// (computed once from `api-dump.json` so `is_predicted_prop` is O(1)).
 static PREDICTED_PROPS: LazyLock<FxHashMap<Ustr, FxHashSet<Ustr>>> = LazyLock::new(|| {
     let mut map: FxHashMap<Ustr, FxHashSet<Ustr>> = FxHashMap::default();
-    let Some(api) = rustudio_core::api::get() else {
+    let Some(api) = studio_core::api::get() else {
         return map;
     };
     for cname in api.classes.keys() {
@@ -664,7 +664,7 @@ static PREDICTED_PROPS: LazyLock<FxHashMap<Ustr, FxHashSet<Ustr>>> = LazyLock::n
         while let Some(c) = cur {
             let Some(info) = api.classes.get(c) else { break };
             for (mname, m) in &info.members {
-                if m.kind == rustudio_core::api::Kind::Property && m.simulation_access {
+                if m.kind == studio_core::api::Kind::Property && m.simulation_access {
                     set.insert(ustr(mname));
                 }
             }
@@ -863,7 +863,7 @@ pub fn diff_instance_live(
     pred: &InstanceSnapshot,
     server: &doc::Document,
     server_inst: &Instance,
-    s2c: &rustudio_core::RefMap,
+    s2c: &studio_core::RefMap,
     auth_attrs: Option<&Attributes>,
     auth_physics: Option<&PartPhysicsState>,
 ) -> Option<InstanceMisprediction> {
@@ -1027,7 +1027,7 @@ mod tests {
         use crate::runtime::{RunMode, World};
         use rbx_dom_weak::InstanceBuilder;
         let mut d = doc::Document::new_place();
-        rustudio_core::authority::set_server(&mut d);
+        studio_core::authority::set_server(&mut d);
         let ws = d.workspace().unwrap();
         let model = d.dom.insert(ws, InstanceBuilder::new("Model"));
         let a = d.dom.insert(model, InstanceBuilder::new("Humanoid"));
@@ -1072,11 +1072,11 @@ mod tests {
     #[test]
     fn large_map_snapshot_and_diff_stay_submillisecond() {
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         use crate::runtime::{RunMode, World};
 
         let mut doc = Document::new_place();
-        rustudio_core::authority::set_server(&mut doc);
+        studio_core::authority::set_server(&mut doc);
         let ws = doc.workspace().unwrap();
         let hrp = doc.dom.insert(
             ws,
@@ -1116,7 +1116,7 @@ mod tests {
         let warm = capture_snapshot(&w, 1);
         assert!(warm.instances.len() >= 21, "expected HRP + 20 loose parts, got {}", warm.instances.len());
 
-        let s2c = rustudio_core::RefMap::default();
+        let s2c = studio_core::RefMap::default();
         let t0 = std::time::Instant::now();
         let iters = 120u32;
         for f in 0..iters {

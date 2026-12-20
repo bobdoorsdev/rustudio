@@ -1,7 +1,7 @@
 //! Per-DataModel EditableService accounting. The renderer's image store also
 //! contains video frames and other worlds, so its size cannot answer this.
 use super::*;
-use rustudio_core::{client_flags::Flags, engine_flags::engine_variable};
+use studio_core::{client_flags::Flags, engine_flags::engine_variable};
 
 #[derive(Clone, Copy)]
 pub(super) struct Rates {
@@ -129,12 +129,12 @@ fn ram_mib() -> u64 {
         #[cfg(target_os = "linux")]
         let bytes = std::fs::read_to_string("/proc/meminfo")
             .ok()
-            .and_then(|s| rustudio_render::gpu_caps::parse_meminfo_total_bytes(&s));
+            .and_then(|s| studio_render::gpu_caps::parse_meminfo_total_bytes(&s));
         #[cfg(target_os = "android")]
         let bytes = android_physical_bytes()
-            .or_else(rustudio_render::gpu_caps::android_total_ram_bytes);
+            .or_else(studio_render::gpu_caps::android_total_ram_bytes);
         #[cfg(target_os = "ios")]
-        let bytes = rustudio_core::platform::ios_total_ram_bytes();
+        let bytes = studio_core::platform::ios_total_ram_bytes();
         #[cfg(all(target_vendor = "apple", not(target_os = "ios")))]
         let bytes = {
             let mut ram = 0u64;
@@ -188,7 +188,7 @@ impl Budget {
                 Some(Variant::Int64(id)) => id,
                 _ => 0,
             };
-            let flags = rustudio_core::client_flags::current();
+            let flags = studio_core::client_flags::current();
             #[cfg(target_os = "android")]
             let memory = android_memory_override(flags.as_deref(), place).unwrap_or_else(ram_mib);
             #[cfg(not(target_os = "android"))]
@@ -400,7 +400,7 @@ mod tests {
             "#).exec().unwrap();
             let after = shown_mesh(part).unwrap();
             assert_ne!(before, after);
-            assert!(rustudio_core::assets::generated(&before).is_none());
+            assert!(studio_core::assets::generated(&before).is_none());
             assert_eq!(world(&rt.lua).unwrap().editable_budget.used, limit);
             rt.lua.load(r#"
                 result:Destroy()
@@ -413,7 +413,7 @@ mod tests {
             drop(rt.leave());
             assert!(cage_binding().is_none());
             assert!(shown_mesh(part).is_none());
-            assert!(rustudio_core::assets::generated(&after).is_none());
+            assert!(studio_core::assets::generated(&after).is_none());
         }
     }
 

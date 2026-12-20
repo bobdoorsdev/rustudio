@@ -5,7 +5,7 @@
 //! coordinates, as InputObject.Position.
 
 use egui::{pos2, Pos2, Rect, Vec2};
-use rustudio_core::mech;
+use studio_core::mech;
 
 /// One frame of the pointer over the device screen.
 #[derive(Clone, Copy, Debug)]

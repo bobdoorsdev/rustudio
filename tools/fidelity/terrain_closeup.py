@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Capture terrain closeups in an explicitly supplied, agent-owned edit Studio.
 Usage: terrain_closeup.py OWNED_STUDIO_SLOT PLACE OUTPUT_DIRECTORY
-       terrain_closeup.py - PLACE OUTPUT_DIRECTORY --reuse-studio DIR   (rustudio only)
+       terrain_closeup.py - PLACE OUTPUT_DIRECTORY --reuse-studio DIR   (studio only)
 The place must contain terrain_build.luau's material pads and have Decoration=false.
-Studio capture includes its 38px device bar, drawn over the 3D view: rustudio
+Studio capture includes its 38px device bar, drawn over the 3D view: studio
 renders the same full viewport and metrics drop those rows from both. No Studio is saved.
 
 The Studio must draw textured terrain: the offline Studio is served terrain TexturePacks as the
 KTX2 representations Studio asks for; else it draws flat avgAlbedo.
 
-Metrics leave out rustudio's viewport overlays (the "Select · World" chip at
+Metrics leave out studio's viewport overlays (the "Select · World" chip at
 the top left, the axis gizmo at the bottom left) in both images.
 """
 import sys,os,re,time,json,shutil,subprocess,argparse
@@ -18,7 +18,7 @@ from PIL import Image
 import numpy as np
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('instance'); parser.add_argument('place'); parser.add_argument('out')
-parser.add_argument('--binary',default=os.environ.get('RUSTUDIO_BIN','target/release/rustudio'))
+parser.add_argument('--binary',default=os.environ.get('STUDIO_BIN','target/release/studio'))
 parser.add_argument('--studio-only',action='store_true')
 parser.add_argument('--reuse-studio',help='directory holding <name>-studio.png from an earlier capture')
 parser.add_argument('--only',help='comma-separated names to (re)render')
@@ -56,20 +56,20 @@ for c in cams:
  studio_size=Image.open(f'{out}/{n}-studio.png').size
  # The headless editor chrome uses 284 horizontal and 396 vertical pixels.
  # Studio's 3D view runs under its 38 px device bar (its vertical FOV spans
- # the whole viewport), so rustudio renders the full viewport and both lose
+ # the whole viewport), so studio renders the full viewport and both lose
  # the bar's rows in the metric.
  window=f'{studio_size[0]+284}x{studio_size[1]+396}'
- cmd=['gamescope','--backend','headless','--',args.binary,place,'--screenshot',f'{out}/{n}-rustudio.png','--shot-after','3','--window',window,'--camera',f'{x},12,{z},0,-89.28384']
- with open(out+'/render.log','a') as f:subprocess.run(cmd,env=dict(os.environ,RUSTUDIO_NO_AUDIO='1'),stdout=f,stderr=f,check=True)
+ cmd=['gamescope','--backend','headless','--',args.binary,place,'--screenshot',f'{out}/{n}-studio.png','--shot-after','3','--window',window,'--camera',f'{x},12,{z},0,-89.28384']
+ with open(out+'/render.log','a') as f:subprocess.run(cmd,env=dict(os.environ,STUDIO_NO_AUDIO='1'),stdout=f,stderr=f,check=True)
 
- view=f'{out}/{n}-rustudio.view.png'
- if os.path.exists(view): shutil.copy(view,f'{out}/{n}-rustudio.png')
+ view=f'{out}/{n}-studio.view.png'
+ if os.path.exists(view): shutil.copy(view,f'{out}/{n}-studio.png')
  print(n,flush=True)
 
 if args.studio_only: sys.exit(0)
 
 def overlay_mask(w,h):
- """True where both images are compared: rustudio's overlay chip and gizmo left out
+ """True where both images are compared: studio's overlay chip and gizmo left out
  (the chip sits in the rows under Studio's device bar, already cropped)."""
  keep=np.ones((h,w),bool)
  keep[h-64:,:64]=False         # axis gizmo
@@ -78,10 +78,10 @@ def overlay_mask(w,h):
 rows=[]
 for c in cams:
  n=c['material']
- if not os.path.exists(f'{out}/{n}-rustudio.png'): continue
+ if not os.path.exists(f'{out}/{n}-studio.png'): continue
  studio=Image.open(f'{out}/{n}-studio.png').convert('RGB')
  studio=studio.crop((0,38,studio.width,studio.height))
- rust=Image.open(f'{out}/{n}-rustudio.png').convert('RGB')
+ rust=Image.open(f'{out}/{n}-studio.png').convert('RGB')
  if rust.height == studio.height + 38:
   rust=rust.crop((0,38,rust.width,rust.height))
  if studio.size != rust.size:
@@ -89,8 +89,8 @@ for c in cams:
  s=np.asarray(studio,dtype=float); r=np.asarray(rust,dtype=float); keep=overlay_mask(*studio.size)
  mae=float(np.abs(s-r)[keep].mean())
  mean_s=s[keep].mean(0); mean_r=r[keep].mean(0)
- rows.append(dict(material=n,mae=mae,mean_studio=[round(v,1) for v in mean_s],mean_rustudio=[round(v,1) for v in mean_r],
-  std_studio=round(float(s[keep].std()),1),std_rustudio=round(float(r[keep].std()),1),
-  studio=f'{out}/{n}-studio.png',rustudio=f'{out}/{n}-rustudio.png'))
+ rows.append(dict(material=n,mae=mae,mean_studio=[round(v,1) for v in mean_s],mean_studio=[round(v,1) for v in mean_r],
+  std_studio=round(float(s[keep].std()),1),std_studio=round(float(r[keep].std()),1),
+  studio=f'{out}/{n}-studio.png',studio=f'{out}/{n}-studio.png'))
 json.dump(rows,open(out+'/metrics.json','w'),indent=2)
-for x in rows: print(f"{x['material']:12s} MAE {x['mae']:6.2f}  mean S {x['mean_studio']} R {x['mean_rustudio']}  std S {x['std_studio']} R {x['std_rustudio']}")
+for x in rows: print(f"{x['material']:12s} MAE {x['mae']:6.2f}  mean S {x['mean_studio']} R {x['mean_studio']}  std S {x['std_studio']} R {x['std_studio']}")

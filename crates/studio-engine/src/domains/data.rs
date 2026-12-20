@@ -1,6 +1,6 @@
 //! Data options. Backend parity remains incomplete: see checks/parity/data.md.
 //! Pages (DataStore*Pages, MemoryStoreHashMapPages) go through the shared
-//! Pages implementation (crates/rustudio-engine/src/domains/pages.rs).
+//! Pages implementation (crates/studio-engine/src/domains/pages.rs).
 use crate::runtime::World;
 use mlua::{Lua, MultiValue, Table, Value};
 use rbx_dom_weak::types::Ref;
@@ -157,9 +157,9 @@ pub fn write_acts(_: &str, _: &str) -> bool {
 /// before its runtimes install this domain.
 pub static PLAY_UNIVERSE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// A scratch experience of your own where Play may write cloud data:
-/// `RUSTUDIO_SCRATCH_UNIVERSE=<universe id>` (unset or 0: none).
+/// `STUDIO_SCRATCH_UNIVERSE=<universe id>` (unset or 0: none).
 pub fn scratch_universe() -> u64 {
-    std::env::var("RUSTUDIO_SCRATCH_UNIVERSE")
+    std::env::var("STUDIO_SCRATCH_UNIVERSE")
         .ok()
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(0)
@@ -168,22 +168,22 @@ pub fn scratch_universe() -> u64 {
 
 /// Whether this Play keeps DataStores, MemoryStores and Messaging in memory.
 /// A published place other than the scratch experience does, unless either:
-/// - Studio Settings > rustudio > Use live DataStores (`RUSTUDIO_LIVE_DATA=1`), OR
+/// - Studio Settings > studio > Use live DataStores (`STUDIO_LIVE_DATA=1`), OR
 /// - Experience Settings > Security > Enable Studio Access to API Services is on.
 /// If Experience Settings explicitly disabled `studio_access_to_apis_allowed`
 /// for this universe, live cloud calls stay disabled even if `live_data()` is on.
-/// `RUSTUDIO_LOCAL_DATASTORE=1` (a test aid) always keeps everything in memory.
+/// `STUDIO_LOCAL_DATASTORE=1` (a test aid) always keeps everything in memory.
 pub fn local_mode_for(universe: u64) -> bool {
-    if std::env::var("RUSTUDIO_LOCAL_DATASTORE").as_deref() == Ok("1") {
+    if std::env::var("STUDIO_LOCAL_DATASTORE").as_deref() == Ok("1") {
         return true;
     }
-    let api_allowed = rustudio_core::experience_security::studio_access_to_apis_allowed_for(universe);
+    let api_allowed = studio_core::experience_security::studio_access_to_apis_allowed_for(universe);
     if api_allowed == Some(false) {
         return true;
     }
     universe != 0
         && universe != scratch_universe()
-        && !rustudio_core::rustudio_settings::live_data()
+        && !studio_core::studio_settings::live_data()
         && api_allowed != Some(true)
 }
 
@@ -194,16 +194,16 @@ thread_local! {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn local_datastore_file(lua: &Lua) -> Option<std::path::PathBuf> {
-    if std::env::var("RUSTUDIO_DATASTORE_MEMORY_ONLY").as_deref() == Ok("1") {
+    if std::env::var("STUDIO_DATASTORE_MEMORY_ONLY").as_deref() == Ok("1") {
         return None;
     }
     #[cfg(test)]
     let base_dir = TEST_DATASTORE_DIR.with(|c| c.borrow().clone())?;
     #[cfg(not(test))]
-    let base_dir = std::env::var_os("RUSTUDIO_LOCAL_DATASTORE_DIR")
+    let base_dir = std::env::var_os("STUDIO_LOCAL_DATASTORE_DIR")
         .filter(|v| !v.is_empty())
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| rustudio_core::paths::state().join("rustudio").join("datastores"));
+        .unwrap_or_else(|| studio_core::paths::state().join("studio").join("datastores"));
 
     let universe = PLAY_UNIVERSE.load(std::sync::atomic::Ordering::Relaxed);
     let (place_id, doc_path) = lua
@@ -298,7 +298,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         lua.create_function(|_, (v, height): (Value, usize)| crate::runtime::remote_xfer::check_nesting(&v, height))?,
     )?;
     lua.load(local::SOURCE)
-        .set_name("=rustudio.data.local")
+        .set_name("=studio.data.local")
         .call::<()>((local_mode, create.clone(), key_props, io_load, io_save, encode.clone(), decode))?;
     let register =
         lua.create_function(
@@ -315,14 +315,14 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         Ok(lua.app_data_ref::<World>().map(|w| w.time).unwrap_or(0.0))
     })?;
     lua.load(memory::SOURCE)
-        .set_name("=rustudio.data.memory")
+        .set_name("=studio.data.memory")
         .call::<()>((local_mode, create.clone(), register, now, encode.clone()))?;
     let server = lua.load("return function() local r=game:GetService('RunService'); return r:IsServer() and r:IsRunning() end").eval::<mlua::Function>()?;
     let remote = lua.create_table()?;
-    lua.set_named_registry_value("rustudio_messaging_remote", remote.clone())?;
+    lua.set_named_registry_value("studio_messaging_remote", remote.clone())?;
     let messaging_local = local_mode || PLAY_UNIVERSE.load(std::sync::atomic::Ordering::Relaxed) == 0;
     lua.load(messaging::SOURCE)
-        .set_name("=rustudio.data.messaging")
+        .set_name("=studio.data.messaging")
         .call::<()>((messaging_local, create.clone(), encode, server.clone(), remote))?;
     // ConfigSnapshot.Error / Outdated go onto the instance as typed
     // properties (store::store_metadata); anything else stays in the table.
@@ -346,7 +346,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
     )?;
     let report = lua.create_function(|lua, error: String| {
         if let Some(mut world) = lua.app_data_mut::<World>() {
-            world.output.push((rustudio_core::log::Level::Error, error));
+            world.output.push((studio_core::log::Level::Error, error));
         }
         Ok(())
     })?;
@@ -356,7 +356,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         )
         .eval::<Value>()?;
     lua.load(config::SOURCE)
-        .set_name("=rustudio.data.config")
+        .set_name("=studio.data.config")
         .call::<()>((local_mode, create, properties, fire, report, server, none))?;
     store::install(lua, local_mode)?;
     memory_backend::install(lua, local_mode)?;
@@ -372,7 +372,7 @@ mod tests {
     use super::*;
     #[test]
     fn data_runtime_integration() {
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::InstanceBuilder;
         let mut d = Document::new_place();
@@ -411,7 +411,7 @@ shared.__data_integration_done=true
     }
     #[test]
     fn messaging_uses_local_mode_when_unpublished() {
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::InstanceBuilder;
         PLAY_UNIVERSE.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -449,7 +449,7 @@ shared.__msg_local_got = got
             types::{EnumItem, Variant},
             ustr, InstanceBuilder,
         };
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         let mut d = Document::new_place();
         let parent = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
         let script = d.dom.insert(
@@ -543,7 +543,7 @@ shared.__snapshot_done=true
 
     #[test]
     fn studio_access_to_apis_controls_local_mode() {
-        use rustudio_core::experience_security::{self, ExperienceSecurity};
+        use studio_core::experience_security::{self, ExperienceSecurity};
         let uid = 987_654_321u64;
         experience_security::clear_security();
         assert!(local_mode_for(uid));
@@ -570,11 +570,11 @@ shared.__snapshot_done=true
     #[test]
     fn offline_datastore_disk_persistence_versions_listing_and_all_scopes() {
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         use crate::runtime::{RunMode, Runtime};
 
         let tmp_dir = std::env::temp_dir().join(format!(
-            "rustudio_ds_test_{}_{}",
+            "studio_ds_test_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

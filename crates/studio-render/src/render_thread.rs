@@ -14,7 +14,7 @@
 //! first). Between the hand-over and the join the main thread records the
 //! rest of the frame and builds egui's.
 //!
-//! RUSTUDIO_RENDER_THREAD=0 performs on the calling thread.
+//! STUDIO_RENDER_THREAD=0 performs on the calling thread.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex};
@@ -41,19 +41,19 @@ struct Thread {
 static THREAD: LazyLock<Option<Thread>> = LazyLock::new(|| {
     // (the window's painter joins this thread / flushes HELD before egui's paint)
     egui_wgpu::prewarm::set_before_paint(wait);
-    if cfg!(target_arch = "wasm32") || std::env::var("RUSTUDIO_RENDER_THREAD").is_ok_and(|v| v == "0") {
+    if cfg!(target_arch = "wasm32") || std::env::var("STUDIO_RENDER_THREAD").is_ok_and(|v| v == "0") {
         return None;
     }
     let (tx, rx) = std::sync::mpsc::channel::<Job>();
     let spawned = std::thread::Builder::new()
-        .name("rustudio-render".into())
+        .name("studio-render".into())
         .stack_size(crate::SHADER_STACK_SIZE)
         .spawn(move || {
         // (waits for this initializer to finish)
         let Some(me) = THREAD.as_ref() else { return };
         for job in rx {
-            let t0 = rustudio_core::time::Instant::now();
-            let span = rustudio_core::profiler::scope("render_perform", rustudio_core::profiler::Cat::Render);
+            let t0 = studio_core::time::Instant::now();
+            let span = studio_core::profiler::scope("render_perform", studio_core::profiler::Cat::Render);
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
             drop(span);
             let ms = t0.elapsed().as_secs_f64() * 1e3;
@@ -99,12 +99,12 @@ pub fn is_inline() -> bool {
 /// (here, now, without one).
 pub fn run(job: impl FnOnce() + Send + 'static) {
     if INLINE.load(Ordering::Acquire) {
-        let _p = rustudio_core::bench::scope("render_inline_perform");
+        let _p = studio_core::bench::scope("render_inline_perform");
         job();
         return;
     }
     let Some(t) = THREAD.as_ref() else {
-        let _p = rustudio_core::bench::scope("render_inline_perform");
+        let _p = studio_core::bench::scope("render_inline_perform");
         job();
         return;
     };
@@ -212,7 +212,7 @@ pub fn wait() {
     if let Some(t) = (sent > 0).then(|| THREAD.as_ref()).flatten() {
         let mut d = t.done.lock().unwrap_or_else(|e| e.into_inner());
         if d.count < sent {
-            let _w = rustudio_core::bench::scope("render_thread_wait");
+            let _w = studio_core::bench::scope("render_thread_wait");
             while d.count < sent {
                 d = t.cv.wait(d).unwrap_or_else(|e| e.into_inner());
             }
@@ -222,7 +222,7 @@ pub fn wait() {
         drop(d);
         if jobs > 0 {
             // (the render thread's own time, in the bench as one call a job)
-            rustudio_core::bench::add("render_thread_perform", ms, jobs);
+            studio_core::bench::add("render_thread_perform", ms, jobs);
         }
         if let Some(p) = panic {
             // (with its message: the render thread's own report went to that
@@ -272,9 +272,9 @@ impl Workers {
     fn quiesce(&self, limit: std::time::Duration) -> bool {
         let mut w = self.state.lock().unwrap_or_else(|e| e.into_inner());
         w.1 = true;
-        let until = rustudio_core::time::Instant::now() + limit;
+        let until = studio_core::time::Instant::now() + limit;
         while w.0 > 0 {
-            let left = until.saturating_duration_since(rustudio_core::time::Instant::now());
+            let left = until.saturating_duration_since(studio_core::time::Instant::now());
             if left.is_zero() {
                 return false;
             }

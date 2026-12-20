@@ -190,7 +190,7 @@ impl Planner {
     /// drawn, then up to 1 over LSHADOW_FADE_IN_S).
     pub fn fade(&self, slot: usize, now: f64) -> f32 {
         match self.slots.get(slot).and_then(|s| s.drawn_at) {
-            Some(t) => ((now - t) as f32 / rustudio_core::mech::LSHADOW_FADE_IN_S).clamp(0.0, 1.0),
+            Some(t) => ((now - t) as f32 / studio_core::mech::LSHADOW_FADE_IN_S).clamp(0.0, 1.0),
             None => 0.0,
         }
     }
@@ -199,9 +199,9 @@ impl Planner {
 /// Studio's per-frame light update budget at quality `level` (1..=21):
 /// FInt RenderLocalLightUpdatesMin 2 to Max 8, linear in level / 21
 /// [verified: FrameRateManager::getShadowMapUpdatesPerFrame_INTERNAL;
-/// the flag defaults are in crates/rustudio-core/src/engine_flags.rs].
+/// the flag defaults are in crates/studio-core/src/engine_flags.rs].
 pub fn updates_per_frame(level: u8) -> usize {
-    use rustudio_core::mech::{LSHADOW_UPDATES_MAX, LSHADOW_UPDATES_MIN};
+    use studio_core::mech::{LSHADOW_UPDATES_MAX, LSHADOW_UPDATES_MIN};
     let lo = LSHADOW_UPDATES_MIN.min(8);
     let lo = if lo >= 2 { lo } else { 1 };
     let hi = LSHADOW_UPDATES_MAX.min(8).max(lo);
@@ -215,8 +215,8 @@ pub fn updates_per_frame(level: u8) -> usize {
 /// ShadowFrustumDispatchView::reset, the same pixel rule as the sun's
 /// cascades, quality::Profile::shadow_cull_texels).
 pub fn too_small(r: f32, dist: f32, face_px: f32, cull_texels: f32) -> bool {
-    let d = (dist - r).max(rustudio_core::mech::LSHADOW_NEAR);
-    r / (d * rustudio_core::mech::LSHADOW_TAN_HALF_FOV) * face_px * 0.5 < cull_texels
+    let d = (dist - r).max(studio_core::mech::LSHADOW_NEAR);
+    r / (d * studio_core::mech::LSHADOW_TAN_HALF_FOV) * face_px * 0.5 < cull_texels
 }
 
 /// A light's faces in the atlas: a block of 3 × 2 faces at block (col,
@@ -353,7 +353,7 @@ impl ChartSize {
 /// (ShadowObjectBase::downscaleShadowmap)]. `wants` is (chart px, camera
 /// distance) per light.
 pub fn big_faces(wants: &[(f32, f32)], blocks: usize) -> Vec<bool> {
-    let room = (blocks as f32 * rustudio_core::mech::LSHADOW_ATLAS_USE) as usize;
+    let room = (blocks as f32 * studio_core::mech::LSHADOW_ATLAS_USE) as usize;
     let mut spare = room.saturating_sub(wants.len());
     let mut order: Vec<usize> = (0..wants.len()).filter(|&i| wants[i].0 >= 256.0).collect();
     order.sort_by(|&a, &b| wants[a].1.total_cmp(&wants[b].1));
@@ -500,7 +500,7 @@ mod tests {
         // 40 × 0.1 ÷ 2 frames waited = 2 beats 5 ÷ 1.
         assert_eq!(p.plan(&lights, 1, 1, 1.0)[0].slot, 1);
         assert_eq!(p.fade(1, 1.0), 0.0);
-        assert!((p.fade(1, 1.0 + rustudio_core::mech::LSHADOW_FADE_IN_S as f64 * 0.5) - 0.5).abs() < 1e-3);
+        assert!((p.fade(1, 1.0 + studio_core::mech::LSHADOW_FADE_IN_S as f64 * 0.5) - 0.5).abs() < 1e-3);
         assert_eq!(p.fade(1, 10.0), 1.0);
     }
 

@@ -381,7 +381,7 @@ mod tests {
     use super::*;
     #[test]
     fn teleport_result_reads_engine_storage_and_empty_native_defaults() -> mlua::Result<()> {
-        let mut d=rustudio_core::doc::Document::new_place();
+        let mut d=studio_core::doc::Document::new_place();
         let root=d.dom.root_ref();
         let result=d.dom.insert(root,rbx_dom_weak::InstanceBuilder::new("TeleportAsyncResult"));
         let rt=Runtime::new().map_err(rt_err)?;rt.enter(World::new(d,RunMode::Run));rt.bind_globals()?;
@@ -827,7 +827,7 @@ response={};assert(next(__rs_lua_methods.GetRecommendationItemAsync({},'missing'
 #[cfg(test)]
 mod callback_tests {
     use crate::runtime::{RunMode, Runtime, Side, World};
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     #[test]
     fn api_tail_process_receipt_registration() {

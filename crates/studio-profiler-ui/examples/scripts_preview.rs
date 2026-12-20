@@ -1,15 +1,15 @@
 //! Renders the Scripts tab from a saved script profile and screenshots it
 //! (for comparing with the design side by side):
-//! `cargo run -p rustudio-profiler-ui --example scripts_preview -- PROFILE.json OUT.png [W H]`
+//! `cargo run -p studio-profiler-ui --example scripts_preview -- PROFILE.json OUT.png [W H]`
 //! PROFILE.json: `script_profiler::write_capture` output (or an Export).
 
 use std::sync::Arc;
 
-use rustudio_profiler_ui::scripts::{show, ScriptsTabState};
-use rustudio_profiler_ui::{Style, TabCtx};
+use studio_profiler_ui::scripts::{show, ScriptsTabState};
+use studio_profiler_ui::{Style, TabCtx};
 
 struct App {
-    capture: rustudio_core::profiler::Capture,
+    capture: studio_core::profiler::Capture,
     state: ScriptsTabState,
     style: Style,
     out: std::path::PathBuf,
@@ -22,7 +22,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         let ctx = &ctx;
         if self.frame == 0 {
-            rustudio_engine::ti::install(ctx);
+            studio_engine::ti::install(ctx);
         }
         self.frame += 1;
         let tab = TabCtx { capture: &self.capture, range_ns: None, live: false, style: &self.style };
@@ -61,23 +61,23 @@ fn main() {
     let out = std::path::PathBuf::from(&args[2]);
     let w: f32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1440.0);
     let h: f32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(796.0);
-    let mut capture = rustudio_core::profiler::Capture::default();
+    let mut capture = studio_core::profiler::Capture::default();
     capture.extensions.insert("scripts".into(), serde_json::from_str(&profile).expect("json"));
     let mut state = ScriptsTabState::default();
-    // RUSTUDIO_PREVIEW_SELECT=<script suffix>: select that script first.
-    if let Ok(sel) = std::env::var("RUSTUDIO_PREVIEW_SELECT") {
-        let snap: rustudio_engine::script_profiler::Snapshot = serde_json::from_str(&profile).unwrap();
+    // STUDIO_PREVIEW_SELECT=<script suffix>: select that script first.
+    if let Ok(sel) = std::env::var("STUDIO_PREVIEW_SELECT") {
+        let snap: studio_engine::script_profiler::Snapshot = serde_json::from_str(&profile).unwrap();
         state.selected = snap.scripts.iter().find(|s| s.path.ends_with(&sel)).map(|s| (s.vm, s.path.to_string()));
     }
-    if std::env::var_os("RUSTUDIO_PREVIEW_EXACT").is_some() {
+    if std::env::var_os("STUDIO_PREVIEW_EXACT").is_some() {
         state.exact = true;
     }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([w, h]).with_title("rustudio-scripts-preview"),
+        viewport: egui::ViewportBuilder::default().with_inner_size([w, h]).with_title("studio-scripts-preview"),
         ..Default::default()
     };
     eframe::run_native(
-        "rustudio-scripts-preview",
+        "studio-scripts-preview",
         opts,
         Box::new(move |_| Ok(Box::new(App { capture, state, style: Style::default(), out, frame: 0, asked: false }))),
     )

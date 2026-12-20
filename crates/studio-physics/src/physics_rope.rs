@@ -19,7 +19,7 @@ impl Physics {
 
     fn rope_endpoint(&self, doc: &Document, att: Ref) -> Option<(Option<rp::RigidBodyHandle>, Vec3)> {
         let part = Self::attachment_part(doc, att)?;
-        let world = rustudio_core::attachment::world(doc, att, false)?.pos;
+        let world = studio_core::attachment::world(doc, att, false)?.pos;
         let local = xform_of(doc, part).map(|xf| xf.rot.transpose() * (world - xf.pos));
         let point = match (local, self.part_xform(doc, part)) {
             (Some(local), Some(xf)) => xf.apply(local),
@@ -47,7 +47,7 @@ impl Physics {
     }
 
     pub(super) fn apply_ropes(&mut self, doc: &Document, dt: f32) {
-        // RUSTUDIO_SOLVER=studio: ropes and rods are the solver's rows (studio_constraints)
+        // STUDIO_SOLVER=studio: ropes and rods are the solver's rows (studio_constraints)
         if self.ropes.is_empty() || self.studio.is_some() { return; }
         let ropes: Vec<Ref> = self.ropes.iter().copied().collect();
         for r in ropes {

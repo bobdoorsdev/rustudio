@@ -7,7 +7,7 @@
 //!   number: a cloud asset, read from the disk cache or downloaded (needs a
 //!   signed-in account or API key with `legacy-asset:manage`).
 //! * `rbxasset://path`: inside the content folder the person chooses
-//!   (RUSTUDIO_CONTENT_DIR, else ~/.local/share/rustudio/content).
+//!   (STUDIO_CONTENT_DIR, else ~/.local/share/studio/content).
 //! * `file://` URLs and plain paths (relative ones next to the open file).
 
 use std::collections::{HashMap, HashSet};
@@ -18,7 +18,7 @@ use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use crate::time::{Duration, Instant, SystemTime};
 
 #[cfg(not(target_arch = "wasm32"))]
-use rustudio_account::api::{
+use studio_account::api::{
     public_asset_batch, public_asset_typed, public_download_location, AssetDownloadError,
 };
 
@@ -69,18 +69,18 @@ fn track_fetch(id: &str, result: &Fetch) {
     content_track(id,match result {Fetch::Ready(_)=>2,Fetch::Pending=>1,Fetch::Unavailable(_)=>3});
 }
 
-pub type SharedClient = Arc<Mutex<Option<rustudio_account::Client>>>;
+pub type SharedClient = Arc<Mutex<Option<studio_account::Client>>>;
 
 pub fn content_dir() -> PathBuf {
-    if let Ok(p) = std::env::var("RUSTUDIO_CONTENT_DIR") {
+    if let Ok(p) = std::env::var("STUDIO_CONTENT_DIR") {
         if !p.is_empty() {
             return PathBuf::from(p);
         }
     }
-    let link = crate::paths::data().join("rustudio/content");
+    let link = crate::paths::data().join("studio/content");
     if !link.exists() {
         // No link to a Studio install: Studio installed on this Mac, else
-        // the copy rustudio downloaded.
+        // the copy studio downloaded.
         if let Some(d) = crate::paths::installed_studio().or_else(crate::studio_content::installed) {
             return d.join("content");
         }
@@ -88,33 +88,33 @@ pub fn content_dir() -> PathBuf {
     link
 }
 
-/// The asset cache folder: RUSTUDIO_CACHE_DIR, else ~/.cache/rustudio.
+/// The asset cache folder: STUDIO_CACHE_DIR, else ~/.cache/studio.
 pub fn cache_dir() -> PathBuf {
-    if let Ok(p) = std::env::var("RUSTUDIO_CACHE_DIR") {
+    if let Ok(p) = std::env::var("STUDIO_CACHE_DIR") {
         if !p.is_empty() {
             return PathBuf::from(p);
         }
     }
-    crate::paths::cache().join("rustudio")
+    crate::paths::cache().join("studio")
 }
 
-/// `RUSTUDIO_OFFLINE=1` (FORK-PLAN §8.3): serve the disk cache and the
+/// `STUDIO_OFFLINE=1` (FORK-PLAN §8.3): serve the disk cache and the
 /// local asset store only — no download is scheduled or attempted, and no
 /// session is waited for. Read on every call so a harness or a test can
 /// toggle it; the launcher sets it before the player starts.
 pub fn offline() -> bool {
-    std::env::var_os("RUSTUDIO_OFFLINE").is_some_and(|v| v == "1")
+    std::env::var_os("STUDIO_OFFLINE").is_some_and(|v| v == "1")
 }
 
 fn offline_unavailable(id: u64) -> String {
-    format!("offline (RUSTUDIO_OFFLINE=1): asset {id} is not in the cache or the local asset store")
+    format!("offline (STUDIO_OFFLINE=1): asset {id} is not in the cache or the local asset store")
 }
 
 /// An optional local asset store: a folder of `<id>` or `<id>.<ext>` files,
-/// named by `RUSTUDIO_LOCAL_ASSETS`. Off unless that is set. Read only.
+/// named by `STUDIO_LOCAL_ASSETS`. Off unless that is set. Read only.
 pub fn local_assets_dir() -> Option<PathBuf> {
-    // (or the rustudio option: crates/rustudio-core/src/rustudio_settings.rs)
-    crate::rustudio_settings::local_assets()
+    // (or the studio option: crates/studio-core/src/studio_settings.rs)
+    crate::studio_settings::local_assets()
 }
 
 fn local_asset(id: u64) -> Option<Vec<u8>> {
@@ -122,7 +122,7 @@ fn local_asset(id: u64) -> Option<Vec<u8>> {
 }
 
 /// The file behind an asset id on this machine: the local store
-/// (`RUSTUDIO_LOCAL_ASSETS`, if set), then the rbxasset upload ledger
+/// (`STUDIO_LOCAL_ASSETS`, if set), then the rbxasset upload ledger
 /// (~/.local/share/rbxasset/ledger.json: your uploads → their original files).
 pub fn local_asset_path(id: u64) -> Option<PathBuf> {
     local_store_path(id).or_else(|| ledger_path(id))
@@ -165,14 +165,14 @@ fn store_entry(dir: Option<&Path>, id: u64) -> Option<PathBuf> {
 
 /// Entry from rbxasset's upload ledger (`~/.local/share/rbxasset/ledger.json`).
 pub fn upload_ledger_path(id: u64) -> Option<PathBuf> {
-    let ledger = std::env::var("RUSTUDIO_ASSET_LEDGER")
+    let ledger = std::env::var("STUDIO_ASSET_LEDGER")
         .map(PathBuf::from)
         .unwrap_or_else(|_| crate::paths::data().join("rbxasset/ledger.json"));
     static LEDGER: PathMap = Mutex::new(None);
     path_map(&LEDGER, &ledger)?.get(&id).filter(|p| p.is_file()).cloned()
 }
 
-/// Entry from rustudio's local `asset-sources.json` (`~/.local/share/rustudio/asset-sources.json`).
+/// Entry from studio's local `asset-sources.json` (`~/.local/share/studio/asset-sources.json`).
 pub fn asset_source_path(id: u64) -> Option<PathBuf> {
     source_map()?.get(&id).filter(|p| p.is_file()).cloned()
 }
@@ -190,14 +190,14 @@ pub(crate) fn local_fallbacks() -> impl Fn(u64) -> Option<PathBuf> {
 
 type PathMap = Mutex<Option<(PathBuf, std::time::SystemTime, Arc<HashMap<u64, PathBuf>>)>>;
 fn source_map() -> Option<Arc<HashMap<u64, PathBuf>>> {
-    let sources = std::env::var("RUSTUDIO_ASSET_SOURCES")
+    let sources = std::env::var("STUDIO_ASSET_SOURCES")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| crate::paths::data().join("rustudio/asset-sources.json"));
+        .unwrap_or_else(|_| crate::paths::data().join("studio/asset-sources.json"));
     static SOURCES: PathMap = Mutex::new(None);
     path_map(&SOURCES, &sources)
 }
 
-/// Local-only asset source (`RUSTUDIO_LOCAL_ASSETS` or `asset-sources.json`),
+/// Local-only asset source (`STUDIO_LOCAL_ASSETS` or `asset-sources.json`),
 /// excluding the `rbxasset` upload ledger so uploaded Roblox assets can be
 /// fetched as Roblox's converted `.rbxm` first.
 pub fn local_only_asset_path(id: u64) -> Option<PathBuf> {
@@ -223,8 +223,8 @@ pub fn cached_bytes(id: &str, doc_dir: Option<&std::path::Path>) -> Option<Vec<u
 }
 
 /// An upload's source file on this machine: rbxasset's upload ledger
-/// (`path` per entry), else rustudio's own `asset-sources.json`
-/// (`{"<asset id>": "<file>"}`, ~/.local/share/rustudio/) for uploads whose
+/// (`path` per entry), else studio's own `asset-sources.json`
+/// (`{"<asset id>": "<file>"}`, ~/.local/share/studio/) for uploads whose
 /// recorded source is gone (a /tmp upload copy) but an equivalent file
 /// exists. Needed because Roblox refuses another creator's private models to
 /// a collaborator's session (a live Team Create join), so the place's own
@@ -265,7 +265,7 @@ fn path_map(cache: &PathMap, file: &Path) -> Option<Arc<HashMap<u64, PathBuf>>> 
 }
 
 /// Content made while the program runs (meshes and textures from imported
-/// FBX models), under `rbxtemp://rustudio/...` ids.
+/// FBX models), under `rbxtemp://studio/...` ids.
 static GENERATED: Mutex<Option<HashMap<String, Arc<Vec<u8>>>>> = Mutex::new(None);
 
 pub fn register_generated(id: &str, bytes: Vec<u8>) {
@@ -487,10 +487,10 @@ pub fn resolve(id: &str, doc_dir: Option<&Path>) -> Option<PathBuf> {
                 return Some(path);
             }
             // The retired death sound: Studio plays sounds/oof.ogg (its 2022
-            // replacement) for it; rustudio plays the classic Oof once fetched.
+            // replacement) for it; studio plays the classic Oof once fetched.
             if matches!(rest.to_ascii_lowercase().as_str(), "sounds/uuhhh.mp3" | "sounds/uuhhh.wav") {
                 let classic = crate::studio_content::classic_oof();
-                if classic.is_file() && crate::rustudio_settings::classic_death_sound_use() {
+                if classic.is_file() && crate::studio_settings::classic_death_sound_use() {
                     return Some(classic);
                 }
                 crate::studio_content::fetch_classic_oof_once();
@@ -1040,11 +1040,11 @@ static LAST_PLACE_CONTEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::Ato
 fn current_place_context() -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        rustudio_account::session::PLACE_CONTEXT.load(std::sync::atomic::Ordering::Relaxed)
+        studio_account::session::PLACE_CONTEXT.load(std::sync::atomic::Ordering::Relaxed)
     }
     #[cfg(target_arch = "wasm32")]
     {
-        rustudio_account::session::place_context()
+        studio_account::session::place_context()
     }
 }
 
@@ -1082,7 +1082,7 @@ pub fn forget_refusals() {
         }
     }
     #[cfg(target_arch = "wasm32")]
-    rustudio_account::web::web_http::clear_refusals();
+    studio_account::web::web_http::clear_refusals();
 }
 
 /// True if `id` is currently recorded in the process-wide refusal cache.
@@ -1120,7 +1120,7 @@ pub fn forget_refusal_ids(ids: &[u64]) -> bool {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        removed |= rustudio_account::web::web_http::clear_refusal_ids(ids);
+        removed |= studio_account::web::web_http::clear_refusal_ids(ids);
     }
     removed
 }
@@ -1304,13 +1304,13 @@ static SCHEDULER: LazyLock<Scheduler> = LazyLock::new(|| Scheduler {
 });
 
 /// How long ContentProvider:PreloadAsync waits for its list, in seconds
-/// (RUSTUDIO_PRELOAD_DEADLINE overrides; domains/assets_cloud.rs). Roblox
+/// (STUDIO_PRELOAD_DEADLINE overrides; domains/assets_cloud.rs). Roblox
 /// waits for each asset to arrive or time out; a place that preloads 2000
 /// assets from the server script that then starts its game would wait
 /// minutes on a slow link. What is still queued at the deadline is
 /// reported TimedOut and goes on downloading.
 pub fn preload_deadline() -> f64 {
-    std::env::var("RUSTUDIO_PRELOAD_DEADLINE")
+    std::env::var("STUDIO_PRELOAD_DEADLINE")
         .ok()
         .and_then(|v| v.trim().parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v >= 0.0)
@@ -1479,7 +1479,7 @@ fn wasm_queue_fetch(
     client: Option<SharedClient>,
     on_done: Box<dyn FnOnce(Result<(), String>)>,
 ) {
-    use rustudio_account::web::web_http::{
+    use studio_account::web::web_http::{
         self, BatchItemResult,
     };
     use std::cell::RefCell;
@@ -1553,7 +1553,7 @@ fn wasm_queue_fetch(
     }
 
     fn ensure_download_workers() {
-        let max_dl = if crate::rustudio_settings::mobile_ui() { 6 } else { 16 };
+        let max_dl = if crate::studio_settings::mobile_ui() { 6 } else { 16 };
         let to_spawn = PIPELINE.with(|p| {
             let mut p = p.borrow_mut();
             let pending = p.download_needed.len() + p.download_preload.len();
@@ -1890,7 +1890,7 @@ fn wasm_queue_fetch(
         return;
     }
 
-    let max_cache_workers = if crate::rustudio_settings::mobile_ui() { 24 } else { 64 };
+    let max_cache_workers = if crate::studio_settings::mobile_ui() { 24 } else { 64 };
     let can_spawn = PIPELINE.with(|p| {
         let mut p = p.borrow_mut();
         if p.active_cache_workers < max_cache_workers {
@@ -1959,7 +1959,7 @@ fn wasm_queue_fetch(
                     if ck.is_empty() {
                         (None, 0)
                     } else {
-                        (Some(ck), rustudio_account::session::place_context())
+                        (Some(ck), studio_account::session::place_context())
                     }
                 }
                 None => (None, 0),
@@ -2334,7 +2334,7 @@ impl AssetDownloads {
             Some(Err(error @ AssetDownloadError::Transient { .. })) => Err(error),
             Some(Err(error)) if version.is_some() => Err(error),
             Some(Err(error)) => self.retry(public).map_err(|public| {
-                let both = rustudio_account::Error::new(format!("{error}; {public}"));
+                let both = studio_account::Error::new(format!("{error}; {public}"));
                 match public {
                     AssetDownloadError::Transient { status, retry_after, .. } => {
                         AssetDownloadError::Transient { status, retry_after, error: both }
@@ -2343,7 +2343,7 @@ impl AssetDownloads {
                     AssetDownloadError::Other(_) => AssetDownloadError::Other(both),
                 }
             }),
-            None if version.is_some() => Err(AssetDownloadError::Other(rustudio_account::Error::new(
+            None if version.is_some() => Err(AssetDownloadError::Other(studio_account::Error::new(
                 "sign in (Account) to download asset versions",
             ))),
             None => self.retry(public),
@@ -2556,7 +2556,7 @@ impl LocationBatcher {
                     for item in self.in_flight.drain(..) {
                         LocationBatcher::publish(
                             &item.done,
-                            Err(AssetDownloadError::Other(rustudio_account::Error::new(
+                            Err(AssetDownloadError::Other(studio_account::Error::new(
                                 "batch resolution did not finish",
                             ))),
                         );
@@ -2568,7 +2568,7 @@ impl LocationBatcher {
                         for item in s.pending.drain(..) {
                             LocationBatcher::publish(
                                 &item.done,
-                                Err(AssetDownloadError::Other(rustudio_account::Error::new(
+                                Err(AssetDownloadError::Other(studio_account::Error::new(
                                     "batch resolution panicked",
                                 ))),
                             );
@@ -2619,7 +2619,7 @@ impl LocationBatcher {
                         let mut res_iter = results.into_iter();
                         for item in items {
                             let res = res_iter.next().unwrap_or_else(|| {
-                                Err(AssetDownloadError::Other(rustudio_account::Error::new(
+                                Err(AssetDownloadError::Other(studio_account::Error::new(
                                     "asset missing from batch response",
                                 )))
                             });
@@ -2634,14 +2634,14 @@ impl LocationBatcher {
                                     AssetDownloadError::Transient {
                                         status: *status,
                                         retry_after: retry_after.clone(),
-                                        error: rustudio_account::Error::new(msg.clone()),
+                                        error: studio_account::Error::new(msg.clone()),
                                     }
                                 }
                                 AssetDownloadError::Refused(_) => {
-                                    AssetDownloadError::Refused(rustudio_account::Error::new(msg.clone()))
+                                    AssetDownloadError::Refused(studio_account::Error::new(msg.clone()))
                                 }
                                 AssetDownloadError::Other(_) => {
-                                    AssetDownloadError::Other(rustudio_account::Error::new(msg.clone()))
+                                    AssetDownloadError::Other(studio_account::Error::new(msg.clone()))
                                 }
                             };
                             Self::publish(&item.done, Err(cloned));
@@ -2673,7 +2673,7 @@ static PUBLIC_BATCHER: LazyLock<LocationBatcher> = LazyLock::new(LocationBatcher
 /// or answers unexpectedly.
 #[cfg(not(target_arch = "wasm32"))]
 fn download_with_session_batched(
-    d: &rustudio_account::Session,
+    d: &studio_account::Session,
     a: AssetRef,
 ) -> DownloadResult {
     let key = LocationKey {
@@ -2798,7 +2798,7 @@ pub fn prescan_document_assets(_doc: &crate::doc::Document) {}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn prescan_document_assets(doc: &crate::doc::Document) {
-    if offline() || std::env::var_os("RUSTUDIO_NO_PRESCAN").is_some() {
+    if offline() || std::env::var_os("STUDIO_NO_PRESCAN").is_some() {
         return;
     }
     let all = collect_document_asset_refs(doc);
@@ -2948,7 +2948,7 @@ fn download_asset_bytes(id: u64) -> Result<Vec<u8>, String> {
                         || matches!(&error, AssetDownloadError::Refused(e) if e.0.contains("Authentication required")) =>
                 {
                     public().map_err(|public_err| {
-                        let both = rustudio_account::Error::new(format!("{error}; {public_err}"));
+                        let both = studio_account::Error::new(format!("{error}; {public_err}"));
                         match public_err {
                             AssetDownloadError::Transient { status, retry_after, .. } => {
                                 AssetDownloadError::Transient { status, retry_after, error: both }
@@ -3015,12 +3015,12 @@ pub fn scripts_running() -> bool {
     SCRIPTS_RUNNING.load(std::sync::atomic::Ordering::SeqCst) > 0
 }
 
-/// RUSTUDIO_ALLOW_LOCAL_CONTENT=1: local development, place properties may
+/// STUDIO_ALLOW_LOCAL_CONTENT=1: local development, place properties may
 /// name files on this computer in Play too (scripts can then read them back
 /// through audio analysis or captures, so only for your own places).
 pub fn local_content_opt_in() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("RUSTUDIO_ALLOW_LOCAL_CONTENT").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("STUDIO_ALLOW_LOCAL_CONTENT").is_ok_and(|v| v == "1"))
 }
 
 /// Whether `id` names a file on this computer (`file://`, an absolute or a
@@ -3032,7 +3032,7 @@ pub fn is_local_path(id: &str) -> bool {
 }
 
 /// The marker that opts one folder's files in as place content during Play.
-pub const LOCAL_CONTENT_MARKER: &str = ".rustudio-local-content";
+pub const LOCAL_CONTENT_MARKER: &str = ".studio-local-content";
 
 /// Folders of opened places that carry [`LOCAL_CONTENT_MARKER`] (canonical).
 fn opted_in_folders() -> &'static std::sync::Mutex<Vec<PathBuf>> {
@@ -3070,7 +3070,7 @@ fn opted_in_file(id: &str) -> Option<PathBuf> {
 
 /// Whether place content (a property's image, mesh or sound) may load given
 /// whether scripts are running. Roblox never loads local files for a place;
-/// rustudio's editor does , but not while scripts run: what is
+/// studio's editor does , but not while scripts run: what is
 /// rendered or played can be read back (CaptureService +
 /// CreateEditableImageAsync, GetWaveformAsync, AudioAnalyzer, raycasts and
 /// unions against a mesh). Checked before any cache keyed by id (#16).
@@ -3083,12 +3083,12 @@ pub fn place_content_ok(id: &str) -> bool {
     place_content_allowed(id, scripts_running())
 }
 
-const LOCAL_IN_PLAY: &str = "local files aren't place content while scripts run (RUSTUDIO_ALLOW_LOCAL_CONTENT=1 allows them)";
+const LOCAL_IN_PLAY: &str = "local files aren't place content while scripts run (STUDIO_ALLOW_LOCAL_CONTENT=1 allows them)";
 
 /// [`content_blocking`] for a running script that gets back what it loads
 /// (EditableImage pixels, EditableMesh vertices, video frames): Roblox content
 /// only. `file://` and plain paths would let a place's scripts read the
-/// person's own files. One exception (rustudio only; Roblox has no local files):
+/// person's own files. One exception (studio only; Roblox has no local files):
 /// a file inside the folder of an opened place that carries
 /// [`LOCAL_CONTENT_MARKER`], named as its MeshId / TextureId would name it
 /// (a path relative to that folder, or absolute inside it). The same folders
@@ -3573,7 +3573,7 @@ fn fetch_cdn_image(uri: &str) -> Fetch {
             let url = uri.to_string();
             wasm_bindgen_futures::spawn_local(async move {
                 let r = async {
-                    use rustudio_account::web::web_http::rbx_fetch;
+                    use studio_account::web::web_http::rbx_fetch;
                     let resp = rbx_fetch("GET", &url, None, None, None, None)
                         .await
                         .map_err(|e| e.to_string())?;
@@ -3591,7 +3591,7 @@ fn fetch_cdn_image(uri: &str) -> Fetch {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let url = uri.to_string();
-        web_image(key, disk, move || download_web_image(&rustudio_account::api::agent(), &url))
+        web_image(key, disk, move || download_web_image(&studio_account::api::agent(), &url))
     }
 }
 
@@ -3668,7 +3668,7 @@ async fn resolve_rbxthumb_batched(kind: &str, id: u64, size: &str) -> Result<Thu
                 })
                 .collect();
             let body = serde_json::Value::Array(payload).to_string();
-            let resp = rustudio_account::web::web_http::rbx_fetch(
+            let resp = studio_account::web::web_http::rbx_fetch(
                 "POST",
                 THUMBNAILS_BATCH_URL,
                 None,
@@ -3762,7 +3762,7 @@ fn fetch_rbxthumb(uri: &str) -> Fetch {
             let cache_key = format!("thumb/{key}");
             wasm_bindgen_futures::spawn_local(async move {
                 let r = async {
-                    use rustudio_account::web::web_http::{asset_cache_get, asset_cache_put, rbx_fetch};
+                    use studio_account::web::web_http::{asset_cache_get, asset_cache_put, rbx_fetch};
                     if let Some(hit) = asset_cache_get(&cache_key).await {
                         return Ok(hit);
                     }
@@ -3807,10 +3807,10 @@ fn fetch_rbxthumb(uri: &str) -> Fetch {
             let mut req = req;
             if req.id == 0 {
                 if let Some(u) = req.username.as_deref() {
-                    req.id = rustudio_account::avatar::user_id_for(u).map_err(|e| e.to_string())?;
+                    req.id = studio_account::avatar::user_id_for(u).map_err(|e| e.to_string())?;
                 }
             }
-            let agent = rustudio_account::api::agent();
+            let agent = studio_account::api::agent();
             let mut size = req.size();
             let mut wait = crate::mech::THUMB_PENDING_WAIT_S;
             let mut tries = 0;
@@ -3872,7 +3872,7 @@ pub fn product_info(id: u64, kind: &str) -> Fetch {
         drop(g);
         wasm_bindgen_futures::spawn_local(async move {
             let r = (async {
-                let resp = rustudio_account::web::web_http::rbx_fetch("GET", &url, None, None, None, None)
+                let resp = studio_account::web::web_http::rbx_fetch("GET", &url, None, None, None, None)
                     .await
                     .map_err(|e| e.to_string())?;
                 if !(200..300).contains(&resp.status) {
@@ -3892,7 +3892,7 @@ pub fn product_info(id: u64, kind: &str) -> Fetch {
         map.insert(key.clone(), None);
         std::thread::spawn(move || {
             let r = (|| {
-                let mut r = rustudio_account::api::agent()
+                let mut r = studio_account::api::agent()
                     .get(&url)
                     .call()
                     .map_err(|e| e.to_string())?;
@@ -4067,7 +4067,7 @@ impl AssetStore {
         }
         if let Some(b) = crate::studio_vfs::read_rbx_asset(a.id) {
             #[cfg(target_arch = "wasm32")]
-            if crate::rustudio_settings::mobile_ui() {
+            if crate::studio_settings::mobile_ui() {
                 return Fetch::Ready(b);
             }
             self.insert_memory(a, b.clone());
@@ -4161,7 +4161,7 @@ impl AssetStore {
                             Err(error @ AssetDownloadError::Transient { .. }) => Err(error),
                             Err(error) if a.version.is_some() => Err(error),
                             Err(error) => download_public_batched(a.id).map_err(|public| {
-                                let both = rustudio_account::Error::new(format!("{error}; {public}"));
+                                let both = studio_account::Error::new(format!("{error}; {public}"));
                                 match public {
                                     AssetDownloadError::Transient { status, retry_after, .. } => {
                                         AssetDownloadError::Transient { status, retry_after, error: both }
@@ -4172,7 +4172,7 @@ impl AssetStore {
                             }),
                         },
                         None if a.version.is_some() => Err(AssetDownloadError::Other(
-                            rustudio_account::Error::new("sign in (Account) to download asset versions"),
+                            studio_account::Error::new("sign in (Account) to download asset versions"),
                         )),
                         None => download_public_batched(a.id),
                     };
@@ -4258,7 +4258,7 @@ impl AssetStore {
         self.pending.len()
     }
 
-    /// --fixed-dt (crates/rustudio-core/src/sim_clock.rs): waits until every download in flight
+    /// --fixed-dt (crates/studio-core/src/sim_clock.rs): waits until every download in flight
     /// has finished (at most `max`), so an asset asked for in one frame is
     /// handed out by the next `poll`, however slow the network or machine.
     pub fn wait_pending(&mut self, max: std::time::Duration) {
@@ -4403,7 +4403,7 @@ fn normalize_mesh(m: mesh::MeshData) -> Result<(Vec<Vec3>, Vec<Vec3>, Vec<Vec2>,
     }
     let extent = (m.max - m.min).max(Vec3::splat(1e-4));
     let center = (m.max + m.min) * 0.5;
-    if std::env::var_os("RUSTUDIO_MESH_DENSITY_TRACE").is_some() {
+    if std::env::var_os("STUDIO_MESH_DENSITY_TRACE").is_some() {
         eprintln!("MESH_BOUNDS {:?}..{:?} extent={:?} authored_uvs={} projection_tags={}", m.min, m.max, extent, m.uvs.len(), m.projection_tags.len());
     }
     let positions = m.positions.iter().map(|p| (*p - center) / extent).collect();
@@ -4507,7 +4507,7 @@ impl MeshCache {
     /// `id`'s mesh; `colors` false: without its vertex colours when the
     /// mesh is in a Roblox format (a SpecialMesh's, scene.rs
     /// MeshAsset::vertex_colors: Studio drops them), cached apart. Decided
-    /// by the bytes, once per id: a local file only rustudio can read (OBJ)
+    /// by the bytes, once per id: a local file only studio can read (OBJ)
     /// keeps its colours (the exception noted at MeshAsset::vertex_colors).
     pub fn get_colored(
         &mut self,
@@ -4547,7 +4547,7 @@ impl MeshCache {
         store: &mut AssetStore,
         upload: &mut MeshUpload,
     ) -> Option<LoadedMesh> {
-        if let Some(spec) = id.strip_prefix("rustudio-truss:") {
+        if let Some(spec) = id.strip_prefix("studio-truss:") {
             if let Some(cached) = self.entries.get(id) { return *cached; }
             let fields: Vec<_> = spec.split(':').collect();
             if fields.len() != 4 { return None; }
@@ -4802,7 +4802,7 @@ impl MeshCache {
     }
 }
 
-/// RUSTUDIO_SYNC_DECODE=1 (and --fixed-dt) decodes in the requesting frame.
+/// STUDIO_SYNC_DECODE=1 (and --fixed-dt) decodes in the requesting frame.
 /// Texture upload time per frame before further uploads wait a frame.
 const UPLOAD_BUDGET_MS: f32 = 6.0;
 
@@ -4810,12 +4810,12 @@ const UPLOAD_BUDGET_MS: f32 = 6.0;
 /// uploads wait a frame. With the mip chains made on the decode workers an
 /// upload is only a copy, so the time budget alone let a map load push
 /// hundreds of MB through the upload staging memory in a few frames.
-/// RUSTUDIO_UPLOAD_BUDGET_MB overrides it (0: no byte budget).
+/// STUDIO_UPLOAD_BUDGET_MB overrides it (0: no byte budget).
 const UPLOAD_BUDGET_BYTES: usize = 16 << 20;
 
 fn upload_budget_bytes() -> usize {
     static B: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *B.get_or_init(|| parse_upload_budget(std::env::var("RUSTUDIO_UPLOAD_BUDGET_MB").ok().as_deref()))
+    *B.get_or_init(|| parse_upload_budget(std::env::var("STUDIO_UPLOAD_BUDGET_MB").ok().as_deref()))
 }
 
 /// At least 1 byte: a budget of 0 would hold every texture back for good
@@ -4829,7 +4829,7 @@ fn parse_upload_budget(v: Option<&str>) -> usize {
     }
 }
 
-/// RUSTUDIO_SYNC_DECODE=1 (and --fixed-dt): texture decodes, mesh parses
+/// STUDIO_SYNC_DECODE=1 (and --fixed-dt): texture decodes, mesh parses
 /// and composites are made in the frame that asks, not on the workers.
 pub fn sync_decode() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -4837,7 +4837,7 @@ pub fn sync_decode() -> bool {
     // in the requesting frame, rather than blocking workers whose memory
     // budget can only be released by subsequent render passes.
     crate::sim_clock::on()
-        || *ON.get_or_init(|| std::env::var_os("RUSTUDIO_SYNC_DECODE").is_some())
+        || *ON.get_or_init(|| std::env::var_os("STUDIO_SYNC_DECODE").is_some())
 }
 
 /// A texture on the GPU plus its pixels (clothing compositing reads them).
@@ -4856,7 +4856,7 @@ const LOOSE_PIXELS_BYTES: usize = 192 << 20;
 
 fn loose_pixels_limit() -> usize {
     #[cfg(target_arch = "wasm32")]
-    if crate::rustudio_settings::mobile_ui() {
+    if crate::studio_settings::mobile_ui() {
         return 8 << 20;
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -4956,7 +4956,7 @@ const MAX_INFLIGHT_DECODES: usize = 32;
 
 fn max_inflight_decodes() -> usize {
     #[cfg(target_arch = "wasm32")]
-    if crate::rustudio_settings::mobile_ui() {
+    if crate::studio_settings::mobile_ui() {
         return 4;
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -5024,7 +5024,7 @@ impl TextureCache {
         self.pixels.values().map(|p| p.pixels.len()).sum()
     }
 
-    /// An EditableImage's pixels (`rbxtemp://rustudio/editable/img/<n>@<gen>`),
+    /// An EditableImage's pixels (`rbxtemp://studio/editable/img/<n>@<gen>`),
     /// re-uploaded in place when they changed.
     fn editable_image(&mut self, id: &str, upload: &mut TextureUpload) -> Option<LoadedTexture> {
         let (base, gen) = crate::editable_source::image_key(id)?;
@@ -5052,7 +5052,7 @@ impl TextureCache {
         store: &mut AssetStore,
         upload: &mut TextureUpload,
     ) -> Option<LoadedTexture> {
-        if id.starts_with("rbxtemp://rustudio/editable/") {
+        if id.starts_with("rbxtemp://studio/editable/") {
             return self.editable_image(id, upload);
         }
         if !store.allows(id) {
@@ -5240,7 +5240,7 @@ impl TextureCache {
         doc_dir: Option<&Path>,
         store: &mut AssetStore,
     ) -> Option<Arc<Rgba>> {
-        if id.starts_with("rbxtemp://rustudio/editable/") {
+        if id.starts_with("rbxtemp://studio/editable/") {
             return crate::editable_source::image_pixels(id).map(|(_, img)| Arc::new(img));
         }
         if !store.allows(id) || self.failed(id) {
@@ -5306,7 +5306,7 @@ impl TextureCache {
     /// A loaded texture's pixels for a composite: the kept ones, else its
     /// file's bytes (decoded on the asset worker making the composite).
     pub fn pixel_source(&mut self, id: &str, doc_dir: Option<&Path>, store: &mut AssetStore) -> Option<PixelSource> {
-        if id.starts_with("rbxtemp://rustudio/editable/") {
+        if id.starts_with("rbxtemp://studio/editable/") {
             return crate::editable_source::image_pixels(id).map(|(_, img)| PixelSource::Pixels(Arc::new(img)));
         }
         if let Some(px) = self.pixels.get(id) {
@@ -5407,7 +5407,7 @@ impl TextureCache {
     /// A composite made from `inputs` (asset ids) by `build` on the asset
     /// workers, then uploaded within this frame's texture budget: Pending
     /// until then (the part is redone when it arrives, `poll_decoded`).
-    /// EditableImage composites (and RUSTUDIO_SYNC_DECODE) are made here.
+    /// EditableImage composites (and STUDIO_SYNC_DECODE) are made here.
     pub fn composite(
         &mut self,
         key: &str,
@@ -6142,7 +6142,7 @@ mod tests {
             Err(AssetDownloadError::Transient {
                 status: 429,
                 retry_after: None,
-                error: rustudio_account::Error::new("asset 42: asset batch returned HTTP 429"),
+                error: studio_account::Error::new("asset 42: asset batch returned HTTP 429"),
             })
         };
         // a 429 is a fall-back to single-asset delivery, not a failure
@@ -6166,7 +6166,7 @@ mod tests {
         let refused = batch_location(&gate, &batcher, a, |items: &[(u64, Option<u64>)]| {
             Ok(items
                 .iter()
-                .map(|_| Err(AssetDownloadError::Refused(rustudio_account::Error::new("private"))))
+                .map(|_| Err(AssetDownloadError::Refused(studio_account::Error::new("private"))))
                 .collect())
         });
         assert!(matches!(refused, Err(AssetDownloadError::Refused(_))));
@@ -6175,7 +6175,7 @@ mod tests {
             Err(AssetDownloadError::Transient {
                 status: 503,
                 retry_after: None,
-                error: rustudio_account::Error::new("503"),
+                error: studio_account::Error::new("503"),
             })
         });
         assert!(matches!(flaky, Ok(None)));
@@ -6267,7 +6267,7 @@ mod tests {
         assert_eq!(strip_rbxasset_prefix("rbxasset://textures/foo.png"), Some("textures/foo.png"));
         assert!(asset_ref("RBXASSET://Textures/foo.png").is_none());
 
-        let tmp = std::env::temp_dir().join(format!("rustudio_test_ci_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("studio_test_ci_{}", std::process::id()));
         let sub = tmp.join("textures").join("tools");
         let _ = std::fs::create_dir_all(&sub);
         let file = sub.join("Hammer.png");
@@ -6536,7 +6536,7 @@ mod tests {
 
     #[test]
     fn empty_cache_file_is_ignored_and_write_is_atomic() {
-        let dir = std::env::temp_dir().join(format!("rustudio-cache-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-cache-test-{}", std::process::id()));
         let path = dir.join("test_asset.bin");
         let _ = std::fs::create_dir_all(&dir);
         std::fs::write(&path, b"").unwrap();
@@ -6561,7 +6561,7 @@ mod tests {
         AssetDownloadError::Transient {
             status,
             retry_after: retry_after.map(|value| value.parse().unwrap()),
-            error: rustudio_account::Error::new(format!("HTTP {status}")),
+            error: studio_account::Error::new(format!("HTTP {status}")),
         }
     }
 
@@ -6678,7 +6678,7 @@ mod tests {
     #[test]
     fn editor_download_falls_back_on_auth_refusal_only_for_unversioned_assets() {
         let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let auth = || Err(rustudio_account::Error::new("Authentication required").into());
+        let auth = || Err(studio_account::Error::new("Authentication required").into());
         assert_eq!(
             downloads
                 .editor_download(None, Some(auth), || Ok(vec![42]))
@@ -6813,7 +6813,7 @@ mod tests {
     fn refusals_are_remembered_until_a_session_arrives() {
         let id = 7_000_000_003;
         assert_eq!(refused(id), None);
-        let refusal = AssetDownloadError::Refused(rustudio_account::Error::new(
+        let refusal = AssetDownloadError::Refused(studio_account::Error::new(
             "asset 7000000003: public asset delivery: Authentication required to access Asset.",
         ));
         assert_eq!(
@@ -6822,7 +6822,7 @@ mod tests {
         );
         assert!(refused(id).is_some());
         // Other failures (the link was down) are asked again.
-        download_error(7_000_000_004, AssetDownloadError::Other(rustudio_account::Error::new("io")));
+        download_error(7_000_000_004, AssetDownloadError::Other(studio_account::Error::new("io")));
         assert_eq!(refused(7_000_000_004), None);
         download_error(7_000_000_005, transient(429, None));
         assert_eq!(refused(7_000_000_005), None);
@@ -6878,16 +6878,16 @@ mod tests {
     #[test]
     fn account_switch_and_place_context_change_retry_failed_assets() {
         let make_client = |user_id: u64| {
-            let cookie = rustudio_account::Cookie::new("test-cookie").unwrap();
-            let profile = rustudio_account::Profile {
+            let cookie = studio_account::Cookie::new("test-cookie").unwrap();
+            let profile = studio_account::Profile {
                 id: user_id,
                 name: format!("user{user_id}"),
                 display_name: format!("User {user_id}"),
             };
-            rustudio_account::Client {
-                config: rustudio_account::AccountConfig::default(),
-                session: rustudio_account::Session::unchecked(cookie, profile),
-                source: rustudio_account::CookieSource::LocalFile,
+            studio_account::Client {
+                config: studio_account::AccountConfig::default(),
+                session: studio_account::Session::unchecked(cookie, profile),
+                source: studio_account::CookieSource::LocalFile,
             }
         };
 
@@ -6921,9 +6921,9 @@ mod tests {
         note_refused(a.id, "Asset permission denied");
         let prev_place = current_place_context();
         let next_place = if prev_place == 888_777_666 { 888_777_667 } else { 888_777_666 };
-        rustudio_account::session::set_place_context(next_place);
+        studio_account::session::set_place_context(next_place);
         store.set_client(Some(shared));
-        rustudio_account::session::set_place_context(prev_place);
+        studio_account::session::set_place_context(prev_place);
 
         assert!(store.retry_epoch() > epoch1);
         assert!(store.failed.is_empty());
@@ -6939,7 +6939,7 @@ mod tests {
                 let _open = gate.1.wait_while(gate.0.lock().unwrap(), |open| !*open).unwrap();
             });
         }
-        let id = "rbxtemp://rustudio/preload-slots-test";
+        let id = "rbxtemp://studio/preload-slots-test";
         register_generated(id, vec![1]);
         let done = Arc::new(Mutex::new(None));
         preload_content(id, done.clone());
@@ -6957,7 +6957,7 @@ mod tests {
 
     #[test]
     fn preload_content_answers_every_asker_through_the_workers() {
-        let id = "rbxtemp://rustudio/preload-content-test";
+        let id = "rbxtemp://studio/preload-content-test";
         register_generated(id, vec![9; 16]);
         let first = Arc::new(Mutex::new(None));
         let second = Arc::new(Mutex::new(None));
@@ -6974,7 +6974,7 @@ mod tests {
         assert_eq!(content_fetch_status(id), 2);
         unregister_generated(id);
         let missing = Arc::new(Mutex::new(None));
-        preload_content("rbxtemp://rustudio/preload-content-missing", missing.clone());
+        preload_content("rbxtemp://studio/preload-content-missing", missing.clone());
         let t0 = Instant::now();
         while missing.lock().unwrap().is_none() && t0.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
@@ -7302,7 +7302,7 @@ mod tests {
         // (Against an empty content folder: a Studio content download that
         // still ships one of them, as the Windows one does SwordTexture.png,
         // wins over the table.)
-        let empty = std::env::temp_dir().join(format!("rustudio-legacy-empty-{}", std::process::id()));
+        let empty = std::env::temp_dir().join(format!("studio-legacy-empty-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&empty);
         let table = legacy_table(&empty);
         let id = |s: &str| legacy_lookup(&table, s.strip_prefix("rbxasset://").unwrap());
@@ -7340,7 +7340,7 @@ mod tests {
     /// folder and generated images still load, and Edit keeps local files.
     #[test]
     fn local_place_content_is_not_loaded_while_scripts_run() {
-        let dir = std::env::temp_dir().join(format!("rustudio-play-content-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-play-content-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("private.png");
         let mut png = std::io::Cursor::new(Vec::new());
@@ -7376,7 +7376,7 @@ mod tests {
             assert!(!store.allows(id), "{id}");
         }
         // Generated (capture) images and Roblox ids still do.
-        let id = "rbxtemp://rustudio/test-play-content.png";
+        let id = "rbxtemp://studio/test-play-content.png";
         register_generated(id, bytes.clone());
         let fetched = matches!(store.content(id, None), Fetch::Ready(b) if *b == bytes);
         let mut decoded = false;
@@ -7400,18 +7400,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// F2: `RUSTUDIO_OFFLINE=1` serves the cache and the local store and
+    /// F2: `STUDIO_OFFLINE=1` serves the cache and the local store and
     /// never schedules a download or waits for a session.
     #[test]
     fn offline_mode_serves_cache_and_local_store_only() {
-        let root = std::env::temp_dir().join(format!("rustudio-offline-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("studio-offline-{}", std::process::id()));
         let cache = root.join("cache");
         let store = root.join("store");
         std::fs::create_dir_all(cache.join("assets")).unwrap();
         std::fs::create_dir_all(&store).unwrap();
-        std::env::set_var("RUSTUDIO_CACHE_DIR", &cache);
-        std::env::set_var("RUSTUDIO_LOCAL_ASSETS", &store);
-        std::env::set_var("RUSTUDIO_OFFLINE", "1");
+        std::env::set_var("STUDIO_CACHE_DIR", &cache);
+        std::env::set_var("STUDIO_LOCAL_ASSETS", &store);
+        std::env::set_var("STUDIO_OFFLINE", "1");
 
         let id = 987_654_321u64;
         let plain = AssetRef { id, version: None };
@@ -7440,9 +7440,9 @@ mod tests {
         assert!(start.elapsed() < std::time::Duration::from_secs(1));
         session_checking(false);
 
-        std::env::remove_var("RUSTUDIO_OFFLINE");
-        std::env::remove_var("RUSTUDIO_LOCAL_ASSETS");
-        std::env::remove_var("RUSTUDIO_CACHE_DIR");
+        std::env::remove_var("STUDIO_OFFLINE");
+        std::env::remove_var("STUDIO_LOCAL_ASSETS");
+        std::env::remove_var("STUDIO_CACHE_DIR");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -7453,7 +7453,7 @@ mod tests {
             assert!(place_content_allowed(id, false), "{id}");
             assert!(!place_content_allowed(id, true) || local_content_opt_in(), "{id}");
         }
-        for id in ["rbxassetid://1", "rbxasset://sounds/x.wav", "rbxtemp://rustudio/x", "1234", "rbxthumb://type=Asset&id=1&w=150&h=150", ""] {
+        for id in ["rbxassetid://1", "rbxasset://sounds/x.wav", "rbxtemp://studio/x", "1234", "rbxthumb://type=Asset&id=1&w=150&h=150", ""] {
             assert!(!is_local_path(id), "{id}");
             assert!(place_content_allowed(id, true), "{id}");
         }

@@ -1,4 +1,4 @@
--- rustudio engine library: services and members written in Luau, following
+-- studio engine library: services and members written in Luau, following
 -- the public Roblox docs. Loaded once per runtime after the prelude.
 local create, fire, rs_params_object, connect = ...
 local M = __rs_lua_methods
@@ -27,7 +27,7 @@ ypcall = pcall
 Spawn = spawn
 Delay = delay
 ElapsedTime = elapsedTime
-function version() return "0.2.0 (rustudio)" end
+function version() return "0.2.0 (studio)" end
 -- A plugin's thread (identity 5) also prints its asset id: -2 for a local
 -- plugin (measured in Studio 0.747).
 local rs_plugin_asset = __rs_plugin_asset
@@ -2194,7 +2194,7 @@ function __rs_input_event(state, uit, key, x, y, z, dx, dy, gpe, pointer)
     end
     return sunk
 end
--- Mouse-as-touch on a simulated phone or tablet (crates/rustudio-player/src/touch.rs):
+-- Mouse-as-touch on a simulated phone or tablet (crates/studio-player/src/touch.rs):
 -- one InputObject per finger for its whole life, shared by the GUI's and
 -- UserInputService's events (the PlayerModule's thumbstick keeps the one
 -- its frame's InputBegan gave it and watches TouchMoved / TouchEnded for it).

@@ -350,11 +350,11 @@ mod tests {
 /// the main part's CFrame, so its results' geometry sits off-centre and
 /// moves with Size (measured: Size doubled → the offset doubles). Drawing,
 /// colliders and world queries fit the mesh to the Size box, then shift it
-/// by this × Size. Only union meshes (`rbxtemp://rustudio/union/…`) and
-/// GeometryService's MeshParts (`rbxtemp://rustudio/geometry/…`: fragments
+/// by this × Size. Only union meshes (`rbxtemp://studio/union/…`) and
+/// GeometryService's MeshParts (`rbxtemp://studio/geometry/…`: fragments
 /// keep the source part's CFrame the same way).
 fn union_bounds(id: &str, allow_cloud: bool) -> Option<(Vec3, Vec3)> {
-    let is_generated = id.starts_with("rbxtemp://rustudio/union/") || id.starts_with("rbxtemp://rustudio/geometry/");
+    let is_generated = id.starts_with("rbxtemp://studio/union/") || id.starts_with("rbxtemp://studio/geometry/");
     if !is_generated && !allow_cloud {
         return None;
     }

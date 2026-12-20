@@ -590,8 +590,8 @@ local function apply(self, d, reset, name)
 	local present = {}
 	for _, acc in char:GetChildren() do
 		if acc:IsA("Accoutrement") then
-			local id = acc:GetAttribute("RustudioAssetId")
-			local k = id and (tostring(id) .. (acc:GetAttribute("RustudioLayered") and "L" or "R"))
+			local id = acc:GetAttribute("StudioAssetId")
+			local k = id and (tostring(id) .. (acc:GetAttribute("StudioLayered") and "L" or "R"))
 			if k and want[k] then
 				present[k] = acc
 			elseif reset or (k and had[k]) then
@@ -620,8 +620,8 @@ local function apply(self, d, reset, name)
 					end
 					wl.Puffiness = math.clamp(a.Puffiness or 1, -1, 1)
 				end
-				acc:SetAttribute("RustudioAssetId", a.AssetId)
-				acc:SetAttribute("RustudioLayered", a.IsLayered or nil)
+				acc:SetAttribute("StudioAssetId", a.AssetId)
+				acc:SetAttribute("StudioLayered", a.IsLayered or nil)
 				attach(char, acc, a)
 			end
 			if m then

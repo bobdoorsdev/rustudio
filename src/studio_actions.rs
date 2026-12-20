@@ -1,5 +1,5 @@
-//! What each Studio menu and ribbon item does in rustudio, and whether it
-//! is available (src/studio_ui.rs lists them). Anything rustudio can't do
+//! What each Studio menu and ribbon item does in studio, and whether it
+//! is available (src/studio_ui.rs lists them). Anything studio can't do
 //! yet is disabled rather than faked.
 
 
@@ -7,12 +7,12 @@ use egui::{Rect, RichText, Sense, Vec2};
 use rbx_dom_weak::types::{Ref, Variant};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
+use studio_core::ios_dialog as rfd;
 
 use crate::app::{Editor, PendingAction, Tab, Tool};
-use rustudio_render::render::MeshKind;
+use studio_render::render::MeshKind;
 use crate::studio_ui::{menu_rect_key, RunType, MENUS, M};
-use rustudio_engine::theme;
+use studio_engine::theme;
 
 /// Studio's File menu is 233 px wide ;
 /// the account menu uses this width.
@@ -34,7 +34,7 @@ pub(crate) fn menu_item_at(ui: &mut egui::Ui, label: &str, shortcut: &str, enabl
     let c = if enabled { theme::text() } else { theme::text_dim() };
     if checked == Some(true) {
         let cr = Rect::from_center_size(egui::pos2(r.min.x + 11.0, r.center().y), Vec2::splat(14.0));
-        rustudio_engine::ti::paint(p, cr, "check", c);
+        studio_engine::ti::paint(p, cr, "check", c);
     }
     let font = egui::FontId::proportional(13.0);
     p.text(egui::pos2(r.min.x + 24.0, r.center().y), egui::Align2::LEFT_CENTER, label, font.clone(), c);
@@ -103,14 +103,14 @@ impl Editor {
 
     /// The two instances a Model > Constraint action joins: the first two
     /// selected Attachments (or Bones) when there are two, else the first
-    /// two selected parts. Studio's ConstraintTool needs two; rustudio
+    /// two selected parts. Studio's ConstraintTool needs two; studio
     /// inserts at once instead of picking them in the view.
     pub fn constraint_targets(&self) -> Option<(Ref, Ref)> {
         let mut attachments = self.game.doc.selection.iter().copied().filter(|r| {
             self.game
                 .doc
                 .class_of(*r)
-                .is_some_and(|c| rustudio_core::doc::is_a(&c, "Attachment"))
+                .is_some_and(|c| studio_core::doc::is_a(&c, "Attachment"))
         });
         if let (Some(a), Some(b)) = (attachments.next(), attachments.next()) {
             return Some((a, b));
@@ -127,7 +127,7 @@ impl Editor {
             self.game
                 .doc
                 .class_of(*r)
-                .is_some_and(|c| rustudio_core::doc::is_a(&c, "Attachment"))
+                .is_some_and(|c| studio_core::doc::is_a(&c, "Attachment"))
         }) {
             return Some(att);
         }
@@ -157,7 +157,7 @@ impl Editor {
             }
             "save" | "save_as" => (edit, None),
             "save_roblox" | "save_roblox_as" | "publish" | "publish_as" => {
-                (edit && self.game.doc.kind == rustudio_core::doc::DocKind::Place, None)
+                (edit && self.game.doc.kind == studio_core::doc::DocKind::Place, None)
             }
             "export_project" => (edit, None),
             "project_settings" => (edit && (self.project.is_some() || self.file_sync.is_attached()), None),
@@ -166,7 +166,7 @@ impl Editor {
             "live_collaborators" | "invite_collaborators" => (true,None),
             "avatar_settings" => (true, Some(self.avatar_settings_open || self.ui.panels_open.contains("Avatar Settings"))),
             "terrain_editor" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::TerrainEditor) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::TerrainEditor) {
                     self.promoted_button_state("TerrainEditor")
                 } else if self.native_tool_loaded(crate::plugin_host::builtin_suite::TERRAIN_EDITOR_ID) {
                     (true, open("Terrain Editor"))
@@ -175,7 +175,7 @@ impl Editor {
                 }
             }
             "toolbox" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::Toolbox) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Toolbox) {
                     self.promoted_button_state("Toolbox")
                 } else if self.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID) {
                     (true, open("Toolbox"))
@@ -194,7 +194,7 @@ impl Editor {
             // as Studio; the device can still be switched or turned.
             "device_simulator" => (edit, Some(self.device_sim.shown)),
             "device_rotate" => (self.device_sim.shown && self.device_sim.current().is_some_and(|d| d.rotates()), None),
-            "device_back" => (playing && self.device_sim.current().is_some_and(|d| d.platform == rustudio_core::devices::Platform::Android), None),
+            "device_back" => (playing && self.device_sim.current().is_some_and(|d| d.platform == studio_core::devices::Platform::Android), None),
             "device_controller" => (self.device_sim.shown || self.device_sim.controller, Some(self.device_sim.controller)),
             // Test > Controller Emulator: the same switch as the bar's button.
             "controller_emulator" => (true, Some(self.device_sim.controller)),
@@ -206,7 +206,7 @@ impl Editor {
                 None,
             ),
             "character" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::RigBuilder) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::RigBuilder) {
                     self.promoted_button_state("RigGenerator")
                 } else if self.native_tool_loaded(crate::plugin_host::builtin_suite::RIG_BUILDER_ID) {
                     (true, Some(self.chars.open))
@@ -269,17 +269,17 @@ impl Editor {
                 None,
             ),
             "union" | "intersect" => {
-                use rustudio_engine::runtime::domains::geometry::ops;
+                use studio_engine::runtime::domains::geometry::ops;
                 let s = &self.game.doc.selection;
                 (edit && s.len() >= 2 && s.iter().all(|&r| ops::is_csg_part(&self.game.doc, r)), None)
             }
             "negate" => {
-                use rustudio_engine::runtime::domains::geometry::ops;
+                use studio_engine::runtime::domains::geometry::ops;
                 let s = &self.game.doc.selection;
                 (edit && !s.is_empty() && s.iter().all(|&r| ops::is_csg_part(&self.game.doc, r)), None)
             }
             "separate" => {
-                use rustudio_engine::runtime::domains::geometry::ops;
+                use studio_engine::runtime::domains::geometry::ops;
                 let s = &self.game.doc.selection;
                 (edit && !s.is_empty() && s.iter().all(|&r| ops::is_part_operation(&self.game.doc, r)), None)
             }
@@ -299,7 +299,7 @@ impl Editor {
                 (true, Some(self.game.fullscreen))
             },
             "view_selector" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::ViewSelector) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::ViewSelector) {
                     self.promoted_button_state("ViewSelector")
                 } else if self.native_tool_loaded(crate::plugin_host::builtin_suite::VIEW_SELECTOR_ID) {
                     (true, Some(self.ui.show_view_selector))
@@ -369,10 +369,10 @@ impl Editor {
             }
             "show_grid" => (true, Some(self.show_grid)),
             "wireframe" => (true, Some(self.show_wireframe)),
-            "mobile_ui" => (true, Some(rustudio_core::rustudio_settings::mobile_ui())),
+            "mobile_ui" => (true, Some(studio_core::studio_settings::mobile_ui())),
             "virtual_keyboard" => (true, Some(self.mobile_ui.virtual_keyboard.enabled)),
-            "fly_pad" => (true, Some(rustudio_core::rustudio_settings::desktop_fly_pad())),
-            "customize_fly_pad" => (!rustudio_core::rustudio_settings::mobile_ui(), Some(self.mobile_ui.desktop_fly_customize)),
+            "fly_pad" => (true, Some(studio_core::studio_settings::desktop_fly_pad())),
+            "customize_fly_pad" => (!studio_core::studio_settings::mobile_ui(), Some(self.mobile_ui.desktop_fly_customize)),
             "show_status_bar" => (true, Some(self.ui.show_status_bar)),
             "show_welds" => (true, Some(self.show_welds)),
             "constraint_details" => (true, Some(self.show_constraint_details)),
@@ -388,7 +388,7 @@ impl Editor {
             "show_ui" => (true, Some(self.starter_gui_shown())),
             "show_core_ui" => (true, Some(self.ui.show_core_gui)),
             "screenshot" => (true, None),
-            "mute" => (true, Some(rustudio_engine::audio::muted())),
+            "mute" => (true, Some(studio_engine::audio::muted())),
             "audio_preview" => {
                 let target = (self.game.doc.selection.len() == 1)
                     .then(|| self.game.doc.selection[0])
@@ -401,7 +401,7 @@ impl Editor {
             "test" | "test_here" | "run" | "server_clients" => (!playing, None),
             "break_never" => (false, Some(true)),
             "toggle_client_server" => (
-                self.game.play.as_ref().is_some_and(|p| p.mode == rustudio_engine::runtime::RunMode::Play),
+                self.game.play.as_ref().is_some_and(|p| p.mode == studio_engine::runtime::RunMode::Play),
                 None,
             ),
             "add_clients" => (
@@ -451,7 +451,7 @@ impl Editor {
             // Ribbon-only actions.
             "transform" => (true, None),
             "tool_select" | "tool_move" | "tool_scale" | "tool_rotate" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::Draggers) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers) {
                     let stem = match a {
                         "tool_select" => "SelectDragger",
                         "tool_move" => "MoveDragger",
@@ -467,7 +467,7 @@ impl Editor {
             "gui" | "script" => (true, None),
             "effect" | "color" => (self.has_selected_parts(), None),
             "material" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::MaterialPicker) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::MaterialPicker) {
                     self.promoted_button_state("MaterialPicker")
                 } else {
                     (
@@ -534,7 +534,7 @@ impl Editor {
             self.game
                 .doc
                 .class_of(*r)
-                .is_some_and(|c| rustudio_core::doc::is_a(&c, "GuiBase2d"))
+                .is_some_and(|c| studio_core::doc::is_a(&c, "GuiBase2d"))
         })
     }
 
@@ -602,7 +602,7 @@ impl Editor {
                 }
             }
             "character" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::RigBuilder) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::RigBuilder) {
                     self.trigger_promoted_plugin_button("RigGenerator");
                 } else {
                     self.toggle_character_builder();
@@ -624,7 +624,7 @@ impl Editor {
             "save" => self.save(),
             "save_as" => self.save_as(),
             "save_roblox" | "save_roblox_as" | "publish" | "publish_as" => {
-                use rustudio_account::VersionType;
+                use studio_account::VersionType;
                 let vt = match a {
                     "publish" | "publish_as" => VersionType::Published,
                     _ => VersionType::Saved,
@@ -652,14 +652,14 @@ impl Editor {
             }
             "avatar_settings" => self.avatar_settings_open = !self.avatar_settings_open,
             "terrain_editor" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::TerrainEditor) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::TerrainEditor) {
                     self.trigger_promoted_plugin_button("TerrainEditor");
                 } else {
                     self.ui.panel_requests.push((Tab::TerrainEditor, None));
                 }
             }
             "toolbox" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::Toolbox) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Toolbox) {
                     self.trigger_promoted_plugin_button("Toolbox");
                 } else {
                     self.ui.panel_requests.push((Tab::Toolbox, None));
@@ -682,7 +682,7 @@ impl Editor {
                 crate::debug_report::set_debug_logging_enabled(next, tag);
             }
             "logs_folder" => {
-                if let Err(error) = rustudio_core::diagnostics::open_folder() {
+                if let Err(error) = studio_core::diagnostics::open_folder() {
                     self.error(format!("Could not open the logs folder: {error}"));
                 }
             }
@@ -762,7 +762,7 @@ impl Editor {
                     .dom
                     .descendants()
                     .filter(|i| {
-                        rustudio_core::doc::is_a(i.class.as_str(), "BasePart")
+                        studio_core::doc::is_a(i.class.as_str(), "BasePart")
                             && matches!(self.game.doc.prop(i.referent(), "Locked"), Some(Variant::Bool(true)))
                     })
                     .map(|i| (i.referent(), rbx_dom_weak::ustr("Locked"), Variant::Bool(false)))
@@ -799,7 +799,7 @@ impl Editor {
                     crate::studio_settings::adjust_script_font_pt(1.0);
                 } else {
                     self.ui.zoom = (self.ui.zoom + 0.1).min(2.0);
-                    self.ui.sync_zoom_for_mode(rustudio_core::rustudio_settings::mobile_ui());
+                    self.ui.sync_zoom_for_mode(studio_core::studio_settings::mobile_ui());
                     self.ui.layout_dirty = true;
                 }
             }
@@ -808,7 +808,7 @@ impl Editor {
                     crate::studio_settings::adjust_script_font_pt(-1.0);
                 } else {
                     self.ui.zoom = (self.ui.zoom - 0.1).max(0.6);
-                    self.ui.sync_zoom_for_mode(rustudio_core::rustudio_settings::mobile_ui());
+                    self.ui.sync_zoom_for_mode(studio_core::studio_settings::mobile_ui());
                     self.ui.layout_dirty = true;
                 }
             }
@@ -817,7 +817,7 @@ impl Editor {
                     crate::studio_settings::reset_script_font_pt();
                 } else {
                     self.ui.zoom = 1.0;
-                    self.ui.sync_zoom_for_mode(rustudio_core::rustudio_settings::mobile_ui());
+                    self.ui.sync_zoom_for_mode(studio_core::studio_settings::mobile_ui());
                     self.ui.layout_dirty = true;
                 }
             }
@@ -832,7 +832,7 @@ impl Editor {
                 }
             }
             "view_selector" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::ViewSelector) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::ViewSelector) {
                     self.trigger_promoted_plugin_button("ViewSelector");
                 } else {
                     self.ui.show_view_selector = !self.ui.show_view_selector;
@@ -861,7 +861,7 @@ impl Editor {
                 self.trigger_capability("material_manager");
             }
             "material" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::MaterialPicker) {
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::MaterialPicker) {
                     self.trigger_promoted_plugin_dropdown("MaterialPicker");
                 }
             }
@@ -929,7 +929,7 @@ impl Editor {
                 } else if tb == "NoCollisionConstraint" {
                     let parts = self.selected_parts();
                     if parts.len() >= 2 {
-                        if let Some(c) = rustudio_core::constraint::insert_between(
+                        if let Some(c) = studio_core::constraint::insert_between(
                             &mut self.game.doc,
                             "NoCollisionConstraint",
                             parts[0],
@@ -943,9 +943,9 @@ impl Editor {
                     }
                 } else if tb == "WeldConstraint" {
                     self.trigger_weld_tool();
-                } else if rustudio_core::constraint::is_one_attachment_constraint(tb) {
+                } else if studio_core::constraint::is_one_attachment_constraint(tb) {
                     if let Some(target) = self.constraint_single_target() {
-                        if let Some(c) = rustudio_core::constraint::insert_one_attachment(&mut self.game.doc, tb, target) {
+                        if let Some(c) = studio_core::constraint::insert_one_attachment(&mut self.game.doc, tb, target) {
                             self.select(vec![c]);
                         }
                     } else {
@@ -956,12 +956,12 @@ impl Editor {
                     let parent = self.insert_parent();
                     self.insert_class(tb, parent);
                 } else if let Some((a, b)) = self.constraint_targets() {
-                    if let Some(c) = rustudio_core::constraint::insert_between(&mut self.game.doc, tb, a, b) {
+                    if let Some(c) = studio_core::constraint::insert_between(&mut self.game.doc, tb, a, b) {
                         self.select(vec![c]);
                     }
-                } else if rustudio_core::constraint::allows_same_part(tb) {
+                } else if studio_core::constraint::allows_same_part(tb) {
                     let sel = self.game.doc.selection.clone();
-                    let made = rustudio_core::constraint::insert_constraint_for_selection(&mut self.game.doc, tb, &sel);
+                    let made = studio_core::constraint::insert_constraint_for_selection(&mut self.game.doc, tb, &sel);
                     if !made.is_empty() {
                         self.select(made);
                     } else {
@@ -983,23 +983,23 @@ impl Editor {
                 self.show_wireframe = !self.show_wireframe;
             }
             "mobile_ui" => {
-                let on = !rustudio_core::rustudio_settings::mobile_ui();
-                rustudio_core::rustudio_settings::set_mobile_ui(on);
+                let on = !studio_core::studio_settings::mobile_ui();
+                studio_core::studio_settings::set_mobile_ui(on);
             }
             "virtual_keyboard" => {
                 let on = !self.mobile_ui.virtual_keyboard.enabled;
                 self.mobile_ui.virtual_keyboard.set_enabled(on);
             }
             "fly_pad" => {
-                let on = !rustudio_core::rustudio_settings::desktop_fly_pad();
-                rustudio_core::rustudio_settings::set_desktop_fly_pad(on);
+                let on = !studio_core::studio_settings::desktop_fly_pad();
+                studio_core::studio_settings::set_desktop_fly_pad(on);
                 if !on {
                     self.mobile_ui.desktop_fly_customize = false;
                 }
             }
             "customize_fly_pad" => {
-                if !rustudio_core::rustudio_settings::desktop_fly_pad() {
-                    rustudio_core::rustudio_settings::set_desktop_fly_pad(true);
+                if !studio_core::studio_settings::desktop_fly_pad() {
+                    studio_core::studio_settings::set_desktop_fly_pad(true);
                 }
                 self.mobile_ui.desktop_fly_customize = !self.mobile_ui.desktop_fly_customize;
                 self.mobile_ui.desktop_fly_drag = None;
@@ -1067,18 +1067,18 @@ impl Editor {
                 self.ui.layout_dirty = true;
             }
             "screenshot" => {
-                let dir = rustudio_core::paths::pictures();
+                let dir = studio_core::paths::pictures();
                 let _ = std::fs::create_dir_all(&dir);
-                let secs = rustudio_core::time::SystemTime::now()
-                    .duration_since(rustudio_core::time::UNIX_EPOCH)
+                let secs = studio_core::time::SystemTime::now()
+                    .duration_since(studio_core::time::UNIX_EPOCH)
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
-                self.pending_user_shot = Some(dir.join(format!("rustudio-{secs}.png")));
+                self.pending_user_shot = Some(dir.join(format!("studio-{secs}.png")));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             }
             "mute" => {
-                let on = !rustudio_engine::audio::muted();
-                rustudio_engine::audio::set_muted_global(on);
+                let on = !studio_engine::audio::muted();
+                studio_engine::audio::set_muted_global(on);
                 self.game.edit_audio.set_muted(on);
                 if let Some(s) = self.game.play.as_mut() {
                     s.set_muted(on);
@@ -1127,7 +1127,7 @@ impl Editor {
                 if self.game.is_multi_window() {
                     self.activate_play_server_viewport(ctx);
                 } else {
-                    self.show_play_side(rustudio_engine::runtime::Side::Server);
+                    self.show_play_side(studio_engine::runtime::Side::Server);
                 }
             }
             "exit_client" => {
@@ -1150,7 +1150,7 @@ impl Editor {
             // Play in front (Explorer, viewport, the plugins' toolbars and
             // widgets); each Play still starts on the client.
             "toggle_client_server" => {
-                use rustudio_engine::runtime::Side;
+                use studio_engine::runtime::Side;
                 if let Some((showing, count, viewed, multi_window, focused)) = self
                     .game
                     .play
@@ -1303,8 +1303,8 @@ impl Editor {
             other => {
                 if let Some(class) = other.strip_prefix("class:") {
                     let class = class.to_string();
-                    let gui_class = rustudio_core::doc::is_a(&class, "UIComponent")
-                        || rustudio_core::doc::is_a(&class, "GuiObject");
+                    let gui_class = studio_core::doc::is_a(&class, "UIComponent")
+                        || studio_core::doc::is_a(&class, "GuiObject");
                     if gui_class {
                         if let Some(t) = self.gui_target() {
                             self.insert_class(&class, t);
@@ -1323,7 +1323,7 @@ impl Editor {
     /// `ConstraintTool.rbxm` actually registered its constraint buttons.
     /// When false (e.g. web, mobile, or desktop without a Roblox Studio
     /// install), the Constraint ribbon dropdown and menu fall back to
-    /// rustudio's native constraint inserter — matching `attachment` and `weld`.
+    /// studio's native constraint inserter — matching `attachment` and `weld`.
     pub(crate) fn has_roblox_constraint_tool(&self) -> bool {
         self.builtin_tools.plugins_enabled
             && crate::plugin_host::builtin_lazy::CONSTRAINT_MENU_ITEMS
@@ -1352,10 +1352,10 @@ impl Editor {
             return;
         }
         let sel = self.game.doc.selection.clone();
-        let is_part = |doc: &rustudio_core::doc::Document, r: Ref| -> bool {
+        let is_part = |doc: &studio_core::doc::Document, r: Ref| -> bool {
             doc.class_of(r)
                 .as_deref()
-                .is_some_and(|c| rustudio_core::doc::is_a(c, "BasePart"))
+                .is_some_and(|c| studio_core::doc::is_a(c, "BasePart"))
         };
         let two_direct_parts = sel.len() == 2 && is_part(&self.game.doc, sel[0]) && is_part(&self.game.doc, sel[1]);
         let mut expanded_count = 0usize;
@@ -1380,7 +1380,7 @@ impl Editor {
             }
         }
         if two_direct_parts || expanded_count >= 2 {
-            let made = rustudio_core::constraint::insert_constraint_for_selection(
+            let made = studio_core::constraint::insert_constraint_for_selection(
                 &mut self.game.doc,
                 "WeldConstraint",
                 &sel,
@@ -1422,7 +1422,7 @@ impl Editor {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if std::env::var_os("RUSTUDIO_NO_DIALOGS").is_some() {
+            if std::env::var_os("STUDIO_NO_DIALOGS").is_some() {
                 self.save_local_plugin_to(default);
                 return;
             }
@@ -1472,7 +1472,7 @@ impl Editor {
 
     /// Starts the selected kind of test session (Studio's Play button).
     pub fn start_run(&mut self, t: RunType) {
-        use rustudio_engine::runtime::RunMode;
+        use studio_engine::runtime::RunMode;
         if self.game.play.is_some() || !t.available() {
             return;
         }
@@ -1498,7 +1498,7 @@ impl Editor {
         }
 
         // switch window to main viewport when playtesting
-        // (the dock lives on RustudioApp, which consumes this flag in ui())
+        // (the dock lives on StudioApp, which consumes this flag in ui())
         self.switch_to_viewport = true;
     }
 
@@ -1507,14 +1507,14 @@ impl Editor {
         if self.start.visible {
             if let Some(j) = self.cloud.join.as_ref().filter(|j| j.error.is_none()) {
                 let target = if j.name.is_empty() { format!("Place {}", j.place) } else { j.name.clone() };
-                return format!("Opening {target}… - Rustudio");
+                return format!("Opening {target}… - Studio");
             }
-            return "Rustudio".into();
+            return "Studio".into();
         }
         let doc = &self.game.doc;
         let name = if doc.title.is_empty() { "Untitled" } else { &doc.title };
         let dirty = if doc.dirty() { "• " } else { "" };
-        format!("{dirty}{name}{details} - Rustudio")
+        format!("{dirty}{name}{details} - Studio")
     }
 
     /// The menu bar: Studio's menus in Studio's order.
@@ -1522,7 +1522,7 @@ impl Editor {
     pub fn studio_menu_bar(&mut self, ui: &mut egui::Ui) -> Vec<(egui::Rect, egui::Id, bool)> {
         let ctx = ui.ctx().clone();
         let mut chosen: Option<String> = None;
-        let touch_mode = rustudio_core::rustudio_settings::touch_device();
+        let touch_mode = studio_core::studio_settings::touch_device();
         let mut touch_hits: Vec<(egui::Rect, egui::Id, bool)> = Vec::new();
         egui::MenuBar::new().ui(ui, |ui| {
             if touch_mode {
@@ -1656,7 +1656,7 @@ impl Editor {
                 M::S => {
                     ui.separator();
                 }
-                M::I(_, _, "show_status_bar") if rustudio_core::rustudio_settings::touch_device() => continue,
+                M::I(_, _, "show_status_bar") if studio_core::studio_settings::touch_device() => continue,
                 M::I(label, sc, a) => {
                     let label = if *a == "group" && self.game.doc.should_group_as_frame(&self.game.doc.selection) {
                         "Group as Frame"
@@ -1731,7 +1731,7 @@ impl Editor {
         if self.ui.studio_settings.open {
             let instances = self.game.doc.dom.descendants_of(self.game.doc.dom.root_ref()).count() as i64;
             let (models, players) = match self.game.play.as_ref() {
-                Some(p) if p.mode == rustudio_engine::runtime::RunMode::Play => (3, 1),
+                Some(p) if p.mode == studio_engine::runtime::RunMode::Play => (3, 1),
                 Some(_) => (2, 0),
                 None => (1, 0),
             };
@@ -1751,7 +1751,7 @@ impl Editor {
             self.ui.theme_customizer.open_for_active();
         }
         crate::studio_settings::tick();
-        rustudio_core::rustudio_settings::tick();
+        studio_core::studio_settings::tick();
     }
 
     fn window_menu_addon_panels(&self, ui: &mut egui::Ui, chosen: &mut Option<String>) {
@@ -1841,7 +1841,7 @@ impl Editor {
         }
     }
 
-    /// Drains any queued `rustudio.doc.*` / `rustudio.ui.open_panel` commands
+    /// Drains any queued `studio.doc.*` / `studio.ui.open_panel` commands
     /// from programmable addons and applies them via undoable `Document`
     /// transactions and editor navigation queues.
     pub fn apply_addon_doc_commands(&mut self) {
@@ -1865,7 +1865,7 @@ impl Editor {
             let tab = Tab::Addon(crate::addons::intern_panel_id(&panel_id));
             self.ui.panel_requests.push((tab, Some(true)));
         }
-        if self.game.doc.selection != prev_sel && rustudio_core::rustudio_settings::explorer_expand_selection() {
+        if self.game.doc.selection != prev_sel && studio_core::studio_settings::explorer_expand_selection() {
             if let Some(&first) = self.game.doc.selection.first() {
                 self.explorer.expand_ancestors(&self.game.doc, first);
                 self.explorer.scroll_to = Some(first);
@@ -1880,7 +1880,7 @@ impl Editor {
     /// registry/enabled/permission changes, lazily syncs Edit document metadata/events,
     /// drains logs to Output, and opens `default_open` panels.
     pub fn addons_host_tick(&mut self, ctx: &egui::Context) {
-        let _prof = rustudio_core::bench::scope("addons_host_tick");
+        let _prof = studio_core::bench::scope("addons_host_tick");
         self.ui.addon_host.sync_if_needed();
         if self.game.play.is_none() && !self.game.is_play_starting() {
             self.ui.addon_host.sync_document_lazy(&self.game.doc);
@@ -1965,13 +1965,13 @@ impl Editor {
         }
     }
 
-    /// Renders open custom addon modal dialogs (`rustudio.ui.register_modal` / `open_modal`).
+    /// Renders open custom addon modal dialogs (`studio.ui.register_modal` / `open_modal`).
     pub fn addon_modals_ui(&mut self, ctx: &egui::Context) {
         self.with_addon_host(|h| h.render_modals(ctx));
         self.apply_addon_doc_commands();
     }
 
-    /// Renders non-blocking addon notification toasts (`rustudio.notify`).
+    /// Renders non-blocking addon notification toasts (`studio.notify`).
     pub fn addon_toasts_ui(&mut self, ctx: &egui::Context) {
         let toasts = self.ui.addon_host.active_toasts();
         crate::addons::host::show_toasts_overlay(ctx, toasts);
@@ -1982,7 +1982,7 @@ impl Editor {
         self.ui.debug_report.show(ctx, &self.game.log);
     }
 
-    /// File > About rustudio.
+    /// File > About studio.
     pub fn about_ui(&mut self, ctx: &egui::Context) {
         if !self.ui.about {
             return;
@@ -1990,8 +1990,8 @@ impl Editor {
         let mut open = true;
         let mut close_clicked = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let win_w = (ctx.content_rect().width() - 24.0).clamp(280.0, 380.0);
-        egui::Window::new("About rustudio")
-            .id(egui::Id::new("about_rustudio_modal"))
+        egui::Window::new("About studio")
+            .id(egui::Id::new("about_studio_modal"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -2015,7 +2015,7 @@ impl Editor {
                     let title_font = egui::FontId::proportional(20.0);
                     let pill_font = egui::FontId::proportional(11.5);
                     let title_w = ui.fonts_mut(|f| {
-                        f.layout_no_wrap("rustudio".into(), title_font.clone(), theme::text())
+                        f.layout_no_wrap("studio".into(), title_font.clone(), theme::text())
                             .size()
                             .x
                     });
@@ -2029,7 +2029,7 @@ impl Editor {
                     ui.horizontal(|ui| {
                         ui.add_space(lead);
                         ui.label(
-                            RichText::new("rustudio")
+                            RichText::new("studio")
                                 .size(20.0)
                                 .strong()
                                 .color(theme::text()),
@@ -2077,7 +2077,7 @@ impl Editor {
                     .inner_margin(egui::Margin::symmetric(12, 10))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        egui::Grid::new("about_rustudio_credits")
+                        egui::Grid::new("about_studio_credits")
                             .num_columns(2)
                             .spacing([14.0, 6.0])
                             .show(ui, |ui| {
@@ -2094,7 +2094,7 @@ impl Editor {
                                     ui.label(RichText::new("Third-party notices & licenses in CREDITS.md").small().color(theme::text()));
                                     ui.collapsing("Font licenses", |ui| {
                                         egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
-                                            ui.label(rustudio_engine::fallback::FONT_NOTICES);
+                                            ui.label(studio_engine::fallback::FONT_NOTICES);
                                         });
                                     });
                                 });
@@ -2134,7 +2134,7 @@ impl Editor {
 }
 
 fn can_direct_publish_cloud_origin(
-    cloud: Option<&rustudio_account::CloudOrigin>,
+    cloud: Option<&studio_account::CloudOrigin>,
     live_team_create: bool,
     current_user_id: Option<u64>,
 ) -> bool {
@@ -2147,7 +2147,7 @@ fn can_direct_publish_cloud_origin(
     if crate::start_page::templates::is_template_place(cloud.place_id) {
         return false;
     }
-    if cloud.creator_type == rustudio_account::CreatorKind::User
+    if cloud.creator_type == studio_account::CreatorKind::User
         && cloud.creator_id != 0
         && current_user_id.is_some_and(|uid| uid != cloud.creator_id)
     {
@@ -2159,7 +2159,7 @@ fn can_direct_publish_cloud_origin(
 #[cfg(test)]
 mod publish_guard_tests {
     use super::can_direct_publish_cloud_origin;
-    use rustudio_account::{CloudOrigin, CreatorKind};
+    use studio_account::{CloudOrigin, CreatorKind};
 
     fn origin(place_id: u64, creator_type: CreatorKind, creator_id: u64) -> CloudOrigin {
         CloudOrigin {
@@ -2224,8 +2224,8 @@ mod weld_tool_tests {
     #[test]
     fn weld_tool_matches_studio_constraint_tool_behavior() {
         let ctx = egui::Context::default();
-        rustudio_engine::theme::apply(&ctx);
-        let mut app = crate::app::RustudioApp::new_in(
+        studio_engine::theme::apply(&ctx);
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2298,8 +2298,8 @@ mod weld_tool_tests {
     #[test]
     fn constraint_falls_back_to_native_when_builtin_plugins_enabled_but_unloaded() {
         let ctx = egui::Context::default();
-        rustudio_engine::theme::apply(&ctx);
-        let mut app = crate::app::RustudioApp::new_in(
+        studio_engine::theme::apply(&ctx);
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2336,8 +2336,8 @@ mod weld_tool_tests {
     #[test]
     fn wireframe_action_is_enabled_and_toggles() {
         let ctx = egui::Context::default();
-        rustudio_engine::theme::apply(&ctx);
-        let mut app = crate::app::RustudioApp::new_in(
+        studio_engine::theme::apply(&ctx);
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2358,8 +2358,8 @@ mod weld_tool_tests {
     #[test]
     fn focus_selection_switches_camera_to_orbit_mode() {
         let ctx = egui::Context::default();
-        rustudio_engine::theme::apply(&ctx);
-        let mut app = crate::app::RustudioApp::new_in(
+        studio_engine::theme::apply(&ctx);
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2371,9 +2371,9 @@ mod weld_tool_tests {
         let ws = ed.game.doc.workspace().unwrap();
         let p = add_part(ed, ws, "Target", [12.0, 5.0, -8.0]);
         ed.game.doc.selection = vec![p];
-        assert_eq!(ed.game.cam.mode, rustudio_render::camera::CameraMode::Fly);
+        assert_eq!(ed.game.cam.mode, studio_render::camera::CameraMode::Fly);
         ed.focus_selection();
-        assert_eq!(ed.game.cam.mode, rustudio_render::camera::CameraMode::Orbit);
+        assert_eq!(ed.game.cam.mode, studio_render::camera::CameraMode::Orbit);
         assert!((ed.game.cam.focus - glam::Vec3::new(12.0, 5.0, -8.0)).length() < 1e-3);
     }
 }

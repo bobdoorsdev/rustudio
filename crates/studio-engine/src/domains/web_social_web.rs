@@ -1,7 +1,7 @@
 //! Async browser (`wasm32`) backend for Roblox web/social read APIs:
 //! PolicyService, MarketplaceService, BadgeService, GroupService, UserService,
 //! TextService, and SocialService. Talks to Roblox via the `/__rbx/` relay
-//! (`rustudio_account::web::web_http::rbx_fetch`) without blocking the main thread.
+//! (`studio_account::web::web_http::rbx_fetch`) without blocking the main thread.
 
 use super::*;
 use std::collections::HashMap;
@@ -51,7 +51,7 @@ fn id_arg(a: &Table, i: usize) -> mlua::Result<u64> {
 }
 
 fn session_cookie() -> Option<String> {
-    rustudio_core::assets::session_client()
+    studio_core::assets::session_client()
         .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|cl| cl.session.downloader().cookie_value())))
 }
 
@@ -279,7 +279,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 } else {
                     None
                 };
-                let res = rustudio_account::web::web_http::rbx_fetch(
+                let res = studio_account::web::web_http::rbx_fetch(
                     req.method,
                     &req.url,
                     cookie.as_deref(),
@@ -293,7 +293,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                         if r.status == 403 && req.method == "POST" {
                             if let Some(csrf) = r.csrf.clone() {
                                 CACHED_CSRF.with(|c| *c.borrow_mut() = Some(csrf.clone()));
-                                if let Ok(r2) = rustudio_account::web::web_http::rbx_fetch(
+                                if let Ok(r2) = studio_account::web::web_http::rbx_fetch(
                                     req.method,
                                     &req.url,
                                     cookie.as_deref(),

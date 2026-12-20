@@ -79,7 +79,7 @@ error.
 
 ## Status
 
-Implemented (`crates/rustudio-render/src/matpack.rs`): the three material tables (pre-2022, 2022 and 4K 2022) reference material pack asset IDs downloaded from Roblox's public asset delivery endpoint and cached locally; the maps are decoded into texture arrays and drawn repeating every 8 studs. Not drawn yet: the second (detail normal) pack, and roughness / metalness / height in the lighting. The self-test step "material-packs" checks Brick, Wood, Concrete, Metal, Grass, Slate and Fabric. Plastic's 2022 detail pack (9475422736) answers 401 without a login.
+Implemented (`crates/studio-render/src/matpack.rs`): the three material tables (pre-2022, 2022 and 4K 2022) reference material pack asset IDs downloaded from Roblox's public asset delivery endpoint and cached locally; the maps are decoded into texture arrays and drawn repeating every 8 studs. Not drawn yet: the second (detail normal) pack, and roughness / metalness / height in the lighting. The self-test step "material-packs" checks Brick, Wood, Concrete, Metal, Grass, Slate and Fabric. Plastic's 2022 detail pack (9475422736) answers 401 without a login.
 
 ## Pre-2022 Wang correction (2026-11-09)
 

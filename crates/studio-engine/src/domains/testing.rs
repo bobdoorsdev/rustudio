@@ -14,22 +14,22 @@
 //!   TestService run).
 //! - The registration API (RegisterTest / RegisterSuite / ListTests /
 //!   ResetTestRegistry / RunTestsAsync, TestCase:Check / Require) is behind
-//!   FFlag EnableTestServiceRegistrationAPI, off in Studio: rustudio gives
+//!   FFlag EnableTestServiceRegistrationAPI, off in Studio: studio gives
 //!   Studio's "Feature flag is disabled" errors. Members tagged with the
 //!   InternalTest capability (StartTestSession, TakeSnapshot,
 //!   TestCoordinatorService…) give Studio's capability error. The result
 //!   objects (TestCase, TestResult, TestSuite, TestFailure, TestRunResult)
 //!   answer from what they carry.
 //! - StudioTestService: GetTestArgs / EndTest drive a headless test run
-//!   (RUSTUDIO_TEST_ARGS in, EndTest stops Play and writes
-//!   RUSTUDIO_TEST_RESULT); AddPlayers / CanLeaveTest / LeaveTest give
-//!   Studio's errors outside a server + clients session (rustudio has none).
+//!   (STUDIO_TEST_ARGS in, EndTest stops Play and writes
+//!   STUDIO_TEST_RESULT); AddPlayers / CanLeaveTest / LeaveTest give
+//!   Studio's errors outside a server + clients session (studio has none).
 //! - DebuggerManager / ScriptDebugger / DebuggerBreakpoint / DebuggerWatch
 //!   (testing_debug.rs): Studio's legacy script debugger, which no longer
 //!   stops at its breakpoints (Studio's Luau debugger replaced it): the
 //!   objects, events and errors behave as in Studio, nothing ever pauses.
 //! - Studio-side services and plugin objects (testing_studio.rs):
-//!   StudioService / DraggerService / Plugin read rustudio's editor settings
+//!   StudioService / DraggerService / Plugin read studio's editor settings
 //!   (snapping, local space), as Studio's read its toolbar; Collaborator,
 //!   LiveSyncService, StudioDeviceSimulatorService, PluginAction,
 //!   PluginDragEvent, PluginGui, DockWidgetPluginGui, Studio.
@@ -193,7 +193,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
         Ok((c, _)) => c.to_string(),
         Err(_) => return None,
     };
-    if !mine(&class) && !rustudio_core::doc::is_a(&class, "PluginGui") {
+    if !mine(&class) && !studio_core::doc::is_a(&class, "PluginGui") {
         return None;
     }
     if let Some(r) = service::call(lua, &class, name, this, args) {
@@ -206,7 +206,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
 }
 
 pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option<Value>> {
-    if !mine(class) && !rustudio_core::doc::is_a(class, "PluginGui") {
+    if !mine(class) && !studio_core::doc::is_a(class, "PluginGui") {
         return Ok(None);
     }
     if let Some(v) = service::prop_get(lua, r, class, key)? {
@@ -219,7 +219,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
 }
 
 pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlua::Result<bool> {
-    if !mine(class) && !rustudio_core::doc::is_a(class, "PluginGui") {
+    if !mine(class) && !studio_core::doc::is_a(class, "PluginGui") {
         return Ok(false);
     }
     if service::newindex(lua, r, class, key, value)? {

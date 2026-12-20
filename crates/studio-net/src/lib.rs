@@ -1,4 +1,4 @@
-//! rustudio Team Create live-session client.
+//! studio Team Create live-session client.
 //!
 //! This crate carries the network half of "Open a Team Create place from
 //! Roblox and join the live session" (see the app's `docs/TEAMCREATE.md` and this

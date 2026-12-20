@@ -8,9 +8,9 @@ use glam::Mat3;
 
 use super::walk::{padded, Aff, Down, Walk};
 use super::*;
-use rustudio_core::math::Xform;
-use rustudio_core::mech;
-use rustudio_render::scene::{vec3_of, xform_of};
+use studio_core::math::Xform;
+use studio_core::mech;
+use studio_render::scene::{vec3_of, xform_of};
 
 /// Outcome of one frame of Edit-mode direct in-place text editing on a GUI element.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -24,21 +24,21 @@ pub struct InlineEditResult {
 /// The GUI's debugging switches (read once).
 #[derive(Clone, Copy)]
 enum DebugEnv {
-    /// RUSTUDIO_GUI_CACHE_WHY: say why each GUI was walked.
+    /// STUDIO_GUI_CACHE_WHY: say why each GUI was walked.
     Why,
-    /// RUSTUDIO_GUI_CACHE_VERIFY: walk kept GUIs anyway (and once more
+    /// STUDIO_GUI_CACHE_VERIFY: walk kept GUIs anyway (and once more
     /// without memos) and compare.
     Verify,
-    /// RUSTUDIO_GUI_LAYOUT_VERIFY: compare the kept layout with a fresh one.
+    /// STUDIO_GUI_LAYOUT_VERIFY: compare the kept layout with a fresh one.
     LayoutVerify,
-    /// RUSTUDIO_GUI_BLACK_BG: ScreenGuis over black (GUI-only captures).
+    /// STUDIO_GUI_BLACK_BG: ScreenGuis over black (GUI-only captures).
     BlackBg,
 }
 
 fn debug_env(e: DebugEnv) -> bool {
     static ON: std::sync::OnceLock<[bool; 4]> = std::sync::OnceLock::new();
     ON.get_or_init(|| {
-        ["RUSTUDIO_GUI_CACHE_WHY", "RUSTUDIO_GUI_CACHE_VERIFY", "RUSTUDIO_GUI_LAYOUT_VERIFY", "RUSTUDIO_GUI_BLACK_BG"]
+        ["STUDIO_GUI_CACHE_WHY", "STUDIO_GUI_CACHE_VERIFY", "STUDIO_GUI_LAYOUT_VERIFY", "STUDIO_GUI_BLACK_BG"]
             .map(|n| std::env::var_os(n).is_some())
     })[e as usize]
 }
@@ -498,9 +498,9 @@ impl Gui {
             self.tb_ime_last_focus = Some(r);
             self.tb_focus_at = ui_time(ctx);
             #[cfg(target_os = "ios")]
-            rustudio_core::ios_ffi::show_keyboard();
+            studio_core::ios_ffi::show_keyboard();
             #[cfg(target_os = "android")]
-            rustudio_core::android_ffi::show_keyboard();
+            studio_core::android_ffi::show_keyboard();
         }
         ctx.output_mut(|o| {
             o.mutable_text_under_cursor = true;
@@ -518,9 +518,9 @@ impl Gui {
     fn clear_ime_focus(&mut self) {
         if self.tb_ime_last_focus.take().is_some() {
             #[cfg(target_os = "ios")]
-            rustudio_core::ios_ffi::hide_keyboard();
+            studio_core::ios_ffi::hide_keyboard();
             #[cfg(target_os = "android")]
-            rustudio_core::android_ffi::hide_keyboard();
+            studio_core::android_ffi::hide_keyboard();
         }
     }
 
@@ -644,7 +644,7 @@ impl Gui {
     /// document's journal: scanning Place B's 116k instances for them was
     /// 8 ms a frame. Call before `draw`.
     pub fn sync_roots(&mut self, d: &mut Document) {
-        let _p = rustudio_core::bench::scope("gui_roots");
+        let _p = studio_core::bench::scope("gui_roots");
         let marks = d.marks_for(doc::Reader::Gui);
         self.cache_marks(d, &marks);
         let ws = d.workspace();
@@ -839,7 +839,7 @@ impl Gui {
     /// marks without scanning CoreGui or Workspace for 3D world layers /
     /// handle adornments (which only the CoreGui overlay draws).
     pub fn sync_widget(&mut self, d: &Document, marks: &doc::Marks) {
-        let _p = rustudio_core::bench::scope("gui_roots_widget");
+        let _p = studio_core::bench::scope("gui_roots_widget");
         self.cache_marks(d, marks);
         if !matches!(marks, doc::Marks::Some(_)) || d.id != self.roots_doc {
             self.roots_doc = d.id;
@@ -859,7 +859,7 @@ impl Gui {
     /// SurfaceGuis under CoreGui and the handle adornments under CoreGui or
     /// Workspace (Studio draws a plugin's handles in the edit view).
     pub fn sync_plugin(&mut self, d: &Document, marks: &doc::Marks) {
-        let _p = rustudio_core::bench::scope("gui_roots_plugin");
+        let _p = studio_core::bench::scope("gui_roots_plugin");
         self.cache_marks(d, marks);
         let root = d.dom.root_ref();
         let core = d.find_child(root, "CoreGui");
@@ -1052,7 +1052,7 @@ impl Gui {
         }
     }
 
-    /// RUSTUDIO_GUI_CACHE_VERIFY: GUI `g` walked again (`shapes` / `hits` on
+    /// STUDIO_GUI_CACHE_VERIFY: GUI `g` walked again (`shapes` / `hits` on
     /// the screen, `citems` / `lhits` in its canvas) against what was kept.
     #[allow(clippy::too_many_arguments)]
     fn cache_verify(
@@ -1090,7 +1090,7 @@ impl Gui {
             )
         };
         let same = n_shape.is_none() && n_hit.is_none();
-        rustudio_core::bench::add(if same { "gui_verify_same" } else { "gui_verify_differ" }, 0.0, 1);
+        studio_core::bench::add(if same { "gui_verify_same" } else { "gui_verify_differ" }, 0.0, 1);
         if !same {
             eprintln!(
                 "[guiverify] {} differs from its kept output: first differing triangles {:?}, hit {:?} (usize::MAX: counts differ; {} / {} screen shapes, {} / {} canvas items)",
@@ -1422,7 +1422,7 @@ impl Gui {
             self.walk_kids = previous.children;
             self.cache_own(g);
             self.cache.insert(g, previous.output);
-            rustudio_core::bench::add("gui_billboard_canvas_hit", 0.0, 1);
+            studio_core::bench::add("gui_billboard_canvas_hit", 0.0, 1);
         }
     }
 
@@ -1523,13 +1523,13 @@ impl Gui {
         // Skip speculative font-atlas prewarming on mobile (wasm32/iOS) or once
         // GPU memory is tight: pre-allocating doubled atlas + mip textures
         // burns tens of MB of speculative VRAM.
-        let oom_tight = rustudio_render::gpu_health::oom_seen();
+        let oom_tight = studio_render::gpu_health::oom_seen();
         if oom_tight {
             egui_wgpu::prewarm::disable_after_oom();
         }
         let skip_prewarm = oom_tight
             || (cfg!(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))
-                && rustudio_core::rustudio_settings::mobile_ui());
+                && studio_core::studio_settings::mobile_ui());
         if let Some(rs) = render_state.filter(|_| !skip_prewarm) {
             // Large first-use clears can hold wgpu's submission lock while
             // the driver allocates backing pages, even on the prewarm worker.
@@ -1539,12 +1539,12 @@ impl Gui {
             let [width, height] = atlas;
             let texels = width * height;
             if texels > 0 && texels <= MAX_PREWARM_TEXELS {
-                let key = rustudio_render::world_gui::mip_copy_key(width as u32, height as u32);
+                let key = studio_render::world_gui::mip_copy_key(width as u32, height as u32);
                 egui_wgpu::prewarm::prewarm_once(&rs.device, &rs.queue, key);
             }
             if height > 0 && height < width && texels <= MAX_PREWARM_TEXELS / 2 {
                 let (w, h) = (width as u32, height as u32 * 2);
-                let keys = [rustudio_render::world_gui::font_atlas_key(w, h), rustudio_render::world_gui::mip_copy_key(w, h)];
+                let keys = [studio_render::world_gui::font_atlas_key(w, h), studio_render::world_gui::mip_copy_key(w, h)];
                 for key in keys {
                     egui_wgpu::prewarm::prewarm(&rs.device, &rs.queue, key);
                 }
@@ -1584,8 +1584,8 @@ impl Gui {
             && fonts == was.fonts
             && ppp == was.ppp;
         if grew {
-            rustudio_core::bench::add("gui_atlas_grow", 0.0, 1);
-            if std::env::var_os("RUSTUDIO_ATLAS_TRACE").is_some() {
+            studio_core::bench::add("gui_atlas_grow", 0.0, 1);
+            if std::env::var_os("STUDIO_ATLAS_TRACE").is_some() {
                 eprintln!("[atlas] grew {:?} -> {:?}: kept GUIs rescaled", was.atlas, atlas);
             }
             self.rescale_font_uvs(was.atlas[1] as f32 / atlas[1] as f32);
@@ -1594,13 +1594,13 @@ impl Gui {
             // (textures made ahead for sizes the atlas has passed go; the
             // current size's may still be waiting to be taken this frame)
             let (w, h) = (atlas[0] as u32, atlas[1] as u32);
-            use rustudio_render::world_gui::{font_atlas_key, mip_copy_key};
+            use studio_render::world_gui::{font_atlas_key, mip_copy_key};
             egui_wgpu::prewarm::drop_except(&[font_atlas_key(w, h), mip_copy_key(w, h), font_atlas_key(w, h * 2), mip_copy_key(w, h * 2)]);
         }
         // (egui's atlas grew wider, or started over: glyph UVs moved)
         if !grew && (atlas_gen != was.atlas_gen || atlas != was.atlas || fill < was.fill || fonts != was.fonts || ppp != was.ppp) {
-            rustudio_core::bench::add("gui_atlas_reset", 0.0, 1);
-            if std::env::var_os("RUSTUDIO_ATLAS_TRACE").is_some() {
+            studio_core::bench::add("gui_atlas_reset", 0.0, 1);
+            if std::env::var_os("STUDIO_ATLAS_TRACE").is_some() {
                 eprintln!("[atlas] {:?} -> {:?} fill {} -> {} gen {} -> {} fonts {:?} -> {:?}", was.atlas, atlas, was.fill, fill, was.atlas_gen, atlas_gen, was.fonts, fonts);
             }
             if fonts != was.fonts || ppp != was.ppp {
@@ -1693,7 +1693,7 @@ impl Gui {
         self.vf_live.clear();
         self.hits.clear();
         for b in self.world_batches.drain(..) {
-            rustudio_render::world_gui::recycle_batch(&mut self.world_batch_pool, b);
+            studio_render::world_gui::recycle_batch(&mut self.world_batch_pool, b);
         }
         super::note_text_pass(ctx);
         let retry_epoch = inp.store.retry_epoch();
@@ -1723,7 +1723,7 @@ impl Gui {
         }
         self.fx_frame(inp.doc);
         if inp.roots == Roots::View || inp.roots == Roots::CoreGui {
-            let _a = rustudio_core::bench::scope("gui_adorn");
+            let _a = studio_core::bench::scope("gui_adorn");
             if inp.render_state.is_some() {
                 self.depth_tested_adorn_gpu = true;
             }
@@ -1736,7 +1736,7 @@ impl Gui {
         if inp.roots == Roots::View && inp.playing {
             self.draw_messages(ctx, painter, inp.store, inp.doc, inp.rect);
         }
-        let pre = rustudio_core::bench::scope("gui_pre");
+        let pre = studio_core::bench::scope("gui_pre");
         let d = inp.doc;
         let root = d.dom.root_ref();
         let rect = inp.rect;
@@ -1992,7 +1992,7 @@ impl Gui {
             }
         }).map(|g| (g, None)));
         drop(pre);
-        let place = rustudio_core::bench::scope("gui_place");
+        let place = studio_core::bench::scope("gui_place");
         let safe_rect = rect;
         // From here on the whole screen: a simulated device's world GUIs and
         // ScreenGui clips cover its notch too, and its pixels are its scale.
@@ -2086,7 +2086,7 @@ impl Gui {
         }
         // Back to front: 3D GUIs (far first, AlwaysOnTop after), then ScreenGuis by DisplayOrder.
         {
-            let _sort = rustudio_core::bench::scope("gui_z_sort");
+            let _sort = studio_core::bench::scope("gui_z_sort");
             // (stably by layer, order, sub_layer, sub_order, then far to near:
             // the same order as a stable sort of the roots, sorting small keys instead)
             let mut keys: Vec<(u8, i64, u8, i64, f32, u64, u32)> = roots
@@ -2137,7 +2137,7 @@ impl Gui {
         let mut cached_roots = 0;
         let mut triangle_counts = [0, 0, 0];
         let mut drawn_roots: Vec<Ref> = Vec::with_capacity(roots.len());
-        // (RUSTUDIO_GUI_CACHE_WHY: say why each GUI was walked)
+        // (STUDIO_GUI_CACHE_WHY: say why each GUI was walked)
         let why_on = debug_env(DebugEnv::Why);
         // Insertion index in `out` where ScreenGuis (layer >= 2) begin, so
         // AlwaysOnTop Humanoid overhead nameplates render over 3D geometry and
@@ -2147,7 +2147,7 @@ impl Gui {
             if root.layer >= 2 && screen_out_start.is_none() {
                 screen_out_start = Some(out.len());
             }
-            let _core_scope = root.core.then(|| rustudio_core::bench::scope("gui_core_root"));
+            let _core_scope = root.core.then(|| studio_core::bench::scope("gui_core_root"));
             let g = root.gui;
             let read_props = || {
                 let class = d.class_of(g).unwrap_or_default();
@@ -2205,7 +2205,7 @@ impl Gui {
             if let Target::Surface { tl, tr, bl, curvature_deg } = root.target {
                 if clip != Rect::EVERYTHING && curvature_deg <= 0.1 && !surface_in_view(&view_proj, rect, ppp_out, tl, tr, bl) {
                     // (its entries from its last walk stay in `layout`)
-                    rustudio_core::bench::add("gui_unseen", 0.0, 1);
+                    studio_core::bench::add("gui_unseen", 0.0, 1);
                     continue;
                 }
             }
@@ -2227,7 +2227,7 @@ impl Gui {
                     Rect::from_center_size(center, fallback).expand(1.0 / ppp_out)
                 };
                 if !projected.intersects(rect) {
-                    rustudio_core::bench::add("gui_unseen", 0.0, 1);
+                    studio_core::bench::add("gui_unseen", 0.0, 1);
                     continue;
                 }
             }
@@ -2250,7 +2250,7 @@ impl Gui {
                 ]
                 .map(f32::to_bits)
             };
-            // (RUSTUDIO_GUI_CACHE_VERIFY: walk it anyway and compare)
+            // (STUDIO_GUI_CACHE_VERIFY: walk it anyway and compare)
             if !verify && matches!(root.target, Target::Billboard(..)) {
                 self.reuse_billboard_canvas(g, key);
             }
@@ -2466,9 +2466,9 @@ impl Gui {
                         }
                     }
                     if root.core {
-                        rustudio_core::bench::add("count: gui_core_walks", 1.0, 1);
+                        studio_core::bench::add("count: gui_core_walks", 1.0, 1);
                     }
-                    let walk_scope = rustudio_core::bench::scope("gui_walk");
+                    let walk_scope = studio_core::bench::scope("gui_walk");
                     let fullscreen_ext_rects = if screen_gui && fullscreen_ext && screen != safe_rect {
                         match root.target {
                             Target::Screen(o) => Some((
@@ -2519,7 +2519,7 @@ impl Gui {
                         },
                     );
                     drop(walk_scope);
-                    let _mesh_scope = rustudio_core::bench::scope("gui_mesh");
+                    let _mesh_scope = studio_core::bench::scope("gui_mesh");
                     let mut items = std::mem::take(&mut w.items);
                     let mut hits = std::mem::take(&mut w.hits);
                     let boxes = std::mem::take(&mut w.boxes);
@@ -2600,7 +2600,7 @@ impl Gui {
                         if bad.is_none() && boxes != boxes2 {
                             bad = Some(format!("boxes {} / {}", boxes.len(), boxes2.len()));
                         }
-                        rustudio_core::bench::add(if bad.is_none() { "gui_verify_memo_same" } else { "gui_verify_memo_differ" }, 0.0, 1);
+                        studio_core::bench::add(if bad.is_none() { "gui_verify_memo_same" } else { "gui_verify_memo_differ" }, 0.0, 1);
                         if let Some(b) = bad {
                             eprintln!("[guiverify] {}: memo walk differs from a full walk: {b}", name_of(d, g));
                         }
@@ -2638,7 +2638,7 @@ impl Gui {
                         &mut surface_jobs,
                         &mut items,
                     );
-                    let _tess = rustudio_core::bench::scope("gui_tessellate");
+                    let _tess = studio_core::bench::scope("gui_tessellate");
                     let mut citems = Vec::with_capacity(items.len());
                     for it in &items {
                         let kept = it.tess.get_or_init(|| {
@@ -2671,7 +2671,7 @@ impl Gui {
                     (citems, hits)
                 }
             };
-            let project_scope = (!citems.is_empty()).then(|| rustudio_core::bench::scope("gui_project_mesh"));
+            let project_scope = (!citems.is_empty()).then(|| studio_core::bench::scope("gui_project_mesh"));
             let mut ui2d = (0u64, 0u64);
             let mut last_texture = None;
             let mut n_in = 0;
@@ -2680,7 +2680,7 @@ impl Gui {
                 Target::Billboard(_, at) if world => Some((at, billboard_normal, depth_at(at))),
                 _ => None,
             };
-            let mut world_part: Vec<rustudio_render::world_gui::GuiBatch> = Vec::new();
+            let mut world_part: Vec<studio_render::world_gui::GuiBatch> = Vec::new();
             let curved_surface = matches!(target, Target::Surface { curvature_deg, .. } if curvature_deg.abs() > 0.1);
             // (flat world SurfaceGuis: their kept meshes are placed on the GPU,
             // `SurfaceView::push` after the loop; curved ones tessellate via CPU)
@@ -2726,7 +2726,7 @@ impl Gui {
                 if world {
                     let width = rect.width().max(1.0);
                     let height = rect.height().max(1.0);
-                    let vertex = |v: &Vertex, p: Pos2, w: Vec3, n: Vec3, (depth, dist)| rustudio_render::world_gui::GuiVertex {
+                    let vertex = |v: &Vertex, p: Pos2, w: Vec3, n: Vec3, (depth, dist)| studio_render::world_gui::GuiVertex {
                         ndc: [
                             (p.x - rect.min.x) / width * 2.0 - 1.0,
                             1.0 - (p.y - rect.min.y) / height * 2.0,
@@ -2748,7 +2748,7 @@ impl Gui {
                             );
                             vertex(v, p, at, n, depth)
                         });
-                        rustudio_render::world_gui::push_pooled(
+                        studio_render::world_gui::push_pooled(
                             &mut world_part,
                             &mut self.world_batch_pool,
                             mesh.texture_id,
@@ -2765,7 +2765,7 @@ impl Gui {
                             Some(vertex(v, p, w, n, depth_at(w)))
                         }).collect();
                         if let Some(verts) = verts {
-                            rustudio_render::world_gui::push_pooled(
+                            studio_render::world_gui::push_pooled(
                                 &mut world_part,
                                 &mut self.world_batch_pool,
                                 mesh.texture_id,
@@ -2819,7 +2819,7 @@ impl Gui {
             triangle_counts[perspective as usize] += n_in;
             triangle_counts[2] += n_out;
             drop(project_scope);
-            let hit_scope = (!lhits.is_empty()).then(|| rustudio_core::bench::scope("gui_project_hits"));
+            let hit_scope = (!lhits.is_empty()).then(|| studio_core::bench::scope("gui_project_hits"));
             let screen_or_bb_origin = match target {
                 Target::Screen(o) => Some(o),
                 Target::Billboard(..) => Some(billboard_origin),
@@ -2918,7 +2918,7 @@ impl Gui {
                     },
                 );
             } else {
-                rustudio_core::bench::add("gui_uncached", 0.0, 1);
+                studio_core::bench::add("gui_uncached", 0.0, 1);
             }
             if why_on {
                 eprintln!(
@@ -2967,12 +2967,12 @@ impl Gui {
         // The world SurfaceGuis' kept meshes (the GPU places them), then
         // every world root's in order.
         {
-            let _p = (!surface_jobs.is_empty()).then(|| rustudio_core::bench::scope("gui_project_surfaces"));
+            let _p = (!surface_jobs.is_empty()).then(|| studio_core::bench::scope("gui_project_surfaces"));
             for part in world_parts {
                 match part {
                     WorldPart::Batches(batches) => {
                         for b in batches {
-                            rustudio_render::world_gui::push_batch(&mut self.world_batches, &mut self.world_batch_pool, b);
+                            studio_render::world_gui::push_batch(&mut self.world_batches, &mut self.world_batch_pool, b);
                         }
                     }
                     WorldPart::Job(i) => {
@@ -2983,10 +2983,10 @@ impl Gui {
                 }
             }
         }
-        // (RUSTUDIO_GUI_BATCH_HASH: print a hash of the frame's world GUI
+        // (STUDIO_GUI_BATCH_HASH: print a hash of the frame's world GUI
         // triangles, to compare builds frame by frame without the 3D view)
         static BATCH_HASH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *BATCH_HASH.get_or_init(|| std::env::var_os("RUSTUDIO_GUI_BATCH_HASH").is_some()) {
+        if *BATCH_HASH.get_or_init(|| std::env::var_os("STUDIO_GUI_BATCH_HASH").is_some()) {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             for b in &self.world_batches {
@@ -3014,12 +3014,12 @@ impl Gui {
                     }
                 }
             }
-            let tris = |b: &rustudio_render::world_gui::GuiBatch| b.indices.len() + b.surface.as_ref().map_or(0, |s| s.meshes.iter().map(|m| m.indices.len()).sum());
+            let tris = |b: &studio_render::world_gui::GuiBatch| b.indices.len() + b.surface.as_ref().map_or(0, |s| s.meshes.iter().map(|m| m.indices.len()).sum());
             eprintln!("[guihash] {} {}", self.world_batches.iter().map(tris).sum::<usize>(), h.finish());
         }
         let deferred = self.text_fit.take_deferred();
         if deferred > 0 {
-            rustudio_core::bench::add("gui_text_deferred", 0.0, deferred);
+            studio_core::bench::add("gui_text_deferred", 0.0, deferred);
             ctx.request_repaint();
         }
         // `draw_world_gui` runs before `egui::Context::end_pass` uploads this
@@ -3029,9 +3029,9 @@ impl Gui {
         if !self.world_batches.is_empty() && ctx.fonts(|f| f.font_atlas_has_dirty()) {
             ctx.request_repaint();
         }
-        rustudio_core::bench::add("gui_cached", 0.0, cached_roots);
+        studio_core::bench::add("gui_cached", 0.0, cached_roots);
         for (name, count) in ["gui_tris_flat", "gui_tris_surface_in", "gui_tris_out"].into_iter().zip(triangle_counts) {
-            rustudio_core::bench::add(name, 0.0, count);
+            studio_core::bench::add(name, 0.0, count);
         }
         // GUIs drawn last frame and not now: their entries go.
         let was = std::mem::take(&mut self.layout_roots);
@@ -3058,23 +3058,23 @@ impl Gui {
                 }
             }
             let same = fresh == self.layout;
-            rustudio_core::bench::add(if same { "gui_verify_layout_same" } else { "gui_verify_layout_differ" }, 0.0, 1);
+            studio_core::bench::add(if same { "gui_verify_layout_same" } else { "gui_verify_layout_differ" }, 0.0, 1);
             if !same {
                 eprintln!("[guiverify] layout: {} kept, {} fresh", self.layout.len(), fresh.len());
             }
         }
         self.layout_roots = drawn_roots;
-        rustudio_core::bench::add("gui_memo_hit", 0.0, std::mem::take(&mut self.memo_hits));
-        rustudio_core::bench::add("gui_memo_walk", 0.0, std::mem::take(&mut self.memo_walks));
+        studio_core::bench::add("gui_memo_hit", 0.0, std::mem::take(&mut self.memo_hits));
+        studio_core::bench::add("gui_memo_walk", 0.0, std::mem::take(&mut self.memo_walks));
         self.drawn = out.len();
-        if rustudio_core::profiler::active() {
-            use rustudio_core::profiler::{counter, Cat};
+        if studio_core::profiler::active() {
+            use studio_core::profiler::{counter, Cat};
             counter("GUI items drawn", Cat::Gui, out.len() as f64);
             counter("GUI layers", Cat::Gui, self.layout_roots.len() as f64);
         }
-        let _paint = rustudio_core::bench::scope("gui_paint");
+        let _paint = studio_core::bench::scope("gui_paint");
         let clipped = painter.with_clip_rect(screen);
-        // (RUSTUDIO_GUI_BLACK_BG: ScreenGuis over black, to compare GUI
+        // (STUDIO_GUI_BLACK_BG: ScreenGuis over black, to compare GUI
         // captures without the 3D view's frame-to-frame differences)
         if debug_env(DebugEnv::BlackBg) {
             clipped.rect_filled(screen, 0.0, Color32::BLACK);
@@ -4271,7 +4271,7 @@ impl Gui {
                     .focus
                     .filter(|f| top.as_ref().is_none_or(|t| t.r != *f))
                 {
-                    // The scripts fire FocusLost (crates/rustudio-engine/src/domains/gui_input.rs).
+                    // The scripts fire FocusLost (crates/studio-engine/src/domains/gui_input.rs).
                     let mut sh = super::share();
                     sh.focus_events.push((f, false, false, Some((b, x, y))));
                     sh.focus = None;
@@ -4853,7 +4853,7 @@ impl Gui {
         // can come a frame or two after the key (IME commit), so remember the
         // last key's character and drop it once if it arrives soon after.
         const WINDOW: std::time::Duration = std::time::Duration::from_millis(250);
-        let now = rustudio_core::sim_clock::now();
+        let now = studio_core::sim_clock::now();
         let now_s = ui_time(ctx);
         ctx.input(|i| {
             for e in &i.raw.events {
@@ -5164,18 +5164,18 @@ impl Gui {
         }
 
         let mut lost_focus: Option<bool> = None;
-        let tb_widget_id = egui::Id::new(("rustudio_roblox_textbox", f));
+        let tb_widget_id = egui::Id::new(("studio_roblox_textbox", f));
 
         // Apply incoming native platform text-selection / replacement commands (e.g. iOS
         // UIKit `UITextInteraction` grabber drags, double-tap word select, loupe moves,
         // and `replace(_:withText:)`).
         {
             let my_raw_id = tb_widget_id.value();
-            let cmds: Vec<egui::widgets::text_edit::RustudioNativeTextCommand> =
+            let cmds: Vec<egui::widgets::text_edit::StudioNativeTextCommand> =
                 ctx.data_mut(|d| {
-                    let key = egui::Id::new(egui::widgets::text_edit::RUSTUDIO_NATIVE_TEXT_CMDS_KEY);
+                    let key = egui::Id::new(egui::widgets::text_edit::STUDIO_NATIVE_TEXT_CMDS_KEY);
                     let Some(mut all) = d
-                        .get_temp::<Vec<egui::widgets::text_edit::RustudioNativeTextCommand>>(key)
+                        .get_temp::<Vec<egui::widgets::text_edit::StudioNativeTextCommand>>(key)
                     else {
                         return Vec::new();
                     };
@@ -5183,11 +5183,11 @@ impl Gui {
                     let mut rest = Vec::new();
                     for cmd in all.drain(..) {
                         let target = match &cmd {
-                            egui::widgets::text_edit::RustudioNativeTextCommand::SetSelection {
+                            egui::widgets::text_edit::StudioNativeTextCommand::SetSelection {
                                 widget_id_raw,
                                 ..
                             }
-                            | egui::widgets::text_edit::RustudioNativeTextCommand::ReplaceRange {
+                            | egui::widgets::text_edit::StudioNativeTextCommand::ReplaceRange {
                                 widget_id_raw,
                                 ..
                             } => *widget_id_raw,
@@ -5199,7 +5199,7 @@ impl Gui {
                         }
                     }
                     if rest.is_empty() {
-                        d.remove_temp::<Vec<egui::widgets::text_edit::RustudioNativeTextCommand>>(
+                        d.remove_temp::<Vec<egui::widgets::text_edit::StudioNativeTextCommand>>(
                             key,
                         );
                     } else {
@@ -5212,7 +5212,7 @@ impl Gui {
                 let mut changed_cursor = false;
                 let mut changed_selection = false;
                 match cmd {
-                    egui::widgets::text_edit::RustudioNativeTextCommand::SetSelection {
+                    egui::widgets::text_edit::StudioNativeTextCommand::SetSelection {
                         start_char,
                         end_char,
                         ..
@@ -5237,7 +5237,7 @@ impl Gui {
                             changed_selection = true;
                         }
                     }
-                    egui::widgets::text_edit::RustudioNativeTextCommand::ReplaceRange {
+                    egui::widgets::text_edit::StudioNativeTextCommand::ReplaceRange {
                         start_char,
                         end_char,
                         text: replacement,
@@ -5343,7 +5343,7 @@ impl Gui {
             self.clear_ime_focus();
         } else if editable {
             let touch_device = cfg!(any(target_os = "android", target_os = "ios"))
-                || rustudio_core::rustudio_settings::touch_device();
+                || studio_core::studio_settings::touch_device();
             // Only Edit-mode / plugin GUIs (`suppress_script_ime == true`) suppress
             // hidden/transparent hotkey-sink TextBoxes and programmatic CaptureFocus.
             // In Play mode (`suppress_script_ime == false`), a Luau script calling
@@ -5425,7 +5425,7 @@ impl Gui {
             .first()
             .map_or(16.0, |r| r.row.size.y.max(12.0));
         let mut snap = if layout.is_placeholder || text.is_empty() {
-            egui::widgets::text_edit::RustudioFocusedTextSnapshot {
+            egui::widgets::text_edit::StudioFocusedTextSnapshot {
                 frame: ctx.cumulative_frame_nr(),
                 widget_id,
                 layer_id: egui::LayerId::background(),
@@ -5440,7 +5440,7 @@ impl Gui {
                 sel_end_utf16: 0,
                 sel_start_char: 0,
                 sel_end_char: 0,
-                rows: vec![egui::widgets::text_edit::RustudioFocusedTextRow {
+                rows: vec![egui::widgets::text_edit::StudioFocusedTextRow {
                     rect: Rect::from_min_size(galley_pos, egui::vec2(0.0, row_h)),
                     start_utf16: 0,
                     end_utf16: 0,
@@ -5451,7 +5451,7 @@ impl Gui {
                 requires_egui_focus: false,
             }
         } else {
-            let mut s = egui::widgets::text_edit::build_rustudio_text_snapshot_from_galley(
+            let mut s = egui::widgets::text_edit::build_studio_text_snapshot_from_galley(
                 ctx.cumulative_frame_nr(),
                 widget_id,
                 egui::LayerId::background(),
@@ -5473,7 +5473,7 @@ impl Gui {
         snap.requires_egui_focus = false;
         ctx.data_mut(|d| {
             d.insert_temp(
-                egui::Id::new(egui::widgets::text_edit::RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY),
+                egui::Id::new(egui::widgets::text_edit::STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY),
                 snap,
             );
         });
@@ -5807,8 +5807,8 @@ impl Gui {
         p: Pos2,
         layer_override: Option<&str>,
         include_unpainted: bool,
-    ) -> Vec<rustudio_core::profiler::pixel_inspect::GuiLayerHit> {
-        use rustudio_core::profiler::pixel_inspect::GuiLayerHit;
+    ) -> Vec<studio_core::profiler::pixel_inspect::GuiLayerHit> {
+        use studio_core::profiler::pixel_inspect::GuiLayerHit;
         let p = self.pointer_map.map_or(p, |m| m * p);
         let mut seen = Vec::new();
         let mut out = Vec::new();
@@ -5834,7 +5834,7 @@ impl Gui {
             seen.push(h.r);
             let Some(inst) = doc.dom.get_by_ref(h.r) else { continue };
             let class_name = inst.class.to_string();
-            let path = rustudio_core::profiler::pixel_inspect::instance_path(doc, h.r);
+            let path = studio_core::profiler::pixel_inspect::instance_path(doc, h.r);
             let z_index = prop_i32(h.r, "ZIndex", 1);
             let bg_transparency = num(doc, h.r, "BackgroundTransparency", 0.0);
             let blocks_input = h.button || h.textbox || h.sink || h.scrolling || h.drag;
@@ -6689,7 +6689,7 @@ fn place_3d(
     let base = if doc::is_a(&host_class, "BasePart") {
         part_position(host)?
     } else if doc::is_a(&host_class, "Attachment") {
-        rustudio_core::attachment::world(d, host, true)?.pos
+        studio_core::attachment::world(d, host, true)?.pos
     } else if doc::is_a(&host_class, "Model") {
         (*model_centers.entry(host).or_insert_with(|| {
             let mut lo = Vec3::splat(f32::INFINITY);
@@ -7005,7 +7005,7 @@ impl SurfaceSpec {
 
 /// A world root's place in the frame's world GUI triangles (`Gui::draw`).
 enum WorldPart {
-    Batches(Vec<rustudio_render::world_gui::GuiBatch>),
+    Batches(Vec<studio_render::world_gui::GuiBatch>),
     Job(usize),
 }
 
@@ -7072,11 +7072,11 @@ impl SurfaceView {
     /// Where the job's canvas is this frame (`SurfacePlace`): canvas (x, y)
     /// to reverse-Z clip space and to its world point less the camera's,
     /// `point` and the view's matrix folded into one affine map.
-    fn place(&self, j: &SurfaceJob) -> rustudio_render::world_gui::SurfacePlace {
+    fn place(&self, j: &SurfaceJob) -> studio_render::world_gui::SurfacePlace {
         let ux = (j.tr - j.tl) / j.canvas[0].max(1.0);
         let vy = (j.bl - j.tl) / j.canvas[1].max(1.0);
         let m = self.view_proj_rz;
-        rustudio_render::world_gui::SurfacePlace {
+        studio_render::world_gui::SurfacePlace {
             clip: [(m * ux.extend(0.0)).to_array(), (m * vy.extend(0.0)).to_array(), (m * j.tl.extend(1.0)).to_array()],
             rel: [
                 ux.extend(j.light_look[0]).to_array(),
@@ -7089,7 +7089,7 @@ impl SurfaceView {
     /// One SurfaceGui's kept meshes that can colour a pixel of the view, in
     /// order, for the GPU to place (`world_gui::SurfaceRun`); their
     /// triangles.
-    fn push(&self, j: &SurfaceJob, out: &mut Vec<rustudio_render::world_gui::GuiBatch>) -> u64 {
+    fn push(&self, j: &SurfaceJob, out: &mut Vec<studio_render::world_gui::GuiBatch>) -> u64 {
         let place = self.place(j);
         let mut tris = 0;
         for (bounds, mesh) in &j.items {
@@ -7097,7 +7097,7 @@ impl SurfaceView {
                 continue;
             }
             tris += mesh.indices.len() as u64 / 3;
-            rustudio_render::world_gui::push_surface(out, j.root, place, mesh.clone());
+            studio_render::world_gui::push_surface(out, j.root, place, mesh.clone());
         }
         tris
     }
@@ -8756,7 +8756,7 @@ mod device_screen_tests {
         let joy_id = egui::Id::new("edit_fly_joystick_area");
         gui.pass_through_layers.push(egui::LayerId::new(egui::Order::Middle, joy_id));
         let mut store = AssetStore::default();
-        let cam = rustudio_render::camera::Camera::default();
+        let cam = studio_render::camera::Camera::default();
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 480.0));
         let tap_pos = Pos2::new(90.0, 275.0);
         let ctx = egui::Context::default();
@@ -9251,7 +9251,7 @@ mod image_waiter_tests {
     #[test]
     fn global_zindex_preserves_dom_order_for_equal_zindex_descendants() {
         use rbx_dom_weak::{InstanceBuilder, types::{Enum, UDim, UDim2, Variant}};
-        use rustudio_render::camera::Camera;
+        use studio_render::camera::Camera;
         let mut d = Document::new_place();
         let root = d.dom.root_ref();
         let players = d
@@ -9300,7 +9300,7 @@ mod image_waiter_tests {
         let mut gui = Gui::default();
         gui.input_inset = Some(0.0);
         gui.sync_roots(&mut d);
-        let mut store = rustudio_core::assets::AssetStore::default();
+        let mut store = studio_core::assets::AssetStore::default();
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(rect), ..Default::default() }, |ui| {
             let painter = ui.painter_at(rect);
             gui.draw(
@@ -9333,7 +9333,7 @@ mod image_waiter_tests {
     #[test]
     fn rounded_corner_hit_test_excludes_transparent_corners() {
         use rbx_dom_weak::{InstanceBuilder, types::{UDim, UDim2, Variant}};
-        use rustudio_render::camera::Camera;
+        use studio_render::camera::Camera;
         let mut d = Document::new_place();
         let root = d.dom.root_ref();
         let players = d
@@ -9364,7 +9364,7 @@ mod image_waiter_tests {
         let mut gui = Gui::default();
         gui.input_inset = Some(0.0);
         gui.sync_roots(&mut d);
-        let mut store = rustudio_core::assets::AssetStore::default();
+        let mut store = studio_core::assets::AssetStore::default();
         let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(rect), ..Default::default() }, |ui| {
             let painter = ui.painter_at(rect);
             gui.draw(
@@ -9767,8 +9767,8 @@ mod image_waiter_tests {
     #[test]
     fn play_textbox_native_selection_snapshot_and_commands_roundtrip() {
         use egui::widgets::text_edit::{
-            RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY, RUSTUDIO_NATIVE_TEXT_CMDS_KEY,
-            RustudioFocusedTextSnapshot, RustudioNativeTextCommand,
+            STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY, STUDIO_NATIVE_TEXT_CMDS_KEY,
+            StudioFocusedTextSnapshot, StudioNativeTextCommand,
         };
         use rbx_dom_weak::types::{UDim, UDim2};
 
@@ -9797,7 +9797,7 @@ mod image_waiter_tests {
         let mut store = AssetStore::default();
         let cam = Camera::default();
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(500.0, 300.0));
-        let tb_widget_id = egui::Id::new(("rustudio_roblox_textbox", tb));
+        let tb_widget_id = egui::Id::new(("studio_roblox_textbox", tb));
 
         // Focus the TextBox and draw one frame to populate `tb_layouts`.
         gui.focus = Some(tb);
@@ -9841,8 +9841,8 @@ mod image_waiter_tests {
         run_frame(&mut d, &mut gui);
         let snap0 = ctx
             .data(|dt| {
-                dt.get_temp::<RustudioFocusedTextSnapshot>(egui::Id::new(
-                    RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
+                dt.get_temp::<StudioFocusedTextSnapshot>(egui::Id::new(
+                    STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
                 ))
             })
             .expect("focused Play-mode TextBox must publish native snapshot");
@@ -9854,8 +9854,8 @@ mod image_waiter_tests {
         // Select "😀 world" (chars 3..10) via native UIKit command.
         ctx.data_mut(|dt| {
             dt.insert_temp(
-                egui::Id::new(RUSTUDIO_NATIVE_TEXT_CMDS_KEY),
-                vec![RustudioNativeTextCommand::SetSelection {
+                egui::Id::new(STUDIO_NATIVE_TEXT_CMDS_KEY),
+                vec![StudioNativeTextCommand::SetSelection {
                     widget_id_raw: tb_widget_id.value(),
                     start_char: 3,
                     end_char: 10,
@@ -9869,8 +9869,8 @@ mod image_waiter_tests {
 
         let snap1 = ctx
             .data(|dt| {
-                dt.get_temp::<RustudioFocusedTextSnapshot>(egui::Id::new(
-                    RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
+                dt.get_temp::<StudioFocusedTextSnapshot>(egui::Id::new(
+                    STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
                 ))
             })
             .expect("snapshot updated after selection");
@@ -9880,8 +9880,8 @@ mod image_waiter_tests {
         // Replace "😀 world" with "luau" via native UIKit command.
         ctx.data_mut(|dt| {
             dt.insert_temp(
-                egui::Id::new(RUSTUDIO_NATIVE_TEXT_CMDS_KEY),
-                vec![RustudioNativeTextCommand::ReplaceRange {
+                egui::Id::new(STUDIO_NATIVE_TEXT_CMDS_KEY),
+                vec![StudioNativeTextCommand::ReplaceRange {
                     widget_id_raw: tb_widget_id.value(),
                     start_char: 3,
                     end_char: 10,

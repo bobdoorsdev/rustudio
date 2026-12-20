@@ -1,4 +1,4 @@
-Info: rustudio 0.1.0 ready. Reflection database has 931 classes.
+Info: studio 0.1.0 ready. Reflection database has 931 classes.
 Info: Loaded the sample scene
 Info: Checking the Roblox session…
 Info: Signed in as @testuser1 (session from the login keyring)
@@ -8,16 +8,16 @@ Info: Not shown yet:  (MoodAnimation)
 Info: Avatar ready for Play (user 10000000001, R6): the next character uses it
 Info: Default player scripts from Studio: PlayerScriptsLoader, PlayerModule, RbxCharacterSounds
 Info: ▶ Play: a server and a client are running; WASD + Space to move, Shift+F5 to stop
-Info: [Server] Hello from rustudio  —  ServerScriptService.Main:1
+Info: [Server] Hello from studio  —  ServerScriptService.Main:1
 Info: Character: R15 (from the place setting)
 Info: Sky: 1024px faces, light from above 0.156 0.399 0.666
 Info: [Server] SECIDENT|server  —  ServerScriptService.SecurityProbe:5
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|global:settings|false|ServerScriptService.SecurityProbe:7: The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|global:stats|true|table: 0x000055ed9fcb5820  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|global:UserSettings|true|table: 0x000055eda103dd70  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|global:PluginManager|false|ServerScriptService.SecurityProbe:7: attempt to call a nil value  —  ServerScriptService.SecurityProbe:3
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|global:printidentity|true|nil  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|global:loadstring|true|function  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|global:getfenv|true|table: 0x000055eda119b9f0  —  ServerScriptService.SecurityProbe:3
@@ -25,22 +25,22 @@ Info: [Server] SEC|server|global:setfenv|false|ServerScriptService.SecurityProbe
 Info: [Server] SEC|server|global:newproxy|true|userdata: 0x000055ed9f6e4d10  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|global:collectgarbage|true|nil  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|spawn  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:spawn|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|coroutine.create  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:coroutine.create|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|coroutine.wrap  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:coroutine.wrap|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|xpcall  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:xpcall|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|metamethod  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:metamethod|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|BindableEvent  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:BindableEvent|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|IsStudio|true|true  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|Instance.DataCost:read:LocalUserSecurity|true|nil  —  ServerScriptService.SecurityProbe:3
@@ -351,13 +351,13 @@ Info: [Server] SEC|server|UserInputService.SendAppUISizes:call:RobloxScriptSecur
 Info: [Server] SEC|server|UserInputService.StatusBarTapped:connect:RobloxScriptSecurity|false|StatusBarTapped is not a valid member of UserInputService "UserInputService"  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|UserInputService.StatusBarTapped:wait:RobloxScriptSecurity|false|StatusBarTapped is not a valid member of UserInputService "UserInputService"  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECIDENT|server|defer  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:defer|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: Character: R15 (from the place setting)
 Info: [Server] SECIDENT|server|delay  —  ServerScriptService.SecurityProbe:9
-Info: [Server] Current identity is 2  —  rustudio.library:26
+Info: [Server] Current identity is 2  —  studio.library:26
 Info: [Server] SEC|server|inherit:delay|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SEC|server|Player.LoadCharacterBlocking:call:LocalUserSecurity|true|nil  —  ServerScriptService.SecurityProbe:3
 Info: [Server] SECEND|server  —  ServerScriptService.SecurityProbe:335
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/security/server.png
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/security/server.view.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/security/server.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/security/server.view.png

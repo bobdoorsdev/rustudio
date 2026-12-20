@@ -21,8 +21,8 @@ use rbx_dom_weak::types::{
 use rbx_dom_weak::ustr;
 
 use crate::app::Editor;
-use rustudio_core::doc;
-use rustudio_core::math::Xform;
+use studio_core::doc;
+use studio_core::math::Xform;
 use crate::props_layout::{Category, Frame, Row};
 
 pub(crate) const ROW_H: f32 = 21.0;
@@ -41,7 +41,7 @@ const LABEL_RIGHT_PAD: f32 = 6.0;
 
 #[inline]
 fn is_dark_theme() -> bool {
-    rustudio_engine::theme::appearance() == rustudio_engine::theme::Appearance::Dark
+    studio_engine::theme::appearance() == studio_engine::theme::Appearance::Dark
 }
 
 fn contrast_ratio(a: Color32, b: Color32) -> f32 {
@@ -75,7 +75,7 @@ fn row_sel_fg(base: Color32) -> Color32 {
         row_sel(),
         base,
         text(),
-        rustudio_engine::theme::selection_text(),
+        studio_engine::theme::selection_text(),
     )
 }
 
@@ -96,7 +96,7 @@ fn grid_line() -> Color32 {
     if is_dark_theme() {
         band()
     } else {
-        rustudio_engine::theme::divider()
+        studio_engine::theme::divider()
     }
 }
 
@@ -129,8 +129,8 @@ fn layout_elided_label(
 /// Property row primary text colour, derived dynamically from the active UI theme.
 #[inline]
 pub fn text() -> Color32 {
-    let t = rustudio_engine::theme::text();
-    if is_dark_theme() && t == rustudio_engine::theme::defaults::TEXT {
+    let t = studio_engine::theme::text();
+    if is_dark_theme() && t == studio_engine::theme::defaults::TEXT {
         Color32::from_rgb(188, 190, 200)
     } else {
         t
@@ -140,8 +140,8 @@ pub fn text() -> Color32 {
 /// Property row read-only text colour, derived dynamically from the active UI theme.
 #[inline]
 pub fn read_only() -> Color32 {
-    let d = rustudio_engine::theme::text_dim();
-    if is_dark_theme() && d == rustudio_engine::theme::defaults::TEXT_DIM {
+    let d = studio_engine::theme::text_dim();
+    if is_dark_theme() && d == studio_engine::theme::defaults::TEXT_DIM {
         Color32::from_rgb(73, 77, 90)
     } else {
         d
@@ -151,30 +151,30 @@ pub fn read_only() -> Color32 {
 /// Category header band and row grid separator colour.
 #[inline]
 pub fn band() -> Color32 {
-    rustudio_engine::theme::panel_dark()
+    studio_engine::theme::panel_dark()
 }
 
 /// Unchecked checkbox / placeholder swatch background.
 #[inline]
 fn box_off() -> Color32 {
-    rustudio_engine::theme::panel_alt()
+    studio_engine::theme::panel_alt()
 }
 
 #[inline]
 fn row_sel() -> Color32 {
-    if is_dark_theme() && rustudio_engine::theme::select_bg() == rustudio_engine::theme::defaults::SELECT_BG {
+    if is_dark_theme() && studio_engine::theme::select_bg() == studio_engine::theme::defaults::SELECT_BG {
         Color32::from_rgb(19, 35, 93)
     } else {
-        rustudio_engine::theme::select_bg()
+        studio_engine::theme::select_bg()
     }
 }
 
 #[inline]
 fn dropdown_bg(hovered: bool) -> Color32 {
     if hovered {
-        rustudio_engine::theme::active_tab()
+        studio_engine::theme::active_tab()
     } else {
-        rustudio_engine::theme::panel_alt()
+        studio_engine::theme::panel_alt()
     }
 }
 pub(crate) const FONT: f32 = 12.5;
@@ -231,7 +231,7 @@ pub struct PropertiesState {
     /// A slider being dragged: the property and the values before.
     pub slider_drag: Option<SliderDrag>,
     /// The ranged row last clicked: its editor stays shown (Studio shows it
-    /// on the selected row; rustudio also on hover).
+    /// on the selected row; studio also on hover).
     pub active_row: Option<String>,
     active_for: Option<Ref>,
     /// Each drawn row's rect, by property name (the self-test reads them).
@@ -266,7 +266,7 @@ pub struct PropertiesState {
 struct PendingDecalReplace {
     doc_id: u64,
     prop: rbx_dom_weak::Ustr,
-    asset: rustudio_core::assets::AssetRef,
+    asset: studio_core::assets::AssetRef,
     expected: Variant,
     targets: Vec<Ref>,
     merge_key: Option<String>,
@@ -387,10 +387,10 @@ fn validate_attribute_name(name: &str) -> Result<(), String> {
     if name.starts_with("RBX") {
         return Err("Attribute names cannot start with \"RBX\".".into());
     }
-    if name.len() > rustudio_core::mech::ATTRIBUTE_NAME_MAX {
+    if name.len() > studio_core::mech::ATTRIBUTE_NAME_MAX {
         return Err(format!(
             "Name exceeds {} character limit.",
-            rustudio_core::mech::ATTRIBUTE_NAME_MAX
+            studio_core::mech::ATTRIBUTE_NAME_MAX
         ));
     }
     if let Some(ch) = name
@@ -406,8 +406,8 @@ fn validate_attribute_name(name: &str) -> Result<(), String> {
 
 #[inline]
 fn is_touch_properties_input() -> bool {
-    rustudio_core::rustudio_settings::mobile_ui()
-        || (rustudio_core::rustudio_settings::touch_device()
+    studio_core::studio_settings::mobile_ui()
+        || (studio_core::studio_settings::touch_device()
             && !crate::virtual_mouse::is_physical_mouse_active())
 }
 
@@ -469,12 +469,12 @@ fn has_prop(class: &str, name: &str) -> bool {
     }
     // Fall back to the Studio API dump for newer properties omitted from
     // rbx_reflection_database (e.g. MaterialService.<Material>Name).
-    if let Some(api) = rustudio_core::api::get() {
+    if let Some(api) = studio_core::api::get() {
         let mut cur = Some(class);
         while let Some(c) = cur {
             let Some(k) = api.classes.get(c) else { break };
             if let Some(m) = k.members.get(name) {
-                if m.kind == rustudio_core::api::Kind::Property {
+                if m.kind == studio_core::api::Kind::Property {
                     return true;
                 }
             }
@@ -584,18 +584,18 @@ pub fn panel_title(ed: &Editor) -> String {
         .game
         .play
         .as_ref()
-        .filter(|p| p.mode == rustudio_engine::runtime::RunMode::Play && p.multi_window)
+        .filter(|p| p.mode == studio_engine::runtime::RunMode::Play && p.multi_window)
         .and_then(|p| p.inspected_client)
         .filter(|&i| ed.game.play.as_ref().is_some_and(|p| i < p.client_windows.len()));
     let side = ed
         .game
         .play
         .as_ref()
-        .filter(|p| p.mode == rustudio_engine::runtime::RunMode::Play)
+        .filter(|p| p.mode == studio_engine::runtime::RunMode::Play)
         .map(|p| {
             if let Some(idx) = inspected_idx {
                 format!(" [{}]", p.client_label(idx))
-            } else if p.showing == rustudio_engine::runtime::Side::Server {
+            } else if p.showing == studio_engine::runtime::Side::Server {
                 " [Server]".to_string()
             } else {
                 format!(" [{}]", p.client_label(p.viewed_client))
@@ -619,7 +619,7 @@ pub fn expected_ref_class(class: &str, prop: &str) -> String {
     if prop == "Parent" {
         return "Instance".into();
     }
-    rustudio_core::api::get()
+    studio_core::api::get()
         .and_then(|api| api.prop_value_class(class, prop))
         .unwrap_or("Instance")
         .to_string()
@@ -678,7 +678,7 @@ pub(crate) fn nearest_brick(rgb: [u8; 3]) -> BrickColor {
     (1..=1032u16)
         .filter_map(BrickColor::from_number)
         .min_by_key(|b| {
-            let c = rustudio_render::scene::brick_rgb(*b);
+            let c = studio_render::scene::brick_rgb(*b);
             (0..3).map(|i| (c[i] as i32 - rgb[i] as i32).pow(2)).sum::<i32>()
         })
         .unwrap_or(BrickColor::MediumStoneGrey)
@@ -688,7 +688,7 @@ pub(crate) fn nearest_brick(rgb: [u8; 3]) -> BrickColor {
 fn brick_name(rgb: [u8; 3]) -> Option<String> {
     (1..=1032u16)
         .filter_map(BrickColor::from_number)
-        .find(|b| rustudio_render::scene::brick_rgb(*b) == rgb)
+        .find(|b| studio_render::scene::brick_rgb(*b) == rgb)
         .map(|b| b.to_string())
 }
 
@@ -777,18 +777,18 @@ fn edit_assembly_info_with_links(
 /// Edit/Play-mode `Active` for joints and constraints (never called for
 /// `NoCollisionConstraint`, which has no `.Active` property).
 fn edit_joint_active(doc: &doc::Document, r: Ref, class: &str, playing: bool) -> bool {
-    if !rustudio_core::body::joint_enabled(doc, r) {
+    if !studio_core::body::joint_enabled(doc, r) {
         return false;
     }
     let in_ws = |x: Ref| doc.workspace().map_or(true, |ws| doc.is_ancestor(ws, x));
     if !in_ws(r) {
         return false;
     }
-    let is_rigid = rustudio_core::body::is_rigid_joint(class)
+    let is_rigid = studio_core::body::is_rigid_joint(class)
         && (class != "AnimationConstraint"
             || !matches!(doc.prop(r, "IsKinematic"), Some(Variant::Bool(false))));
     if is_rigid {
-        let Some((p0, p1)) = rustudio_core::body::joint_parts(doc, r) else {
+        let Some((p0, p1)) = studio_core::body::joint_parts(doc, r) else {
             return false;
         };
         return p0 != p1
@@ -802,7 +802,7 @@ fn edit_joint_active(doc: &doc::Document, r: Ref, class: &str, playing: bool) ->
         return false;
     }
     let att_part = |k: &str| match doc.prop(r, k) {
-        Some(Variant::Ref(a)) if a.is_some() => rustudio_core::body::attachment_part(doc, a),
+        Some(Variant::Ref(a)) if a.is_some() => studio_core::body::attachment_part(doc, a),
         _ => None,
     };
     let one_att = matches!(
@@ -811,7 +811,7 @@ fn edit_joint_active(doc: &doc::Document, r: Ref, class: &str, playing: bool) ->
     ) || (matches!(class, "AlignPosition" | "AlignOrientation")
         && doc::enum_u32(doc.prop(r, "Mode")) == Some(0));
     if doc::is_a(class, "JointInstance") {
-        let Some((p0, p1)) = rustudio_core::body::joint_parts(doc, r) else {
+        let Some((p0, p1)) = studio_core::body::joint_parts(doc, r) else {
             return false;
         };
         p0 != p1 && in_ws(p0) && in_ws(p1) && !(part_is_anchored(doc, p0) && part_is_anchored(doc, p1))
@@ -835,8 +835,8 @@ fn constraint_current_readout(doc: &doc::Document, r: Ref, class: &str, prop: &s
         _ => None,
     };
     let (Some(a0), Some(a1)) = (
-        refp("Attachment0").and_then(|a| rustudio_core::attachment::world(doc, a, true)),
-        refp("Attachment1").and_then(|a| rustudio_core::attachment::world(doc, a, true)),
+        refp("Attachment0").and_then(|a| studio_core::attachment::world(doc, a, true)),
+        refp("Attachment1").and_then(|a| studio_core::attachment::world(doc, a, true)),
     ) else {
         return 0.0;
     };
@@ -918,7 +918,7 @@ fn value_text(doc: &doc::Document, v: &Variant) -> String {
         Variant::Int64(i) => i.to_string(),
         Variant::Float32(f) => fmt_num(*f as f64),
         Variant::Float64(f) => fmt_num(*f),
-        Variant::Vector3(v) => fmt_v3(rustudio_core::math::v3(*v)),
+        Variant::Vector3(v) => fmt_v3(studio_core::math::v3(*v)),
         Variant::Vector2(v) => format!("{}, {}", fmt_num(v.x as f64), fmt_num(v.y as f64)),
         Variant::Vector3int16(v) => format!("{}, {}, {}", v.x, v.y, v.z),
         Variant::Vector2int16(v) => format!("{}, {}", v.x, v.y),
@@ -972,8 +972,8 @@ fn value_text(doc: &doc::Document, v: &Variant) -> String {
         Variant::Axes(a) => fmt_axes(*a),
         Variant::Ray(ray) => format!(
             "{{{}}}, {{{}}}",
-            fmt_v3(rustudio_core::math::v3(ray.origin)),
-            fmt_v3(rustudio_core::math::v3(ray.direction)),
+            fmt_v3(studio_core::math::v3(ray.origin)),
+            fmt_v3(studio_core::math::v3(ray.direction)),
         ),
         Variant::UniqueId(u) => u.to_string(),
         Variant::PhysicalProperties(_) => String::new(),
@@ -1067,16 +1067,16 @@ fn paint_checkbox(painter: &egui::Painter, v: Rect, checked: bool, mixed: bool, 
     let br = Rect::from_min_size(Pos2::new(v.min.x + 2.0, v.center().y - 7.0), Vec2::splat(14.0));
     if mixed {
         // Studio tri-state indeterminate checkbox when multi-selected values differ.
-        painter.rect_filled(br, 2.0, if ro { read_only() } else { rustudio_engine::theme::text_dim() });
+        painter.rect_filled(br, 2.0, if ro { read_only() } else { studio_engine::theme::text_dim() });
         let dash = Rect::from_center_size(br.center(), Vec2::new(8.0, 2.0));
-        painter.rect_filled(dash, 0.5, rustudio_engine::theme::panel());
+        painter.rect_filled(dash, 0.5, studio_engine::theme::panel());
     } else if checked {
-        painter.rect_filled(br, 2.0, if ro { read_only() } else { rustudio_engine::theme::text() });
-        rustudio_engine::ti::paint(painter, br.shrink(1.0), "check", rustudio_engine::theme::panel());
+        painter.rect_filled(br, 2.0, if ro { read_only() } else { studio_engine::theme::text() });
+        studio_engine::ti::paint(painter, br.shrink(1.0), "check", studio_engine::theme::panel());
     } else {
         painter.rect_filled(br, 2.0, box_off());
         if !is_dark_theme() {
-            painter.rect_stroke(br, 2.0, Stroke::new(1.0, rustudio_engine::theme::divider()), egui::StrokeKind::Inside);
+            painter.rect_stroke(br, 2.0, Stroke::new(1.0, studio_engine::theme::divider()), egui::StrokeKind::Inside);
         }
     }
 }
@@ -1106,7 +1106,7 @@ fn studio_font_families() -> &'static Vec<String> {
     static FAMILIES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     FAMILIES.get_or_init(|| {
         let mut out = Vec::new();
-        if let Some(dir) = rustudio_core::default_scripts::studio_dir() {
+        if let Some(dir) = studio_core::default_scripts::studio_dir() {
             if let Ok(entries) = std::fs::read_dir(dir.join("content/fonts/families")) {
                 for entry in entries.flatten() {
                     let path = entry.path();
@@ -1253,7 +1253,7 @@ impl SubEdit {
                 Variant::Axes(Axes::from_bits(bits).unwrap_or(*a))
             }
             (SubEdit::RayOrigin(v), Variant::Ray(r)) => {
-                Variant::Ray(Ray::new(rustudio_core::math::rv3(*v), r.direction))
+                Variant::Ray(Ray::new(studio_core::math::rv3(*v), r.direction))
             }
             (SubEdit::RayOriginAxis(i, x), Variant::Ray(r)) => {
                 let mut a = [r.origin.x, r.origin.y, r.origin.z];
@@ -1261,7 +1261,7 @@ impl SubEdit {
                 Variant::Ray(Ray::new(Vector3::new(a[0], a[1], a[2]), r.direction))
             }
             (SubEdit::RayDir(v), Variant::Ray(r)) => {
-                Variant::Ray(Ray::new(r.origin, rustudio_core::math::rv3(*v)))
+                Variant::Ray(Ray::new(r.origin, studio_core::math::rv3(*v)))
             }
             (SubEdit::RayDirAxis(i, x), Variant::Ray(r)) => {
                 let mut a = [r.direction.x, r.direction.y, r.direction.z];
@@ -1287,7 +1287,7 @@ enum Edit {
 }
 
 fn part_phys_array(doc: &doc::Document, r: Ref) -> [f32; 6] {
-    let p = rustudio_physics::physics::phys_props(doc, r);
+    let p = studio_physics::physics::phys_props(doc, r);
     let acoustic = match doc.prop(r, "CustomPhysicalProperties") {
         Some(Variant::PhysicalProperties(PhysicalProperties::Custom(c))) => c.acoustic_absorption(),
         _ => 1.0,
@@ -1401,7 +1401,7 @@ impl PropertiesState {
         let Some(uri) = content_uri_of(expected) else {
             return;
         };
-        let Some(asset) = rustudio_core::assets::cloud_asset_ref(uri) else {
+        let Some(asset) = studio_core::assets::cloud_asset_ref(uri) else {
             return;
         };
         self.pending_decal_replaces.push(PendingDecalReplace {
@@ -1421,7 +1421,7 @@ impl PropertiesState {
         &mut self,
         doc: &mut doc::Document,
         keep_other_docs: bool,
-        mut fetch: impl FnMut(rustudio_core::assets::AssetRef) -> rustudio_core::assets::Fetch,
+        mut fetch: impl FnMut(studio_core::assets::AssetRef) -> studio_core::assets::Fetch,
     ) -> Vec<String> {
         if self.pending_decal_replaces.is_empty() {
             return Vec::new();
@@ -1448,18 +1448,18 @@ impl PropertiesState {
                 continue;
             }
             match fetch(item.asset) {
-                rustudio_core::assets::Fetch::Pending => {
+                studio_core::assets::Fetch::Pending => {
                     still_pending.push(item);
                 }
-                rustudio_core::assets::Fetch::Unavailable(_) => {}
-                rustudio_core::assets::Fetch::Ready(bytes) => {
-                    let Some(target) = rustudio_core::assets::extract_wrapper_image_ref(&bytes) else {
+                studio_core::assets::Fetch::Unavailable(_) => {}
+                studio_core::assets::Fetch::Ready(bytes) => {
+                    let Some(target) = studio_core::assets::extract_wrapper_image_ref(&bytes) else {
                         continue;
                     };
                     if target.id == item.asset.id {
                         continue;
                     }
-                    let new_uri = rustudio_core::assets::texture_asset_uri(target);
+                    let new_uri = studio_core::assets::texture_asset_uri(target);
                     let Some(new_val) = replace_variant_uri(&item.expected, new_uri.clone()) else {
                         continue;
                     };
@@ -1560,14 +1560,14 @@ impl Editor {
     }
 
     fn properties_ui_inner(&mut self, ui: &mut egui::Ui) {
-        let _p = rustudio_core::bench::scope("properties_build");
+        let _p = studio_core::bench::scope("properties_build");
         self.props.enum_popup_open = false;
         let ime_h = crate::android_bridge::ime_height_for(ui.ctx());
         self.props.ime_grew_this_frame = ime_h > self.props.last_ime_h + 1.0;
         self.props.last_ime_h = ime_h;
         // Studio: the filter field always, its shortcut in the hint; the
         // selection's class and name are in the panel's title.
-        let filter_hint = if cfg!(target_os = "android") || rustudio_core::rustudio_settings::mobile_ui() {
+        let filter_hint = if cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui() {
             "Filter Properties".to_string()
         } else {
             format!("Filter Properties ({})", crate::studio_ui::shortcut_label("Ctrl+Shift+P"))
@@ -1755,7 +1755,7 @@ impl Editor {
         let painter = p.ui.painter();
         painter.rect_filled(r, 0.0, band());
         let tri = Rect::from_center_size(Pos2::new(r.min.x + 10.0, r.center().y), Vec2::splat(12.0));
-        rustudio_engine::ti::paint(painter, tri, if folded { "caret-right-filled" } else { "caret-down-filled" }, text());
+        studio_engine::ti::paint(painter, tri, if folded { "caret-right-filled" } else { "caret-down-filled" }, text());
         painter.text(
             Pos2::new(r.min.x + INDENT, r.center().y),
             egui::Align2::LEFT_CENTER,
@@ -1779,9 +1779,9 @@ impl Editor {
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text(plus_tip);
             let btn_bg = if plus_resp.is_pointer_button_down_on() {
-                rustudio_engine::theme::active_tab()
+                studio_engine::theme::active_tab()
             } else if plus_resp.hovered() {
-                rustudio_engine::theme::hover_bg()
+                studio_engine::theme::hover_bg()
             } else {
                 Color32::TRANSPARENT
             };
@@ -1789,7 +1789,7 @@ impl Editor {
                 p.ui.painter().rect_filled(hit_r.shrink(2.0), 4.0, btn_bg);
             }
             let pr = Rect::from_center_size(hit_r.center(), Vec2::splat(14.0));
-            rustudio_engine::ti::paint(p.ui.painter(), pr, "plus", text());
+            studio_engine::ti::paint(p.ui.painter(), pr, "plus", text());
             self.ui_rects.insert(
                 match name {
                     "Tags" => "props.tags_plus",
@@ -1809,7 +1809,7 @@ impl Editor {
 
     /// The two-column cell frame of a row: (row rect, name right edge, value rect).
     fn cells(p: &mut Painter, key: &str) -> (Rect, Rect, egui::Response) {
-        let row_h = if rustudio_core::rustudio_settings::mobile_ui() { 28.0 } else { ROW_H };
+        let row_h = if studio_core::studio_settings::mobile_ui() { 28.0 } else { ROW_H };
         let (r, resp) = p.row(key, row_h + 1.0);
         let painter = p.ui.painter();
         let line_col = grid_line();
@@ -1838,7 +1838,7 @@ impl Editor {
         let x = r.min.x + INDENT + depth * 18.0;
         if let Some(open) = arrow {
             let tri = Rect::from_center_size(Pos2::new(x - 15.0, r.center().y), Vec2::splat(11.0));
-            rustudio_engine::ti::paint(&painter, tri, if open { "caret-down-filled" } else { "caret-right-filled" }, color);
+            studio_engine::ti::paint(&painter, tri, if open { "caret-down-filled" } else { "caret-right-filled" }, color);
         }
         let font = if bold {
             FontId::new(FONT, egui::FontFamily::Name("bold".into()))
@@ -2148,20 +2148,20 @@ impl Editor {
                 let links = self.cached_rigid_links();
                 if !links.contains_key(&r) {
                     return Some(match name {
-                        "Mass" => Variant::Float32(rustudio_physics::physics::part_mass(doc, r).mass),
+                        "Mass" => Variant::Float32(studio_physics::physics::part_mass(doc, r).mass),
                         "AssemblyRootPart" => Variant::Ref(r),
                         "AssemblyMass" => {
                             if part_is_anchored(doc, r) {
                                 Variant::String("inf".into())
                             } else {
-                                Variant::Float32(rustudio_physics::physics::part_mass(doc, r).mass)
+                                Variant::Float32(studio_physics::physics::part_mass(doc, r).mass)
                             }
                         }
                         _ => {
-                            let pm = rustudio_physics::physics::part_mass(doc, r);
-                            let xf = rustudio_render::scene::xform_of(doc, r)
+                            let pm = studio_physics::physics::part_mass(doc, r);
+                            let xf = studio_render::scene::xform_of(doc, r)
                                 .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
-                            Variant::Vector3(rustudio_core::math::rv3(xf.apply(pm.com)))
+                            Variant::Vector3(studio_core::math::rv3(xf.apply(pm.com)))
                         }
                     });
                 }
@@ -2171,7 +2171,7 @@ impl Editor {
                     if massless && p != root && !part_is_anchored(doc, p) {
                         0.0
                     } else {
-                        rustudio_physics::physics::part_mass(doc, p).mass
+                        studio_physics::physics::part_mass(doc, p).mass
                     }
                 };
                 Some(match name {
@@ -2186,10 +2186,10 @@ impl Editor {
                         let mut total_m = 0.0f32;
                         let mut weighted = Vec3::ZERO;
                         for &p in &members {
-                            let pm = rustudio_physics::physics::part_mass(doc, p);
+                            let pm = studio_physics::physics::part_mass(doc, p);
                             let em = eff_mass(p);
                             if em > 0.0 {
-                                let xf = rustudio_render::scene::xform_of(doc, p)
+                                let xf = studio_render::scene::xform_of(doc, p)
                                     .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
                                 weighted += xf.apply(pm.com) * em;
                                 total_m += em;
@@ -2198,18 +2198,18 @@ impl Editor {
                         let com = if total_m > 0.0 {
                             weighted / total_m
                         } else {
-                            rustudio_render::scene::xform_of(doc, root)
+                            studio_render::scene::xform_of(doc, root)
                                 .map(|x| x.pos)
                                 .unwrap_or_default()
                         };
-                        Variant::Vector3(rustudio_core::math::rv3(com))
+                        Variant::Vector3(studio_core::math::rv3(com))
                     }
                 })
             }
             // Constraint & rigid joint `Active` readout (NoCollisionConstraint has no `.Active`).
             "Active"
                 if class != "NoCollisionConstraint"
-                    && (rustudio_core::body::is_rigid_joint(class)
+                    && (studio_core::body::is_rigid_joint(class)
                         || doc::is_a(class, "JointInstance")
                         || doc::is_a(class, "Constraint")) =>
             {
@@ -2332,19 +2332,19 @@ impl Editor {
                 let doc = &self.game.doc;
                 let world = name.starts_with("World");
                 let xf = if world {
-                    rustudio_core::attachment::world(doc, r, false)?
+                    studio_core::attachment::world(doc, r, false)?
                 } else {
-                    rustudio_core::attachment::local(doc, r, false)
+                    studio_core::attachment::local(doc, r, false)
                 };
                 let axis = if name.ends_with("SecondaryAxis") { xf.rot.y_axis } else { xf.rot.x_axis };
-                Some(Variant::Vector3(rustudio_core::math::rv3(axis)))
+                Some(Variant::Vector3(studio_core::math::rv3(axis)))
             }
             // WorldCFrame is computed from the attachment's CFrame and its
             // parent part, so it moves with the part and is never a stored
             // property. (The row itself is a Position / Orientation frame;
             // this covers reads outside the row, such as multi-selection.)
             "WorldCFrame" if doc::is_a(class, "Attachment") => {
-                rustudio_core::attachment::world(&self.game.doc, r, false).map(|xf| Variant::CFrame(xf.to_cframe()))
+                studio_core::attachment::world(&self.game.doc, r, false).map(|xf| Variant::CFrame(xf.to_cframe()))
             }
             "MeshSize" if doc::is_a(class, "TriangleMeshPart") => {
                 let stored = self.game.doc.prop(r, "MeshSize");
@@ -2355,8 +2355,8 @@ impl Editor {
                 if nonzero {
                     stored
                 } else if doc::is_a(class, "PartOperation") {
-                    rustudio_core::mesh::union_mesh_extent(&self.game.doc, r)
-                        .map(|ext| Variant::Vector3(rustudio_core::math::rv3(ext)))
+                    studio_core::mesh::union_mesh_extent(&self.game.doc, r)
+                        .map(|ext| Variant::Vector3(studio_core::math::rv3(ext)))
                         .or(stored)
                 } else {
                     stored
@@ -2528,7 +2528,7 @@ impl Editor {
                         (rgb, None)
                     }
                     Variant::Color3uint8(c) => ([c.r, c.g, c.b], None),
-                    Variant::BrickColor(b) => (rustudio_render::scene::brick_rgb(*b), Some(b.to_string())),
+                    Variant::BrickColor(b) => (studio_render::scene::brick_rgb(*b), Some(b.to_string())),
                     _ => unreachable!(),
                 };
                 let sw = Rect::from_min_size(Pos2::new(v.min.x + 2.0, v.center().y - 6.0), Vec2::splat(12.0));
@@ -2618,7 +2618,7 @@ impl Editor {
                     let tv = Rect::from_min_max(Pos2::new(sw.max.x + 6.0, v.min.y), v.max);
                     Self::value_label(p, tv, &text, color);
                 } else {
-                    let mobile = rustudio_core::rustudio_settings::mobile_ui();
+                    let mobile = studio_core::studio_settings::mobile_ui();
                     let btn_w = if mobile { 32.0 } else { 20.0 };
                     let has_btn = v.width() > if mobile { 68.0 } else { 56.0 };
                     let (text_max_x, btn_clicked) = if has_btn {
@@ -2792,7 +2792,7 @@ impl Editor {
                                         let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                         let is_sel = !effective_mixed && *n == effective_cur;
                                         if is_sel || resp.hovered() {
-                                            let bg = if is_sel { row_sel() } else { rustudio_engine::theme::panel_alt() };
+                                            let bg = if is_sel { row_sel() } else { studio_engine::theme::panel_alt() };
                                             ui.painter().rect_filled(r, 0.0, bg);
                                         }
                                         let fg = if is_sel { row_sel_fg(text()) } else { text() };
@@ -2939,8 +2939,8 @@ impl Editor {
                 }
             }
             Variant::Ray(ray) => {
-                let origin = rustudio_core::math::v3(ray.origin);
-                let dir = rustudio_core::math::v3(ray.direction);
+                let origin = studio_core::math::v3(ray.origin);
+                let dir = studio_core::math::v3(ray.direction);
                 let shown = if mixed { String::new() } else { value_text(&self.game.doc, &value) };
                 if let Some(t) = self.text_cell(p, name, v, &shown, ro, clicked_value && !ro) {
                     if let Some(nv) = parse_like(&value, &t) {
@@ -2955,8 +2955,8 @@ impl Editor {
                             let c = self.game.doc.class_of(r)?;
                             match self.prop_value(r, &c, name)? {
                                 Variant::Ray(oray) => Some((
-                                    rustudio_core::math::v3(oray.origin),
-                                    rustudio_core::math::v3(oray.direction),
+                                    studio_core::math::v3(oray.origin),
+                                    studio_core::math::v3(oray.direction),
                                 )),
                                 _ => None,
                             }
@@ -3015,11 +3015,11 @@ impl Editor {
                 }
             }
             Variant::Vector3(v3) => {
-                let g = rustudio_core::math::v3(*v3);
+                let g = studio_core::math::v3(*v3);
                 let shown = if mixed { String::new() } else { fmt_v3(g) };
                 if let Some(t) = self.text_cell(p, name, v, &shown, ro, clicked_value) {
                     if let Some(n) = parse_v3(&t) {
-                        edits.push(Edit::Prop(name.to_string(), Variant::Vector3(rustudio_core::math::rv3(n))));
+                        edits.push(Edit::Prop(name.to_string(), Variant::Vector3(studio_core::math::rv3(n))));
                     }
                 }
                 if open {
@@ -3211,7 +3211,7 @@ impl Editor {
             // right-aligned `...` button opening the curve editor.
             Variant::NumberSequence(_) => {
                 let shown = if mixed { String::new() } else { value_text(&self.game.doc, &value) };
-                let mobile = rustudio_core::rustudio_settings::mobile_ui();
+                let mobile = studio_core::studio_settings::mobile_ui();
                 let btn_w = if mobile { 32.0 } else { 20.0 };
                 let has_btn = !ro && v.width() > if mobile { 48.0 } else { 36.0 };
                 let (text_v, btn_clicked) = if has_btn {
@@ -3289,7 +3289,7 @@ impl Editor {
                                         let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                         let is_sel = !fam_mixed && *fam == cur_fam;
                                         if is_sel || resp.hovered() {
-                                            let bg = if is_sel { row_sel() } else { rustudio_engine::theme::panel_alt() };
+                                            let bg = if is_sel { row_sel() } else { studio_engine::theme::panel_alt() };
                                             ui.painter().rect_filled(r, 0.0, bg);
                                         }
                                         let fg = if is_sel { row_sel_fg(text()) } else { text() };
@@ -3354,7 +3354,7 @@ impl Editor {
                                     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                     let is_sel = !w_mixed && *w == f.weight;
                                     if is_sel || resp.hovered() {
-                                        let bg = if is_sel { row_sel() } else { rustudio_engine::theme::panel_alt() };
+                                        let bg = if is_sel { row_sel() } else { studio_engine::theme::panel_alt() };
                                         ui.painter().rect_filled(r, 0.0, bg);
                                     }
                                     let fg = if is_sel { row_sel_fg(text()) } else { text() };
@@ -3402,7 +3402,7 @@ impl Editor {
                                     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                     let is_sel = !s_mixed && *st == f.style;
                                     if is_sel || resp.hovered() {
-                                        let bg = if is_sel { row_sel() } else { rustudio_engine::theme::panel_alt() };
+                                        let bg = if is_sel { row_sel() } else { studio_engine::theme::panel_alt() };
                                         ui.painter().rect_filled(r, 0.0, bg);
                                     }
                                     let fg = if is_sel { row_sel_fg(text()) } else { text() };
@@ -3430,11 +3430,11 @@ impl Editor {
                             && self.ref_value_accepts(name, sel, &expected, payload.0[0]);
                         dnd_valid = Some(valid);
                         if valid {
-                            p.ui.painter().rect_filled(v, 2.0, rustudio_engine::theme::select_bg());
+                            p.ui.painter().rect_filled(v, 2.0, studio_engine::theme::select_bg());
                             p.ui.painter().rect_stroke(
                                 v,
                                 2.0,
-                                egui::Stroke::new(1.0, rustudio_engine::theme::select()),
+                                egui::Stroke::new(1.0, studio_engine::theme::select()),
                                 egui::StrokeKind::Inside,
                             );
                             p.ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
@@ -3442,7 +3442,7 @@ impl Editor {
                             p.ui.painter().rect_stroke(
                                 v,
                                 2.0,
-                                egui::Stroke::new(1.0, rustudio_engine::theme::error()),
+                                egui::Stroke::new(1.0, studio_engine::theme::error()),
                                 egui::StrokeKind::Inside,
                             );
                             p.ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
@@ -3471,8 +3471,8 @@ impl Editor {
                     }
                 }
                 if picking_this && dnd_valid.is_none() {
-                    p.ui.painter().rect_filled(v, 2.0, rustudio_engine::theme::select_bg());
-                    p.ui.painter().rect_stroke(v, 2.0, egui::Stroke::new(1.0, rustudio_engine::theme::select()), egui::StrokeKind::Inside);
+                    p.ui.painter().rect_filled(v, 2.0, studio_engine::theme::select_bg());
+                    p.ui.painter().rect_stroke(v, 2.0, egui::Stroke::new(1.0, studio_engine::theme::select()), egui::StrokeKind::Inside);
                 }
                 let can_clear = !ro && !dragging_any && name != "Parent" && (mixed || cur.is_some());
                 let (label_v, clear_clicked) = if can_clear && v.width() > 36.0 {
@@ -3508,7 +3508,7 @@ impl Editor {
                         value_text(&self.game.doc, &value)
                     };
                     let text_col = if picking_this || dnd_valid == Some(true) {
-                        if is_dark_theme() { Color32::from_rgb(180, 215, 255) } else { rustudio_engine::theme::accent() }
+                        if is_dark_theme() { Color32::from_rgb(180, 215, 255) } else { studio_engine::theme::accent() }
                     } else {
                         color
                     };
@@ -3597,7 +3597,7 @@ impl Editor {
                                 let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                 let is_sel = !mixed && cur_s.is_empty();
                                 if is_sel || resp.hovered() {
-                                    let bg = if is_sel { row_sel() } else { rustudio_engine::theme::panel_alt() };
+                                    let bg = if is_sel { row_sel() } else { studio_engine::theme::panel_alt() };
                                     ui.painter().rect_filled(r, 0.0, bg);
                                 }
                                 let fg = if is_sel { row_sel_fg(read_only()) } else { read_only() };
@@ -3609,7 +3609,7 @@ impl Editor {
                                     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                     let is_sel = !mixed && cur_s == vname;
                                     if is_sel || resp.hovered() {
-                                        let bg = if is_sel { row_sel() } else { rustudio_engine::theme::panel_alt() };
+                                        let bg = if is_sel { row_sel() } else { studio_engine::theme::panel_alt() };
                                         ui.painter().rect_filled(r, 0.0, bg);
                                     }
                                     let fg = if is_sel { row_sel_fg(text()) } else { text() };
@@ -3625,7 +3625,7 @@ impl Editor {
                                         let lbl = format!("{vname} ({bm_name})");
                                         let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ITEM_H), Sense::click());
                                         if resp.hovered() {
-                                            ui.painter().rect_filled(r, 0.0, rustudio_engine::theme::panel_alt());
+                                            ui.painter().rect_filled(r, 0.0, studio_engine::theme::panel_alt());
                                         }
                                         ui.painter().text(Pos2::new(r.min.x + 6.0, r.center().y), egui::Align2::LEFT_CENTER, &lbl, FontId::proportional(FONT), text());
                                         if resp.clicked() {
@@ -3720,19 +3720,19 @@ impl Editor {
                         Stroke::new(
                             1.0,
                             if just_copied {
-                                rustudio_engine::theme::success()
+                                studio_engine::theme::success()
                             } else {
                                 grid_line()
                             },
                         ),
                         egui::StrokeKind::Inside,
                     );
-                    rustudio_engine::ti::paint(
+                    studio_engine::ti::paint(
                         painter,
                         Rect::from_center_size(copy_rect.center(), Vec2::splat(13.0)),
                         if just_copied { "check" } else { "copy" },
                         if just_copied {
-                            rustudio_engine::theme::success()
+                            studio_engine::theme::success()
                         } else {
                             text()
                         },
@@ -3839,11 +3839,11 @@ impl Editor {
         );
         let painter = p.ui.painter().clone();
         if edit && btn_resp.hovered() {
-            painter.rect_filled(btn, 2.0, rustudio_engine::theme::panel_alt());
+            painter.rect_filled(btn, 2.0, studio_engine::theme::panel_alt());
         }
         if playing {
             // Studio 0.748 Pause icon: two yellow vertical bars with dark outline.
-            let yellow = rustudio_engine::theme::warn();
+            let yellow = studio_engine::theme::warn();
             let edge = Stroke::new(1.0, band());
             let c = btn.center();
             let left_bar = Rect::from_min_size(Pos2::new(c.x - 4.5, c.y - 5.0), Vec2::new(3.5, 10.0));
@@ -3855,7 +3855,7 @@ impl Editor {
         } else {
             // Studio 0.748 Play icon: green right-pointing triangle.
             let green = if edit && len > 0.0 {
-                rustudio_engine::theme::success()
+                studio_engine::theme::success()
             } else {
                 Color32::from_rgb(65, 118, 78)
             };
@@ -3934,13 +3934,13 @@ impl Editor {
         self.ui_rects.insert("props.slider", slider);
         self.ui_rects.insert("props.spin", spin);
         let painter = p.ui.painter().clone();
-        let spin_bg = if is_dark_theme() { ps::SPIN_BG } else { rustudio_engine::theme::panel_alt() };
+        let spin_bg = if is_dark_theme() { ps::SPIN_BG } else { studio_engine::theme::panel_alt() };
         painter.rect_filled(cell, 0.0, spin_bg);
         let arrows = Rect::from_min_max(Pos2::new(spin.max.x - 12.0, spin.min.y), spin.max);
         let up = Rect::from_min_max(arrows.min, Pos2::new(arrows.max.x, arrows.center().y));
         let down = Rect::from_min_max(Pos2::new(arrows.min.x, arrows.center().y), arrows.max);
-        rustudio_engine::ti::paint(&painter, Rect::from_center_size(up.center() + Vec2::new(0.0, 1.5), Vec2::splat(9.0)), "chevron-up", text());
-        rustudio_engine::ti::paint(&painter, Rect::from_center_size(down.center() - Vec2::new(0.0, 1.5), Vec2::splat(9.0)), "chevron-down", text());
+        studio_engine::ti::paint(&painter, Rect::from_center_size(up.center() + Vec2::new(0.0, 1.5), Vec2::splat(9.0)), "chevron-up", text());
+        studio_engine::ti::paint(&painter, Rect::from_center_size(down.center() - Vec2::new(0.0, 1.5), Vec2::splat(9.0)), "chevron-down", text());
         let text_rect = Rect::from_min_max(spin.min + Vec2::new(4.0, 0.0), Pos2::new(arrows.min.x - 2.0, spin.max.y));
         let on_text = resp.interact_pointer_pos().is_some_and(|q| text_rect.contains(q));
         if let Some(t) = self.text_cell(p, name, text_rect, &text_val, false, clicked_value && on_text) {
@@ -4307,7 +4307,7 @@ impl Editor {
                 BrickPick::Picked(b) => edits.push(Edit::Prop(pop.prop.clone(), Variant::BrickColor(b))),
                 BrickPick::MoreColors => {
                     // Studio's More Colors opens the colour dialog on Color.
-                    let rgb = current.map(rustudio_render::scene::brick_rgb).unwrap_or([163, 162, 165]);
+                    let rgb = current.map(studio_render::scene::brick_rgb).unwrap_or([163, 162, 165]);
                     let prop = if first.and_then(|r| self.game.doc.class_of(r)).is_some_and(|c| doc::is_a(&c, "BasePart")) { "Color" } else { pop.prop.as_str() };
                     let prop = prop.to_string();
                     self.open_color_dialog(&prop, rgb);
@@ -4455,7 +4455,7 @@ impl Editor {
             Frame::ModelOrigin | Frame::WorldPivot => crate::part_drag::editor_model_pivot(&self.game.doc, r),
             // An Attachment's CFrame defaults to identity, as Roblox's does.
             Frame::AttachmentCFrame => Some(cf_of(self.game.doc.prop(r, "CFrame")).unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY })),
-            Frame::AttachmentWorldCFrame => rustudio_core::attachment::world(&self.game.doc, r, false),
+            Frame::AttachmentWorldCFrame => studio_core::attachment::world(&self.game.doc, r, false),
         }
     }
 
@@ -4490,11 +4490,11 @@ impl Editor {
         };
         if self.props.editing.as_ref().is_some_and(|(k, _)| k == "tag:new") {
             let (r, v, _) = Self::cells(p, "tag:new");
-            Self::name_text(p, r, 0.0, "New Tag", rustudio_engine::theme::accent(), None);
+            Self::name_text(p, r, 0.0, "New Tag", studio_engine::theme::accent(), None);
             p.ui.painter().rect_stroke(
                 v.shrink(1.0),
                 3.0,
-                Stroke::new(1.0, rustudio_engine::theme::accent().gamma_multiply(0.75)),
+                Stroke::new(1.0, studio_engine::theme::accent().gamma_multiply(0.75)),
                 egui::StrokeKind::Inside,
             );
             if plus {
@@ -4526,10 +4526,10 @@ impl Editor {
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("Remove Tag");
             if del_resp.hovered() {
-                p.ui.painter().rect_filled(del_r.shrink(2.0), 3.0, rustudio_engine::theme::hover_bg());
+                p.ui.painter().rect_filled(del_r.shrink(2.0), 3.0, studio_engine::theme::hover_bg());
             }
             let x = Rect::from_center_size(del_r.center(), Vec2::splat(12.0));
-            rustudio_engine::ti::paint(p.ui.painter(), x, "x", text());
+            studio_engine::ti::paint(p.ui.painter(), x, "x", text());
             if del_resp.clicked() {
                 edits.push(Edit::RemoveTag(t));
             }
@@ -4591,10 +4591,10 @@ impl Editor {
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text("Delete Attribute");
             if del_resp.hovered() {
-                p.ui.painter().rect_filled(del_r.shrink(2.0), 3.0, rustudio_engine::theme::hover_bg());
+                p.ui.painter().rect_filled(del_r.shrink(2.0), 3.0, studio_engine::theme::hover_bg());
             }
             let x = Rect::from_center_size(del_r.center(), Vec2::splat(12.0));
-            rustudio_engine::ti::paint(p.ui.painter(), x, "x", text());
+            studio_engine::ti::paint(p.ui.painter(), x, "x", text());
             if del_resp.clicked() {
                 if self.props.editing.as_ref().is_some_and(|(ek, _)| ek == &key) {
                     self.props.editing = None;
@@ -4615,20 +4615,20 @@ impl Editor {
                     painter.rect_filled(
                         box_r,
                         2.0,
-                        if *b { rustudio_engine::theme::accent() } else { dropdown_bg(resp.hovered()) },
+                        if *b { studio_engine::theme::accent() } else { dropdown_bg(resp.hovered()) },
                     );
                     painter.rect_stroke(
                         box_r,
                         2.0,
-                        Stroke::new(1.0, if *b { rustudio_engine::theme::accent() } else { grid_line() }),
+                        Stroke::new(1.0, if *b { studio_engine::theme::accent() } else { grid_line() }),
                         egui::StrokeKind::Inside,
                     );
                     if *b {
-                        rustudio_engine::ti::paint(
+                        studio_engine::ti::paint(
                             painter,
                             box_r.shrink(2.0),
                             "check",
-                            rustudio_engine::theme::text_on(rustudio_engine::theme::accent()),
+                            studio_engine::theme::text_on(studio_engine::theme::accent()),
                         );
                     }
                     if clicked_val {
@@ -4759,7 +4759,7 @@ impl Editor {
                 let can_save = validation.is_ok();
                 if !trimmed.is_empty() {
                     if let Err(msg) = &validation {
-                        ui.label(egui::RichText::new(msg).size(11.5).color(rustudio_engine::theme::error()));
+                        ui.label(egui::RichText::new(msg).size(11.5).color(studio_engine::theme::error()));
                     }
                 }
 
@@ -4924,7 +4924,7 @@ impl Editor {
                 }
                 // A part's BrickColor sets its Color (the colour it is drawn with).
                 Edit::Prop(name, Variant::BrickColor(b)) if name == "BrickColor" && self.game.doc.class_of(first).is_some_and(|c| doc::is_a(&c, "BasePart")) => {
-                    let rgb = rustudio_render::scene::brick_rgb(b);
+                    let rgb = studio_render::scene::brick_rgb(b);
                     let changes = sel
                         .iter()
                         .copied()
@@ -5080,7 +5080,7 @@ impl Editor {
                     if matches!(name.as_str(), "Axis" | "SecondaryAxis" | "WorldAxis" | "WorldSecondaryAxis")
                         && self.game.doc.class_of(first).is_some_and(|c| doc::is_a(&c, "Attachment")) =>
                 {
-                    let v = rustudio_core::math::v3(v);
+                    let v = studio_core::math::v3(v);
                     let changes: Vec<_> = sel
                         .iter()
                         .filter_map(|&r| self.attachment_axis_change(r, &name, v))
@@ -5118,10 +5118,10 @@ impl Editor {
                                 (Variant::Float32(f), Some(c)) if c == "Camera" && name == "FieldOfView" => {
                                     Variant::Float32(f.clamp(1.0, 120.0))
                                 }
-                                (Variant::Float32(f), Some(c)) => rustudio_core::mech::setter_clamp(&c, &name, *f)
+                                (Variant::Float32(f), Some(c)) => studio_core::mech::setter_clamp(&c, &name, *f)
                                     .map(Variant::Float32)
                                     .unwrap_or_else(|| v.clone()),
-                                (Variant::Int32(i), Some(c)) => rustudio_core::mech::setter_clamp_i32(&c, &name, *i)
+                                (Variant::Int32(i), Some(c)) => studio_core::mech::setter_clamp_i32(&c, &name, *i)
                                     .map(Variant::Int32)
                                     .unwrap_or_else(|| v.clone()),
                                 _ => v.clone(),
@@ -5149,7 +5149,7 @@ impl Editor {
                                 let Variant::Vector3(nv) = self.prop_value(r, &c, &name).and_then(|old| sub.apply(&old))? else {
                                     return None;
                                 };
-                                self.attachment_axis_change(r, &name, rustudio_core::math::v3(nv))
+                                self.attachment_axis_change(r, &name, studio_core::math::v3(nv))
                             })
                             .collect();
                         if !changes.is_empty() {
@@ -5235,7 +5235,7 @@ impl Editor {
                 if !self.game.doc.class_of(*r).is_some_and(|c| doc::is_a(&c, "Tool")) {
                     return None;
                 }
-                let weld = rustudio_engine::tool_grip::right_grip_of(&self.game.doc, *r)?;
+                let weld = studio_engine::tool_grip::right_grip_of(&self.game.doc, *r)?;
                 Some((weld, ustr("C1"), Variant::CFrame(*cf)))
             })
             .collect();
@@ -5245,7 +5245,7 @@ impl Editor {
                 .iter()
                 .filter_map(|(r, name, _)| {
                     let c = self.game.doc.class_of(*r)?;
-                    if rustudio_engine::runtime::joint_pose_property(c.as_str(), name.as_str()) {
+                    if studio_engine::runtime::joint_pose_property(c.as_str(), name.as_str()) {
                         let old = self.prop_value(*r, &c, name.as_str());
                         Some((*r, name.as_str().to_string(), old))
                     } else {
@@ -5267,7 +5267,7 @@ impl Editor {
         }
         let mut pose_changes: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = Vec::new();
         for (r, name, old) in joint_edits {
-            for (part, xf) in rustudio_engine::runtime::joint_property_moves(&self.game.doc, r, &name, old.as_ref()) {
+            for (part, xf) in studio_engine::runtime::joint_property_moves(&self.game.doc, r, &name, old.as_ref()) {
                 let cf = Variant::CFrame(xf.to_cframe());
                 if let Some(slot) = pose_changes.iter_mut().find(|(p, _, _)| *p == part) {
                     slot.2 = cf;
@@ -5362,7 +5362,7 @@ impl Editor {
                 // WorldCFrame is the parent part's frame (with the Bones above
                 // it) × the stored local CFrame; write the local part without
                 // world-origin cancellation.
-                let parent = rustudio_core::attachment::parent(&self.game.doc, r, true)
+                let parent = studio_core::attachment::parent(&self.game.doc, r, true)
                     .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
                 let local = parent.to_local(&new);
                 vec![(r, ustr("CFrame"), cf(&local))]
@@ -5413,7 +5413,7 @@ impl Editor {
 
     /// The `CFrame` change that sets `Attachment.Axis` / `SecondaryAxis` (or
     /// their World versions), the same rule as the Lua runtime's setter
-    /// (crates/rustudio-engine/src/runtime.rs): Axis becomes the X axis and
+    /// (crates/studio-engine/src/runtime.rs): Axis becomes the X axis and
     /// the old Y is made perpendicular to it (Z = X × Y); SecondaryAxis
     /// keeps X and takes Y perpendicular to it. A zero vector changes
     /// nothing.
@@ -5423,7 +5423,7 @@ impl Editor {
             return None;
         }
         let local_cf = cf_of(doc.prop(r, "CFrame")).unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
-        let parent = rustudio_core::attachment::parent(doc, r, true)
+        let parent = studio_core::attachment::parent(doc, r, true)
             .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
         let v = if name.starts_with("World") { parent.rot.transpose() * v } else { v };
         let rot = attachment_rot_after_axis(local_cf.rot, v, name.ends_with("SecondaryAxis"));
@@ -5812,7 +5812,7 @@ fn typed_empty(class: &str, prop: &str) -> Option<Variant> {
         }
     }
     // Fall back to the Studio API dump when rbx_reflection_database predates the property
-    let api = rustudio_core::api::get()?;
+    let api = studio_core::api::get()?;
     let mut cur = Some(class);
     while let Some(c) = cur {
         let k = api.classes.get(c)?;
@@ -5899,7 +5899,7 @@ fn parse_attribute_value(old: &Variant, raw: &str) -> Option<Variant> {
             "false" | "0" | "no" => Some(Variant::Bool(false)),
             _ => None,
         },
-        Variant::Vector3(_) => parse_v3(t).map(|v| Variant::Vector3(rustudio_core::math::rv3(v))),
+        Variant::Vector3(_) => parse_v3(t).map(|v| Variant::Vector3(studio_core::math::rv3(v))),
         Variant::Color3(_) => {
             let n = parse_nums(t, 3)?;
             Some(Variant::Color3(Color3::new(
@@ -6180,17 +6180,17 @@ fn collision_fidelity_prop_changes(
             Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
             _ => Vec3::ONE,
         };
-        let cfg = if fid == rustudio_physics::physics_mesh::FIDELITY_BOX {
-            Some(rustudio_physics::physics_mesh::build_box_physical_config(size))
+        let cfg = if fid == studio_physics::physics_mesh::FIDELITY_BOX {
+            Some(studio_physics::physics_mesh::build_box_physical_config(size))
         } else {
             let mesh_id = doc::content_string(doc.prop(r, "MeshId"))
                 .filter(|s| !s.is_empty())
                 .or_else(|| doc::content_string(doc.prop(r, "MeshContent")).filter(|s| !s.is_empty()));
             mesh_id
                 .as_deref()
-                .and_then(|id| rustudio_core::assets::cached_bytes(id, doc_dir))
-                .and_then(|bytes| rustudio_core::mesh::parse(&bytes).ok())
-                .map(|m| rustudio_physics::physics_mesh::build_physical_config(&m.positions, size, fid))
+                .and_then(|id| studio_core::assets::cached_bytes(id, doc_dir))
+                .and_then(|bytes| studio_core::mesh::parse(&bytes).ok())
+                .map(|m| studio_physics::physics_mesh::build_physical_config(&m.positions, size, fid))
         };
         if let Some(cfg) = cfg {
             for (k, v) in cfg.dom_properties() {
@@ -6211,9 +6211,9 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let camera = ed.game.doc.ensure_current_camera().unwrap();
         ed.game.doc.selection = vec![camera];
         let before = ed.game.cam.pos;
@@ -6331,7 +6331,7 @@ mod tests {
         let old = Variant::UDim2(UDim2::new(UDim::new(0.0, 0), UDim::new(0.0, 0)));
         let Some(Variant::UDim2(u)) = super::parse_like(&old, "{0.5, 10},{1, -20}") else { panic!() };
         assert_eq!((u.x.scale, u.x.offset, u.y.scale, u.y.offset), (0.5, 10, 1.0, -20));
-        assert_eq!(super::value_text(&rustudio_core::doc::Document::new_place(), &Variant::UDim2(u)), "{0.5, 10},{1, -20}");
+        assert_eq!(super::value_text(&studio_core::doc::Document::new_place(), &Variant::UDim2(u)), "{0.5, 10},{1, -20}");
         let Some(Variant::UDim2(u)) = super::parse_like(&old, "{0.5, 10}, {1, -20}") else { panic!() };
         assert_eq!((u.x.scale, u.x.offset, u.y.scale, u.y.offset), (0.5, 10, 1.0, -20));
         let Some(Variant::UDim2(u)) = super::parse_like(&old, "0.25,0,0.75,4") else { panic!() };
@@ -6369,7 +6369,7 @@ mod tests {
             Color3, ColorSequence, ColorSequenceKeypoint, Font as RbxFont, FontStyle, FontWeight, NumberRange,
             NumberSequence, NumberSequenceKeypoint, Rect as RbxRect, UDim, UDim2, Variant, Vector2,
         };
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
 
         // Rect 
         let r_old = Variant::Rect(RbxRect::new(Vector2::new(0.0, 0.0), Vector2::new(0.0, 0.0)));
@@ -6628,7 +6628,7 @@ mod tests {
     #[test]
     fn expected_ref_class_reads_api_dump() {
         assert_eq!(super::expected_ref_class("Part", "Parent"), "Instance");
-        if rustudio_core::api::get().is_some() {
+        if studio_core::api::get().is_some() {
             assert_eq!(super::expected_ref_class("WeldConstraint", "Part0"), "BasePart");
             assert_eq!(super::expected_ref_class("Beam", "Attachment0"), "Attachment");
             assert_eq!(super::expected_ref_class("Model", "PrimaryPart"), "BasePart");
@@ -6638,7 +6638,7 @@ mod tests {
     #[test]
     fn ref_value_accepts_checks_class_and_parent_cycles() {
         use rbx_dom_weak::InstanceBuilder;
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let part = doc.dom.insert(ws, InstanceBuilder::new("Part").with_name("P"));
         let att = doc.dom.insert(part, InstanceBuilder::new("Attachment").with_name("A"));
@@ -6660,16 +6660,16 @@ mod tests {
     fn collision_fidelity_updates_physical_config_data() {
         use rbx_dom_weak::types::{Enum, Variant, Vector3};
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_physics::physics_mesh::{
+        use studio_physics::physics_mesh::{
             self, Geometry, FIDELITY_BOX, FIDELITY_DEFAULT, FIDELITY_HULL, FIDELITY_PRECISE,
         };
 
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let mesh_id = "rbxtemp://test-prop-fidelity-lprism";
-        rustudio_core::assets::register_generated(
+        studio_core::assets::register_generated(
             mesh_id,
-            rustudio_physics::collision::l_prism_obj().into_bytes(),
+            studio_physics::collision::l_prism_obj().into_bytes(),
         );
         let mp = doc.dom.insert(
             ws,
@@ -6720,7 +6720,7 @@ mod tests {
     #[test]
     fn number_sequence_variant_eq_formatting_and_parsing() {
         use rbx_dom_weak::types::{NumberSequence, NumberSequenceKeypoint, Variant};
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
         let seq = |kps: &[(f32, f32, f32)]| {
             Variant::NumberSequence(NumberSequence {
                 keypoints: kps.iter().map(|&(t, v, e)| NumberSequenceKeypoint::new(t, v, e)).collect(),
@@ -6821,10 +6821,10 @@ mod tests {
         assert_eq!(super::row_sel(), egui::Color32::from_rgb(19, 35, 93));
         assert_eq!(super::text(), egui::Color32::from_rgb(188, 190, 200));
         assert_eq!(super::read_only(), egui::Color32::from_rgb(73, 77, 90));
-        assert_eq!(super::band(), rustudio_engine::theme::defaults::PANEL_DARK);
-        assert_eq!(super::box_off(), rustudio_engine::theme::defaults::PANEL_ALT);
-        assert_eq!(super::dropdown_bg(false), rustudio_engine::theme::defaults::PANEL_ALT);
-        assert_eq!(super::dropdown_bg(true), rustudio_engine::theme::defaults::ACTIVE_TAB);
+        assert_eq!(super::band(), studio_engine::theme::defaults::PANEL_DARK);
+        assert_eq!(super::box_off(), studio_engine::theme::defaults::PANEL_ALT);
+        assert_eq!(super::dropdown_bg(false), studio_engine::theme::defaults::PANEL_ALT);
+        assert_eq!(super::dropdown_bg(true), studio_engine::theme::defaults::ACTIVE_TAB);
     }
 
     /// Regression test: tapping a property value cell must keep `platform_output.ime`
@@ -7052,7 +7052,7 @@ mod tests {
     fn folder_icon_tint_resolves_as_editable_color3() {
         assert!(super::has_prop("Folder", "IconTint"));
         assert_eq!(
-            rustudio_core::doc::class_default("Folder", "IconTint"),
+            studio_core::doc::class_default("Folder", "IconTint"),
             Some(rbx_types::Variant::Color3(rbx_types::Color3::new(0., 0., 0.))),
         );
     }
@@ -7062,15 +7062,15 @@ mod tests {
         use glam::Vec3;
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::Variant;
-        use rustudio_core::math::rv3;
+        use studio_core::math::rv3;
 
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let mut parts = Vec::new();
         for i in 0..64 {
@@ -7131,7 +7131,7 @@ mod tests {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::Variant;
-        use rustudio_core::math::{rv3, Xform};
+        use studio_core::math::{rv3, Xform};
 
         // Non-finite numeric strings must be rejected by parser.
         assert!(super::parse_nums("NaN, 1, 2", 3).is_none());
@@ -7144,9 +7144,9 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let orig_rot = Mat3::from_euler(glam::EulerRot::YXZ, 0.5123, 0.2789, -0.4321);
         let orig_xf = Xform { pos: Vec3::new(1.23456, 5.0, -2.5), rot: orig_rot };
@@ -7173,7 +7173,7 @@ mod tests {
             vec![super::Edit::Prop("Size".into(), Variant::Vector3(rv3(Vec3::new(0.0, 3000.0, 0.0001))))],
         );
         let sz = match ed.game.doc.prop(r, "Size") {
-            Some(Variant::Vector3(v)) => rustudio_core::math::v3(v),
+            Some(Variant::Vector3(v)) => studio_core::math::v3(v),
             other => panic!("missing Size: {other:?}"),
         };
         assert_eq!(sz, Vec3::new(0.001, 2048.0, 0.001));
@@ -7186,7 +7186,7 @@ mod tests {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::Variant;
-        use rustudio_core::math::{rv3, Xform};
+        use studio_core::math::{rv3, Xform};
 
         // Motor6D must expose writable C0 and C1 rows in Properties layout.
         let cats = crate::props_layout::rows("Motor6D", true);
@@ -7215,9 +7215,9 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
 
         let p0_xf = Xform { pos: Vec3::new(10.0, 4.0, 0.0), rot: Mat3::IDENTITY };
@@ -7301,7 +7301,7 @@ mod tests {
     fn typed_empty_and_faces_axes_ray_editors() {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::types::{Axes, Faces, Ray, Variant, Vector3};
-        use rustudio_core::math::Xform;
+        use studio_core::math::Xform;
 
         // Newer API-dump CFrame / Faces / Axes / Ray / BrickColor properties resolve cleanly.
         assert!(matches!(super::typed_empty("Tool", "Grip"), Some(Variant::CFrame(_))));
@@ -7314,7 +7314,7 @@ mod tests {
 
         // Faces formatting, child order, parse_like & SubEdit.
         let f = Variant::Faces(Faces::all());
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
         assert_eq!(super::value_text(&doc, &f), "Right, Top, Back, Left, Bottom, Front");
         assert_eq!(
             super::FACE_CHILD_ITEMS.iter().map(|(l, _)| *l).collect::<Vec<_>>(),
@@ -7371,15 +7371,15 @@ mod tests {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::types::{Enum, Variant};
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::math::{rv3, Xform};
+        use studio_core::math::{rv3, Xform};
 
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let hand_xf = Xform { pos: Vec3::new(4.0, 5.0, 0.0), rot: Mat3::IDENTITY };
         let char_model = ed.game.doc.insert(ws, InstanceBuilder::new("Model").with_name("Rig"));
@@ -7443,14 +7443,14 @@ mod tests {
         use rbx_dom_weak::types::{ContentId, Variant};
         use rbx_dom_weak::InstanceBuilder;
 
-        let uri = "rbxtemp://rustudio/import/68e1a9f3b4c2/spin.png";
+        let uri = "rbxtemp://studio/import/68e1a9f3b4c2/spin.png";
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let decal = ed.game.doc.insert(
             ws,
@@ -7462,7 +7462,7 @@ mod tests {
 
         // Desktop: no inline copy button on asset URI rows.
         {
-            let _desktop = rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(false), Some(false));
+            let _desktop = studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
             ed.ui_rects.clear();
             let mut edits = Vec::new();
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -7478,7 +7478,7 @@ mod tests {
 
         // Mobile: inline copy button appears, copies full URI, and does not enter text edit mode.
         {
-            let _mobile = rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(true), Some(true));
+            let _mobile = studio_core::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
             ed.ui_rects.clear();
             let mut edits = Vec::new();
             let mut out0 = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -7535,16 +7535,16 @@ mod tests {
     fn decal_replace_preserves_variants_twins_and_does_not_retrigger() {
         use rbx_dom_weak::types::{Content, ContentId, Variant};
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::assets::{AssetRef, Fetch};
+        use studio_core::assets::{AssetRef, Fetch};
         use std::sync::Arc;
 
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part"));
         let decal_cid = ed.game.doc.insert(part, InstanceBuilder::new("Decal").with_name("Legacy"));
@@ -7634,16 +7634,16 @@ mod tests {
     fn decal_replace_stale_edit_delete_and_multisel_guards() {
         use rbx_dom_weak::types::{Content, ContentId, Variant};
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::assets::{AssetRef, Fetch};
+        use studio_core::assets::{AssetRef, Fetch};
         use std::sync::Arc;
 
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part"));
         let keep_a = ed.game.doc.insert(part, InstanceBuilder::new("Decal").with_name("KeepA"));
@@ -7772,9 +7772,9 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part").with_name("AttrPart"));
         ed.game.doc.selection = vec![part];
@@ -7895,14 +7895,14 @@ mod tests {
         use rbx_dom_weak::InstanceBuilder;
 
         // Touch device running PC layout (mobile_ui = false, touch_device = true).
-        let _pc_on_touch = rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+        let _pc_on_touch = studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = rustudio_core::doc::Document::new_place();
+        ed.game.doc = studio_core::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part").with_name("TaggedPart"));
         ed.game.doc.selection = vec![part];

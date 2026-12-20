@@ -1,10 +1,10 @@
 schema = 1
-id = "rustudio.retro-2013"
+id = "studio.retro-2013"
 name = "Retro 2013"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "2013-era light silver-gray UI theme, royal-blue Luau syntax theme, and classic Explorer class icon colors."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

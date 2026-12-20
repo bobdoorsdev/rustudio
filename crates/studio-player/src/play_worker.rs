@@ -19,7 +19,7 @@ use local_clients::{
     CLIENT_JOIN_BUDGET,
 };
 
-/// Opt-in, zero-overhead stall diagnostic gated by `RUSTUDIO_STALL_TRACE=<path>`.
+/// Opt-in, zero-overhead stall diagnostic gated by `STUDIO_STALL_TRACE=<path>`.
 /// When the env var is unset or empty, `enabled()` is a single `LazyLock` check
 /// with zero allocations, zero syscalls, and zero clock reads on hot paths.
 pub(super) mod stall_trace {
@@ -27,7 +27,7 @@ pub(super) mod stall_trace {
     use std::fs::{File, OpenOptions};
     use std::io::Write;
     use std::sync::{LazyLock, Mutex};
-    use rustudio_core::time::Instant;
+    use studio_core::time::Instant;
 
     pub(super) const THRESHOLD_MS: f64 = 80.0;
 
@@ -37,7 +37,7 @@ pub(super) mod stall_trace {
     }
 
     static TRACE: LazyLock<Option<Mutex<Writer>>> = LazyLock::new(|| {
-        let path = std::env::var("RUSTUDIO_STALL_TRACE").ok()?;
+        let path = std::env::var("STUDIO_STALL_TRACE").ok()?;
         let path = path.trim();
         if path.is_empty() {
             return None;
@@ -87,7 +87,7 @@ impl PlayWorker {
     ) -> io::Result<Self> {
         let (jobs, queue) = mpsc::channel::<Job>();
         let thread = thread::Builder::new()
-            .name("rustudio-gameplay".into())
+            .name("studio-gameplay".into())
             .stack_size(8 * 1024 * 1024)
             .spawn(move || {
             let mut game = Game::new(None);
@@ -105,7 +105,7 @@ impl PlayWorker {
                 let wait = if let Some(auto) = host.auto_step.as_ref() {
                     let step_wait = auto
                         .next_step_at
-                        .saturating_duration_since(rustudio_core::time::Instant::now());
+                        .saturating_duration_since(studio_core::time::Instant::now());
                     if game.play_worker_idle_due() {
                         step_wait.min(std::time::Duration::from_micros(250))
                     } else {
@@ -145,7 +145,7 @@ impl PlayWorker {
                 if host
                     .auto_step
                     .as_ref()
-                    .is_some_and(|a| rustudio_core::time::Instant::now() >= a.next_step_at)
+                    .is_some_and(|a| studio_core::time::Instant::now() >= a.next_step_at)
                 {
                     let mut auto = host.auto_step.take().unwrap();
                     let keep_running = run_auto_server_step(&mut game, &mut host, &mut auto);
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn fixed_sim_runs_on_the_play_worker() {
         let mut game = Game::new(None);
-        rustudio_core::authority::set_server(&mut game.doc);
+        studio_core::authority::set_server(&mut game.doc);
         game.fixed_dt = Some(1.0 / 60.0);
         game.start_play_threaded(RunMode::Play, &mut (), false, None);
         assert!(game.has_play_worker());
@@ -216,7 +216,7 @@ mod tests {
             _G.n = 0
             game:GetService("RunService"):BindToSimulation(function() _G.n += 1 end, Enum.StepFrequency.Hz60)
         "#;
-        assert_eq!(game.run_luau_as(Side::Server, bind, rustudio_engine::runtime::security::GAME), None);
+        assert_eq!(game.run_luau_as(Side::Server, bind, studio_engine::runtime::security::GAME), None);
         for _ in 0..60 {
             game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         }
@@ -239,7 +239,7 @@ mod tests {
         assert_eq!((first.1, second.1), (13, 14));
     }
 
-    /// A `--fixed-dt` replay with the worker (RUSTUDIO_PLAY_WORKER=1) steps
+    /// A `--fixed-dt` replay with the worker (STUDIO_PLAY_WORKER=1) steps
     /// the same simulation as the direct path: every display joins its
     /// step, the worker knows the fixed step, and no step is skipped.
     #[test]
@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn datamodel_shutdown_returns_to_the_edit_document() {
-        use rustudio_engine::runtime::security;
+        use studio_engine::runtime::security;
         let mut game = Game::new(None);
         let original = game.doc.dom.root_ref();
         let mut host = ();
@@ -388,9 +388,9 @@ mod tests {
             _G.pref = game:GetService("UserInputService").PreferredInput.Name
         "#.to_string()));
         let panel = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1914.0, 718.0));
-        let view = crate::device_view::DeviceView::layout(panel, rustudio_core::devices::preset("iphone_14").unwrap(),
-            rustudio_core::devices::Orientation::Landscape, crate::device_view::Scaling::FitToWindow,
-            rustudio_core::devices::Insets::default(), 96.0, 1.0);
+        let view = crate::device_view::DeviceView::layout(panel, studio_core::devices::preset("iphone_14").unwrap(),
+            studio_core::devices::Orientation::Landscape, crate::device_view::Scaling::FitToWindow,
+            studio_core::devices::Insets::default(), 96.0, 1.0);
         game.viewport_rect = view.screen_win;
         game.device = Some(view);
         game.fixed_dt = Some(1.0 / 60.0);
@@ -642,8 +642,8 @@ sg:WaitForChild("Btn"):AddTag("StyledBtn")
         game.start_play_threaded(RunMode::Play, &mut (), false, None);
         let mut found = None;
         let ctx = egui::Context::default();
-        let mut gui = rustudio_engine::gui::Gui::default();
-        let mut store = rustudio_core::assets::AssetStore::default();
+        let mut gui = studio_engine::gui::Gui::default();
+        let mut store = studio_core::assets::AssetStore::default();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
         for _ in 0..40 {
             game.threaded_step(PlayKeyboard::unfocused(), 1.0 / 60.0, &mut ());
@@ -652,7 +652,7 @@ sg:WaitForChild("Btn"):AddTag("StyledBtn")
                 gui.draw(
                     ui.ctx(),
                     painter,
-                    rustudio_engine::gui::DrawIn {
+                    studio_engine::gui::DrawIn {
                         render_state: None,
                         doc: &game.doc,
                         cam: &game.cam,
@@ -661,7 +661,7 @@ sg:WaitForChild("Btn"):AddTag("StyledBtn")
                         doc_dir: None,
                         playing: true,
                         fixed_step: true,
-                        roots: rustudio_engine::gui::Roots::View,
+                        roots: studio_engine::gui::Roots::View,
                     },
                 );
             });
@@ -681,7 +681,7 @@ sg:WaitForChild("Btn"):AddTag("StyledBtn")
             }
         }
         let diag = {
-            let sh = rustudio_engine::gui::share();
+            let sh = studio_engine::gui::share();
             let btns: Vec<_> = game
                 .doc
                 .dom
@@ -753,8 +753,8 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
         game.fixed_dt = Some(1.0 / 60.0);
         game.start_play_threaded(RunMode::Play, &mut (), false, None);
         let ctx = egui::Context::default();
-        let mut gui = rustudio_engine::gui::Gui::default();
-        let mut store = rustudio_core::assets::AssetStore::default();
+        let mut gui = studio_engine::gui::Gui::default();
+        let mut store = studio_core::assets::AssetStore::default();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
         let mut gap = None;
         for _ in 0..40 {
@@ -763,7 +763,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
                 gui.draw(
                     ui.ctx(),
                     ui.painter(),
-                    rustudio_engine::gui::DrawIn {
+                    studio_engine::gui::DrawIn {
                         render_state: None,
                         doc: &game.doc,
                         cam: &game.cam,
@@ -772,7 +772,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
                         doc_dir: None,
                         playing: true,
                         fixed_step: true,
-                        roots: rustudio_engine::gui::Roots::View,
+                        roots: studio_engine::gui::Roots::View,
                     },
                 );
             });
@@ -875,14 +875,14 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
                 .threaded_luau_client(
                     0,
                     "error('R=' .. tostring(_G.reply) .. ':' .. tostring(_G.waited), 0)",
-                    rustudio_engine::runtime::security::GAME,
+                    studio_engine::runtime::security::GAME,
                 )
                 .unwrap_or_default();
             let r2 = game
                 .threaded_luau_client(
                     1,
                     "error('R=' .. tostring(_G.reply) .. ':' .. tostring(_G.waited), 0)",
-                    rustudio_engine::runtime::security::GAME,
+                    studio_engine::runtime::security::GAME,
                 )
                 .unwrap_or_default();
             if r1.contains("R=pong:Player1:true") && r2.contains("R=pong:Player2:true") {
@@ -980,9 +980,9 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
 
         // Do not count script installation as part of the idle window.
         // Even the initial join must complete without Main polling.
-        let deadline = rustudio_core::time::Instant::now() + std::time::Duration::from_secs(15);
+        let deadline = studio_core::time::Instant::now() + std::time::Duration::from_secs(15);
         while !game.parallel_client_joined() {
-            assert!(rustudio_core::time::Instant::now() < deadline, "client failed to join without Main");
+            assert!(studio_core::time::Instant::now() < deadline, "client failed to join without Main");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
 
@@ -996,12 +996,12 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
             .unwrap_or(0)
         };
         // Count only new events during the idle window without Main stepping.
-        let game_id = rustudio_engine::runtime::security::GAME;
+        let game_id = studio_engine::runtime::security::GAME;
         assert_eq!(game.threaded_luau(Side::Server, "_G.server_ticks = 0", game_id), None);
         assert_eq!(game.threaded_luau_client(0, "_G.client_beats = 0", game_id), None);
         // Poll the counters until both thresholds are met or the deadline passes. The
         // deadline only bounds slow (loaded debug) runs; the assertions below decide.
-        let poll_deadline = rustudio_core::time::Instant::now() + std::time::Duration::from_secs(5);
+        let poll_deadline = studio_core::time::Instant::now() + std::time::Duration::from_secs(5);
         let (server_ticks, client_beats) = loop {
             let server_ticks = parse_count(
                 game.threaded_luau(
@@ -1020,7 +1020,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
                 "CB=",
             );
             if (server_ticks >= 10 && client_beats >= 5)
-                || rustudio_core::time::Instant::now() >= poll_deadline
+                || studio_core::time::Instant::now() >= poll_deadline
             {
                 break (server_ticks, client_beats);
             }
@@ -1045,7 +1045,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
     #[test]
     fn stall_trace_writes_compact_breakdown_line() {
         let dir = std::env::temp_dir();
-        let path = dir.join(format!("rustudio-stall-trace-test-{}.log", std::process::id()));
+        let path = dir.join(format!("studio-stall-trace-test-{}.log", std::process::id()));
         let _ = std::fs::remove_file(&path);
         stall_trace::write_to_file(
             &path,
@@ -1137,7 +1137,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
         assert!(game.has_play_worker());
         assert!(game.play_thread.as_ref().is_some_and(|t| t.parallel_clients));
 
-        let game_id = rustudio_engine::runtime::security::GAME;
+        let game_id = studio_engine::runtime::security::GAME;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
         let mut last_probe = String::new();
         let mut ok = false;
@@ -1190,12 +1190,12 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
 }
 use egui::Rect;
 use rbx_dom_weak::{Instance, InstanceBuilder, Ustr, types::{Ref, Variant}};
-use rustudio_core::{doc::{Document, Mark, Marks, Reader}, log::LogLine};
-use rustudio_engine::{
+use studio_core::{doc::{Document, Mark, Marks, Reader}, log::LogLine};
+use studio_engine::{
     gui::{GuiBox, GuiEvent},
     runtime::{RunMode, Side},
 };
-use rustudio_render::{
+use studio_render::{
     camera::Camera,
     snapshot::{RenderSnapshot, SnapshotReceiver, SnapshotSource},
 };
@@ -1213,7 +1213,7 @@ pub struct PlayView {
     pub(crate) has_character: bool,
     pub(crate) skip: rustc_hash::FxHashSet<Ref>,
     pub(crate) chat_on: bool,
-    pub(crate) topbar_inset: Option<rustudio_engine::ltypes::LRect>,
+    pub(crate) topbar_inset: Option<studio_engine::ltypes::LRect>,
     pub(crate) backpack_on: bool,
     pub(crate) emotes_on: bool,
     pub(crate) hotbar: Vec<(String, String, bool)>,
@@ -1234,7 +1234,7 @@ struct ClientWindowFrame {
     kicked: Option<String>,
     core_scripts_active: bool,
     chat_on: bool,
-    topbar_inset: Option<rustudio_engine::ltypes::LRect>,
+    topbar_inset: Option<studio_engine::ltypes::LRect>,
     flashes: Vec<Flash>,
     has_character: bool,
     tb_ack_seq: u64,
@@ -1275,7 +1275,7 @@ struct Presentation {
     close_done: bool,
     flashes: Vec<Flash>,
     /// Roblox's CoreScripts started on the worker's client (Escape and the
-    /// Play chrome then belong to them, not rustudio's own menu).
+    /// Play chrome then belong to them, not studio's own menu).
     core_scripts_active: bool,
     tb_ack_seq: u64,
 }
@@ -1295,7 +1295,7 @@ struct Publication {
     publish_ui: Option<Box<dyn FnOnce() + Send>>,
     /// The coarse terrain levels' chunks the step changed, meshed on the
     /// worker (`Game::terrain_lod`).
-    terrain_lod: Vec<rustudio_core::terrain::LodMesh>,
+    terrain_lod: Vec<studio_core::terrain::LodMesh>,
 }
 
 pub(crate) struct ThreadedPlay {
@@ -1334,10 +1334,10 @@ pub(crate) struct ThreadedPlay {
     skip_main_snapshot: Arc<AtomicBool>,
     /// Last `lua_prof_on()` state forwarded to the self-paced server worker.
     last_profile_lua: bool,
-    /// Opt-in `RUSTUDIO_STALL_TRACE` timestamps for Main client-frame staleness.
-    stall_last_main_at: Option<rustudio_core::time::Instant>,
-    stall_last_client_apply_at: Option<rustudio_core::time::Instant>,
-    stall_last_emit_at: Option<rustudio_core::time::Instant>,
+    /// Opt-in `STUDIO_STALL_TRACE` timestamps for Main client-frame staleness.
+    stall_last_main_at: Option<studio_core::time::Instant>,
+    stall_last_client_apply_at: Option<studio_core::time::Instant>,
+    stall_last_emit_at: Option<studio_core::time::Instant>,
 }
 
 /// Target server simulation interval for self-paced parallel Play (60 Hz).
@@ -1436,17 +1436,17 @@ struct AutoStep {
     source: SnapshotSources,
     mailbox: Arc<Mutex<ServerMailbox>>,
     skip_main_snapshot: Arc<AtomicBool>,
-    next_step_at: rustudio_core::time::Instant,
-    last_step: rustudio_core::time::Instant,
+    next_step_at: studio_core::time::Instant,
+    last_step: studio_core::time::Instant,
 }
 
 fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mut AutoStep) -> bool {
     let trace = stall_trace::enabled();
-    let started = rustudio_core::time::Instant::now();
+    let started = studio_core::time::Instant::now();
     let dt = started
         .duration_since(auto.last_step)
         .as_secs_f32()
-        .clamp(1.0 / 240.0, rustudio_core::mech::MAX_FRAME_DT);
+        .clamp(1.0 / 240.0, studio_core::mech::MAX_FRAME_DT);
     auto.last_step = started;
     let target = auto.next_step_at + SERVER_STEP_INTERVAL;
     auto.next_step_at = if target + SERVER_STEP_INTERVAL < started {
@@ -1459,31 +1459,31 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
     let mut step_play_ms = 0.0f64;
     let mut pub_peers_ms = 0.0f64;
     let updated = {
-        let _tick = rustudio_core::bench::scope("gameplay_step");
-        let t_poll = trace.then(rustudio_core::time::Instant::now);
+        let _tick = studio_core::bench::scope("gameplay_step");
+        let t_poll = trace.then(studio_core::time::Instant::now);
         game.poll_assets();
         if let Some(t) = t_poll {
             poll_assets_ms = t.elapsed().as_secs_f64() * 1000.0;
         }
         let mut peers = std::mem::take(&mut worker_host.local_peers);
         {
-            let _recv = rustudio_core::bench::scope("local_peers_recv");
-            let t_recv = trace.then(rustudio_core::time::Instant::now);
+            let _recv = studio_core::bench::scope("local_peers_recv");
+            let t_recv = trace.then(studio_core::time::Instant::now);
             crate::play::network::receive_local_peers(game, &mut peers, worker_host);
             if let Some(t) = t_recv {
                 recv_peers_ms = t.elapsed().as_secs_f64() * 1000.0;
             }
         }
         let mut published_peers = false;
-        let t_step = trace.then(rustudio_core::time::Instant::now);
+        let t_step = trace.then(studio_core::time::Instant::now);
         let updated = game.step_play_with_pre_physics(
             dt,
             worker_host,
             &PlayKeyboard::unfocused(),
             true,
             |game, host| {
-                let _pub = rustudio_core::bench::scope("local_peers_pub");
-                let t_pub = trace.then(rustudio_core::time::Instant::now);
+                let _pub = studio_core::bench::scope("local_peers_pub");
+                let t_pub = trace.then(studio_core::time::Instant::now);
                 crate::play::network::publish_local_peers(game, &mut peers, host);
                 if let Some(t) = t_pub {
                     pub_peers_ms += t.elapsed().as_secs_f64() * 1000.0;
@@ -1495,8 +1495,8 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
             step_play_ms = (t.elapsed().as_secs_f64() * 1000.0 - pub_peers_ms).max(0.0);
         }
         if !published_peers {
-            let _pub = rustudio_core::bench::scope("local_peers_pub");
-            let t_pub = trace.then(rustudio_core::time::Instant::now);
+            let _pub = studio_core::bench::scope("local_peers_pub");
+            let t_pub = trace.then(studio_core::time::Instant::now);
             crate::play::network::publish_local_peers(game, &mut peers, worker_host);
             if let Some(t) = t_pub {
                 pub_peers_ms += t.elapsed().as_secs_f64() * 1000.0;
@@ -1506,8 +1506,8 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
         game.update_close_state();
         updated
     };
-    let _capture = rustudio_core::bench::scope("gameplay_capture");
-    let t_cap = trace.then(rustudio_core::time::Instant::now);
+    let _capture = studio_core::bench::scope("gameplay_capture");
+    let t_cap = trace.then(studio_core::time::Instant::now);
     let queue_full = auto
         .mailbox
         .lock()
@@ -1525,8 +1525,8 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
         true,
     );
     let still_running = !matches!(pub_.frame, PublishedFrame::Stopped);
-    if rustudio_core::motion_trace::on() {
-        rustudio_core::motion_trace::record(
+    if studio_core::motion_trace::on() {
+        studio_core::motion_trace::record(
             'W',
             format_args!("{:.3} {dt:.6} {}", started.elapsed().as_secs_f64() * 1000.0, u8::from(updated)),
         );
@@ -1582,7 +1582,7 @@ enum PendingPlayStartInner {
         multi_clients: Option<usize>,
         clear: bool,
         live_ids: Option<(u64, u64)>,
-        started: rustudio_core::time::Instant,
+        started: studio_core::time::Instant,
         max: std::time::Duration,
         default_hq: bool,
     },
@@ -1609,11 +1609,11 @@ struct WorkerHost {
 }
 
 impl GameHost for WorkerHost {
-    fn load_plugins(&mut self, runtime: &rustudio_engine::runtime::Runtime) {
+    fn load_plugins(&mut self, runtime: &studio_engine::runtime::Runtime) {
         self.hooks.load_plugins(runtime);
     }
 
-    fn unload_plugins(&mut self, runtime: &rustudio_engine::runtime::Runtime) {
+    fn unload_plugins(&mut self, runtime: &studio_engine::runtime::Runtime) {
         self.hooks.unload_plugins(runtime);
     }
 
@@ -1688,7 +1688,7 @@ impl Input {
             controller_on: game.controller_on,
             editor_camera: showing_server.then(|| game.cam.clone()),
             frame_no: game.frame_no,
-            profile_lua: rustudio_core::bench::lua_prof_on(),
+            profile_lua: studio_core::bench::lua_prof_on(),
             events: PlayInput::default(),
             gui_events: Vec::new(),
             gui_layout: None,
@@ -1812,7 +1812,7 @@ impl Input {
                 controller_on: game.controller_on,
                 editor_camera: (s.showing == Side::Server).then(|| game.cam.clone()),
                 frame_no: game.frame_no,
-                profile_lua: rustudio_core::bench::lua_prof_on(),
+                profile_lua: studio_core::bench::lua_prof_on(),
                 events,
                 gui_events,
                 gui_layout: None,
@@ -1850,7 +1850,7 @@ impl Input {
             controller_on: game.controller_on,
             editor_camera: (s.showing == Side::Server).then(|| game.cam.clone()),
             frame_no: game.frame_no,
-            profile_lua: rustudio_core::bench::lua_prof_on(),
+            profile_lua: studio_core::bench::lua_prof_on(),
             events: std::mem::take(&mut p.input),
             gui_events: std::mem::take(&mut p.gui_events),
             gui_layout,
@@ -1877,7 +1877,7 @@ impl Input {
     }
 
     fn apply(self, game: &mut Game) -> PlayKeyboard {
-        rustudio_core::bench::set_lua_profiling(self.profile_lua);
+        studio_core::bench::set_lua_profiling(self.profile_lua);
         self.edits.apply(game);
         if let Some(focused) = self.multi_window_focused {
             game.set_focused_client(focused);
@@ -2059,7 +2059,7 @@ fn take_doc_edits(doc: &mut Document) -> Vec<EditorEdit> {
     edits
 }
 
-fn apply_doc_edits(rt: &rustudio_engine::runtime::Runtime, edits: Vec<EditorEdit>) {
+fn apply_doc_edits(rt: &studio_engine::runtime::Runtime, edits: Vec<EditorEdit>) {
     for edit in edits {
         match edit {
             EditorEdit::Name(r, name) => rt.apply_name(r, &name),
@@ -2413,7 +2413,7 @@ impl Publication {
             frame,
             log: std::mem::take(&mut game.log),
             end_test,
-            scopes: rustudio_core::bench::take_sections(),
+            scopes: studio_core::bench::take_sections(),
             follow_local_input: std::mem::take(&mut game.play_input_pose_due),
             publish_ui,
             terrain_lod: game.mesh_terrain_lod(),
@@ -2434,7 +2434,7 @@ impl Publication {
         game.append_play_output(self.log);
         game.terrain_lod_meshes.extend(self.terrain_lod);
         for (name, amount, calls) in self.scopes {
-            rustudio_core::bench::add(name, amount, calls);
+            studio_core::bench::add(name, amount, calls);
         }
         let frame = match self.frame {
             PublishedFrame::Updated(frame) => frame,
@@ -2453,7 +2453,7 @@ impl Publication {
             let replaced = snapshot
                 .apply(receiver, &mut game.doc, &mut game.cam)
                 .expect("Play publications arrive in order");
-            rustudio_engine::gui::alias_styled_doc(game.doc.id, src_doc_id);
+            studio_engine::gui::alias_styled_doc(game.doc.id, src_doc_id);
             if let Some(camera) = editor_camera {
                 game.cam = camera;
             }
@@ -2506,7 +2506,7 @@ impl Publication {
                             egui_wgpu::prewarm::drop_later(old_win_doc);
                         }
                         let _ = win.doc.marks_for(Reader::RenderSnapshot);
-                        rustudio_engine::gui::alias_styled_doc(win.doc.id, src_doc_id);
+                        studio_engine::gui::alias_styled_doc(win.doc.id, src_doc_id);
                         win.gui.ack_textbox_edit(cf.tb_ack_seq, &win.doc);
                     }
                     win.mouse_behavior = cf.mouse_behavior;
@@ -2601,11 +2601,11 @@ impl Publication {
 }
 
 impl Game {
-    /// On for Play and Run; `RUSTUDIO_PLAY_WORKER=0` steps on the main
+    /// On for Play and Run; `STUDIO_PLAY_WORKER=0` steps on the main
     /// thread. A `--fixed-dt` replay steps directly unless it is set to 1:
     /// the worker's GUI boxes reach scripts a step later than direct ones.
     pub fn use_gameplay_worker(&self) -> bool {
-        match std::env::var("RUSTUDIO_PLAY_WORKER").as_deref() {
+        match std::env::var("STUDIO_PLAY_WORKER").as_deref() {
             Ok("0") => false,
             Ok("1") => true,
             // Enabled on Desktop and Android (COW PropMap sharing, stripped
@@ -2701,7 +2701,7 @@ impl Game {
             } else {
                 std::time::Duration::from_secs(20)
             };
-            let started = rustudio_core::time::Instant::now();
+            let started = studio_core::time::Instant::now();
             let (logs, ready) = self.account.poll_settle_for_play(started, max, true);
             for (level, text) in logs {
                 self.push_log(level, text);
@@ -2855,7 +2855,7 @@ impl Game {
             && multi_clients != Some(0)
             && fixed_dt.is_none()
             && !cfg!(target_os = "ios")
-            && std::env::var_os("RUSTUDIO_PARALLEL_PLAY").as_deref() != Some(std::ffi::OsStr::new("0"));
+            && std::env::var_os("STUDIO_PARALLEL_PLAY").as_deref() != Some(std::ffi::OsStr::new("0"));
         let local_showing = if multi_window {
             Side::Server
         } else if show_client {
@@ -3069,11 +3069,11 @@ impl Game {
         let spilled_saved_blobs = if saved_doc.dom.len() > 2000 {
             static SPILL_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
             let seq = SPILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let spill_path = rustudio_core::paths::state()
+            let spill_path = studio_core::paths::state()
                 .join(format!("play-threaded-saved-doc-{}-{seq}.spill", std::process::id()));
             match saved_doc.spill_heavy_blobs(&spill_path) {
                 Ok(s) => {
-                    rustudio_core::platform::log_memory(&format!(
+                    studio_core::platform::log_memory(&format!(
                         "play(threaded): spilled {} MiB of saved_doc blobs ({} props, kept {})",
                         s.total_bytes >> 20,
                         s.spilled_props,
@@ -3082,7 +3082,7 @@ impl Game {
                     Some(s)
                 }
                 Err(e) => {
-                    rustudio_core::platform::log_memory(&format!(
+                    studio_core::platform::log_memory(&format!(
                         "play(threaded): failed to spill saved_doc blobs: {e}"
                     ));
                     None
@@ -3092,7 +3092,7 @@ impl Game {
             None
         };
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
-        let spilled_saved_blobs: Option<rustudio_core::doc::SpilledBlobs> = None;
+        let spilled_saved_blobs: Option<studio_core::doc::SpilledBlobs> = None;
 
         if let Some(s) = self.play.as_mut() {
             s.saved_doc = Some(saved_doc);
@@ -3145,7 +3145,7 @@ impl Game {
             let auto_mb = Arc::clone(&mailbox);
             let auto_skip = Arc::clone(&skip_main_snapshot);
             let _ = worker.post(move |_, host| {
-                let now = rustudio_core::time::Instant::now();
+                let now = studio_core::time::Instant::now();
                 host.auto_step = Some(AutoStep {
                     source,
                     mailbox: auto_mb,
@@ -3178,7 +3178,7 @@ impl Game {
             main_showing_local_client: false,
             server_mailbox,
             skip_main_snapshot,
-            last_profile_lua: rustudio_core::bench::lua_prof_on(),
+            last_profile_lua: studio_core::bench::lua_prof_on(),
             stall_last_main_at: None,
             stall_last_client_apply_at: None,
             stall_last_emit_at: None,
@@ -3273,7 +3273,7 @@ impl Game {
                 edits: Vec::new(),
                 client_edits: Vec::new(),
             });
-            let profile_lua = rustudio_core::bench::lua_prof_on();
+            let profile_lua = studio_core::bench::lua_prof_on();
             let profile_changed = profile_lua != threaded.last_profile_lua;
             threaded.last_profile_lua = profile_lua;
             let showing_server = self.is_multi_window() || threaded.local_showing == Side::Server;
@@ -3325,14 +3325,14 @@ impl Game {
                 let (shift, perf) = keyboard.taps();
                 threaded.carried_taps.0 |= shift;
                 threaded.carried_taps.1 |= perf;
-                threaded.deferred_dt = (threaded.deferred_dt + dt).min(rustudio_core::mech::MAX_FRAME_DT);
-                rustudio_core::bench::add("gameplay_reused_frames", 0.0, 1);
+                threaded.deferred_dt = (threaded.deferred_dt + dt).min(studio_core::mech::MAX_FRAME_DT);
+                studio_core::bench::add("gameplay_reused_frames", 0.0, 1);
                 self.play_thread = Some(threaded);
                 return;
             }
             Receive::Stopped => return,
         }
-        let dt = (dt + std::mem::take(&mut threaded.deferred_dt)).min(rustudio_core::mech::MAX_FRAME_DT);
+        let dt = (dt + std::mem::take(&mut threaded.deferred_dt)).min(studio_core::mech::MAX_FRAME_DT);
         let parallel = threaded.parallel_clients;
         let wait_for_publication =
             (!parallel && !threaded.worker_overrunning && std::mem::take(&mut threaded.follow_local_input))
@@ -3351,7 +3351,7 @@ impl Game {
         let pending = threaded.worker.submit(move |game, worker_host| {
             let started = std::time::Instant::now();
             let updated = {
-                let _tick = rustudio_core::bench::scope("gameplay_step");
+                let _tick = studio_core::bench::scope("gameplay_step");
                 game.poll_assets();
                 let keyboard = input.apply(game);
                 let mut peers = if parallel {
@@ -3360,7 +3360,7 @@ impl Game {
                     Vec::new()
                 };
                 if parallel {
-                    let _recv = rustudio_core::bench::scope("local_peers_recv");
+                    let _recv = studio_core::bench::scope("local_peers_recv");
                     crate::play::network::receive_local_peers(game, &mut peers, worker_host);
                 }
                 let mut published_peers = false;
@@ -3371,14 +3371,14 @@ impl Game {
                     true,
                     |game, host| {
                         if parallel {
-                            let _pub = rustudio_core::bench::scope("local_peers_pub");
+                            let _pub = studio_core::bench::scope("local_peers_pub");
                             crate::play::network::publish_local_peers(game, &mut peers, host);
                             published_peers = true;
                         }
                     },
                 );
                 if parallel && !published_peers {
-                    let _pub = rustudio_core::bench::scope("local_peers_pub");
+                    let _pub = studio_core::bench::scope("local_peers_pub");
                     crate::play::network::publish_local_peers(game, &mut peers, worker_host);
                 }
                 if parallel {
@@ -3387,7 +3387,7 @@ impl Game {
                 game.update_close_state();
                 updated
             };
-            let _capture = rustudio_core::bench::scope("gameplay_capture");
+            let _capture = studio_core::bench::scope("gameplay_capture");
             let ui = updated.then(|| worker_host.hooks.capture_play_ui(game)).flatten();
             let frame = Publication::capture_opts(
                 game,
@@ -3398,8 +3398,8 @@ impl Game {
                 skip_main_snapshot,
                 parallel,
             );
-            if rustudio_core::motion_trace::on() {
-                rustudio_core::motion_trace::record('W', format_args!("{:.3} {dt:.6} {}", started.elapsed().as_secs_f64() * 1000.0, u8::from(updated)));
+            if studio_core::motion_trace::on() {
+                studio_core::motion_trace::record('W', format_args!("{:.3} {dt:.6} {}", started.elapsed().as_secs_f64() * 1000.0, u8::from(updated)));
             }
             drop(_capture);
             (frame, source)
@@ -3508,7 +3508,7 @@ impl ThreadedPlay {
             let replaced = snap
                 .apply(&mut self.local_client_receiver, &mut main.doc, &mut main.cam)
                 .expect("client publications arrive in order");
-            rustudio_engine::gui::alias_styled_doc(main.doc.id, src_doc_id);
+            studio_engine::gui::alias_styled_doc(main.doc.id, src_doc_id);
             let _ = main.doc.marks_for(Reader::RenderSnapshot);
             main.gui.ack_textbox_edit(frame.tb_ack_seq, &main.doc);
             if let Some((old_doc, _)) = replaced {
@@ -3542,7 +3542,7 @@ impl ThreadedPlay {
         taken_edits: &mut EditorEdits,
     ) {
         let multi_window = main.is_multi_window();
-        let profile_lua = rustudio_core::bench::lua_prof_on();
+        let profile_lua = studio_core::bench::lua_prof_on();
         let viewed = self.local_viewed;
         let showing_client = self.local_showing == Side::Client;
         let focused_multi = multi_window
@@ -3550,7 +3550,7 @@ impl ThreadedPlay {
             .flatten();
 
         let trace = stall_trace::enabled();
-        let trace_now = trace.then(rustudio_core::time::Instant::now);
+        let trace_now = trace.then(studio_core::time::Instant::now);
         let main_dt_ms = trace_now.map_or(0.0, |now| {
             let dt = self
                 .stall_last_main_at
@@ -3578,14 +3578,14 @@ impl ThreadedPlay {
                 if focused_multi == Some(idx) {
                     CLIENT_JOIN_BUDGET
                 } else {
-                    rustudio_core::time::Duration::ZERO
+                    studio_core::time::Duration::ZERO
                 }
             } else if showing_client && idx == viewed {
                 CLIENT_JOIN_BUDGET
             } else {
-                rustudio_core::time::Duration::ZERO
+                studio_core::time::Duration::ZERO
             };
-            let t_join = (trace && active_tracked_idx == Some(idx)).then(rustudio_core::time::Instant::now);
+            let t_join = (trace && active_tracked_idx == Some(idx)).then(studio_core::time::Instant::now);
             let Some((frames, log, scopes, terrain_lod)) = lc.drain_for_display(join_budget) else {
                 continue;
             };
@@ -3600,7 +3600,7 @@ impl ThreadedPlay {
                 main.terrain_lod_meshes.extend(terrain_lod);
             }
             for (name, amount, calls) in scopes {
-                rustudio_core::bench::add(name, amount, calls);
+                studio_core::bench::add(name, amount, calls);
             }
             for frame in frames {
                 if frame.leave_requested {
@@ -3626,7 +3626,7 @@ impl ThreadedPlay {
                                 egui_wgpu::prewarm::drop_later(old_win_doc);
                             }
                             let _ = win.doc.marks_for(Reader::RenderSnapshot);
-                            rustudio_engine::gui::alias_styled_doc(win.doc.id, src_doc_id);
+                            studio_engine::gui::alias_styled_doc(win.doc.id, src_doc_id);
                             win.gui.ack_textbox_edit(frame.tb_ack_seq, &win.doc);
                         }
                         win.mouse_behavior = frame.mouse_behavior;
@@ -3654,7 +3654,7 @@ impl ThreadedPlay {
                 }
             }
         }
-        let t_apply = trace.then(rustudio_core::time::Instant::now);
+        let t_apply = trace.then(studio_core::time::Instant::now);
         for frame in main_frames {
             self.apply_main_client_frame(main, frame);
         }
@@ -3675,7 +3675,7 @@ impl ThreadedPlay {
             } else if let Some(prev) = self.stall_last_client_apply_at {
                 let client_age_ms = now.saturating_duration_since(prev).as_secs_f64() * 1000.0;
                 let due = self.stall_last_emit_at.is_none_or(|e| {
-                    now.saturating_duration_since(e) >= rustudio_core::time::Duration::from_millis(250)
+                    now.saturating_duration_since(e) >= studio_core::time::Duration::from_millis(250)
                 });
                 if client_age_ms > stall_trace::THRESHOLD_MS && due {
                     stall_trace::write_line(format_args!(
@@ -3959,13 +3959,13 @@ impl ThreadedPlay {
             }
         }
         if let Some(pending) = self.pending.as_ref() {
-            let _join = rustudio_core::bench::scope("gameplay_publish_wait");
+            let _join = studio_core::bench::scope("gameplay_publish_wait");
             let result = match wait {
                 Join::Block => pending.recv().ok(),
                 Join::Poll => match pending.try_recv() {
                     Ok(frame) => Some(frame),
                     Err(mpsc::TryRecvError::Empty) => {
-                        rustudio_core::bench::add("gameplay_wait_timeouts", 0.0, 1);
+                        studio_core::bench::add("gameplay_wait_timeouts", 0.0, 1);
                         return Receive::Pending;
                     }
                     Err(mpsc::TryRecvError::Disconnected) => None,
@@ -3974,7 +3974,7 @@ impl ThreadedPlay {
                     Ok(frame) => Some(frame),
                     Err(mpsc::RecvTimeoutError::Timeout) => {
                         self.worker_overrunning = true;
-                        rustudio_core::bench::add("gameplay_wait_timeouts", 0.0, 1);
+                        studio_core::bench::add("gameplay_wait_timeouts", 0.0, 1);
                         return Receive::Pending;
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => None,
@@ -4338,9 +4338,9 @@ impl Game {
         &mut self,
         side: Side,
         run: impl FnOnce(
-            &rustudio_engine::runtime::Runtime,
+            &studio_engine::runtime::Runtime,
             Option<&Document>,
-            &mut rustudio_engine::replicate::RepMap,
+            &mut studio_engine::replicate::RepMap,
         ) + Send + 'static,
     ) {
         if let Some(threaded) = self.play_thread.as_ref() {
@@ -4362,7 +4362,7 @@ impl Game {
         let mut merged: std::collections::HashMap<String, (f64, u64)> = Default::default();
         let rows = threaded
             .worker
-            .submit(|_, _| rustudio_core::bench::take_lua())
+            .submit(|_, _| studio_core::bench::take_lua())
             .and_then(|reply| reply.recv())
             .ok()?;
         for (label, ms, calls) in rows {
@@ -4386,15 +4386,15 @@ impl Game {
     }
 
     /// The worker's engine calls from Lua (the bench's `api`, slowest first),
-    /// and its RUSTUDIO_API_SITES file.
+    /// and its STUDIO_API_SITES file.
     pub(crate) fn worker_api_profile(&self, frames: f64) -> Option<serde_json::Value> {
         let threaded = self.play_thread.as_ref()?;
         let mut merged: std::collections::HashMap<String, (f64, u64)> = Default::default();
         let rows = threaded
             .worker
             .submit(move |_, _| {
-                rustudio_core::bench::write_sites(frames as usize);
-                rustudio_core::bench::take_api()
+                studio_core::bench::write_sites(frames as usize);
+                studio_core::bench::take_api()
             })
             .and_then(|reply| reply.recv())
             .ok()?;

@@ -1,7 +1,7 @@
 //! Local lights listed per world cell, so a surface walks only the lights
 //! that can reach it instead of every light in the frame (shader.wgsl
 //! `light_span`). Studio's Future lighting clusters its lights in a froxel
-//! grid; rustudio uses three nested cascades:
+//! grid; studio uses three nested cascades:
 //! - Cascade 0 (near): a fine 24-stud grid around the camera (`576×288×576`).
 //! - Cascade 1 (mid): a 160-stud grid around the camera (`3840×1920×3840`)
 //!   listing only lights whose reach extends past Cascade 0.
@@ -31,7 +31,7 @@
 //!   cosine; shader.wgsl `light_culled`).
 
 use crate::render::LightRaw;
-use rustudio_core::mech::{
+use studio_core::mech::{
     LIGHT_CELL_DIMS, LIGHT_CELL_FAR_DIMS, LIGHT_CELL_MAX_ENTRIES, LIGHT_CELL_MID_DIMS, LIGHT_CELL_MID_STUDS,
     LIGHT_CELL_STUDS,
 };

@@ -9,8 +9,8 @@ use std::sync::{Mutex, OnceLock};
 
 use rbx_dom_weak::types::Variant;
 
-use rustudio_core::assets::SharedClient;
-use rustudio_core::doc::Document;
+use studio_core::assets::SharedClient;
+use studio_core::doc::Document;
 
 /// Enum.AssetType names of animation packages by id (game-start-info
 /// overrides name types by number).
@@ -58,7 +58,7 @@ fn published(universe: u64) -> Option<serde_json::Value> {
         return v.clone();
     }
     #[cfg(not(target_arch = "wasm32"))]
-    let v = rustudio_account::characters::game_start_info(universe).ok();
+    let v = studio_account::characters::game_start_info(universe).ok();
     #[cfg(target_arch = "wasm32")]
     let v = None;
     web_cache().lock().ok()?.insert(universe, v.clone());
@@ -99,7 +99,7 @@ pub fn rules(doc: &Document) -> GameAnimRules {
         // player's / default). Older files: AnimationClipsMode CustomClips
         // with Custom…AnimationEnabled + Custom…AnimationId, which the API
         // dump marks deprecated in favour of the overrides.
-        let legacy = rustudio_render::scene::enum_u32(doc.prop(r, "AnimationClipsMode")).unwrap_or(0) == 1;
+        let legacy = studio_render::scene::enum_u32(doc.prop(r, "AnimationClipsMode")).unwrap_or(0) == 1;
         let clip = |now: &str, old: &str| -> Option<u64> {
             let id = int(doc, r, &format!("{now}AnimationOverride"));
             if id > 0 {
@@ -165,10 +165,10 @@ pub fn package(client: Option<&SharedClient>, id: u64) -> Option<Vec<u8>> {
     #[cfg(target_arch = "wasm32")]
     let bytes: Option<Vec<u8>> = {
         let _ = client;
-        rustudio_core::assets::remote_cached(id).ok().map(|b| (*b).clone())
+        studio_core::assets::remote_cached(id).ok().map(|b| (*b).clone())
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let bytes = bytes.or_else(|| rustudio_account::public_asset(id).ok());
+    let bytes = bytes.or_else(|| studio_account::public_asset(id).ok());
     package_cache().lock().ok()?.insert(id, bytes.clone());
     bytes
 }

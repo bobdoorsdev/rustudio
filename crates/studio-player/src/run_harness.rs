@@ -1,8 +1,8 @@
 //! Timing, input and capture shared by Studio and the standalone player.
 
 use std::{path::PathBuf, time::Instant};
-use rustudio_core::{log::Level, mech};
-use rustudio_engine::runtime::STACK_MARK;
+use studio_core::{log::Level, mech};
+use studio_engine::runtime::STACK_MARK;
 use crate::game::Game;
 
 pub struct RunHarness {
@@ -18,9 +18,9 @@ pub struct RunHarness {
     /// `--play`: start a Play session right after loading.
     pub start_play: bool,
     /// `--bench`: frame-time measurement.
-    pub bench: Option<rustudio_core::bench::Bench>,
+    pub bench: Option<studio_core::bench::Bench>,
     /// `--profile-capture OUT`: a profiler capture of `--seconds` written to OUT.
-    pub profile: Option<rustudio_core::profiler::cli::CliCapture>,
+    pub profile: Option<studio_core::profiler::cli::CliCapture>,
     /// `--camera x,y,z,yaw,pitch`: starting camera (degrees).
     pub camera: Option<[f32; 5]>,
     /// `--shots T1,T2,…`: a window and a viewport screenshot at each time
@@ -34,7 +34,7 @@ pub struct RunHarness {
     pub from_play: bool,
     pub play_started: Option<Instant>,
     /// Play's simulated seconds since it started, when frames step a fixed dt
-    /// (`--fixed-dt` / `RUSTUDIO_FIXED_DT`): then the harness clock is this one,
+    /// (`--fixed-dt` / `STUDIO_FIXED_DT`): then the harness clock is this one,
     /// kept in `f64` so long fixed-step runs do not accumulate `f32` rounding
     /// drift across thousands of frames.
     pub play_game_time: Option<f64>,
@@ -42,14 +42,14 @@ pub struct RunHarness {
     pub frame_ms: Vec<f32>,
     pub last_frame: Option<Instant>,
     /// `--no-ui`: the 3D view (or the game) alone over the whole window; no
-    /// editor UI is built (RustudioApp::no_ui_frame).
+    /// editor UI is built (StudioApp::no_ui_frame).
     pub no_ui: bool,
     /// `--no-render`: no GPU device on purpose (src/offscreen.rs); shots
     /// write no picture.
     pub no_render: bool,
     /// Whether Play Core UI (`CoreGui`: topbar, leaderboard, chat, backpack)
     /// starts shown: false by default in `--headless` / `--no-render` runs
-    /// unless overridden by `--show-core-ui` or `RUSTUDIO_SHOW_CORE_UI=1`.
+    /// unless overridden by `--show-core-ui` or `STUDIO_SHOW_CORE_UI=1`.
     pub show_core_gui: bool,
     /// True when `show_core_gui` was explicitly forced by CLI or env.
     pub show_core_gui_explicit: bool,
@@ -96,7 +96,7 @@ pub static EXIT_CODE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI3
 /// shown and whether that value was explicitly overridden.
 ///
 /// Precedence: explicit CLI flag (`--show-core-ui` / `--hide-core-ui` /
-/// `--no-core-ui`) > `RUSTUDIO_SHOW_CORE_UI` env var > `!headless`.
+/// `--no-core-ui`) > `STUDIO_SHOW_CORE_UI` env var > `!headless`.
 pub fn resolve_show_core_gui(cli: Option<bool>, env: Option<&str>, headless: bool) -> (bool, bool) {
     if let Some(v) = cli {
         return (v, true);
@@ -118,7 +118,7 @@ impl RunHarness {
     /// Advances `play_game_time` by one fixed-step frame without accumulating
     /// `f32` rounding drift (uses the exact `f64` `sim_clock` step when active).
     pub fn advance_play_game_time(&mut self, step: f32, fixed_dt: Option<f32>) {
-        let dt = match (fixed_dt, rustudio_core::sim_clock::dt_f64()) {
+        let dt = match (fixed_dt, studio_core::sim_clock::dt_f64()) {
             (Some(f), Some(exact)) if (step - f).abs() <= f32::EPSILON => exact,
             _ => f64::from(step),
         };
@@ -133,7 +133,7 @@ impl RunHarness {
                     return Some(t as f32);
                 }
             }
-            self.play_started.map(|t| rustudio_core::sim_clock::since(t).as_secs_f32())
+            self.play_started.map(|t| studio_core::sim_clock::since(t).as_secs_f32())
         } else {
             Some(self.unheld_now() - self.held)
         }
@@ -141,7 +141,7 @@ impl RunHarness {
 
     /// Seconds since start, holds included.
     pub fn unheld_now(&self) -> f32 {
-        rustudio_core::sim_clock::since(self.started).as_secs_f32()
+        studio_core::sim_clock::since(self.started).as_secs_f32()
     }
 }
 
@@ -192,7 +192,7 @@ impl RunHarness {
                 eprintln!("--result: can't write {}: {e}", out.display());
             }
         }
-        rustudio_core::telemetry::flush();
+        studio_core::telemetry::flush();
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -376,7 +376,7 @@ impl RunHarness {
                 });
                 for (client_idx, code) in due {
                     let res = match client_idx {
-                        None => game.run_luau(rustudio_engine::runtime::Side::Server, &code),
+                        None => game.run_luau(studio_engine::runtime::Side::Server, &code),
                         Some(idx) => game.run_luau_client(idx.saturating_sub(1), &code),
                     };
                     if let Some(e) = res {
@@ -436,11 +436,11 @@ impl RunHarness {
             })
         });
         if let Some(image) = shot {
-            // RUSTUDIO_SAVE_PLACE=FILE.rbxl: Workspace and Lighting as drawn
+            // STUDIO_SAVE_PLACE=FILE.rbxl: Workspace and Lighting as drawn
             // at the first shot, for offline repros of a played map
             // (without PackageLinks, whose PackageContent a server sends
             // as a string the file format refuses).
-            if let Ok(place) = std::env::var("RUSTUDIO_SAVE_PLACE") {
+            if let Ok(place) = std::env::var("STUDIO_SAVE_PLACE") {
                 if self.shot_next == 0 {
                     let doc = &game.doc;
                     let roots: Vec<_> = doc
@@ -457,14 +457,14 @@ impl RunHarness {
                     for r in links {
                         dom.destroy(r);
                     }
-                    let copy = rustudio_core::doc::Document::from_play_dom(dom, String::new());
+                    let copy = studio_core::doc::Document::from_play_dom(dom, String::new());
                     match copy.encode_all(false).and_then(|b| std::fs::write(&place, b).map_err(|e| e.to_string())) {
                         Ok(()) => eprintln!("[place] {place}"),
                         Err(e) => eprintln!("save place failed: {e}"),
                     }
                 }
             }
-            if let Ok(hdr_path) = std::env::var("RUSTUDIO_DUMP_HDR") {
+            if let Ok(hdr_path) = std::env::var("STUDIO_DUMP_HDR") {
                 if let Some((w,h,data)) = game.renderer.as_ref().zip(game.render_state.as_ref()).and_then(|(r,rs)| r.read_hdr(rs)) {
                     if std::fs::write(&hdr_path, data).is_ok() { eprintln!("HDR {w} {h} RGBA16Float {hdr_path}"); }
                 }
@@ -516,7 +516,7 @@ impl RunHarness {
                     eprintln!("log: can't write {}: {e}", out.display());
                 }
             }
-            rustudio_core::telemetry::flush();
+            studio_core::telemetry::flush();
             if multi {
                 self.shot_next += 1;
                 self.screenshot_requested = false;
@@ -554,9 +554,9 @@ impl RunHarness {
         let mut bench_done = false;
         if let Some(b) = self.bench.as_mut() {
             // Edit-mode benchmark: turn the camera slowly so several views count.
-            // (RUSTUDIO_BENCH_STILL=1: the camera stays put, an idle editor)
-            if !b.play && std::env::var_os("RUSTUDIO_BENCH_STILL").is_none() {
-                game.cam.yaw += rustudio_core::mech::BENCH_TURN_DEG_PER_S.to_radians() * dt;
+            // (STUDIO_BENCH_STILL=1: the camera stays put, an idle editor)
+            if !b.play && std::env::var_os("STUDIO_BENCH_STILL").is_none() {
+                game.cam.yaw += studio_core::mech::BENCH_TURN_DEG_PER_S.to_radians() * dt;
                 game.cam.focus = game.cam.pos + game.cam.forward() * (game.cam.focus - game.cam.pos).length();
             }
             // Play benches count from Play's start (a live join can take a
@@ -571,7 +571,7 @@ impl RunHarness {
                     if let Some(api) = game.worker_api_profile(frames) {
                         report["gameplay_api"] = api;
                     }
-                    if let Some(scripts) = rustudio_engine::script_profiler::bench_report() {
+                    if let Some(scripts) = studio_engine::script_profiler::bench_report() {
                         report["scripts"] = scripts;
                     }
                 }
@@ -1108,7 +1108,7 @@ impl Game {
                     })
                     .unwrap_or_default();
                 let size =
-                    rustudio_render::scene::vec3_of(self.doc.prop(r, "Size")).unwrap_or_default();
+                    studio_render::scene::vec3_of(self.doc.prop(r, "Size")).unwrap_or_default();
                 format!(
                     "{} n={n} size={size:.1} pos={pos:.1} vel={vel:.1} kids={kids:?}",
                     path.join(".")
@@ -1140,7 +1140,7 @@ pub fn save_png(image: &egui::ColorImage, path: &std::path::Path) -> Result<(), 
     .map_err(|e| e.to_string())
 }
 
-/// RUSTUDIO_FRAME_GRID=HZ (tests only): a frame's time snapped to whole
+/// STUDIO_FRAME_GRID=HZ (tests only): a frame's time snapped to whole
 /// periods of a HZ display, the remainder carried, as a vsynced monitor
 /// hands frames out. Headless runs pace frames with a timer that drifts
 /// against the 240 Hz world clock; the drift changes on which tick a frame
@@ -1150,7 +1150,7 @@ pub fn frame_grid(dt: f32) -> f32 {
     use std::sync::{Mutex, OnceLock};
     static HZ: OnceLock<Option<f32>> = OnceLock::new();
     static OWED: Mutex<f32> = Mutex::new(0.0);
-    let Some(hz) = *HZ.get_or_init(|| std::env::var("RUSTUDIO_FRAME_GRID").ok().and_then(|v| v.parse::<f32>().ok()).filter(|h| *h > 0.0))
+    let Some(hz) = *HZ.get_or_init(|| std::env::var("STUDIO_FRAME_GRID").ok().and_then(|v| v.parse::<f32>().ok()).filter(|h| *h > 0.0))
     else {
         return dt;
     };
@@ -1209,7 +1209,7 @@ mod tests {
             input: super::HarnessInput::default(),
             shot_after: None,
             log_out: None,
-            started: rustudio_core::time::Instant::now(),
+            started: studio_core::time::Instant::now(),
             screenshot: None,
             screenshot_requested: false,
             start_play: false,
@@ -1220,7 +1220,7 @@ mod tests {
             shot_next: 0,
             shot_lines: Vec::new(),
             from_play: true,
-            play_started: Some(rustudio_core::sim_clock::now()),
+            play_started: Some(studio_core::sim_clock::now()),
             play_game_time: None,
             frame_ms: Vec::new(),
             last_frame: None,

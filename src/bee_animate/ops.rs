@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{EulerRot, Mat3, Quat, Vec3};
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 use serde::{Deserialize, Serialize};
 
 use crate::anim_editor::constants::TICK_FREQUENCY;
@@ -991,8 +991,8 @@ fn builtin_poses() -> Vec<SavedPose> {
 
 #[cfg(all(not(target_arch = "wasm32"), not(test)))]
 fn poses_path() -> std::path::PathBuf {
-    rustudio_core::paths::config()
-        .join("rustudio")
+    studio_core::paths::config()
+        .join("studio")
         .join("bee_animate_poses.json")
 }
 
@@ -1057,7 +1057,7 @@ pub fn generate_luau_modulescript(state: &EditorState) -> Result<String, String>
     let dur = (data.metadata.end_tick as f32) / (TICK_FREQUENCY as f32);
 
     let mut s = String::with_capacity(2048);
-    s.push_str("-- Exported by Rustudio Clip Editor+\n");
+    s.push_str("-- Exported by Studio Clip Editor+\n");
     s.push_str("local Clip = {\n");
     s.push_str(&format!("\tName = {name},\n"));
     s.push_str(&format!("\tFrameRate = {fps},\n"));

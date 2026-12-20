@@ -2,15 +2,15 @@
 //!
 //! Uses Roblox Studio's official Assistant tool names and argument schemas so
 //! Roblox's server-managed `/v1/system-prompt` and LLM gateway work with full
-//! accuracy, while delegating scene/Luau/play/capture work to Rustudio's
+//! accuracy, while delegating scene/Luau/play/capture work to Studio's
 //! existing editor & MCP engine (`src/mcp/exec.rs`).
 
 use std::collections::BTreeMap;
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use rustudio_account::assistant::ToolDefinition;
-use rustudio_core::doc::Document;
+use studio_account::assistant::ToolDefinition;
+use studio_core::doc::Document;
 use serde_json::{json, Value as J};
 
 use crate::app::Editor;
@@ -36,17 +36,17 @@ pub(crate) enum ToolExec {
     },
     /// Runs Roblox `/generate_procedural_model` (`primitive-generations`) on background worker.
     BgGenerateProceduralModel {
-        request: rustudio_account::generation::PrimitiveGenRequest,
+        request: studio_account::generation::PrimitiveGenRequest,
         fallback_name: Option<String>,
     },
     /// Runs Roblox `/generate_mesh` (`model-generations` + `asset-upload`) on background worker.
     BgGenerateMesh {
-        request: rustudio_account::generation::ModelGenRequest,
+        request: studio_account::generation::ModelGenRequest,
         target_box: Option<(glam::Vec3, glam::Vec3)>,
     },
     /// Runs Roblox `/generate_material` (`material-generation/v2/*`) on background worker.
     BgGenerateMaterial {
-        request: rustudio_account::generation::MaterialGenRequest,
+        request: studio_account::generation::MaterialGenRequest,
         base_material: Option<String>,
         material_pattern: Option<String>,
         material_id: Option<String>,
@@ -54,7 +54,7 @@ pub(crate) enum ToolExec {
     },
     /// Runs Roblox `/generate_texture` (`texture-generations`) on background worker.
     BgGenerateTexture {
-        request: rustudio_account::generation::TextureGenRequest,
+        request: studio_account::generation::TextureGenRequest,
         target_ref: Ref,
     },
     /// Pauses for the user to answer interactive questions in the chat panel.
@@ -100,7 +100,7 @@ pub fn is_mutating_tool(name: &str) -> bool {
     crate::mcp::tools::find(name).is_some_and(|t| t.write)
 }
 
-/// Returns the full tool suite for BYOK providers: every available Rustudio MCP tool
+/// Returns the full tool suite for BYOK providers: every available Studio MCP tool
 /// (filtered to read-only in Plan mode), plus Assistant-native planning, Q&A, `multi_edit`,
 /// and (when signed in to Roblox) Creator Store asset search/insert.
 pub fn byok_tool_definitions(plan_mode: bool, has_roblox_session: bool) -> Vec<ToolDefinition> {
@@ -526,7 +526,7 @@ pub(crate) fn execute_tool(ed: &mut Editor, ctx: &egui::Context, name: &str, arg
             None => ToolExec::err("Error: skill_name is required."),
         },
         other => {
-            // Full Rustudio MCP passthrough for BYOK providers (40+ desktop / 24+ web tools).
+            // Full Studio MCP passthrough for BYOK providers (40+ desktop / 24+ web tools).
             if crate::mcp::tools::find(other).is_some() {
                 let is_screenshot = other == "screenshot";
                 match ed.mcp_call(ctx, other, args) {
@@ -541,7 +541,7 @@ pub(crate) fn execute_tool(ed: &mut Editor, ctx: &egui::Context, name: &str, arg
                     },
                 }
             } else {
-                ToolExec::err(format!("Unsupported tool '{other}' in Rustudio Assistant."))
+                ToolExec::err(format!("Unsupported tool '{other}' in Studio Assistant."))
             }
         }
     }
@@ -660,7 +660,7 @@ fn exec_search_game_tree(doc: &Document, args: &J) -> ToolExec {
             continue;
         };
         let matches_type = instance_type
-            .map(|t| rustudio_core::doc::is_a(inst.class.as_str(), t))
+            .map(|t| studio_core::doc::is_a(inst.class.as_str(), t))
             .unwrap_or(true);
         let matches_kw = matches_type
             && (keywords.is_empty() || {
@@ -825,7 +825,7 @@ fn exec_script_search(doc: &Document, args: &J) -> ToolExec {
         .collect();
     let mut matches = Vec::new();
     for inst in doc.dom.descendants() {
-        if !rustudio_core::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
+        if !studio_core::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
             continue;
         }
         let full = tree::path(doc, inst.referent());
@@ -890,7 +890,7 @@ fn exec_multi_edit(ed: &mut Editor, args: &J) -> ToolExec {
     let script_ref = match resolve_path(&ed.game.doc, raw_path) {
         Ok(r) => {
             let cls = ed.game.doc.class_of(r).unwrap_or_default();
-            if !rustudio_core::doc::is_a(cls.as_str(), "LuaSourceContainer") {
+            if !studio_core::doc::is_a(cls.as_str(), "LuaSourceContainer") {
                 return ToolExec::err(format!(
                     "'{}' is a {cls}, not a Script/LocalScript/ModuleScript.",
                     tree::path(&ed.game.doc, r)
@@ -1159,7 +1159,7 @@ fn exec_generate_procedural_model(ed: &Editor, args: &J) -> ToolExec {
     let suggested_size = gen_tools::parse_suggested_size(args);
     let fallback_name = str_arg(args, &["name"]).map(str::to_string);
     ToolExec::BgGenerateProceduralModel {
-        request: rustudio_account::generation::PrimitiveGenRequest {
+        request: studio_account::generation::PrimitiveGenRequest {
             text_prompt: prompt,
             image,
             schema_definition,
@@ -1193,7 +1193,7 @@ fn exec_generate_mesh(ed: &Editor, args: &J) -> ToolExec {
     };
     let target_box = gen_tools::selected_bounding_box(ed);
     let suggested_size = target_box
-        .map(|(_, sz)| rustudio_account::generation::SuggestedSize {
+        .map(|(_, sz)| studio_account::generation::SuggestedSize {
             x: sz.x,
             y: sz.y,
             z: sz.z,
@@ -1212,7 +1212,7 @@ fn exec_generate_mesh(ed: &Editor, args: &J) -> ToolExec {
     let style_hint = str_arg(args, &["styleHint"]).map(str::to_string);
 
     ToolExec::BgGenerateMesh {
-        request: rustudio_account::generation::ModelGenRequest {
+        request: studio_account::generation::ModelGenRequest {
             text_prompt: prompt,
             style_hint,
             predefined_schema,
@@ -1239,14 +1239,14 @@ fn exec_generate_material(ed: &Editor, args: &J) -> ToolExec {
         ed.game
             .doc
             .class_of(r)
-            .is_some_and(|c| rustudio_core::doc::is_a(&c, "BasePart") && c != "Terrain")
+            .is_some_and(|c| studio_core::doc::is_a(&c, "BasePart") && c != "Terrain")
     });
     let apply_to_selection = args
         .get("applyToSelection")
         .and_then(|v| v.as_bool())
         .unwrap_or(has_selected_parts);
     ToolExec::BgGenerateMaterial {
-        request: rustudio_account::generation::MaterialGenRequest {
+        request: studio_account::generation::MaterialGenRequest {
             text_prompt: desc,
             samples: 4,
             upload_sample_index: 0,
@@ -1276,7 +1276,7 @@ fn exec_generate_texture(ed: &Editor, args: &J) -> ToolExec {
         };
     let model = str_arg(args, &["model"]).map(str::to_string);
     ToolExec::BgGenerateTexture {
-        request: rustudio_account::generation::TextureGenRequest {
+        request: studio_account::generation::TextureGenRequest {
             text_prompt: prompt,
             glb_bytes,
             asset_id,
@@ -1481,14 +1481,14 @@ fn exec_ask_questions(args: &J) -> ToolExec {
 /// Runs a Creator Store asset search on a background thread using the Roblox session.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_bg_asset_search(
-    session: &rustudio_account::Session,
+    session: &studio_account::Session,
     query: &str,
     asset_type: &str,
     limit: u32,
 ) -> Result<String, String> {
     let (cat, url) = build_asset_search_url(query, asset_type, limit);
     let (status, body) = session
-        .get_with_headers(&url, &[("User-Agent", rustudio_account::assistant::STUDIO_USER_AGENT)])
+        .get_with_headers(&url, &[("User-Agent", studio_account::assistant::STUDIO_USER_AGENT)])
         .map_err(|e| format!("Asset search failed: {e}"))?;
     parse_asset_search_response(status, &body, query, cat, limit)
 }
@@ -1496,21 +1496,21 @@ pub fn run_bg_asset_search(
 /// Runs a Creator Store asset search asynchronously on `wasm32`.
 #[cfg(target_arch = "wasm32")]
 pub async fn run_bg_asset_search_async(
-    session: &rustudio_account::Session,
+    session: &studio_account::Session,
     query: &str,
     asset_type: &str,
     limit: u32,
 ) -> Result<String, String> {
     let (cat, url) = build_asset_search_url(query, asset_type, limit);
     let cookie = session.cookie_value();
-    let r = rustudio_account::web::web_http::rbx_fetch_with_headers(
+    let r = studio_account::web::web_http::rbx_fetch_with_headers(
         "GET",
         &url,
         Some(&cookie),
         None,
         None,
         None,
-        &[("User-Agent", rustudio_account::assistant::STUDIO_USER_AGENT)],
+        &[("User-Agent", studio_account::assistant::STUDIO_USER_AGENT)],
     )
     .await
     .map_err(|e| format!("Asset search failed: {e}"))?;

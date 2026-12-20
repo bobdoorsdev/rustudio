@@ -2,11 +2,11 @@
 //! script a call came from, an API site's key, and a VM's random seed.
 //!
 //! Each wrapper walks the stack and passes plain Rust data to
-//! `telemetry`, `bench` or `sim_clock` in rustudio-core.
+//! `telemetry`, `bench` or `sim_clock` in studio-core.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rustudio_core::{bench, sim_clock, telemetry};
+use studio_core::{bench, sim_clock, telemetry};
 
 /// The script running now (its chunk name), from the Lua stack.
 pub fn current_script(lua: &mlua::Lua) -> String {
@@ -19,7 +19,7 @@ pub fn current_script(lua: &mlua::Lua) -> String {
                     .unwrap_or_default()
             })
         })
-        .find(|s| !s.is_empty() && !s.starts_with("rustudio.") && s != "[C]")
+        .find(|s| !s.is_empty() && !s.starts_with("studio.") && s != "[C]")
         .unwrap_or_else(|| "?".into())
 }
 
@@ -71,7 +71,7 @@ pub fn site(lua: &mlua::Lua, kind: &'static str, name: &str) {
         if near.is_none() {
             near = Some((src.clone(), line as usize));
         }
-        if !src.starts_with("rustudio.") {
+        if !src.starts_with("studio.") {
             game = Some((src, line as usize));
             break;
         }
@@ -104,10 +104,10 @@ fn mix(base: u64, n: u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// Under RUSTUDIO_DETERMINISTIC or --fixed-dt: gives this VM its seed base (one per Play side) and
+/// Under STUDIO_DETERMINISTIC or --fixed-dt: gives this VM its seed base (one per Play side) and
 /// seeds its math.random from it. No-op on the wall clock.
 pub fn seed_vm(lua: &mlua::Lua, base: u64) {
-    if !(rustudio_core::deterministic() || sim_clock::on()) {
+    if !(studio_core::deterministic() || sim_clock::on()) {
         return;
     }
     lua.set_app_data(Seeds { base, n: 0 });
@@ -117,9 +117,9 @@ pub fn seed_vm(lua: &mlua::Lua, base: u64) {
 
 /// A seed for randomness that would come from the time (Random.new(),
 /// BrickColor.Random()): `fallback` on the wall clock, this VM's next seed
-/// under RUSTUDIO_DETERMINISTIC or --fixed-dt.
+/// under STUDIO_DETERMINISTIC or --fixed-dt.
 pub fn seed(lua: &mlua::Lua, fallback: u64) -> u64 {
-    if !(rustudio_core::deterministic() || sim_clock::on()) {
+    if !(studio_core::deterministic() || sim_clock::on()) {
         return fallback;
     }
     match lua.app_data_mut::<Seeds>() {

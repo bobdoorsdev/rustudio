@@ -1,12 +1,12 @@
-//! `rustudio mcp [--pid PID]`: an MCP server on stdin / stdout for clients
-//! that start their servers themselves (`claude mcp add rustudio -- rustudio
-//! mcp`). It opens no window: it finds the rustudio windows with MCP on
+//! `studio mcp [--pid PID]`: an MCP server on stdin / stdout for clients
+//! that start their servers themselves (`claude mcp add studio -- studio
+//! mcp`). It opens no window: it finds the studio windows with MCP on
 //! (sessions.rs) and forwards each tool call to one of them over its HTTP
 //! endpoint, with the token from the MCP settings file.
 //!
 //! The tool list is this binary's own catalogue (so it is there even before
-//! a window is open) plus two of the bridge's: `rustudio_windows` lists the
-//! open windows and `rustudio_use_window` picks one by pid. Without a pick
+//! a window is open) plus two of the bridge's: `studio_windows` lists the
+//! open windows and `studio_use_window` picks one by pid. Without a pick
 //! it uses `--pid`, else the only window, and keeps it: each client (one
 //! bridge each) stays on its window. With several windows open and none
 //! picked, a call is refused rather than sent to the one updated last, as
@@ -70,29 +70,29 @@ impl Bridge {
             return list
                 .into_iter()
                 .find(|v| v["pid"].as_u64() == Some(pid))
-                .ok_or_else(|| format!("rustudio pid {pid} has no MCP on (closed, or MCP turned off); rustudio_windows lists the others"));
+                .ok_or_else(|| format!("studio pid {pid} has no MCP on (closed, or MCP turned off); studio_windows lists the others"));
         }
         match list.len() {
-            0 => Err("No rustudio window has MCP on. Open rustudio and turn MCP on (the MCP button in the top bar, beside Collaborate).".into()),
+            0 => Err("No studio window has MCP on. Open studio and turn MCP on (the MCP button in the top bar, beside Collaborate).".into()),
             1 => Ok(list.into_iter().next().unwrap_or_default()),
             n => {
                 let open: Vec<String> = list.iter().map(|v| format!("{} ({})", v["pid"], v["title"].as_str().unwrap_or("?"))).collect();
-                Err(format!("{n} rustudio windows are open: {}. Pick one with rustudio_use_window first, so this client can't edit another one's place.", open.join(", ")))
+                Err(format!("{n} studio windows are open: {}. Pick one with studio_use_window first, so this client can't edit another one's place.", open.join(", ")))
             }
         }
     }
 
     fn call(&mut self, name: &str, args: &J) -> J {
         match name {
-            "rustudio_windows" => {
+            "studio_windows" => {
                 let list = sessions::list();
                 let chosen = self.window().ok().and_then(|w| w["pid"].as_u64());
                 text(
-                    serde_json::to_string_pretty(&json!({ "windows": list, "using_pid": chosen, "how": "rustudio_use_window picks one by pid" })).unwrap_or_default(),
+                    serde_json::to_string_pretty(&json!({ "windows": list, "using_pid": chosen, "how": "studio_use_window picks one by pid" })).unwrap_or_default(),
                     false,
                 )
             }
-            "rustudio_use_window" => {
+            "studio_use_window" => {
                 let pid = args.get("pid").and_then(|p| p.as_u64());
                 match pid {
                     None => {
@@ -101,9 +101,9 @@ impl Bridge {
                     }
                     Some(p) if sessions::list().iter().any(|v| v["pid"].as_u64() == Some(p)) => {
                         self.pid = Some(p);
-                        text(format!("Using rustudio pid {p}"), false)
+                        text(format!("Using studio pid {p}"), false)
                     }
-                    Some(p) => text(format!("No rustudio window with pid {p} has MCP on"), true),
+                    Some(p) => text(format!("No studio window with pid {p} has MCP on"), true),
                 }
             }
             _ => {
@@ -118,10 +118,10 @@ impl Bridge {
                 match post(port, &self.token, &msg) {
                     Ok(r) => match (r.get("result"), r.get("error")) {
                         (Some(res), _) => res.clone(),
-                        (_, Some(e)) => text(format!("rustudio: {}", e["message"].as_str().unwrap_or("error")), true),
-                        _ => text("rustudio sent an empty answer", true),
+                        (_, Some(e)) => text(format!("studio: {}", e["message"].as_str().unwrap_or("error")), true),
+                        _ => text("studio sent an empty answer", true),
                     },
-                    Err(e) => text(format!("rustudio pid {}: {e}", w["pid"]), true),
+                    Err(e) => text(format!("studio pid {}: {e}", w["pid"]), true),
                 }
             }
         }
@@ -138,15 +138,15 @@ impl Bridge {
                 result(&id, json!({
                     "protocolVersion": version,
                     "capabilities": { "tools": { "listChanged": false } },
-                    "serverInfo": { "name": "rustudio", "title": "Rustudio", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": "Drives open Rustudio windows (a native Roblox Studio) live: the place tree, properties, scripts, Luau in edit / Play, Output, screenshots, MicroProfiler & Luau script profiling, Play / Stop, place files, asset uploading and Team Create. Calls go to one window: rustudio_windows lists them, rustudio_use_window picks one (else the only one, which the client then stays on). Paths are GetFullName paths. On a live Team Create place writes reach every collaborator; script edits sync automatically in Live Scripting mode or become drafts when Collaborative Editing is enabled (team_create_commit_drafts, then team_create_wait).",
+                    "serverInfo": { "name": "studio", "title": "Studio", "version": env!("CARGO_PKG_VERSION") },
+                    "instructions": "Drives open Studio windows (a native Roblox Studio) live: the place tree, properties, scripts, Luau in edit / Play, Output, screenshots, MicroProfiler & Luau script profiling, Play / Stop, place files, asset uploading and Team Create. Calls go to one window: studio_windows lists them, studio_use_window picks one (else the only one, which the client then stays on). Paths are GetFullName paths. On a live Team Create place writes reach every collaborator; script edits sync automatically in Live Scripting mode or become drafts when Collaborative Editing is enabled (team_create_commit_drafts, then team_create_wait).",
                 }))
             }
             "ping" => result(&id, json!({})),
             "tools/list" => {
                 let mut tools = super::tools::list();
-                tools.push(json!({ "name": "rustudio_windows", "description": "Lists the open rustudio windows with MCP on (pid, title, place, mode, url) and which one calls go to.", "inputSchema": { "type": "object", "properties": {} }, "annotations": { "readOnlyHint": true } }));
-                tools.push(json!({ "name": "rustudio_use_window", "description": "Sends the following calls to the rustudio window with this pid  Without a pick, calls go to the only window open and stay on it; with several open, pick one first.", "inputSchema": { "type": "object", "properties": { "pid": { "type": "integer" } } }, "annotations": { "readOnlyHint": true } }));
+                tools.push(json!({ "name": "studio_windows", "description": "Lists the open studio windows with MCP on (pid, title, place, mode, url) and which one calls go to.", "inputSchema": { "type": "object", "properties": {} }, "annotations": { "readOnlyHint": true } }));
+                tools.push(json!({ "name": "studio_use_window", "description": "Sends the following calls to the studio window with this pid  Without a pick, calls go to the only window open and stay on it; with several open, pick one first.", "inputSchema": { "type": "object", "properties": { "pid": { "type": "integer" } } }, "annotations": { "readOnlyHint": true } }));
                 result(&id, json!({ "tools": tools }))
             }
             "tools/call" => {
@@ -165,7 +165,7 @@ impl Bridge {
 /// Runs the bridge until stdin closes. `argv`: the arguments after `mcp`.
 pub fn run(argv: &[String]) -> i32 {
     let pid = argv.iter().position(|a| a == "--pid").and_then(|i| argv.get(i + 1)).and_then(|p| p.parse().ok());
-    let token = std::env::var("RUSTUDIO_MCP_TOKEN").ok().filter(|t| !t.is_empty()).unwrap_or_else(|| settings::McpSettings::load(settings::path().as_deref()).token);
+    let token = std::env::var("STUDIO_MCP_TOKEN").ok().filter(|t| !t.is_empty()).unwrap_or_else(|| settings::McpSettings::load(settings::path().as_deref()).token);
     let mut b = Bridge { pid, token };
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
@@ -197,24 +197,24 @@ mod tests {
         assert!(Bridge::choose(None, vec![]).is_err());
         assert_eq!(Bridge::choose(None, vec![w(7)]).unwrap()["pid"], 7);
         let two = Bridge::choose(None, vec![w(7), w(9)]).unwrap_err();
-        assert!(two.contains("2 rustudio windows") && two.contains("rustudio_use_window"), "{two}");
+        assert!(two.contains("2 studio windows") && two.contains("studio_use_window"), "{two}");
         assert_eq!(Bridge::choose(Some(9), vec![w(7), w(9)]).unwrap()["pid"], 9);
         assert!(Bridge::choose(Some(5), vec![w(7)]).is_err());
     }
 
     #[test]
     fn the_bridge_lists_tools_without_a_window() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-bridge-{}", std::process::id()));
-        std::env::set_var("RUSTUDIO_MCP_SESSIONS", &dir);
+        let dir = std::env::temp_dir().join(format!("studio-mcp-bridge-{}", std::process::id()));
+        std::env::set_var("STUDIO_MCP_SESSIONS", &dir);
         let mut b = Bridge { pid: None, token: "x".into() };
         let init = b.handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18" } })).unwrap();
         assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
         let list = b.handle(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).unwrap();
         let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
-        assert!(names.contains(&"run_luau") && names.contains(&"rustudio_windows"));
+        assert!(names.contains(&"run_luau") && names.contains(&"studio_windows"));
         let call = b.handle(&json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "get_tree" } })).unwrap();
         assert_eq!(call["result"]["isError"], true);
-        assert!(call["result"]["content"][0]["text"].as_str().unwrap().contains("No rustudio window has MCP on"));
+        assert!(call["result"]["content"][0]["text"].as_str().unwrap().contains("No studio window has MCP on"));
         assert!(b.handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());
     }
 }

@@ -8,7 +8,7 @@
   <title>__TITLE__</title>
   <meta name="description" content="__DESCRIPTION__" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Rustudio" />
+  <meta property="og:site_name" content="Studio" />
   <meta property="og:title" content="__TITLE__" />
   <meta property="og:description" content="__DESCRIPTION__" />
   <meta property="og:url" content="__CANONICAL_URL__" />
@@ -19,7 +19,7 @@
   <meta name="twitter:title" content="__TITLE__" />
   <meta name="twitter:description" content="__DESCRIPTION__" />
   <meta name="twitter:image" content="__OG_IMAGE__" />
-  <link rel="icon" href="/rustudio-512.png" />
+  <link rel="icon" href="/studio-512.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <style>
     :root {
@@ -659,9 +659,9 @@
   <main class="sheet">
     <header class="head">
       <div class="identity">
-        <img class="app-icon" src="/rustudio-512.png" alt="Rustudio" />
+        <img class="app-icon" src="/studio-512.png" alt="Studio" />
         <div class="title-wrap">
-          <h1 class="title">Rustudio Mobile</h1>
+          <h1 class="title">Studio Mobile</h1>
           <p class="subtitle" id="subLine">Android &amp; iOS builds</p>
         </div>
       </div>
@@ -705,20 +705,20 @@
   </main>
 
   <footer class="foot">
-    <span>rustudio-org/rustudio</span>
+    <span>studio-org/studio</span>
     <div class="foot-links">
       <a href="/">Web Studio</a>
-      <a href="https://github.com/rustudio-org/rustudio/releases" target="_blank" rel="noopener">All releases</a>
+      <a href="https://github.com/studio-org/studio/releases" target="_blank" rel="noopener">All releases</a>
     </div>
   </footer>
 
   <script>
-    window.__RUSTUDIO_MOBILE__ = __INITIAL_DATA__;
+    window.__STUDIO_MOBILE__ = __INITIAL_DATA__;
   </script>
   <script>
     (() => {
-      const releases = Array.isArray(window.__RUSTUDIO_MOBILE__?.releases)
-        ? window.__RUSTUDIO_MOBILE__.releases
+      const releases = Array.isArray(window.__STUDIO_MOBILE__?.releases)
+        ? window.__STUDIO_MOBILE__.releases
         : [];
 
       const ua = navigator.userAgent || "";
@@ -807,7 +807,7 @@
         // This APK was published after the ARM builds. Older catalogs can omit it.
         if (changedKey && !apks.x86_64?.url) {
           apks.x86_64 = {
-            url: "https://github.com/rustudio-org/rustudio/releases/download/v0.11.0/rustudio-0.11.0-x86_64.apk",
+            url: "https://github.com/studio-org/studio/releases/download/v0.11.0/studio-0.11.0-x86_64.apk",
             size: 42425393,
             sha256: "afe80c8da7db985d31659cd7ae1f798d08b3cfcf1dbc2b229af502d30d4bc461",
           };
@@ -819,7 +819,7 @@
               <div class="row-name">No Android APK in ${esc(rel?.label || "this release")}</div>
               <div class="row-sub">Pick another version above or check GitHub Releases.</div>
             </div>
-            <a class="btn ghost" href="${esc(rel?.html_url || "https://github.com/rustudio-org/rustudio/releases")}" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn ghost" href="${esc(rel?.html_url || "https://github.com/studio-org/studio/releases")}" target="_blank" rel="noopener">GitHub</a>
           </div></div>`;
         }
         const rows = items.map((a, i) => {
@@ -846,7 +846,7 @@
         const warning = changedKey ? `<aside class="upgrade-warning">
           <strong>Upgrading from v0.10.4?</strong>
           The signing certificate changed, so Android cannot update in place.
-          Back up your projects and app data outside Rustudio and verify the backup
+          Back up your projects and app data outside Studio and verify the backup
           before uninstalling v0.10.4. Then install the v0.11.0 APK for your device.
         </aside>` : "";
         return `${warning}<div class="list">${rows}</div>
@@ -871,7 +871,7 @@
               <div class="row-name">iOS .ipa building</div>
               <div class="row-sub">Check GitHub Releases shortly for the signed IPA.</div>
             </div>
-            <a class="btn ghost" href="https://github.com/rustudio-org/rustudio/releases" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn ghost" href="https://github.com/studio-org/studio/releases" target="_blank" rel="noopener">GitHub</a>
           </div></div>`;
         }
         const sizeStr = mb(ios.size);

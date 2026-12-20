@@ -11,7 +11,7 @@
 
 use glam::{Mat3, Vec3};
 
-use rustudio_core::body::State;
+use studio_core::body::State;
 
 // ---------------------------------------------------------------- constants
 

@@ -20,7 +20,7 @@ use bytemuck::{Pod, Zeroable};
 use egui_wgpu::wgpu;
 use glam::{Mat4, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
-use rustudio_core::doc::{self, Document};
+use studio_core::doc::{self, Document};
 
 use crate::scene::{vec3_of, xform_of};
 

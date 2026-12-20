@@ -12,8 +12,8 @@ use std::ops::Range;
 
 use rbx_dom_weak::types::Ref;
 use rbx_dom_weak::WeakDom;
-use rustudio_core::api::{self, Api};
-use rustudio_engine::runtime::{self, DiagSeverity, ScriptDiag};
+use studio_core::api::{self, Api};
+use studio_engine::runtime::{self, DiagSeverity, ScriptDiag};
 
 use super::{tokenize, Tok};
 
@@ -2519,8 +2519,8 @@ end
                 let _ = mlua::Lua::set_fflag("LuauExportValueSyntax", self.0);
             }
         }
-        rustudio_engine::runtime::luau_flags();
-        let prev = rustudio_core::beta::enabled(&rustudio_core::beta::LUAU_EXPORT_CYCLIC);
+        studio_engine::runtime::luau_flags();
+        let prev = studio_core::beta::enabled(&studio_core::beta::LUAU_EXPORT_CYCLIC);
         let _ = mlua::Lua::set_fflag("LuauExportValueSyntax", true);
         let _guard = FlagGuard(prev);
 

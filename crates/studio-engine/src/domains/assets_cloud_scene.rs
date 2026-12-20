@@ -321,7 +321,7 @@ fn composition(lua:&Lua)->mlua::Result<mlua::Table>{
         for instance in d.dom.descendants_of(root){
             if instance.referent()==root{continue}
             let class=instance.class.as_str();
-            let category=CATEGORIES.iter().find(|(base,_)|rustudio_core::doc::is_a(class,base)).map(|(_,n)|*n).unwrap_or(15);
+            let category=CATEGORIES.iter().find(|(base,_)|studio_core::doc::is_a(class,base)).map(|(_,n)|*n).unwrap_or(15);
             *counts[category].entry(class.to_owned()).or_default()+=1;
         }
     }
@@ -347,5 +347,5 @@ pub fn install(lua:&Lua)->mlua::Result<()>{
     lua.globals().set("__ac_unparented",lua.create_function(|lua,()|unparented(lua))?)?;
     lua.globals().set("__ac_script_memory",lua.create_function(|lua,()|script_memory(lua))?)?;
     lua.globals().set("__ac_instance_composition",lua.create_function(|lua,()|composition(lua))?)?;
-    lua.load("__rs_lua_methods.GetCollisionGeometryMemoryAsync=function(self) return { Name = 'CollisionGeometryMemory', Size = 0, Children = {} } end; __rs_lua_methods.GetInstanceCompositionAsync=function(self) return __ac_instance_composition() end; __rs_lua_methods.GetUnparentedInstancesAsync=function(self) return __ac_unparented() end; __rs_lua_methods.GetScriptMemoryAsync=function(self) task.wait(); return __ac_script_memory() end").set_name("=rustudio.assets_cloud.scene").exec()
+    lua.load("__rs_lua_methods.GetCollisionGeometryMemoryAsync=function(self) return { Name = 'CollisionGeometryMemory', Size = 0, Children = {} } end; __rs_lua_methods.GetInstanceCompositionAsync=function(self) return __ac_instance_composition() end; __rs_lua_methods.GetUnparentedInstancesAsync=function(self) return __ac_unparented() end; __rs_lua_methods.GetScriptMemoryAsync=function(self) task.wait(); return __ac_script_memory() end").set_name("=studio.assets_cloud.scene").exec()
 }

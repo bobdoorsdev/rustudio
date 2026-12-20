@@ -2,7 +2,7 @@
 //! Studio Play against the explicitly authorized scratch experience (data.md).
 use crate::runtime::{LInst, World};
 use mlua::{Lua, Table, Value};
-use rustudio_account::data::{Context, Request};
+use studio_account::data::{Context, Request};
 use std::collections::HashMap;
 use std::sync::{
     mpsc::{self, Receiver, TryRecvError},
@@ -17,10 +17,10 @@ fn error(s: impl Into<String>) -> mlua::Error {
     mlua::Error::RuntimeError(s.into())
 }
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn session() -> Result<Arc<rustudio_account::Session>, String> {
-    static CACHE: Mutex<Option<(String, Arc<rustudio_account::Session>)>> = Mutex::new(None);
-    let config = rustudio_account::AccountConfig::load().map_err(|e| e.to_string())?;
-    let (cookie, _) = rustudio_account::session::load_cookie(!config.signed_out)
+pub(super) fn session() -> Result<Arc<studio_account::Session>, String> {
+    static CACHE: Mutex<Option<(String, Arc<studio_account::Session>)>> = Mutex::new(None);
+    let config = studio_account::AccountConfig::load().map_err(|e| e.to_string())?;
+    let (cookie, _) = studio_account::session::load_cookie(!config.signed_out)
         .map_err(|e| e.to_string())?
         .ok_or("signed out")?;
     let key = cookie.cache_key();
@@ -30,7 +30,7 @@ pub(super) fn session() -> Result<Arc<rustudio_account::Session>, String> {
             return Ok(s.clone());
         }
     }
-    let s = Arc::new(rustudio_account::Session::validate(cookie).map_err(|e| e.to_string())?);
+    let s = Arc::new(studio_account::Session::validate(cookie).map_err(|e| e.to_string())?);
     *held = Some((key, s.clone()));
     Ok(s)
 }
@@ -46,7 +46,7 @@ enum Ty {
 /// that moves it).
 fn metadata_member(class: &str, key: &str) -> Option<(rbx_dom_weak::Ustr, Ty)> {
     use rbx_dom_weak::ustr;
-    let is = |base| rustudio_core::doc::is_a(class, base);
+    let is = |base| studio_core::doc::is_a(class, base);
     Some(match key {
         "CreatedTime" if is("DataStoreInfo") || is("DataStoreKeyInfo") || is("DataStoreObjectVersionInfo") => {
             (ustr("CreatedTime"), Ty::Int64)
@@ -214,13 +214,13 @@ pub fn install(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
             drop(jobs);
             #[cfg(target_arch = "wasm32")]
             {
-                let cookie = rustudio_core::assets::session_client()
+                let cookie = studio_core::assets::session_client()
                     .and_then(|c| {
                         c.lock()
                             .ok()
                             .and_then(|g| g.as_ref().map(|cl| cl.session.downloader().cookie_value()))
                     })
-                    .or_else(rustudio_account::session::load_active_cookie);
+                    .or_else(studio_account::session::load_active_cookie);
                 wasm_bindgen_futures::spawn_local(async move {
                     let response = match cookie {
                         Some(ck) if !ck.is_empty() => match request.execute_async(&ck, context).await {
@@ -267,9 +267,9 @@ pub fn install(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
             })
         })?,
     )?;
-    lua.set_named_registry_value("rustudio_data_wire", wire.clone())?;
+    lua.set_named_registry_value("studio_data_wire", wire.clone())?;
     lua.load(SOURCE)
-        .set_name("=rustudio.data.store")
+        .set_name("=studio.data.store")
         .call::<()>((local_mode, wire))
 }
 pub const SOURCE: &str = r###"
@@ -519,11 +519,11 @@ wrap('OrderedDataStore','GetSortedAsync',function(self,ascending,n,min,max)
 end)
 "###;
 
-/// The headless harness already accepts RUSTUDIO_PLACE_CONTEXT for asset
+/// The headless harness already accepts STUDIO_PLACE_CONTEXT for asset
 /// delivery. Resolve that explicit published context before scripts start,
 /// rather than requiring an upload merely to attach an existing place id.
 pub fn bind_context(lua: &Lua) -> mlua::Result<()> {
-    let Some(place) = std::env::var("RUSTUDIO_PLACE_CONTEXT")
+    let Some(place) = std::env::var("STUDIO_PLACE_CONTEXT")
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
         .filter(|p| *p != 0)
@@ -681,7 +681,7 @@ local standard=__rs_lua_methods.GetDataStore({},'mock');local ok,e=pcall(standar
     #[test]
     #[ignore = "writes only the explicitly authorized scratch universe through the login session"]
     fn live_scratch_roundtrip() {
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::{types::Variant, ustr, InstanceBuilder};
         let mut d = Document::new_place();
@@ -694,12 +694,12 @@ local standard=__rs_lua_methods.GetDataStore({},'mock');local ok,e=pcall(standar
         let parent = d.find_child(root, "ServerScriptService").unwrap();
         let script=d.dom.insert(parent,InstanceBuilder::new("Script").with_name("DataLiveScratch").with_property("Source",r#"
 assert(game.GameId==10000000007 and game.PlaceId==10000000000008)
-local name='rustudio_rt_'..os.time();shared.testStore=name
+local name='studio_rt_'..os.time();shared.testStore=name
 local d=game:GetService('DataStoreService'):GetDataStore(name)
 local observed={};local watch=d:OnUpdate('roundtrip',function(value)table.insert(observed,value and value.n or'gone')end)
-local options=Instance.new('DataStoreSetOptions');options:SetMetadata({origin='rustudio-live'})
+local options=Instance.new('DataStoreSetOptions');options:SetMetadata({origin='studio-live'})
 local version=d:SetAsync('roundtrip',{n=1},{10000000001},options);assert(type(version)=='string')
-local value,info=d:GetAsync('roundtrip');assert(value.n==1 and info.Version==version and info:GetMetadata().origin=='rustudio-live' and info:GetUserIds()[1]==10000000001)
+local value,info=d:GetAsync('roundtrip');assert(value.n==1 and info.Version==version and info:GetMetadata().origin=='studio-live' and info:GetUserIds()[1]==10000000001)
 local updated,newInfo=d:UpdateAsync('roundtrip',function(old,keyInfo)assert(old.n==1 and keyInfo.Version==version);return {n=2},nil,{origin='updated'}end);assert(updated.n==2 and newInfo:GetMetadata().origin=='updated')
 local noCache=Instance.new('DataStoreGetOptions');noCache.UseCache=false;local wireValue,wireInfo=d:GetAsync('roundtrip',noCache);assert(wireValue.n==2 and wireInfo.Version==newInfo.Version)
 local atTime=d:GetVersionAtTimeAsync('roundtrip',DateTime.now().UnixTimestampMillis);assert(atTime.n==2)
@@ -737,7 +737,7 @@ shared.dataLiveDone=true;print('SCRATCH ROUNDTRIP PASSED',name)
                 .unwrap()
                 .output
                 .iter()
-                .any(|(l, _)| matches!(l, rustudio_core::log::Level::Error))
+                .any(|(l, _)| matches!(l, studio_core::log::Level::Error))
             {
                 break;
             }
@@ -757,11 +757,11 @@ shared.dataLiveDone=true;print('SCRATCH ROUNDTRIP PASSED',name)
     fn data_store_metadata_members_are_typed_instance_properties() {
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::{types::Variant, ustr};
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         let rt = Runtime::new().unwrap();
         rt.enter(World::new(Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
-        let wire: Table = rt.lua.named_registry_value("rustudio_data_wire").unwrap();
+        let wire: Table = rt.lua.named_registry_value("studio_data_wire").unwrap();
         let (key_info, version, store, key): (LInst, LInst, LInst, LInst) = rt
             .lua
             .load(

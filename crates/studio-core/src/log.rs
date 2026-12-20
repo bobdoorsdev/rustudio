@@ -25,14 +25,14 @@ pub struct LogLine {
     pub text: String,
 }
 
-/// `RUSTUDIO_LOG_TEE=FILE`: every Output line is also appended to FILE as it
+/// `STUDIO_LOG_TEE=FILE`: every Output line is also appended to FILE as it
 /// is logged (the Output keeps only its newest lines; per-frame traces such
 /// as need them all).
 pub fn tee_log(text: &str) {
     use std::io::Write;
     static TEE: OnceLock<Option<Mutex<std::io::BufWriter<std::fs::File>>>> = OnceLock::new();
     let tee = TEE.get_or_init(|| {
-        let path = std::env::var_os("RUSTUDIO_LOG_TEE")?;
+        let path = std::env::var_os("STUDIO_LOG_TEE")?;
         let f = std::fs::OpenOptions::new().create(true).append(true).open(path).ok()?;
         Some(Mutex::new(std::io::BufWriter::new(f)))
     });
@@ -63,8 +63,8 @@ pub fn mirror_play_log(level: Level, text: &str) {
         let n = PLAY_LOG_MIRROR_COUNT.fetch_add(1, Ordering::Relaxed);
         if n < 60 {
             match level {
-                Level::Error => log::error!(target: "rustudio::play", "{text}"),
-                Level::Warn => log::warn!(target: "rustudio::play", "{text}"),
+                Level::Error => log::error!(target: "studio::play", "{text}"),
+                Level::Warn => log::warn!(target: "studio::play", "{text}"),
                 _ => {}
             }
         }
@@ -481,7 +481,7 @@ pub fn record_debug(level: &'static str, text: &str) {
 /// Records an extra verbose diagnostic line only when the opt-in `debug_logging`
 /// setting is enabled.
 pub fn record_verbose(level: &'static str, text: &str) {
-    if crate::rustudio_settings::debug_logging() {
+    if crate::studio_settings::debug_logging() {
         record_debug(level, text);
     }
 }

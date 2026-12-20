@@ -1,4 +1,4 @@
-//! The Scripts tab: the Luau script profiler (`rustudio_engine::script_profiler`).
+//! The Scripts tab: the Luau script profiler (`studio_engine::script_profiler`).
 //!
 //! Left: every script that ran (context, activity, rate, ms per frame,
 //! heap), sortable. Right: the selected script's functions as a call tree
@@ -9,11 +9,11 @@
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Ui};
-use rustudio_core::profiler::Cat;
-use rustudio_engine::script_profiler::{self as sp, ScriptRow, Snapshot, TreeNode, VmKind};
+use studio_core::profiler::Cat;
+use studio_engine::script_profiler::{self as sp, ScriptRow, Snapshot, TreeNode, VmKind};
 
 use crate::TabCtx;
 
@@ -23,7 +23,7 @@ use crate::TabCtx;
 mod pal {
     pub use crate::theme::{accent, bad, bar_text, deep, faint, line, line2, muted, panel, panel2, text, warn, white};
     use egui::Color32;
-    use rustudio_engine::theme as ui;
+    use studio_engine::theme as ui;
 
     #[inline]
     fn dark() -> bool {
@@ -215,7 +215,7 @@ fn data(state: &mut ScriptsTabState, ctx: &TabCtx<'_>) -> Arc<Snapshot> {
     state.cache.file_key = None;
     if !state.cache.live_on {
         // Script Performance stats while the tab is in use; the toggles show
-        // what the engine is already doing (RUSTUDIO_SCRIPT_PROFILE, another
+        // what the engine is already doing (STUDIO_SCRIPT_PROFILE, another
         // window).
         sp::set_live(true);
         state.cache.live_on = true;
@@ -229,7 +229,7 @@ fn data(state: &mut ScriptsTabState, ctx: &TabCtx<'_>) -> Arc<Snapshot> {
         let t0 = Instant::now();
         state.cache.snap = Some(Arc::new(sp::snapshot()));
         state.cache.at = Some(Instant::now());
-        if std::env::var_os("RUSTUDIO_SCRIPT_PROFILE_DEBUG").is_some() {
+        if std::env::var_os("STUDIO_SCRIPT_PROFILE_DEBUG").is_some() {
             let snap = state.cache.snap.as_ref().unwrap();
             eprintln!(
                 "scripts tab: snapshot {:.2} ms, lock held {:.3} ms ({} scripts, {} tree + {} exact nodes, {} functions)",
@@ -508,12 +508,12 @@ fn toolbar(ui: &mut Ui, bar: Rect, state: &mut ScriptsTabState, snap: &Snapshot,
     });
 }
 
-/// Writes the export next to the other captures (~/rustudio-profiles) and
+/// Writes the export next to the other captures (~/studio-profiles) and
 /// says where.
 fn export(snap: &Snapshot, kind: &str) {
-    let dir = rustudio_core::paths::home().join("rustudio-profiles");
+    let dir = studio_core::paths::home().join("studio-profiles");
     let _ = std::fs::create_dir_all(&dir);
-    let stamp = rustudio_core::time::SystemTime::now().duration_since(rustudio_core::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let stamp = studio_core::time::SystemTime::now().duration_since(studio_core::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let (path, body) = match kind {
         "json" => (dir.join(format!("scripts-{stamp}.json")), serde_json::to_string_pretty(snap).unwrap_or_default()),
         "exact" => (dir.join(format!("scripts-{stamp}.exact.folded")), snap.folded_exact()),

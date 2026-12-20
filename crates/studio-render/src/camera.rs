@@ -3,8 +3,8 @@
 use egui::{Pos2, Rect};
 use glam::{DVec3, Mat3, Mat4, Vec3};
 
-use rustudio_core::math::Ray;
-use rustudio_core::mech;
+use studio_core::math::Ray;
+use studio_core::mech;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CameraMode {

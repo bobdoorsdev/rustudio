@@ -7,13 +7,13 @@
 //!   own HACD, tuned by fast-ints read from Studio:
 //!   HACDConcavityMillionth 10 000 000 against HACDNormalizationDistanceMillionth
 //!   1 000 000 000, i.e. pieces may be at most 1% of the mesh's size concave;
-//!  rustudio decomposes at that concavity .
+//!  studio decomposes at that concavity .
 //!
 //! Hulls are kept in the mesh's unit box (−0.5..0.5, the same space as
 //! assets::mesh_triangles), so one decomposition serves every part using the
 //! mesh: each part stretches the hull points to its Size (a stretched convex
 //! set stays convex). Decompositions run on background threads; results are
-//! kept in memory and in ~/.cache/rustudio/collision (asset ids never change,
+//! kept in memory and in ~/.cache/studio/collision (asset ids never change,
 //! so a second run doesn't decompose again).
 
 use std::collections::{HashMap, VecDeque};
@@ -41,7 +41,7 @@ enum State {
     /// The mesh's bytes weren't there yet (still downloading at spawn: a character's
     /// Head asked before its mesh arrived stayed a box for good): asked again after
     /// a moment.
-    Missing(rustudio_core::time::Instant),
+    Missing(studio_core::time::Instant),
 }
 
 struct Store {
@@ -159,7 +159,7 @@ fn cache_file(id: &str, fidelity: u32) -> PathBuf {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (CACHE_VERSION, id, fidelity).hash(&mut h);
-    rustudio_core::assets::cache_dir()
+    studio_core::assets::cache_dir()
         .join("collision")
         .join(format!("{:016x}.bin", h.finish()))
 }
@@ -229,7 +229,7 @@ fn weld_unit_triangles(tris: &[[Vec3; 3]]) -> Option<(Vec<rp::Vector>, Vec<[u32;
 
 /// The mesh's vertices (welded) and triangles in its unit box.
 fn mesh_geometry(id: &str) -> Option<(Vec<rp::Vector>, Vec<[u32; 3]>)> {
-    let tris = rustudio_core::assets::mesh_triangles(id)?;
+    let tris = studio_core::assets::mesh_triangles(id)?;
     weld_unit_triangles(&tris)
 }
 
@@ -277,7 +277,7 @@ fn decompose_geometry(
     let hulls: Vec<Vec<Vec3>> = if fidelity == FIDELITY_HULL {
         vec![verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect()]
     } else {
-        let decomposed = rustudio_core::crash::recoverable(|| {
+        let decomposed = studio_core::crash::recoverable(|| {
             let decomp = VHACD::decompose(&params(fidelity), verts, faces, true);
             decomp
                 .compute_exact_convex_hulls(verts, faces)
@@ -315,7 +315,7 @@ const CONVEX_TOLERANCE: f32 = 0.01;
 fn is_convex(verts: &[rp::Vector], faces: &[[u32; 3]]) -> bool {
     use rapier3d::parry::transformation::try_convex_hull;
     // (flat or degenerate meshes fail here and go to V-HACD as before)
-    let Ok(Ok((hp, hf))) = rustudio_core::crash::recoverable(|| try_convex_hull(verts)) else {
+    let Ok(Ok((hp, hf))) = studio_core::crash::recoverable(|| try_convex_hull(verts)) else {
         return false;
     };
     if hf.len() < 4 {
@@ -382,13 +382,13 @@ pub fn is_pending(id: &str, fidelity: u32) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = fidelity;
-        if rustudio_core::assets::mesh_triangles(id).is_some() {
+        if studio_core::assets::mesh_triangles(id).is_some() {
             return false;
         }
-        return rustudio_core::assets::asset_ref(id).is_some_and(|a| {
+        return studio_core::assets::asset_ref(id).is_some_and(|a| {
             matches!(
-                rustudio_core::assets::public_prefetch(a.id),
-                rustudio_core::assets::Fetch::Pending
+                studio_core::assets::public_prefetch(a.id),
+                studio_core::assets::Fetch::Pending
             )
         });
     }
@@ -412,7 +412,7 @@ pub fn hulls(id: &str, fidelity: u32) -> Lookup {
     #[cfg(target_arch = "wasm32")]
     let fidelity = {
         let _ = fidelity;
-        if rustudio_core::assets::mesh_triangles(id).is_none() {
+        if studio_core::assets::mesh_triangles(id).is_none() {
             if is_pending(id, FIDELITY_HULL) {
                 return Lookup::Pending;
             }
@@ -444,7 +444,7 @@ pub fn hulls(id: &str, fidelity: u32) -> Lookup {
         if fidelity == FIDELITY_HULL {
             let st = match compute(id, fidelity) {
                 Some(h) => State::Ready(Arc::new(h)),
-                None if rustudio_core::assets::mesh_triangles(id).is_none() => State::Missing(rustudio_core::time::Instant::now()),
+                None if studio_core::assets::mesh_triangles(id).is_none() => State::Missing(studio_core::time::Instant::now()),
                 None => State::Failed,
             };
             #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -457,8 +457,8 @@ pub fn hulls(id: &str, fidelity: u32) -> Lookup {
                 _ => Lookup::Unavailable,
             };
         }
-        if rustudio_core::assets::mesh_triangles(id).is_none() {
-            states.insert(key, State::Missing(rustudio_core::time::Instant::now()));
+        if studio_core::assets::mesh_triangles(id).is_none() {
+            states.insert(key, State::Missing(studio_core::time::Instant::now()));
             return Lookup::Unavailable;
         }
         states.insert(key.clone(), State::Pending);
@@ -471,7 +471,7 @@ pub fn hulls(id: &str, fidelity: u32) -> Lookup {
 /// Waits (up to `timeout`) for a pending decomposition: for tests.
 #[allow(dead_code)]
 pub fn wait_ready(id: &str, fidelity: u32, timeout: std::time::Duration) -> Lookup {
-    let start = rustudio_core::time::Instant::now();
+    let start = studio_core::time::Instant::now();
     let mut fetched = false;
     loop {
         match hulls(id, fidelity) {
@@ -480,12 +480,12 @@ pub fn wait_ready(id: &str, fidelity: u32, timeout: std::time::Duration) -> Look
             }
             // The mesh's bytes are not here yet (still downloading): fetch them now rather
             // than taking the box and asking again 500 ms of wall clock later — that made a
-            // part change shape on a load-dependent tick (RUSTUDIO_DETERMINISTIC runs,
+            // part change shape on a load-dependent tick (STUDIO_DETERMINISTIC runs,
             // CHAR-NOTES round CHAR-5 §4).
-            Lookup::Unavailable if !fetched && rustudio_core::assets::mesh_triangles(id).is_none() => {
+            Lookup::Unavailable if !fetched && studio_core::assets::mesh_triangles(id).is_none() => {
                 fetched = true;
-                let _ = rustudio_core::assets::content_blocking(id);
-                if rustudio_core::assets::mesh_triangles(id).is_none() {
+                let _ = studio_core::assets::content_blocking(id);
+                if studio_core::assets::mesh_triangles(id).is_none() {
                     return Lookup::Unavailable;
                 }
                 store().states.lock().expect("collision states").remove(&(id.to_string(), fidelity));
@@ -695,9 +695,9 @@ mod tests {
     /// points as it was: the same volume, box, inside and face normals.
     #[test]
     fn stretched_unit_shapes_match_shapes_of_stretched_points() {
-        let id = "rbxtemp://rustudio/test/l-shape-stretch.obj";
-        rustudio_core::assets::register_generated(id, l_prism_obj().into_bytes());
-        std::env::set_var("RUSTUDIO_CACHE_DIR", std::env::temp_dir().join("rustudio-collision-test"));
+        let id = "rbxtemp://studio/test/l-shape-stretch.obj";
+        studio_core::assets::register_generated(id, l_prism_obj().into_bytes());
+        std::env::set_var("STUDIO_CACHE_DIR", std::env::temp_dir().join("studio-collision-test"));
         let Lookup::Ready(dec) = wait_ready(id, FIDELITY_PRECISE, std::time::Duration::from_secs(60)) else {
             panic!("decomposition")
         };
@@ -786,11 +786,11 @@ mod tests {
 
     #[test]
     fn hull_and_decomposition_of_an_l_shape() {
-        let id = "rbxtemp://rustudio/test/l-shape.obj";
-        rustudio_core::assets::register_generated(id, l_prism_obj().into_bytes());
+        let id = "rbxtemp://studio/test/l-shape.obj";
+        studio_core::assets::register_generated(id, l_prism_obj().into_bytes());
         std::env::set_var(
-            "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-collision-test"),
+            "STUDIO_CACHE_DIR",
+            std::env::temp_dir().join("studio-collision-test"),
         );
         let Lookup::Ready(hull) = hulls(id, FIDELITY_HULL) else {
             panic!("hull")
@@ -846,11 +846,11 @@ mod tests {
         for t in f {
             obj += &format!("f {} {} {}\n", t[0] + 1, t[1] + 1, t[2] + 1);
         }
-        let id = "rbxtemp://rustudio/test/open-ramp.obj";
-        rustudio_core::assets::register_generated(id, obj.into_bytes());
+        let id = "rbxtemp://studio/test/open-ramp.obj";
+        studio_core::assets::register_generated(id, obj.into_bytes());
         std::env::set_var(
-            "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-collision-test"),
+            "STUDIO_CACHE_DIR",
+            std::env::temp_dir().join("studio-collision-test"),
         );
         let Lookup::Ready(dec) = wait_ready(id, FIDELITY_DEFAULT, std::time::Duration::from_secs(60)) else {
             panic!("decomposition")

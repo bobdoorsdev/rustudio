@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
+use studio_core::ios_dialog as rfd;
 
 pub enum Done {
     Open(PathBuf),
@@ -34,9 +34,9 @@ impl Dialogs {
     pub fn save(&mut self, chrome: bool, selection: bool) {
         let stamp = chrono_like_stamp();
         let (name, filter, ext) = if chrome {
-            (format!("rustudio-profile-{stamp}.json"), "Chrome trace", "json")
+            (format!("studio-profile-{stamp}.json"), "Chrome trace", "json")
         } else {
-            (format!("rustudio-profile-{stamp}.rsprof"), "rustudio capture", "rsprof")
+            (format!("studio-profile-{stamp}.rsprof"), "studio capture", "rsprof")
         };
         let d = rfd::AsyncFileDialog::new().set_title("Export the capture").set_file_name(name).add_filter(filter, &[ext]);
         self.start(Want::Save { selection }, Box::pin(d.save_file()));
@@ -80,7 +80,7 @@ impl Dialogs {
 
 /// "20261119-2315" from the system clock (UTC; just to make names unique).
 fn chrono_like_stamp() -> String {
-    let secs = rustudio_core::time::SystemTime::now().duration_since(rustudio_core::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let secs = studio_core::time::SystemTime::now().duration_since(studio_core::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let days = secs / 86_400;
     let (y, m, d) = civil(days as i64);
     let hm = secs % 86_400;

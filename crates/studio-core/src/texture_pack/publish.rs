@@ -10,7 +10,7 @@ use rbx_dom_weak::{
     types::{ContentId, Ref, Variant},
     ustr, Instance,
 };
-use rustudio_account::{CloudApi, CloudOrigin, CreatorKind};
+use studio_account::{CloudApi, CloudOrigin, CreatorKind};
 use std::collections::BTreeMap;
 
 const MAPS: [(&str, &str, &str); 5] = [

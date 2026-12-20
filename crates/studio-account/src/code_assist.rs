@@ -477,7 +477,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis();
-        let req_id = format!("rustudio-ca-probe-{ts}");
+        let req_id = format!("studio-ca-probe-{ts}");
         let mut meta = BTreeMap::new();
         meta.insert("parentClassName".into(), "ServerScriptService".into());
         meta.insert("runContext".into(), "Legacy".into());

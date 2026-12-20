@@ -12,7 +12,7 @@
 //! SensitiveText (223, 106, 247) — with types above Information DemiBold
 //! (Builder Mono has no semi-bold face: Bold). The context bar
 //! is one &nbsp; on #00CC67 (server) or #349AD5 (client),
-//! then one more &nbsp;; lines 15 px apart. Log lines keep rustudio's
+//! then one more &nbsp;; lines 15 px apart. Log lines keep studio's
 //! stored form ("[Server] msg  —  Path.To.Script:12", which the harnesses
 //! read); this only draws them.
 
@@ -21,8 +21,8 @@ use std::collections::HashSet;
 use egui::{Color32, FontId, RichText, Sense, Vec2};
 
 use crate::app::{Editor, Level, LogLine};
-use rustudio_engine::runtime::{error_origin, STACK_MARK};
-use rustudio_engine::theme;
+use studio_engine::runtime::{error_origin, STACK_MARK};
+use studio_engine::theme;
 
 pub const PRINT: Color32 = Color32::from_rgb(188, 190, 200);
 pub const WARN: Color32 = Color32::from_rgb(245, 118, 48);
@@ -172,7 +172,7 @@ pub fn parse(l: &LogLine) -> Shown<'_> {
         return Shown { kind: Kind::Info, context: Context::None, message, source };
     }
     // Script output (from a side, or with a source) prints in the normal
-    // colour; rustudio's own lines are Studio's blue info lines; publish /
+    // colour; studio's own lines are Studio's blue info lines; publish /
     // save / system lines are Studio's purple System lines (MESSAGE_SYSTEM).
     let kind = match l.level {
         Level::Warn => Kind::Warn,
@@ -653,7 +653,7 @@ fn output_icon(ui: &mut egui::Ui, icon: &str, label: &str, selected: bool) -> eg
         .add_sized(size, egui::Button::new("").selected(selected))
         .on_hover_text(label);
     let rect = egui::Rect::from_center_size(button.rect.center(), Vec2::splat(17.0));
-    rustudio_engine::ti::paint(
+    studio_engine::ti::paint(
         ui.painter(),
         rect,
         icon,
@@ -775,7 +775,7 @@ impl OutputState {
                                 crate::studio_settings::Val::Bool(clear),
                             );
                         }
-                        if let Some(path) = rustudio_core::diagnostics::path() {
+                        if let Some(path) = studio_core::diagnostics::path() {
                             if ui.button("Copy Diagnostic Log Path").clicked() {
                                 ui.ctx().copy_text(path.display().to_string());
                             }
@@ -809,11 +809,11 @@ impl OutputState {
 
 impl Editor {
     pub fn output_ui(&mut self, ui: &mut egui::Ui) {
-        let _p = rustudio_core::bench::scope("output_build");
+        let _p = studio_core::bench::scope("output_build");
         self.ui_rects.insert("output.panel", ui.max_rect());
         self.flush_output_changes();
-        let touch = (cfg!(target_os = "android") || rustudio_core::rustudio_settings::touch_device())
-            && !rustudio_core::rustudio_settings::mobile_ui();
+        let touch = (cfg!(target_os = "android") || studio_core::studio_settings::touch_device())
+            && !studio_core::studio_settings::mobile_ui();
         match self.output_view.toolbar(ui, touch) {
             OutputAction::Clear => {
                 self.game.log.clear();
@@ -1217,8 +1217,8 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
         // Under the lines (they only sense hover), above nothing: the
         // scroll bar is added after and stays on top.
         let touch_mode = cfg!(target_os = "android")
-            || rustudio_core::rustudio_settings::mobile_ui()
-            || rustudio_core::rustudio_settings::touch_device();
+            || studio_core::studio_settings::mobile_ui()
+            || studio_core::studio_settings::touch_device();
         let drag_select = !touch_mode || st.touch_select;
         let log_sense = if drag_select {
             Sense::click_and_drag()
@@ -1305,7 +1305,7 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                     );
                     let glyph = if *expanded { "caret-down-filled" } else { "caret-right-filled" };
                     let caret_color = if row_hovered { kind_color(Kind::Info) } else { theme::text_dim() };
-                    rustudio_engine::ti::paint(ui.painter(), tri_rect, glyph, caret_color);
+                    studio_engine::ti::paint(ui.painter(), tri_rect, glyph, caret_color);
                     let mut job = group_header_job(st, &log[first_log_idx], &log[last_log_idx], *downloaded, *downloading);
                     if let Some(w) = header_wrap_width {
                         job.wrap.max_width = w;
@@ -1507,11 +1507,11 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
         // mapped back through the previous frame's visible line map.
         if ui.memory(|m| m.has_focus(id)) {
             let my_raw_id = id.value();
-            let cmds: Vec<egui::widgets::text_edit::RustudioNativeTextCommand> =
+            let cmds: Vec<egui::widgets::text_edit::StudioNativeTextCommand> =
                 ui.ctx().data_mut(|d| {
-                    let key = egui::Id::new(egui::widgets::text_edit::RUSTUDIO_NATIVE_TEXT_CMDS_KEY);
+                    let key = egui::Id::new(egui::widgets::text_edit::STUDIO_NATIVE_TEXT_CMDS_KEY);
                     let Some(mut all) = d
-                        .get_temp::<Vec<egui::widgets::text_edit::RustudioNativeTextCommand>>(key)
+                        .get_temp::<Vec<egui::widgets::text_edit::StudioNativeTextCommand>>(key)
                     else {
                         return Vec::new();
                     };
@@ -1519,11 +1519,11 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                     let mut rest = Vec::new();
                     for cmd in all.drain(..) {
                         let target = match &cmd {
-                            egui::widgets::text_edit::RustudioNativeTextCommand::SetSelection {
+                            egui::widgets::text_edit::StudioNativeTextCommand::SetSelection {
                                 widget_id_raw,
                                 ..
                             }
-                            | egui::widgets::text_edit::RustudioNativeTextCommand::ReplaceRange {
+                            | egui::widgets::text_edit::StudioNativeTextCommand::ReplaceRange {
                                 widget_id_raw,
                                 ..
                             } => *widget_id_raw,
@@ -1535,7 +1535,7 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                         }
                     }
                     if rest.is_empty() {
-                        d.remove_temp::<Vec<egui::widgets::text_edit::RustudioNativeTextCommand>>(
+                        d.remove_temp::<Vec<egui::widgets::text_edit::StudioNativeTextCommand>>(
                             key,
                         );
                     } else {
@@ -1545,10 +1545,10 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                 });
             if !cmds.is_empty() {
                 if let Some(line_map) = ui.ctx().data(|d| {
-                    d.get_temp::<Vec<(usize, usize, usize)>>(id.with("rustudio_output_line_map"))
+                    d.get_temp::<Vec<(usize, usize, usize)>>(id.with("studio_output_line_map"))
                 }) {
                     for cmd in cmds {
-                        if let egui::widgets::text_edit::RustudioNativeTextCommand::SetSelection {
+                        if let egui::widgets::text_edit::StudioNativeTextCommand::SetSelection {
                             start_char,
                             end_char,
                             ..
@@ -1660,7 +1660,7 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                 };
                 if !line_map.is_empty() {
                     if let Some(prev) = snap_rows.last_mut() {
-                        let prev: &mut egui::widgets::text_edit::RustudioFocusedTextRow = prev;
+                        let prev: &mut egui::widgets::text_edit::StudioFocusedTextRow = prev;
                         prev.ends_with_newline = true;
                     }
                     text.push('\n');
@@ -1715,7 +1715,7 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                         sel_end_char = Some(cur_char);
                     }
                     x_offsets.push(row_origin.x + row_w);
-                    snap_rows.push(egui::widgets::text_edit::RustudioFocusedTextRow {
+                    snap_rows.push(egui::widgets::text_edit::StudioFocusedTextRow {
                         rect: egui::Rect::from_min_size(row_origin, egui::vec2(row_w, row_h)),
                         start_utf16: row_start_utf16,
                         end_utf16: row_end_utf16,
@@ -1742,7 +1742,7 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                 (0, 0, 0, 0)
             };
 
-            let snap = egui::widgets::text_edit::RustudioFocusedTextSnapshot {
+            let snap = egui::widgets::text_edit::StudioFocusedTextSnapshot {
                 frame: ui.ctx().cumulative_frame_nr(),
                 widget_id: id,
                 layer_id: ui.layer_id(),
@@ -1762,9 +1762,9 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
                 requires_egui_focus: true,
             };
             ui.ctx().data_mut(|d| {
-                d.insert_temp(id.with("rustudio_output_line_map"), line_map);
+                d.insert_temp(id.with("studio_output_line_map"), line_map);
                 d.insert_temp(
-                    egui::Id::new(egui::widgets::text_edit::RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY),
+                    egui::Id::new(egui::widgets::text_edit::STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY),
                     snap,
                 );
             });
@@ -1832,7 +1832,7 @@ mod tests {
     #[test]
     fn toolbar_fits_when_resizing_a_side_dock() {
         let ctx = egui::Context::default();
-        rustudio_engine::ti::install(&ctx);
+        studio_engine::ti::install(&ctx);
         let mut state = OutputState::default();
         state.filter = "a long search query".repeat(10);
         for touch in [false, true] {
@@ -1920,7 +1920,7 @@ mod tests {
                 line(Level::Warn, "[Server] third warning  —  ServerScriptService.C:3"),
             ];
             let ctx = egui::Context::default();
-            rustudio_engine::ti::install(&ctx);
+            studio_engine::ti::install(&ctx);
             let mut v = View { ctx, t: 0.0, width: 800.0, st: OutputState::default(), log, copied: None };
             v.frame(vec![]);
             v.frame(vec![]);
@@ -2497,11 +2497,11 @@ mod tests {
         let _guard = crate::addons::THEME_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let prev = theme::palette();
 
-        let reg = rustudio_addons::AddonRegistry::discover(
-            &rustudio_addons::DiscoveryConfig::builtins_only(),
+        let reg = studio_addons::AddonRegistry::discover(
+            &studio_addons::DiscoveryConfig::builtins_only(),
         );
         let rv = reg
-            .find_ui_theme(rustudio_addons::ROSE_VAMPIRE_ADDON_ID)
+            .find_ui_theme(studio_addons::ROSE_VAMPIRE_ADDON_ID)
             .expect("built-in Rose Vampire UI theme must exist");
         theme::set_palette(&crate::addons::to_engine_palette(&rv.theme));
 
@@ -2519,12 +2519,12 @@ mod tests {
     #[test]
     fn output_panel_publishes_native_snapshot_and_applies_selection_command() {
         use egui::widgets::text_edit::{
-            RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY, RUSTUDIO_NATIVE_TEXT_CMDS_KEY,
-            RustudioFocusedTextSnapshot, RustudioNativeTextCommand,
+            STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY, STUDIO_NATIVE_TEXT_CMDS_KEY,
+            StudioFocusedTextSnapshot, StudioNativeTextCommand,
         };
 
         let ctx = egui::Context::default();
-        rustudio_engine::ti::install(&ctx);
+        studio_engine::ti::install(&ctx);
         let mut st = OutputState::default();
         let log = vec![
             line(Level::Info, "hello world"),
@@ -2553,8 +2553,8 @@ mod tests {
 
         let snap = ctx
             .data(|d| {
-                d.get_temp::<RustudioFocusedTextSnapshot>(egui::Id::new(
-                    RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
+                d.get_temp::<StudioFocusedTextSnapshot>(egui::Id::new(
+                    STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
                 ))
             })
             .expect("focused Output Panel must publish native text snapshot");
@@ -2567,8 +2567,8 @@ mod tests {
         // Select "world\nsec" (chars 6..15 in "hello world\nsecond line").
         ctx.data_mut(|d| {
             d.insert_temp(
-                egui::Id::new(RUSTUDIO_NATIVE_TEXT_CMDS_KEY),
-                vec![RustudioNativeTextCommand::SetSelection {
+                egui::Id::new(STUDIO_NATIVE_TEXT_CMDS_KEY),
+                vec![StudioNativeTextCommand::SetSelection {
                     widget_id_raw: out_id.value(),
                     start_char: 6,
                     end_char: 15,

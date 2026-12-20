@@ -5,20 +5,20 @@
 use std::path::PathBuf;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
+use studio_core::ios_dialog as rfd;
 
 use crate::app::{Editor, Level};
 use crate::file_dialog::{Kind, Purpose};
 use crate::plugin_host::native::{NativeHostCtx, NativePluginRequest, NativeViewportCtx};
-use rustudio_render::render::LineVertex;
+use studio_render::render::LineVertex;
 
 impl Editor {
-    /// Registers Rustudio's default suite of modular native Rust plugins into
+    /// Registers Studio's default suite of modular native Rust plugins into
     /// `self.plugins` and synchronizes which built-in native plugins are loaded
     /// against `self.builtin_tools` (loading persisted Built-in Suite prefs in
     /// interactive runs).
     pub fn init_native_plugin_suite(&mut self) {
-        if self.harness.plain() && !rustudio_core::deterministic() {
+        if self.harness.plain() && !studio_core::deterministic() {
             self.plugins
                 .native_mut()
                 .attach_prefs_file(super::native::SuitePrefs::default_path());
@@ -84,7 +84,7 @@ impl Editor {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         let _ = std::fs::create_dir_all(&dir);
-                        let _ = rustudio_core::platform::open_path(&dir);
+                        let _ = studio_core::platform::open_path(&dir);
                     }
                     #[cfg(target_arch = "wasm32")]
                     let _ = dir;
@@ -95,8 +95,8 @@ impl Editor {
 
     fn native_play_side_label(&self) -> Option<&'static str> {
         self.game.play.as_ref().map(|p| match p.showing {
-            rustudio_engine::runtime::Side::Server => "Server",
-            rustudio_engine::runtime::Side::Client => "Client",
+            studio_engine::runtime::Side::Server => "Server",
+            studio_engine::runtime::Side::Client => "Client",
         })
     }
 
@@ -202,7 +202,7 @@ impl Editor {
     }
 
     pub(crate) fn run_animation_fragment(&mut self, hit: crate::anim_editor::event_preview::Invocation) {
-        use rustudio_player::luau_eval;
+        use studio_player::luau_eval;
         if self.game.is_playing() || self.place_loading() || !self.game.doc.exists(hit.rig) {
             return;
         }
@@ -219,7 +219,7 @@ impl Editor {
                         cache.clip = clip
                     end
                     return clip.Fragments[name](rig, name, parameter, frame, seconds, reverse, scrub, testing, nil)"#
-                } else { &hit.source }, id, rustudio_engine::runtime::security::GAME, &label,
+                } else { &hit.source }, id, studio_engine::runtime::security::GAME, &label,
                 |env| {
                     if let Some(module) = hit.module {
                         // A separate Edit cache keeps shared locals alive between markers.
@@ -230,7 +230,7 @@ impl Editor {
                             .filter(|t| !hit.testing && t.raw_get::<String>("digest").ok().as_ref() == Some(&digest))
                             .unwrap_or(rt.lua.create_table()?);
                         if cache.raw_get::<mlua::Value>("clip")?.is_nil() {
-                            let globals = rustudio_engine::globals_parity::new_env(&rt.lua, Some(rt.inst(module)))?;
+                            let globals = studio_engine::globals_parity::new_env(&rt.lua, Some(rt.inst(module)))?;
                             let loader = rt.lua.load(&hit.source).set_name(&label).set_environment(globals).into_function()?;
                             env.raw_set("loadClip",loader)?;
                             cache.raw_set("digest",digest)?;
@@ -308,18 +308,18 @@ impl Editor {
             return;
         }
 
-        let identity = rustudio_engine::runtime::security::COMMAND;
+        let identity = studio_engine::runtime::security::COMMAND;
         self.edit_audio_tick();
         let ea_len = self.game.edit_audio.lengths.clone();
         let run_res = self.plugins.with_edit_vm(&mut self.game.doc, |rt| {
-            if let Ok(mut w) = rustudio_engine::runtime::world(&rt.lua) {
+            if let Ok(mut w) = studio_engine::runtime::world(&rt.lua) {
                 for (&r, &len) in &ea_len {
                     w.input.sound_len.insert(r, len);
                 }
             }
-            rustudio_player::luau_eval::start(&rt.lua, code, id, identity)?;
+            studio_player::luau_eval::start(&rt.lua, code, id, identity)?;
             rt.dispatch();
-            Ok::<_, String>(rustudio_player::luau_eval::poll(&rt.lua, id))
+            Ok::<_, String>(studio_player::luau_eval::poll(&rt.lua, id))
         });
         self.edit_audio_tick();
         self.plugin_output();
@@ -357,7 +357,7 @@ impl Editor {
                         Some(serde_json::json!({ "ok": true }))
                     } else {
                         self.plugins
-                            .with_edit_vm(&mut self.game.doc, |rt| rustudio_player::luau_eval::poll(&rt.lua, id))
+                            .with_edit_vm(&mut self.game.doc, |rt| studio_player::luau_eval::poll(&rt.lua, id))
                             .unwrap_or_else(|e| Some(serde_json::json!({ "ok": false, "error": e })))
                     }
                 }
@@ -773,7 +773,7 @@ impl Editor {
     }
 
     /// Unified shell capability query (`(enabled, checked)`): checks bundled
-    /// Rustudio Luau plugins, then Roblox built-in plugins (when configured for
+    /// Studio Luau plugins, then Roblox built-in plugins (when configured for
     /// that tool), then modular native Rust plugins in `PluginHost`.
     pub fn capability_state(&self, cap: &str) -> (bool, Option<bool>) {
         if let Some((en, ck)) = self.bundled_capability_state(cap) {
@@ -851,9 +851,9 @@ impl Editor {
             if self.harness.no_plugins {
                 self.plugins.set_enabled(false);
             } else {
-                self.builtin_tools = rustudio_core::rustudio_settings::BuiltinToolChoices::from_settings();
+                self.builtin_tools = studio_core::studio_settings::BuiltinToolChoices::from_settings();
                 self.sync_native_builtins();
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::Draggers)
+                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers)
                     && matches!(
                         self.tool,
                         crate::app::Tool::Select | crate::app::Tool::Move | crate::app::Tool::Scale | crate::app::Tool::Rotate
@@ -864,7 +864,7 @@ impl Editor {
                 let _ = self.plugins.load_bundled_suite();
                 if self.builtin_tools.plugins_enabled {
                     let _ = self.plugins.load_builtins_with_choices(self.builtin_tools);
-                    if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::ViewSelector) {
+                    if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::ViewSelector) {
                         self.plugins.wake_plugin_by_name("ViewSelector");
                     }
                 }
@@ -892,7 +892,7 @@ impl Editor {
         let uid = self.game.account.user_id().unwrap_or_else(|| {
             static FALLBACK_UID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
             *FALLBACK_UID.get_or_init(|| {
-                if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+                if std::env::var_os("STUDIO_NO_SESSION").is_some() {
                     0
                 } else {
                     crate::plugin_store::current_user_id()
@@ -903,7 +903,7 @@ impl Editor {
         // Plugin.GridSize / GetJoinMode read the editor's toolbar settings
         // (Play keeps them current while it runs).
         if self.game.play.is_none() {
-            rustudio_engine::runtime::domains::testing::set_editor_state(rustudio_engine::runtime::domains::testing::EditorState {
+            studio_engine::runtime::domains::testing::set_editor_state(studio_engine::runtime::domains::testing::EditorState {
                 snap_move: self.game.snap_move,
                 move_inc: self.game.move_inc,
                 snap_rotate: self.game.snap_rotate,
@@ -934,15 +934,15 @@ impl Editor {
                 .any(|(_, a)| matches!(a, crate::app::HarnessAction::UiAction(n) if n.starts_with("plugin-prompt:")));
         super::permissions::set_auto_deny(self.harness.run.no_ui && !answers);
         let rendering = self.game.play.is_none();
-        let realtime = self.game.fixed_dt.is_none() && !rustudio_core::sim_clock::on();
+        let realtime = self.game.fixed_dt.is_none() && !studio_core::sim_clock::on();
         let mut cam_sent = ui_flush.cam_sent;
-        let pre = |rt: &rustudio_engine::runtime::Runtime| {
+        let pre = |rt: &studio_engine::runtime::Runtime| {
             super::widgets_ui::apply_plugin_ui_flush(rt, ui_flush, &mut cam_sent);
         };
         match self.game.play_saved_doc_mut() {
             Some(doc) => {
                 // (Play holds the edit document meanwhile.)
-                let doc: *mut rustudio_core::doc::Document = doc;
+                let doc: *mut studio_core::doc::Document = doc;
                 // SAFETY: `doc` lives in self.game.play, which plugin_tick
                 // doesn't touch while the host runs.
                 self.plugins.tick_with_pre(unsafe { &mut *doc }, dt, rendering, realtime, pre);
@@ -968,7 +968,7 @@ impl Editor {
             return;
         }
         let (mut cmds, seeks, listener) = self.plugins.take_edit_audio_requests();
-        cmds.extend(sounds.into_iter().map(|r| (r, rustudio_engine::runtime::ext::SoundCmd::PlayLocal)));
+        cmds.extend(sounds.into_iter().map(|r| (r, studio_engine::runtime::ext::SoundCmd::PlayLocal)));
         let events = self.game.edit_audio_tick(cmds, seeks, listener);
         self.plugins.sync_edit_audio_to_vm(&self.game.edit_audio.lengths);
         self.plugins.deliver_edit_audio_events(&mut self.game.doc, &events);
@@ -1017,7 +1017,7 @@ impl Editor {
 
     /// The profiler's Scripts tab asked to open a script at a line.
     fn profiler_open_requests(&mut self) {
-        let Some(req) = rustudio_profiler_ui::scripts::take_open_request() else { return };
+        let Some(req) = studio_profiler_ui::scripts::take_open_request() else { return };
         let doc = &self.game.doc;
         let Some(script) = profiler_script_ref(doc, &req.script) else {
             self.push_log(Level::Warn, format!("Profiler: can't find {} in this place to open it", req.script));
@@ -1066,7 +1066,7 @@ impl Editor {
                 }
                 // The ribbon's tool changes (Studio's Group / Ungroup act
                 // on the selection; the color / material pickers have no
-                // rustudio tool and only report back).
+                // studio tool and only report back).
                 super::EditorRequest::SelectRibbonTool { tool } => {
                     use crate::app::Tool;
                     let native_draggers = self.native_tool_loaded(super::builtin_suite::DRAGGERS_ID);
@@ -1116,55 +1116,55 @@ fn pretty_bundled_name(stem: &str) -> String {
 
 fn bundled_suite_description(id: &str, path: &std::path::Path) -> String {
     match id {
-        "rustudio_9SliceEditor" => {
+        "studio_9SliceEditor" => {
             "Visually edit SliceCenter 9-slice margins on ImageLabel and ImageButton UI (reactive Luau / Vide)".to_string()
         }
-        "rustudio_PathEditor" => {
+        "studio_PathEditor" => {
             "Visually edit Path2D Bézier control points, tangents, and presets (reactive Luau / Vide)".to_string()
         }
-        "rustudio_TextureViewer" => {
+        "studio_TextureViewer" => {
             "Audit, preview, select, and bulk-replace textures across the place (reactive Luau / Vide)".to_string()
         }
-        "rustudio_PlayerEmulator" => {
+        "studio_PlayerEmulator" => {
             "Emulate player country/region, locale, pseudolocalization, and PolicyService flags (reactive Luau / Vide)".to_string()
         }
-        "rustudio_EventEmulator" => {
+        "studio_EventEmulator" => {
             "Emulate MemStorageService and VirtualInputManager / RBX events with live log (reactive Luau / Vide)".to_string()
         }
-        "rustudio_ForceVisualizationControl" => {
+        "studio_ForceVisualizationControl" => {
             "Toggle physics force, torque, contact, constraint, and fluid draw overlays & scales (reactive Luau / Vide)".to_string()
         }
-        "rustudio_TagEditor" => {
+        "studio_TagEditor" => {
             "Inspect, create, and assign CollectionService tags (reactive Luau / Vide)".to_string()
         }
-        "rustudio_AlignmentTool" => {
+        "studio_AlignmentTool" => {
             "Align selected parts and models along X, Y, or Z axes (reactive Luau / Vide)".to_string()
         }
-        "rustudio_WindControl" => {
+        "studio_WindControl" => {
             "Configure Workspace.GlobalWind speed, compass heading, and vector (reactive Luau / Vide)".to_string()
         }
-        "rustudio_CollisionGroups" => {
+        "studio_CollisionGroups" => {
             "Manage PhysicsService collision groups, matrix, and part assignments (reactive Luau / Vide)".to_string()
         }
-        "rustudio_AudioDiscovery" => {
+        "studio_AudioDiscovery" => {
             "Inspect, search, select, and preview all Sound & AudioPlayer objects (reactive Luau / Vide)".to_string()
         }
-        "rustudio_MaterialManager" => {
+        "studio_MaterialManager" => {
             "Browse built-in materials, toggle 2022 materials, and manage MaterialVariants (reactive Luau / Vide)".to_string()
         }
-        "rustudio_PivotEditor" => {
+        "studio_PivotEditor" => {
             "Edit, snap, and reset PivotOffset / WorldPivot on parts and models (reactive Luau / Vide)".to_string()
         }
-        "rustudio_StyleEditor" => {
+        "studio_StyleEditor" => {
             "Create and edit UI StyleSheets, StyleRules, and StyleLinks (reactive Luau / Vide)".to_string()
         }
-        "rustudio_LocalizationTools" => {
+        "studio_LocalizationTools" => {
             "Inspect, edit, and auto-capture LocalizationTable entries (reactive Luau / Vide)".to_string()
         }
-        "rustudio_FindInPlace" => {
+        "studio_FindInPlace" => {
             "Search & replace across all Script, LocalScript, and ModuleScript objects (reactive Luau / Vide)".to_string()
         }
-        "rustudio_ObjectBrowser" => {
+        "studio_ObjectBrowser" => {
             "Browse live Studio Enums and insertable classes (reactive Luau / Vide)".to_string()
         }
         _ => format!(
@@ -1178,9 +1178,9 @@ fn bundled_suite_description(id: &str, path: &std::path::Path) -> String {
 /// `choices` routes that tool to Roblox's `.rbxm` plugin.
 fn roblox_capability_target(
     cap: &str,
-    choices: rustudio_core::rustudio_settings::BuiltinToolChoices,
+    choices: studio_core::studio_settings::BuiltinToolChoices,
 ) -> Option<(&'static str, Option<&'static str>, Option<&'static str>)> {
-    use rustudio_core::rustudio_settings::BuiltinTool;
+    use studio_core::studio_settings::BuiltinTool;
     match cap {
         "clip_editor" if choices.use_roblox(BuiltinTool::AnimationEditor) => {
             Some(("AnimationClipEditor", Some("Animations"), Some("Animation Editor")))
@@ -1219,7 +1219,7 @@ fn roblox_capability_target(
 /// A profiled script's full name in `doc`: the path itself, else where Play
 /// copied it from (PlayerScripts, PlayerGui, Backpack and character scripts
 /// come from the Starter containers).
-fn profiler_script_ref(doc: &rustudio_core::doc::Document, full: &str) -> Option<rbx_dom_weak::types::Ref> {
+fn profiler_script_ref(doc: &studio_core::doc::Document, full: &str) -> Option<rbx_dom_weak::types::Ref> {
     let walk = |path: &[&str]| -> Option<rbx_dom_weak::types::Ref> {
         let mut cur = doc.dom.root_ref();
         for name in path {
@@ -1250,7 +1250,7 @@ mod profiler_open_tests {
 
     #[test]
     fn play_copies_map_back_to_their_starter_scripts() {
-        let mut d = rustudio_core::doc::Document::new_place();
+        let mut d = studio_core::doc::Document::new_place();
         let root = d.dom.root_ref();
         let sss = d.find_child(root, "ServerScriptService").unwrap();
         let npc = d.dom.insert(sss, InstanceBuilder::new("Script").with_name("NPC"));

@@ -170,7 +170,7 @@ pub fn ensure_installed(lua: &Lua) {
         }
     };
     patch(&lua.globals());
-    if let Ok(shared) = lua.named_registry_value::<Table>("rustudio_shared") {
+    if let Ok(shared) = lua.named_registry_value::<Table>("studio_shared") {
         patch(&shared);
     }
 }

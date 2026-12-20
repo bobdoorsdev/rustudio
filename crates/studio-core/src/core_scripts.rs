@@ -13,7 +13,7 @@
 //!   `StarterScript`, `LoadingScript`, `Connection`, `ServerStarterScript`,
 //!   `CoreScripts/<Name>` (what `ScriptContext:AddCoreScriptLocal` runs), the
 //!   `ServerCoreScripts/<Name>` and the `CoreScriptLocalization` tables,
-//! - `PatchRoot.PlayerScripts`: the default PlayerModule (rustudio reads the
+//! - `PatchRoot.PlayerScripts`: the default PlayerModule (studio reads the
 //!   text copy in `ExtraContent/scripts/PlayerScripts` instead).
 //!
 //! Every script's `Source` is a ProtectedString (binary property type
@@ -112,9 +112,9 @@ pub fn patch_path() -> Option<PathBuf> {
 }
 
 /// Studio's BuiltInPlugins/Optimized_Embedded_Signature directory, when present
-/// (`RUSTUDIO_BUILTIN_PLUGINS_DIR` overrides `default_scripts::studio_dir()`).
+/// (`STUDIO_BUILTIN_PLUGINS_DIR` overrides `default_scripts::studio_dir()`).
 pub fn builtin_plugins_dir() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("RUSTUDIO_BUILTIN_PLUGINS_DIR") {
+    if let Ok(p) = std::env::var("STUDIO_BUILTIN_PLUGINS_DIR") {
         if !p.is_empty() {
             let p = PathBuf::from(p);
             return p.is_dir().then_some(p);

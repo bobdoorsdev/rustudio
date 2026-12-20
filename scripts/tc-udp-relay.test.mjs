@@ -51,7 +51,7 @@ test("validateUdpTarget allows only Roblox 128.116.0.0/16 high ports by default"
 test("enforces allowedOrigins, per-IP CF-Connecting-IP cap, and global cap", async () => {
   const srv = http.createServer();
   attachUdpRelay(srv, {
-    allowedOrigins: "https://web.rustudio.org",
+    allowedOrigins: "https://web.studio.org",
     maxPerIp: 2,
     maxConns: 3,
   });
@@ -73,7 +73,7 @@ test("enforces allowedOrigins, per-IP CF-Connecting-IP cap, and global cap", asy
 
     // Non-Roblox target -> 403 even with valid Origin
     const badTarget = await rawUpgrade(port, "/__tc_udp?host=8.8.8.8&port=5353", {
-      Origin: "https://web.rustudio.org",
+      Origin: "https://web.studio.org",
     });
     assert.equal(badTarget.status, 403);
     badTarget.socket.destroy();
@@ -81,14 +81,14 @@ test("enforces allowedOrigins, per-IP CF-Connecting-IP cap, and global cap", asy
     // Per-IP cap = 2 for IP A
     for (let i = 0; i < 2; i++) {
       const ok = await rawUpgrade(port, "/__tc_udp?host=128.116.63.33&port=64852", {
-        Origin: "https://web.rustudio.org",
+        Origin: "https://web.studio.org",
         "CF-Connecting-IP": "203.0.113.10",
       });
       assert.equal(ok.status, 101);
       openSockets.push(ok.socket);
     }
     const overIp = await rawUpgrade(port, "/__tc_udp?host=128.116.63.33&port=64852", {
-      Origin: "https://web.rustudio.org",
+      Origin: "https://web.studio.org",
       "CF-Connecting-IP": "203.0.113.10",
     });
     assert.equal(overIp.status, 429);
@@ -96,14 +96,14 @@ test("enforces allowedOrigins, per-IP CF-Connecting-IP cap, and global cap", asy
 
     // IP B takes 3rd global slot -> 101, then 4th fails global cap -> 429
     const ipB = await rawUpgrade(port, "/__tc_udp?host=128.116.63.33&port=64852", {
-      Origin: "https://web.rustudio.org",
+      Origin: "https://web.studio.org",
       "CF-Connecting-IP": "203.0.113.11",
     });
     assert.equal(ipB.status, 101);
     openSockets.push(ipB.socket);
 
     const overGlobal = await rawUpgrade(port, "/__tc_udp?host=128.116.63.33&port=64852", {
-      Origin: "https://web.rustudio.org",
+      Origin: "https://web.studio.org",
       "CF-Connecting-IP": "203.0.113.12",
     });
     assert.equal(overGlobal.status, 429);
@@ -115,7 +115,7 @@ test("enforces allowedOrigins, per-IP CF-Connecting-IP cap, and global cap", asy
     await new Promise((r) => setTimeout(r, 50));
 
     const reused = await rawUpgrade(port, "/__tc_udp?host=128.116.63.33&port=64852", {
-      Origin: "https://web.rustudio.org",
+      Origin: "https://web.studio.org",
       "CF-Connecting-IP": "203.0.113.10",
     });
     assert.equal(reused.status, 101);

@@ -14,7 +14,7 @@ mod static_cells;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use bytemuck::{Pod, Zeroable};
 use egui_wgpu::wgpu;
@@ -22,7 +22,7 @@ use glam::{Mat4, Vec3};
 use rbx_dom_weak::types::Ref;
 use wgpu::util::DeviceExt;
 
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 /// Main viewport scene buffer: Studio's R10G10B10A2_UNORM holding
 /// `sqrt(clamp(L * 0.25 * exposure, 0, 1))`, cutting MSAA bandwidth in half
@@ -224,9 +224,9 @@ impl LightShadows {
         // local shadow budget).
         let mut scale = if !reduced
             && !cfg!(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))
-            && !rustudio_core::rustudio_settings::weak_gpu()
+            && !studio_core::studio_settings::weak_gpu()
             && caps.device_type != wgpu::DeviceType::Cpu
-            && caps.limits.max_texture_dimension_2d >= rustudio_core::mech::LSHADOW_ATLAS * 2
+            && caps.limits.max_texture_dimension_2d >= studio_core::mech::LSHADOW_ATLAS * 2
         {
             2u32
         } else {
@@ -247,8 +247,8 @@ impl LightShadows {
         };
         use wgpu::TextureUsages as U;
         let (side, unit, moments_tex, statics_tex, work_texs) = loop {
-            let side = if disabled { 1 } else { rustudio_core::mech::LSHADOW_ATLAS * scale };
-            let unit = rustudio_core::mech::LSHADOW_FACE * scale;
+            let side = if disabled { 1 } else { studio_core::mech::LSHADOW_ATLAS * scale };
+            let unit = studio_core::mech::LSHADOW_FACE * scale;
             let oom_scope = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
             let val_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
             let moments_tex = tex("light shadow moments", side, LSHADOW_FORMAT, U::RENDER_ATTACHMENT | U::TEXTURE_BINDING);
@@ -281,7 +281,7 @@ impl LightShadows {
                     continue;
                 }
             } else if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "light shadow atlas allocation failed (scale={scale}, disabled={disabled}): {err}");
+                log::warn!(target: "studio::gpu", "light shadow atlas allocation failed (scale={scale}, disabled={disabled}): {err}");
                 if !disabled && scale > 1 {
                     scale = 1;
                     continue;
@@ -300,7 +300,7 @@ impl LightShadows {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let n = rustudio_core::mech::LSHADOW_MAX_LIGHTS.max(1);
+        let n = studio_core::mech::LSHADOW_MAX_LIGHTS.max(1);
         let work = if let Some((lin_tex, depth_tex, blur_tex)) = work_texs {
             let lin_view = lin_tex.create_view(&Default::default());
             let depth_view = depth_tex.create_view(&Default::default());
@@ -398,8 +398,8 @@ impl LightShadows {
                         device,
                         &format!(
                             "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\n{LSHADOW_BLUR_WGSL}",
-                            rustudio_core::mech::EVSM_POS_EXP,
-                            rustudio_core::mech::EVSM_NEG_EXP
+                            studio_core::mech::EVSM_POS_EXP,
+                            studio_core::mech::EVSM_NEG_EXP
                         ),
                     )
                     .into(),
@@ -504,8 +504,8 @@ impl LightShadows {
     /// 1/0.94896), near LSHADOW_NEAR, far its Range.
     fn faces(pos: Vec3, range: f32) -> [(Mat4, Vec3); 6] {
         let axes = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
-        let fov = 2.0 * rustudio_core::mech::LSHADOW_TAN_HALF_FOV.atan();
-        let proj = Mat4::perspective_rh(fov, 1.0, rustudio_core::mech::LSHADOW_NEAR, range.max(rustudio_core::mech::LSHADOW_NEAR * 2.0));
+        let fov = 2.0 * studio_core::mech::LSHADOW_TAN_HALF_FOV.atan();
+        let proj = Mat4::perspective_rh(fov, 1.0, studio_core::mech::LSHADOW_NEAR, range.max(studio_core::mech::LSHADOW_NEAR * 2.0));
         axes.map(|a| {
             let up = if a.y.abs() > 0.5 { Vec3::Z } else { Vec3::Y };
             (proj * Mat4::look_to_rh(pos, a, up), a)
@@ -521,7 +521,7 @@ impl LightShadows {
             return None;
         }
         let half_angle = cos_half.acos();
-        let near = (half_extent / half_angle.tan()).max(rustudio_core::mech::LSHADOW_NEAR);
+        let near = (half_extent / half_angle.tan()).max(studio_core::mech::LSHADOW_NEAR);
         let far = near + range;
         if far <= near {
             return None;
@@ -541,7 +541,7 @@ fn lshadow_clock() -> f64 {
     T0.elapsed().as_secs_f64()
 }
 const SAMPLES: u32 = 4;
-const SHADOW_SIZE: u32 = rustudio_core::mech::SHADOW_MAP_TEXELS;
+const SHADOW_SIZE: u32 = studio_core::mech::SHADOW_MAP_TEXELS;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -600,7 +600,7 @@ pub struct Globals {
     pub ssao: [f32; 4],
     pub dof: [f32; 4],
     /// Render tuning: x shading detail (2 high, 1 medium, 0 low), y 1 =
-    /// RUSTUDIO_PROBE_FLAT (a flat colour from every part, measuring the
+    /// STUDIO_PROBE_FLAT (a flat colour from every part, measuring the
     /// raster's cost without the shading), z the terrain probe, w Automatic.
     pub perf: [f32; 4],
     /// Studio's low-quality ambient terms with the environment cubes
@@ -630,7 +630,7 @@ pub struct LightRaw {
     pub surface_v: [f32; 4],
 }
 
-pub use rustudio_core::vertex::Vertex;
+pub use studio_core::vertex::Vertex;
 
 /// Box-projected UVs for built-in shapes. Each face is seen from outside
 /// with its image upright: the front face (−Z) has image-left at +X (the
@@ -808,7 +808,7 @@ pub struct Frame<'a> {
 }
 
 /// Studs per side of the cells static parts are grouped into.
-const CELL: f32 = rustudio_core::mech::RENDER_CELL;
+const CELL: f32 = studio_core::mech::RENDER_CELL;
 
 /// Which pass a draw belongs to; None = blended part, sorted every frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -879,7 +879,7 @@ fn blend_casters(
         // too, but a nonempty run alone forces the sun atlas to refresh.
         if raw.extra[1] as u32 & NO_SHADOW_BIT != 0
             || raw.extra[3] == DECAL_TEX_MODE
-            || raw.color[3] < rustudio_core::mech::SHADOW_CASTER_MIN_ALPHA
+            || raw.color[3] < studio_core::mech::SHADOW_CASTER_MIN_ALPHA
         {
             continue;
         }
@@ -907,7 +907,7 @@ fn transparent_order(a_kind: f32, a_distance: f32, b_kind: f32, b_distance: f32)
 }
 
 /// Builds the renderer on an adapter and draws frames through every pass
-/// (rustudio-render's GPU tests and tests/dx12.rs): panics with the adapter
+/// (studio-render's GPU tests and tests/dx12.rs): panics with the adapter
 /// and wgpu's error when something is refused.
 #[doc(hidden)]
 pub mod gpu_check {
@@ -929,7 +929,7 @@ pub mod gpu_check {
             ..Default::default()
         };
         let (device, queue) = crate::gpu_caps::block_on(adapter.request_device(&desc))
-            .unwrap_or_else(|e| panic!("{} ({:?}) refused rustudio's limits: {e}", info.name, info.backend));
+            .unwrap_or_else(|e| panic!("{} ({:?}) refused studio's limits: {e}", info.name, info.backend));
         let caps = crate::gpu_caps::GpuCaps::of_adapter(adapter, &device);
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut r = Renderer::with_caps(&device, &queue, &caps);
@@ -968,7 +968,7 @@ pub mod gpu_check {
         let sun = Vec3::new(0.3, 0.8, 0.2).normalize();
         let cascades = crate::sun_shadow::cascades(cam, -cam.normalize(), [0.5, 0.9], sun, 0.2);
         // A projected decal can have no triangles on its chosen face.
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let mut scene = crate::scene::Scene::default();
         scene.sync(&mut doc);
         let empty_mesh = r.add_mesh(&device, &[], &[], &[]);
@@ -1249,7 +1249,7 @@ mod gpu_tests {
     /// and Pass::Cutout draws only, and its CastShadow bit is off.
     #[test]
     fn decals_are_never_shadow_casters() {
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let mut scene = crate::scene::Scene::default();
         scene.sync(&mut doc);
         let host = PartDraw { alpha: 1.0, mesh: MeshKind::Block, custom_mesh: None, ..scene.parts[0].draw };
@@ -1345,7 +1345,7 @@ mod gpu_tests {
         let sky_irr = [Vec3::splat(0.2); 6];
         let indoor_irr = [Vec3::splat(0.1); 6];
 
-        let render_looking_at = |r: &mut Renderer, doc: &rustudio_core::doc::Document, look_dir: Vec3| -> Vec<u8> {
+        let render_looking_at = |r: &mut Renderer, doc: &studio_core::doc::Document, look_dir: Vec3| -> Vec<u8> {
             let mut cam = crate::camera::Camera::default();
             cam.fov_deg = 70.0;
             cam.pos = Vec3::new(0.0, 10.0, 0.0);
@@ -1418,7 +1418,7 @@ mod gpu_tests {
                         .with_property("Offset", Variant::Float32(0.25)),
                 );
             }
-            rustudio_core::doc::Document::from_play_dom(
+            studio_core::doc::Document::from_play_dom(
                 WeakDom::new(InstanceBuilder::new("DataModel").with_child(lighting)),
                 "sun_test".into(),
             )
@@ -1487,7 +1487,7 @@ mod gpu_tests {
             img.write_to(&mut std::io::Cursor::new(&mut png_bytes), image::ImageFormat::Png).unwrap();
         }
         let custom_uri = "rbxtemp://custom_ring_sun.png";
-        rustudio_core::assets::register_generated(custom_uri, png_bytes);
+        studio_core::assets::register_generated(custom_uri, png_bytes);
         let doc_custom = make_doc(14.5, 24.0, true, custom_uri, false);
         let img_custom = render_looking_at(&mut r, &doc_custom, sun_day);
         let center_hole = px_at(&img_custom, 128, 128);
@@ -1497,7 +1497,7 @@ mod gpu_tests {
             ring_px[0] >= 245 && ring_px[0] as i32 - center_hole[0] as i32 >= 25,
             "custom ring SunTextureId must render bright ring ({ring_px:?}) around darker center ({center_hole:?})"
         );
-        rustudio_core::assets::unregister_generated(custom_uri);
+        studio_core::assets::unregister_generated(custom_uri);
 
         // 6. Sunset angle (18:00) with Atmosphere: dimmed achromatic sun disc
         //    (matching Studio's AdvSky k-dimmed white rather than synthetic amber)
@@ -1625,7 +1625,7 @@ mod gpu_tests {
         let limits = crate::gpu_caps::required_limits(&adapter.limits());
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor { required_limits: limits, ..Default::default() })).unwrap();
         let mut renderer = Renderer::new(&device, &queue);
-        let mut vox = rustudio_core::terrain::Voxels::empty();
+        let mut vox = studio_core::terrain::Voxels::empty();
         // Same FillBlock: x,z in [0,32), y in [-16,0), full Grass voxels.
         for x in 0..8 { for y in -4..0 { for z in 0..8 { vox.set([x,y,z],2,1.0); } } }
         let mut rows = Vec::new();
@@ -1633,7 +1633,7 @@ mod gpu_tests {
             renderer.clear_terrain();
             for y in -1..=0 { for x in -1..=0 { for z in -1..=0 {
                 let key = [x,y,z];
-                let geometry = rustudio_core::terrain::grass_geometry_density(&vox,key,length,1.0);
+                let geometry = studio_core::terrain::grass_geometry_density(&vox,key,length,1.0);
                 let positions: Vec<_> = geometry.cells.iter().map(|cell| cell.batch.blades.iter().map(|&(_,first)| geometry.vertices[first..first+3].iter().map(|v|v.pos).collect::<Vec<_>>()).collect::<Vec<_>>()).collect();
                 renderer.set_terrain_grass_geometry(&device,key,geometry);
                 if let Some(chunk) = renderer.terrain_grass.get(&key) {
@@ -2104,7 +2104,7 @@ mod sky_env_tests {
         let stride = data.len() / 6;
         let visible = (size * size + (size / 2).pow(2)) as usize * 4;
         for (f, face) in data.chunks_exact(stride).enumerate() {
-            assert_eq!(&face[..visible], &rustudio_core::texture::mip_chain(size, size, &faces[f])[..visible]);
+            assert_eq!(&face[..visible], &studio_core::texture::mip_chain(size, size, &faces[f])[..visible]);
             for p in face[visible..].chunks_exact(4) {
                 assert!(p[1].abs_diff(128) <= 4, "constant channel changed: {p:?}");
                 assert_eq!(&p[2..], &[0, 255]);
@@ -2116,7 +2116,7 @@ mod sky_env_tests {
 
     #[test]
     fn prefilter_takes_only_six_faces_of_its_size() {
-        let pre = rustudio_core::mech::ENV_PREFILTER_SIZE as usize;
+        let pre = studio_core::mech::ENV_PREFILTER_SIZE as usize;
         // A level of another size (a sky whose faces aren't 128 x 2^n) is
         // refused instead of read past its end.
         let wrong = vec![128u8; 6 * (pre + 22) * (pre + 22) * 4];
@@ -2155,7 +2155,7 @@ mod cull_tests {
             ))),
             surface_config: egui_wgpu::SurfaceConfig::LOW_LATENCY,
         };
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let mut scene = crate::scene::Scene::default();
         scene.sync(&mut doc);
         let block = PartDraw {
@@ -2240,7 +2240,7 @@ mod cull_tests {
             "rbxasset://sky/bn.dds",
         ]
         .iter()
-        .any(|id| !rustudio_core::assets::resolve(id, None).is_some_and(|p| p.is_file()))
+        .any(|id| !studio_core::assets::resolve(id, None).is_some_and(|p| p.is_file()))
         {
             eprintln!("no Studio cloud textures, skipped");
             return;
@@ -2252,7 +2252,7 @@ mod cull_tests {
         cam.pos = Vec3::Y * 6000.0;
         cam.pitch = 1.5;
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(96.0, 96.0));
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
         let irr = [Vec3::splat(0.5); 6];
         let fl = crate::lighting::globals(&doc, &cam, rect, 0, false, &irr, &irr);
         let ceiling = Ref::new();
@@ -2335,7 +2335,7 @@ mod cull_tests {
             ..Default::default()
         };
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(96.0, 96.0));
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
         let irr = [Vec3::splat(0.5); 6];
         let fl = crate::lighting::globals(&doc, &cam, rect, 0, false, &irr, &irr);
         let mut frame = Frame {
@@ -2693,7 +2693,7 @@ mod cull_tests {
         cam.yaw = (-dir.x).atan2(-dir.z);
         cam.pitch = dir.y.clamp(-0.99, 0.99).asin();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(256.0, 144.0));
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
         let irr = [Vec3::splat(0.6); 6];
         let fl = crate::lighting::globals(&doc, &cam, rect, 0, false, &irr, &irr);
         let frame = Frame {
@@ -2788,7 +2788,7 @@ mod caster_tests {
 
     #[test]
     fn semi_transparent_parts_cast_down_to_studios_cutoff() {
-        assert_eq!(rustudio_core::mech::SHADOW_CASTER_MIN_ALPHA, 0.252);
+        assert_eq!(studio_core::mech::SHADOW_CASTER_MIN_ALPHA, 0.252);
         let part = |alpha: f32, tex_mode: f32, kind: f32| {
             let mut r = HIDDEN;
             r.color[3] = alpha;
@@ -2949,7 +2949,7 @@ const NO_CELL: u32 = u32::MAX;
 
 /// Same place within float noise: a CFrame write of the same value comes
 /// back through the scene's transform maths with its low bits changed.
-fn near_xf(a: &rustudio_core::math::Xform, b: &rustudio_core::math::Xform) -> bool {
+fn near_xf(a: &studio_core::math::Xform, b: &studio_core::math::Xform) -> bool {
     a.pos.abs_diff_eq(b.pos, 1e-4) && a.rot.abs_diff_eq(b.rot, 1e-5)
 }
 
@@ -3113,11 +3113,11 @@ fn morton(c: [i32; 3]) -> u64 {
     spread(o(c[0])) | spread(o(c[1])) << 1 | spread(o(c[2])) << 2
 }
 
-/// Culling stages switched off, for diagnosis: RUSTUDIO_CULL_OFF=LIST, and
-/// RUSTUDIO_CULL_OFF_FILE=PATH, the same list read from PATH each frame
+/// Culling stages switched off, for diagnosis: STUDIO_CULL_OFF=LIST, and
+/// STUDIO_CULL_OFF_FILE=PATH, the same list read from PATH each frame
 /// while it exists (one view compared with and without a stage in one
 /// run). LIST: occlusion, frustum, lod, distance, or all.
-/// RUSTUDIO_NO_OCCLUSION=1 is `occlusion`.
+/// STUDIO_NO_OCCLUSION=1 is `occlusion`.
 #[derive(Clone, Copy, Default)]
 struct CullOff {
     occlusion: bool,
@@ -3129,11 +3129,11 @@ struct CullOff {
 impl CullOff {
     fn now() -> Self {
         static ENV: std::sync::LazyLock<(String, Option<std::path::PathBuf>)> = std::sync::LazyLock::new(|| {
-            let mut list = std::env::var("RUSTUDIO_CULL_OFF").unwrap_or_default();
-            if std::env::var_os("RUSTUDIO_NO_OCCLUSION").is_some() {
+            let mut list = std::env::var("STUDIO_CULL_OFF").unwrap_or_default();
+            if std::env::var_os("STUDIO_NO_OCCLUSION").is_some() {
                 list.push_str(",occlusion");
             }
-            (list, std::env::var_os("RUSTUDIO_CULL_OFF_FILE").map(Into::into))
+            (list, std::env::var_os("STUDIO_CULL_OFF_FILE").map(Into::into))
         });
         let (list, file) = &*ENV;
         let mut off = Self::default();
@@ -3318,14 +3318,14 @@ impl GrassRange {
     fn count_scaled(&self, camera: Vec3, radius_scale: f32) -> u32 {
         let distance = camera.distance(camera.clamp(self.lo, self.hi));
         let cull = if self.near {
-            rustudio_core::mech::GRASS_NEAR_RADIUS
+            studio_core::mech::GRASS_NEAR_RADIUS
         } else {
-            rustudio_core::mech::GRASS_RADIUS * radius_scale
+            studio_core::mech::GRASS_RADIUS * radius_scale
         };
         if distance >= cull {
             return 0;
         }
-        let cap = rustudio_core::mech::GRASS_RADIUS;
+        let cap = studio_core::mech::GRASS_RADIUS;
         let factor = (2.0 / (1.0 + distance.min(cap) / cap) - 1.0).clamp(0.0, 1.0);
         let group = if self.near { 3 } else { 1 };
         let limit = ((self.allocated / group) as f32 * factor).trunc() as usize * group;
@@ -3406,7 +3406,7 @@ fn try_create_buffer_with_data(
 fn terrain_chunk_buffer(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    verts: &[rustudio_core::terrain::TerrainVertex],
+    verts: &[studio_core::terrain::TerrainVertex],
 ) -> Option<TerrainChunk> {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for v in verts {
@@ -3429,7 +3429,7 @@ fn terrain_chunk_buffer(
     };
     Some(TerrainChunk {
         grass_ranges: Vec::new(),
-        diagnostic_positions: if std::env::var_os("RUSTUDIO_CULL_EXPORT").is_some() { verts.iter().map(|v| v.pos).collect() } else { Vec::new() },
+        diagnostic_positions: if std::env::var_os("STUDIO_CULL_EXPORT").is_some() { verts.iter().map(|v| v.pos).collect() } else { Vec::new() },
         vbuf,
         count: verts.len() as u32,
         lo,
@@ -3457,7 +3457,7 @@ impl Drop for WaterChunk {
 /// Smooth water like solid terrain, using area-weighted face normals.
 /// At an open fan (a streamed chunk seam or bank), keep the field normal
 /// shared with the adjacent chunk instead of using a one-sided average.
-fn water_surface_normals(m: &rustudio_core::terrain::MaterialMesh) -> Vec<Vec3> {
+fn water_surface_normals(m: &studio_core::terrain::MaterialMesh) -> Vec<Vec3> {
     let mut normals = vec![Vec3::ZERO; m.positions.len()];
     let mut balance = vec![0i64; m.positions.len()];
     for t in m.indices.chunks_exact(3) {
@@ -3479,7 +3479,7 @@ fn water_surface_normals(m: &rustudio_core::terrain::MaterialMesh) -> Vec<Vec3> 
 
 #[test]
 fn water_normals_smooth_complete_fans_and_preserve_seam_gradients() {
-    use rustudio_core::terrain::{MaterialMesh, WATER};
+    use studio_core::terrain::{MaterialMesh, WATER};
     let mut mesh = MaterialMesh {
         material: WATER,
         positions: vec![[0., 0., 0.], [1., 0., 0.], [0., 0., -1.], [-2., 0., 0.], [0., 0., 1.]],
@@ -3501,7 +3501,7 @@ fn water_normals_smooth_complete_fans_and_preserve_seam_gradients() {
 fn water_chunk_buffer(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    m: &rustudio_core::terrain::MaterialMesh,
+    m: &studio_core::terrain::MaterialMesh,
 ) -> Option<WaterChunk> {
     let normals = water_surface_normals(m);
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
@@ -3510,7 +3510,7 @@ fn water_chunk_buffer(
     // corner packs the projection axis and its cell's detiling byte.
     for t in m.indices.chunks_exact(3) {
         let [a, b, c] = [t[0], t[1], t[2]].map(|i| {
-            let axis = rustudio_core::terrain::studio_axis(normals[i as usize].to_array(), false);
+            let axis = studio_core::terrain::studio_axis(normals[i as usize].to_array(), false);
             let random = m.rand.get(i as usize).copied().unwrap_or(0);
             f32::from(axis) + 32.0 * f32::from(random)
         });
@@ -4090,7 +4090,7 @@ impl MeshPool {
             return None;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "mesh slab allocation failed: {err}");
+            log::warn!(target: "studio::gpu", "mesh slab allocation failed: {err}");
             return None;
         }
         vbuf.unmap();
@@ -4358,7 +4358,7 @@ impl Mesh {
     fn upload(device: &wgpu::Device, label: &str, verts: &[Vertex], usage: wgpu::BufferUsages, cull: Option<bool>) -> Mesh {
         Self::try_upload(device, label, verts, usage, cull).unwrap_or_else(|| {
             let max = device.limits().max_buffer_size;
-            log::warn!(target: "rustudio::gpu", "{label}: {} corners cannot fit in the GPU's {max}-byte buffer limit; not drawn", verts.len());
+            log::warn!(target: "studio::gpu", "{label}: {} corners cannot fit in the GPU's {max}-byte buffer limit; not drawn", verts.len());
             Self::upload(device, label, &[], usage, cull)
         })
     }
@@ -4374,7 +4374,7 @@ impl Mesh {
     }
 
     fn try_upload_in(pool: Option<&mut MeshPool>, device: &wgpu::Device, label: &str, verts: &[Vertex], usage: wgpu::BufferUsages, cull: Option<bool>) -> Option<Mesh> {
-        use rustudio_core::vertex::indexed;
+        use studio_core::vertex::indexed;
         let max = device.limits().max_buffer_size;
         let shared = if std::mem::size_of_val(verts) as u64 > max {
             let index_bytes = verts.len() as u64 * std::mem::size_of::<u32>() as u64;
@@ -4388,7 +4388,7 @@ impl Mesh {
         } else {
             None
         };
-        let bounds = rustudio_core::vertex::bounds_of(verts.iter().map(|v| v.pos));
+        let bounds = studio_core::vertex::bounds_of(verts.iter().map(|v| v.pos));
         match shared {
             Some((unique, index)) => Self::place(pool, device, label, &unique, Some(index), bounds, usage, cull),
             None => Self::place(pool, device, label, verts, None, bounds, usage, cull),
@@ -4398,7 +4398,7 @@ impl Mesh {
     /// A mesh laid out on the asset workers (`vertex::Prepared`) into the
     /// pool: only copies here. None when it doesn't fit a buffer as laid out
     /// or when GPU allocation hits OutOfMemory.
-    fn upload_prepared(pool: &mut MeshPool, device: &wgpu::Device, label: &str, p: &rustudio_core::vertex::Prepared, usage: wgpu::BufferUsages) -> Option<Mesh> {
+    fn upload_prepared(pool: &mut MeshPool, device: &wgpu::Device, label: &str, p: &studio_core::vertex::Prepared, usage: wgpu::BufferUsages) -> Option<Mesh> {
         let max = device.limits().max_buffer_size;
         match &p.indexed {
             Some((unique, index)) => {
@@ -4696,7 +4696,7 @@ struct ViewportPipelines {
     opaque_low: Option<[[std::sync::OnceLock<wgpu::RenderPipeline>; 2]; 2]>,
     /// fs_part_enc specialised (shader.wgsl SPEC_*) for runs of untextured,
     /// non-glass/water/ForceField parts in a frame without a debug view:
-    /// [cull back, two-sided]. Built eagerly when RUSTUDIO_SPEC_PIPELINE is set.
+    /// [cull back, two-sided]. Built eagerly when STUDIO_SPEC_PIPELINE is set.
     opaque_plain: Option<[wgpu::RenderPipeline; 2]>,
     /// Whether plain opaque runs may use background-compiled `plain_spec`
     /// pipelines specialised to the frame's globals.
@@ -4790,7 +4790,7 @@ fn part_vertex_buffers() -> [Option<wgpu::VertexBufferLayout<'static>>; 2] {
 
 fn terrain_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
-        array_stride: std::mem::size_of::<rustudio_core::terrain::TerrainVertex>() as u64,
+        array_stride: std::mem::size_of::<studio_core::terrain::TerrainVertex>() as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: TERRAIN_VERTEX_ATTRS,
     }
@@ -4944,12 +4944,12 @@ impl ViewportPipelines {
         // The debug views stay compiled in: without them ANV fuses some of
         // the lighting's shared products differently (one test-place pixel's
         // green rounded a step lower, deterministically); with them every
-        // pixel is the generic program's. (RUSTUDIO_SPEC_KEEP=t,k keeps
+        // pixel is the generic program's. (STUDIO_SPEC_KEEP=t,k keeps
         // those paths too: a diagnostic.)
-        let keep = std::env::var("RUSTUDIO_SPEC_KEEP").unwrap_or_default();
+        let keep = std::env::var("STUDIO_SPEC_KEEP").unwrap_or_default();
         let flag = |c: char| if keep.contains(c) { 1.0 } else { 0.0 };
         let plain = [("SPEC_TEXTURED", flag('t')), ("SPEC_SPECIAL_KINDS", flag('k')), ("SPEC_DEBUG_VIEWS", 1.0)];
-        // Eager opaque_plain when RUSTUDIO_SPEC_PIPELINE is explicitly set;
+        // Eager opaque_plain when STUDIO_SPEC_PIPELINE is explicitly set;
         // otherwise desktop non-ANV/non-GL viewports compile `plain_spec`
         // lazily on a worker thread via `plain_for` (zero startup stall).
         let plain_spec_enabled = probe_bgl.is_none() && spec_pipelines_for(device);
@@ -5086,11 +5086,11 @@ impl ViewportPipelines {
     // camera. Being relative to the depth's own precision, it holds at any
     // distance and grazing angle, where a fixed lift off the face did not.
     fn decal_bias(&self) -> wgpu::DepthBiasState {
-        let units = rustudio_core::mech::DECAL_DEPTH_BIAS;
+        let units = studio_core::mech::DECAL_DEPTH_BIAS;
         wgpu::DepthBiasState {
             constant: units,
-            slope_scale: units as f32 * rustudio_core::mech::DEPTH_BIAS_SLOPE_PER_UNIT,
-            clamp: if self.bias_clamp { units as f32 * rustudio_core::mech::DEPTH_BIAS_CLAMP_PER_UNIT } else { 0.0 },
+            slope_scale: units as f32 * studio_core::mech::DEPTH_BIAS_SLOPE_PER_UNIT,
+            clamp: if self.bias_clamp { units as f32 * studio_core::mech::DEPTH_BIAS_CLAMP_PER_UNIT } else { 0.0 },
         }
     }
 
@@ -5712,7 +5712,7 @@ impl ViewportPipelines {
     }
 
     /// Eagerly compiles all optional pipelines. Called on the desktop
-    /// background prebuild thread (`rustudio-pipelines`) so multi-threaded
+    /// background prebuild thread (`studio-pipelines`) so multi-threaded
     /// native backends pay zero mid-session shader compilation hitches while
     /// WebGL2 / single-context / wasm32 backends compile only pipelines that
     /// are actually drawn.
@@ -5780,20 +5780,20 @@ impl ViewportPipelines {
     }
 }
 
-/// RUSTUDIO_SPEC_PIPELINE: force eager specialised fs_part pipelines even on
+/// STUDIO_SPEC_PIPELINE: force eager specialised fs_part pipelines even on
 /// adapters where they are skipped by default.
 fn spec_pipelines_forced() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_SPEC_PIPELINE").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_SPEC_PIPELINE").is_some())
 }
 
 /// Whether plain opaque runs should use specialised fs_part pipelines
 /// (shader.wgsl SPEC_*). On by default on desktop non-GL backends except
 /// Intel Mesa ANV (where FMA fusion rounds one test-place pixel by 1/255).
-/// RUSTUDIO_NO_SPEC_PIPELINE disables; RUSTUDIO_SPEC_PIPELINE forces on.
+/// STUDIO_NO_SPEC_PIPELINE disables; STUDIO_SPEC_PIPELINE forces on.
 fn spec_pipelines_for(device: &wgpu::Device) -> bool {
     static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *OFF.get_or_init(|| std::env::var_os("RUSTUDIO_NO_SPEC_PIPELINE").is_some()) {
+    if *OFF.get_or_init(|| std::env::var_os("STUDIO_NO_SPEC_PIPELINE").is_some()) {
         return false;
     }
     if spec_pipelines_forced() {
@@ -5913,7 +5913,7 @@ impl ViewportPipelines {
                 return None;
             }
             static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            if *OFF.get_or_init(|| std::env::var_os("RUSTUDIO_NO_SPEC_PIPELINE").is_some()) {
+            if *OFF.get_or_init(|| std::env::var_os("STUDIO_NO_SPEC_PIPELINE").is_some()) {
                 return None;
             }
             let mut map = self.plain_spec.lock().unwrap_or_else(|e| e.into_inner());
@@ -5922,7 +5922,7 @@ impl ViewportPipelines {
                 // Single-context backend (OpenGL): compile inline, once per
                 // mask, instead of contending on the GL context from a worker.
                 None if crate::gpu_caps::single_context_backend(device) => {
-                    let _b = rustudio_core::bench::scope("plain_spec_pipeline");
+                    let _b = studio_core::bench::scope("plain_spec_pipeline");
                     let src = (std::sync::Arc::new(spec_source(&self.plain_src.0, false, false, Some(mask))), self.plain_src.1.clone(), self.plain_src.2.clone());
                     let pipes = [Some(wgpu::Face::Back), None].map(|cull| opaque_part_pipeline(device, &src, cull));
                     map.insert(mask, Some(pipes.clone()));
@@ -5932,7 +5932,7 @@ impl ViewportPipelines {
                     map.insert(mask, None);
                     let (device, src, cache) = (device.clone(), self.plain_src.clone(), self.plain_spec.clone());
                     std::thread::Builder::new()
-                        .name("rustudio-pipeline".into())
+                        .name("studio-pipeline".into())
                         .stack_size(crate::SHADER_STACK_SIZE)
                         .spawn(move || {
                             // (GPU objects drop before the hold: render_thread::quiesce)
@@ -6448,7 +6448,7 @@ impl Renderer {
         let use_mesh_pool = caps.use_mesh_pool();
         let caps = caps.clone();
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("rustudio viewport"),
+            label: Some("studio viewport"),
             source: wgpu::ShaderSource::Wgsl(
                 crate::gpu_caps::shader_for(device, &shader_source(reduced, tight, storage_lights, full_mat)).into(),
             ),
@@ -6644,7 +6644,7 @@ impl Renderer {
             mapped_at_creation: false,
         });
         let lights_max = if storage_lights {
-            rustudio_core::mech::MAX_LIGHTS.max(1)
+            studio_core::mech::MAX_LIGHTS.max(1)
         } else {
             UNIFORM_MAX_LIGHTS
         };
@@ -6673,7 +6673,7 @@ impl Renderer {
         let mut shadow_side = SHADOW_SIZE.min(caps.limits.max_texture_dimension_2d.max(1));
         #[cfg(target_arch = "wasm32")]
         {
-            shadow_side = shadow_side.min(if rustudio_core::rustudio_settings::mobile_ui() { 512 } else { 1024 });
+            shadow_side = shadow_side.min(if studio_core::studio_settings::mobile_ui() { 512 } else { 1024 });
         }
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
@@ -6706,7 +6706,7 @@ impl Renderer {
                     continue;
                 }
             } else if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "sun shadow map allocation failed ({shadow_side}): {err}");
+                log::warn!(target: "studio::gpu", "sun shadow map allocation failed ({shadow_side}): {err}");
                 if shadow_side > 1 {
                     shadow_side = (shadow_side / 2).max(1);
                     continue;
@@ -6787,7 +6787,7 @@ impl Renderer {
         let materials = MaterialArrays::new(device, queue, 1, 1, full_mat);
         let allow_aniso = !cfg!(any(target_os = "android", target_os = "ios"))
             && caps.downlevel.contains(wgpu::DownlevelFlags::ANISOTROPIC_FILTERING);
-        let tex_aniso = if allow_aniso { rustudio_core::mech::TEXTURE_ANISOTROPY } else { 1 };
+        let tex_aniso = if allow_aniso { studio_core::mech::TEXTURE_ANISOTROPY } else { 1 };
         let low_aniso = if allow_aniso { 2 } else { 1 };
         let studs_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("studs"),
@@ -6816,7 +6816,7 @@ impl Renderer {
             || (cfg!(target_os = "android")
                 && (crate::gpu_caps::android_is_low_ram()
                     || !crate::gpu_caps::rgba16f_renderable_and_filterable()))
-            || (cfg!(target_arch = "wasm32") && rustudio_core::rustudio_settings::mobile_ui());
+            || (cfg!(target_arch = "wasm32") && studio_core::studio_settings::mobile_ui());
         let lshadow = LightShadows::new(
             device,
             &caps,
@@ -7182,7 +7182,7 @@ impl Renderer {
             }],
         });
         let terrain_vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<rustudio_core::terrain::TerrainVertex>() as u64,
+            array_stride: std::mem::size_of::<studio_core::terrain::TerrainVertex>() as u64,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Uint8x4, 3 => Uint8x4, 4 => Uint8x4, 5 => Float32x4],
         };
@@ -7302,9 +7302,9 @@ impl Renderer {
             terrain_lod_water: HashMap::new(),
             terrain_water_instance_buf: {
                 let raw = terrain_water_instance_raw(
-                    rustudio_core::mech::WATER_COLOR_DEFAULT,
-                    rustudio_core::mech::WATER_TRANSPARENCY_DEFAULT,
-                    rustudio_core::mech::WATER_REFLECTANCE_DEFAULT,
+                    studio_core::mech::WATER_COLOR_DEFAULT,
+                    studio_core::mech::WATER_TRANSPARENCY_DEFAULT,
+                    studio_core::mech::WATER_REFLECTANCE_DEFAULT,
                 );
                 device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("terrain water instance"),
@@ -7439,7 +7439,7 @@ impl Renderer {
             && !r.tight
             && !crate::gpu_health::oom_seen()
             && start != 1
-            && std::env::var_os("RUSTUDIO_NO_PIPELINE_PREBUILD").is_none()
+            && std::env::var_os("STUDIO_NO_PIPELINE_PREBUILD").is_none()
         {
             // Hand the base `Arc<ViewportPipelines>` sets to Main immediately
             // after `ViewportPipelines::new` (fast shader-module + layout init)
@@ -7469,7 +7469,7 @@ impl Renderer {
                 full_mat_params(&r.caps),
             );
             let spawned = std::thread::Builder::new()
-                .name("rustudio-pipelines".into())
+                .name("studio-pipelines".into())
                 .stack_size(crate::SHADER_STACK_SIZE)
                 .spawn(move || {
                     let mut to_warm: Vec<Arc<ViewportPipelines>> = Vec::with_capacity(plan.len());
@@ -7655,7 +7655,7 @@ impl Renderer {
     pub fn read_hdr(&self, rs: &egui_wgpu::RenderState) -> Option<(u32, u32, Vec<u8>)> {
         let target = self.target.as_ref()?;
         {
-            if let Ok(path) = std::env::var("RUSTUDIO_DUMP_HDR") {
+            if let Ok(path) = std::env::var("STUDIO_DUMP_HDR") {
                 if let Some((bloom_tex, bright_cap, half)) = self.postfx.bloom_dump_textures() {
                     if let Some(texture) = bright_cap {
                         if let Some((w, h, data)) = self.read_hdr_texture(rs, texture, half) {
@@ -7833,7 +7833,7 @@ impl Renderer {
             if !self.texture_budget_warned {
                 self.texture_budget_warned = true;
                 log::warn!(
-                    target: "rustudio::gpu",
+                    target: "studio::gpu",
                     "part texture VRAM budget reached ({} / {} MiB); falling back to solid colours for additional textures",
                     self.texture_vram_bytes >> 20,
                     self.texture_vram_budget >> 20,
@@ -8013,7 +8013,7 @@ impl Renderer {
                 return fallback_slot;
             }
             if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "part texture upload failed: {err}");
+                log::warn!(target: "studio::gpu", "part texture upload failed: {err}");
                 return fallback_slot;
             }
             break (bg, local_jobs, uploaded);
@@ -8292,7 +8292,7 @@ impl Renderer {
             if !self.texture_budget_warned {
                 self.texture_budget_warned = true;
                 log::warn!(
-                    target: "rustudio::gpu",
+                    target: "studio::gpu",
                     "part texture VRAM budget reached ({} / {} MiB); falling back to solid colours for additional textures",
                     self.texture_vram_bytes >> 20,
                     self.texture_vram_budget >> 20,
@@ -8363,7 +8363,7 @@ impl Renderer {
                 return fallback_slot;
             }
             if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "SurfaceAppearance separate texture upload failed: {err}");
+                log::warn!(target: "studio::gpu", "SurfaceAppearance separate texture upload failed: {err}");
                 return fallback_slot;
             }
             let slot_state = retain_for_updates.then_some(SurfaceSlot {
@@ -8702,7 +8702,7 @@ impl Renderer {
     /// part shaders at (roughness, N·V) as PrecomputedBRDFTexture. Without the
     /// file a 1×1 (1, 0): Fresnel F0 alone.
     fn brdf_lut_view(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-        let file = rustudio_core::assets::read_local_bytes("rbxasset://textures/brdfLUT.dds", None);
+        let file = studio_core::assets::read_local_bytes("rbxasset://textures/brdfLUT.dds", None);
         let parsed = file.and_then(|b| {
             if b.len() < 148 || &b[0..4] != b"DDS " || &b[84..88] != b"DX10" {
                 return None;
@@ -8999,7 +8999,7 @@ impl Renderer {
     fn try_studs_texture_mips(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        mips: &[rustudio_core::texture::Rgba],
+        mips: &[studio_core::texture::Rgba],
     ) -> Result<wgpu::TextureView, String> {
         let Some(top) = mips.first() else {
             return Err("empty studs mip chain".to_string());
@@ -9020,7 +9020,7 @@ impl Renderer {
         }
         if used < levels {
             let last = &mips[used.saturating_sub(1)];
-            let tail = rustudio_core::texture::data_mip_chain(last.width, last.height, &last.pixels);
+            let tail = studio_core::texture::data_mip_chain(last.width, last.height, &last.pixels);
             // Skip `last` itself since it was already appended above.
             data.extend_from_slice(&tail[last.pixels.len()..]);
         }
@@ -9116,7 +9116,7 @@ impl Renderer {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        mips: &[rustudio_core::texture::Rgba],
+        mips: &[studio_core::texture::Rgba],
     ) {
         if mips.is_empty() {
             return;
@@ -9142,7 +9142,7 @@ impl Renderer {
         h: u32,
         rgba: &[u8],
     ) {
-        let top = rustudio_core::texture::Rgba {
+        let top = studio_core::texture::Rgba {
             width: w,
             height: h,
             pixels: rgba.to_vec(),
@@ -9155,7 +9155,7 @@ impl Renderer {
         &mut self,
         device: &wgpu::Device,
         key: [i32; 3],
-        verts: &[rustudio_core::terrain::TerrainVertex],
+        verts: &[studio_core::terrain::TerrainVertex],
     ) {
         let _ = self.set_terrain_chunk_counted(device, key, verts);
     }
@@ -9166,7 +9166,7 @@ impl Renderer {
         &mut self,
         device: &wgpu::Device,
         key: [i32; 3],
-        verts: &[rustudio_core::terrain::TerrainVertex],
+        verts: &[studio_core::terrain::TerrainVertex],
     ) -> usize {
         if verts.is_empty() {
             if self.terrain_chunks.remove(&key).is_some() {
@@ -9192,13 +9192,13 @@ impl Renderer {
 
     /// Replaces one chunk of a coarse terrain level's triangles (none = the
     /// chunk goes): distant terrain, drawn and shadowed with the solid
-    /// terrain (`rustudio_core::terrain::LodTerrain`).
+    /// terrain (`studio_core::terrain::LodTerrain`).
     pub fn set_terrain_lod_chunk(
         &mut self,
         device: &wgpu::Device,
         level: u8,
         key: [i32; 3],
-        verts: &[rustudio_core::terrain::TerrainVertex],
+        verts: &[studio_core::terrain::TerrainVertex],
     ) {
         let chunk = if verts.is_empty() { None } else { terrain_chunk_buffer(device, &self.pool.queue, verts) };
         let changed = match chunk {
@@ -9237,7 +9237,7 @@ impl Renderer {
         &mut self,
         device: &wgpu::Device,
         key: [i32; 3],
-        mesh: Option<&rustudio_core::terrain::MaterialMesh>,
+        mesh: Option<&studio_core::terrain::MaterialMesh>,
     ) -> usize {
         match mesh.and_then(|m| water_chunk_buffer(device, &self.pool.queue, m)) {
             Some(chunk) => {
@@ -9259,7 +9259,7 @@ impl Renderer {
         device: &wgpu::Device,
         level: u8,
         key: [i32; 3],
-        mesh: Option<&rustudio_core::terrain::MaterialMesh>,
+        mesh: Option<&studio_core::terrain::MaterialMesh>,
     ) {
         match mesh.and_then(|m| water_chunk_buffer(device, &self.pool.queue, m)) {
             Some(chunk) => {
@@ -9401,7 +9401,7 @@ impl Renderer {
         &mut self,
         device: &wgpu::Device,
         key: [i32; 3],
-        verts: &[rustudio_core::terrain::TerrainVertex],
+        verts: &[studio_core::terrain::TerrainVertex],
     ) {
         self.grass_shadow_gen = self.grass_shadow_gen.wrapping_add(1);
         if verts.is_empty() {
@@ -9429,7 +9429,7 @@ impl Renderer {
             key,
             TerrainChunk {
                 grass_ranges: Vec::new(),
-                diagnostic_positions: if std::env::var_os("RUSTUDIO_CULL_EXPORT").is_some() {
+                diagnostic_positions: if std::env::var_os("STUDIO_CULL_EXPORT").is_some() {
                     verts.iter().map(|v| v.pos).collect()
                 } else {
                     Vec::new()
@@ -9442,7 +9442,7 @@ impl Renderer {
         );
     }
 
-    pub fn set_terrain_grass_geometry(&mut self, device: &wgpu::Device, key: [i32; 3], geometry: rustudio_core::terrain::GrassGeometry) {
+    pub fn set_terrain_grass_geometry(&mut self, device: &wgpu::Device, key: [i32; 3], geometry: studio_core::terrain::GrassGeometry) {
         let mut vertices = Vec::new();
         let mut ranges = Vec::new();
         for cell in geometry.cells {
@@ -9506,7 +9506,7 @@ impl Renderer {
         // One pack's 14 MB of maps (and any growth of the arrays) a frame:
         // a streamed area's new materials arrive together, and one frame on
         // a busy laptop spent 13 s growing the arrays and 4.6 s uploading.
-        if self.material_uploads >= rustudio_core::mech::MATERIAL_LAYERS_PER_FRAME {
+        if self.material_uploads >= studio_core::mech::MATERIAL_LAYERS_PER_FRAME {
             self.material_deferred = true;
             return -1;
         }
@@ -9541,7 +9541,7 @@ impl Renderer {
         };
         self.material_uploads += 1;
         if attempt_grow {
-            let _grow = rustudio_core::bench::scope("mat_layer_grow");
+            let _grow = studio_core::bench::scope("mat_layer_grow");
             let need = layer + 1;
             // Past 16 layers the arrays grow in steps, not by doubling: at
             // 16 MB a layer, a place with 70 materials held 128 layers, 900 MB
@@ -9610,7 +9610,7 @@ impl Renderer {
         }
         self.materials.cpu.push(maps.clone());
         self.materials.layers.insert(maps.pack, layer);
-        let _upload = rustudio_core::bench::scope("mat_layer_upload");
+        let _upload = studio_core::bench::scope("mat_layer_upload");
         self.materials.upload(queue, layer, &pixels, &mut self.pending_mips);
         // On the GPU now: the 14 MB of maps go (see matpack::Maps).
         maps.release_pixels();
@@ -9699,7 +9699,7 @@ impl Renderer {
                 self.sky_tex = tex;
                 self.sky_view = view;
                 self.sky_size = actual_size;
-                let pre = rustudio_core::mech::ENV_PREFILTER_SIZE;
+                let pre = studio_core::mech::ENV_PREFILTER_SIZE;
                 if actual_size >= pre * 2 {
                     let actual_levels = mip_levels(actual_size, actual_size) as usize;
                     let base = reflection_base_mip(actual_size) as usize;
@@ -9773,7 +9773,7 @@ impl Renderer {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
-        let pre = rustudio_core::mech::ENV_PREFILTER_SIZE;
+        let pre = studio_core::mech::ENV_PREFILTER_SIZE;
         let active = globals.atmos[3] > 0.5 && globals.params[3] > 0.5 && self.sky_size >= pre * 2;
         let desired_key = if active {
             if self.sky_base_raw.is_none() {
@@ -9787,7 +9787,7 @@ impl Renderer {
         if self.sky_env_key != desired_key {
             if let Some(base_raw) = self.sky_base_raw.clone() {
                 let base = reflection_base_mip(self.sky_size);
-                let sync = cfg!(target_arch = "wasm32") || rustudio_core::assets::sync_decode() || rbx_dom_weak::deterministic();
+                let sync = cfg!(target_arch = "wasm32") || studio_core::assets::sync_decode() || rbx_dom_weak::deterministic();
                 if sync {
                     let mips = prefilter_env_mips(&base_raw, pre, active.then_some(globals));
                     self.upload_sky_env_mips(queue, base, mips);
@@ -9800,7 +9800,7 @@ impl Renderer {
                     let (tx, rx) = std::sync::mpsc::channel();
                     let job_raw = base_raw.clone();
                     let spawned = std::thread::Builder::new()
-                        .name("rustudio-sky-env".into())
+                        .name("studio-sky-env".into())
                         .spawn(move || {
                             let mips = prefilter_env_mips(&job_raw, pre, atmos.as_ref());
                             let _ = tx.send((sky_gen, base, desired_key, mips));
@@ -9846,19 +9846,19 @@ impl Renderer {
             *pending = false;
             return changed;
         };
-        let bytes = if let Some(b) = rustudio_core::assets::read_local_bytes(&uri, None) {
+        let bytes = if let Some(b) = studio_core::assets::read_local_bytes(&uri, None) {
             Some(b)
-        } else if let Some(a) = rustudio_core::assets::asset_ref(&uri) {
-            match rustudio_core::assets::public_prefetch(a.id) {
-                rustudio_core::assets::Fetch::Ready(b) => Some(b),
-                rustudio_core::assets::Fetch::Pending => {
+        } else if let Some(a) = studio_core::assets::asset_ref(&uri) {
+            match studio_core::assets::public_prefetch(a.id) {
+                studio_core::assets::Fetch::Ready(b) => Some(b),
+                studio_core::assets::Fetch::Pending => {
                     let changed = cached_view.is_some();
                     *cached_token = token;
                     *cached_view = None;
                     *pending = true;
                     return changed;
                 }
-                rustudio_core::assets::Fetch::Unavailable(_) => None,
+                studio_core::assets::Fetch::Unavailable(_) => None,
             }
         } else {
             None
@@ -9870,7 +9870,7 @@ impl Renderer {
             *cached_view = None;
             return changed;
         };
-        let Ok(img) = rustudio_core::texture::decode(&bytes) else {
+        let Ok(img) = studio_core::texture::decode(&bytes) else {
             let changed = cached_view.is_some();
             *cached_view = None;
             return changed;
@@ -9909,7 +9909,7 @@ impl Renderer {
             return changed;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "{label} allocation failed ({}x{}): {err}", img.width, img.height);
+            log::warn!(target: "studio::gpu", "{label} allocation failed ({}x{}): {err}", img.width, img.height);
             let changed = cached_view.is_some();
             *cached_view = None;
             return changed;
@@ -10068,7 +10068,7 @@ impl Renderer {
         if self.target.is_some() || self.pipelines_pending.iter().all(Option::is_none) {
             return false;
         }
-        let low_detail = rustudio_core::rustudio_settings::performance_value("detail") == "low";
+        let low_detail = studio_core::studio_settings::performance_value("detail") == "low";
         let slot = sample_slot(self.viewport_samples(rs, quality, low_detail));
         let Some(rx) = &self.pipelines_pending[slot] else { return false };
         match rx.try_recv() {
@@ -10090,7 +10090,7 @@ impl Renderer {
         if self.pipelines[slot].is_none() {
             // (the worker's, when it was started: the same pipelines)
             if let Some(rx) = self.pipelines_pending[slot].take() {
-                let _p = rustudio_core::bench::scope("r_pipelines_wait");
+                let _p = studio_core::bench::scope("r_pipelines_wait");
                 if let Ok(p) = rx.recv() {
                     self.pipelines[slot] = Some(p);
                 }
@@ -10098,15 +10098,15 @@ impl Renderer {
             if self.pipelines[slot].is_none() {
                 let t0 = Instant::now();
                 #[cfg(target_arch = "wasm32")]
-                log::info!(target: "rustudio::gpu", "viewport_init: building base pipelines samples={samples} reduced={}", self.reduced);
+                log::info!(target: "studio::gpu", "viewport_init: building base pipelines samples={samples} reduced={}", self.reduced);
                 let made = ViewportPipelines::new(
                     &rs.device, &rs.queue, &self.globals_layout, &self.tex_layout, &self.glass_layout,
                     &self.terrain_layout, samples, self.reduced, self.tight, self.caps.depth_bias_clamp(),
                     self.caps.storage_buffers(), full_mat_params(&self.caps), None,
                 );
                 #[cfg(target_arch = "wasm32")]
-                log::info!(target: "rustudio::gpu", "viewport_init: base pipelines ready samples={samples} ms={}", t0.elapsed().as_millis());
-                if rustudio_core::load_trace::startup_trace() {
+                log::info!(target: "studio::gpu", "viewport_init: base pipelines ready samples={samples} ms={}", t0.elapsed().as_millis());
+                if studio_core::load_trace::startup_trace() {
                     eprintln!("[startup] viewport pipelines for {samples} sample(s) a pixel built in {} ms", t0.elapsed().as_millis());
                 }
                 self.pipelines[slot] = Some(Arc::new(made));
@@ -10186,7 +10186,7 @@ impl Renderer {
     pub fn poll_pixel_capture(
         &mut self,
         rs: &egui_wgpu::RenderState,
-    ) -> Option<rustudio_core::profiler::pixel_inspect::PixelInspectResult> {
+    ) -> Option<studio_core::profiler::pixel_inspect::PixelInspectResult> {
         self.pixel_probe.poll(&rs.device)
     }
 
@@ -10218,13 +10218,13 @@ impl Renderer {
     /// active PostFX attribution at `world_pos`.
     pub fn attribute_lighting(
         &self,
-        doc: &rustudio_core::doc::Document,
+        doc: &studio_core::doc::Document,
         world_pos: Vec3,
         lights: &[LightRaw],
         light_refs: &[Ref],
         lightgrid: Option<&crate::lightgrid::LightGrid>,
-    ) -> rustudio_core::profiler::pixel_inspect::LightingAttribution {
-        use rustudio_core::profiler::pixel_inspect::{LightingAttribution, LocalLightHit};
+    ) -> studio_core::profiler::pixel_inspect::LightingAttribution {
+        use studio_core::profiler::pixel_inspect::{LightingAttribution, LocalLightHit};
 
         let g: Globals = self.vf.base.unwrap_or_else(bytemuck::Zeroable::zeroed);
         let pf = &self.last_postfx;
@@ -10296,7 +10296,7 @@ impl Renderer {
             let r = light_refs.get(i).copied();
             let path = r.map_or_else(
                 || format!("Light #{i}"),
-                |rf| rustudio_core::profiler::pixel_inspect::instance_path(doc, rf),
+                |rf| studio_core::profiler::pixel_inspect::instance_path(doc, rf),
             );
             let kind = if l.color[3] < 0.5 {
                 "PointLight"
@@ -10409,7 +10409,7 @@ impl Renderer {
         let log_init = self.target.is_none();
         #[cfg(target_arch = "wasm32")]
         if log_init {
-            log::info!(target: "rustudio::gpu", "viewport_init: allocating target {}x{} samples={samples}", size[0], size[1]);
+            log::info!(target: "studio::gpu", "viewport_init: allocating target {}x{} samples={samples}", size[0], size[1]);
         }
         let device = &rs.device;
         let viewport = self.pipelines(samples);
@@ -10550,12 +10550,12 @@ impl Renderer {
             return false;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "viewport target creation failed ({samples}x {}x{}): {err}", size[0], size[1]);
+            log::warn!(target: "studio::gpu", "viewport target creation failed ({samples}x {}x{}): {err}", size[0], size[1]);
             return false;
         }
         #[cfg(target_arch = "wasm32")]
         if log_init {
-            log::info!(target: "rustudio::gpu", "viewport_init: target textures ok {}x{} samples={samples}", size[0], size[1]);
+            log::info!(target: "studio::gpu", "viewport_init: target textures ok {}x{} samples={samples}", size[0], size[1]);
         }
         self.postfx.rebuild_targets(device, size, samples, &hdr_view, &depth_view);
         let mut egui_renderer = rs.renderer.write();
@@ -11059,7 +11059,7 @@ impl Renderer {
             let (fog_g, fog_c) = self.gui_fog;
             let use_sky_env = g.fog[2] > 2.5 && g.atmos_glare[3] > 0.5 && g.params[3] > 0.5;
             let top_lod = self.sky_tex.mip_level_count().saturating_sub(1) as f32;
-            let base_lod = (top_lod - (rustudio_core::mech::ATMOS_ENV_CUBE_LEVELS - 1.0)).max(0.0);
+            let base_lod = (top_lod - (studio_core::mech::ATMOS_ENV_CUBE_LEVELS - 1.0)).max(0.0);
             crate::adorn::AdornLighting {
                 sun_dir,
                 ambient: Vec3::new(g.low_ambient[0], g.low_ambient[1], g.low_ambient[2]),
@@ -11206,13 +11206,13 @@ impl Renderer {
         // (bench: the Automatic level averaged over the run, and the share of
         // frames per shading tier, as "ms per frame")
         if let Some(q) = frame.quality {
-            rustudio_core::bench::add("count: quality level", f64::from(q.level()), 1);
-            rustudio_core::bench::add(match q.detail() as u32 { 0 => "count: tier low", 1 => "count: tier medium", _ => "count: tier high" }, 1.0, 1);
+            studio_core::bench::add("count: quality level", f64::from(q.level()), 1);
+            studio_core::bench::add(match q.detail() as u32 { 0 => "count: tier low", 1 => "count: tier medium", _ => "count: tier high" }, 1.0, 1);
         }
-        if rustudio_core::profiler::active() {
-            rustudio_core::profiler::counter("lights", rustudio_core::profiler::Cat::Render, frame.lights.len() as f64);
+        if studio_core::profiler::active() {
+            studio_core::profiler::counter("lights", studio_core::profiler::Cat::Render, frame.lights.len() as f64);
         }
-        let low_detail = rustudio_core::rustudio_settings::performance_value("detail") == "low";
+        let low_detail = studio_core::studio_settings::performance_value("detail") == "low";
         let mut samples = self.viewport_samples(rs, frame.quality, low_detail);
         self.ensure_target(rs, size, samples);
         for p in self.highlight.iter_mut().flatten() {
@@ -11236,7 +11236,7 @@ impl Renderer {
         self.last_view_proj = Mat4::from_cols_array_2d(&frame.globals.view_proj);
         self.last_cam_pos = Vec3::new(frame.globals.cam_pos[0], frame.globals.cam_pos[1], frame.globals.cam_pos[2]);
         self.last_cull_vp = frame.cull_view_proj;
-        if std::env::var_os("RUSTUDIO_RENDER_DIAGNOSTICS").is_some() {
+        if std::env::var_os("STUDIO_RENDER_DIAGNOSTICS").is_some() {
             static LAST: std::sync::Mutex<Option<[f32; 4]>> = std::sync::Mutex::new(None);
             let state = [globals.cc_tint[3], globals.bloom[1], globals.bloom[0], globals.params[1]];
             let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -11256,16 +11256,16 @@ impl Renderer {
             globals.env_spec[3] = pf.blend;
         }
         self.last_postfx = frame.postfx;
-        self.last_postfx.terrain_capture_id = std::env::var_os("RUSTUDIO_TERRAIN_CAPTURE_ID").is_some();
+        self.last_postfx.terrain_capture_id = std::env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some();
         globals.cam_pos[3] = self.material_epoch.elapsed().as_secs_f32();
         // Deterministic isolated render probes (no effect in ordinary runs).
-        if let Ok(t) = std::env::var("RUSTUDIO_MATERIAL_TIME") {
+        if let Ok(t) = std::env::var("STUDIO_MATERIAL_TIME") {
             if let Ok(t) = t.parse::<f32>() { globals.cam_pos[3] = t; }
         }
         if let Some(n) = crate::grass_temporal::index() {
             globals.cam_pos[3] = crate::grass_temporal::time(n);
             use std::io::Write;
-            let dir=std::env::var("RUSTUDIO_GRASS_TEMPORAL").unwrap();
+            let dir=std::env::var("STUDIO_GRASS_TEMPORAL").unwrap();
             let mut f=std::fs::OpenOptions::new().create(true).append(true).open(format!("{dir}/frames.jsonl")).unwrap();
             writeln!(f,"{}",serde_json::json!({"frame":n,"shader_time":globals.cam_pos[3],"camera":globals.cam_pos,"spheres":globals.sun_sphere,"matrices":globals.sun_casc,"rects":globals.sun_rect,"viewport":size,"wall":self.material_epoch.elapsed().as_secs_f64()})).unwrap();
         }
@@ -11282,7 +11282,7 @@ impl Renderer {
             0.0
         };
         let max_lights = if self.caps.storage_buffers() {
-            rustudio_core::mech::MAX_LIGHTS
+            studio_core::mech::MAX_LIGHTS
         } else {
             UNIFORM_MAX_LIGHTS
         };
@@ -11292,7 +11292,7 @@ impl Renderer {
         self.gui_fog = Self::gui_fog(&globals);
         self.gui_exposure = globals.params[1];
         self.gui_lightgrid = globals.lightgrid;
-        self.gui_sun_params = [if globals.sun_color[3] < 0.5 { 1.0 } else { 0.0 }, rustudio_core::mech::SUN_DIST, rustudio_core::mech::HYBRID_LERP_SLOPE, if frame.shadows { 1.0 } else { 0.0 }];
+        self.gui_sun_params = [if globals.sun_color[3] < 0.5 { 1.0 } else { 0.0 }, studio_core::mech::SUN_DIST, studio_core::mech::HYBRID_LERP_SLOPE, if frame.shadows { 1.0 } else { 0.0 }];
         self.gui_sun = crate::world_gui::SunCascades { local: globals.sun_casc, sphere: globals.sun_sphere, rect: globals.sun_rect };
         self.gui_lighting = crate::world_gui::GuiLighting {
             cam_pos: [globals.cam_pos[0], globals.cam_pos[1], globals.cam_pos[2]],
@@ -11319,7 +11319,7 @@ impl Renderer {
         );
         // New parts join their cells' static batches once they've settled.
         {
-            let _p = rustudio_core::bench::scope("render_static_rebuild");
+            let _p = studio_core::bench::scope("render_static_rebuild");
             stats.rebuilds += self.update_static(device, queue, cam);
         }
         self.flush_static_writes(queue);
@@ -11333,7 +11333,7 @@ impl Renderer {
         let mesh_lod_view = MeshLodView::new(cam, tan_half_fov);
         // A part whose bounding radius covers less than LOD_MIN_PX pixels is skipped.
         let focal = size[1] as f32 * 0.5 / tan_half_fov.max(1e-3);
-        let lod_px = frame.quality.map_or(rustudio_core::mech::LOD_MIN_PX, |p| p.lod_radius_pixels(size[1]));
+        let lod_px = frame.quality.map_or(studio_core::mech::LOD_MIN_PX, |p| p.lod_radius_pixels(size[1]));
         let lod_k = if off.lod { 0.0 } else { lod_px / focal };
         // Manual detail still has the highest Studio quality level's draw limit.
         // The diagnostic override bypasses it for the cloud depth probe.
@@ -11348,7 +11348,7 @@ impl Renderer {
         };
 
         if !off.occlusion && !frame.wireframe {
-            let _occ_scope = rustudio_core::bench::scope("r_occlusion");
+            let _occ_scope = studio_core::bench::scope("r_occlusion");
             let dyn_key = (self.items_generation, self.static_gen, self.mesh_gen, self.dyn_occluders.len());
             let occ_key = (
                 vp_rel.to_cols_array().map(f32::to_bits),
@@ -11409,7 +11409,7 @@ impl Renderer {
             self.occlusion.build(vp_rel, cam, &planes, draw_distance, &[], &[], |_| false, &[]);
         }
 
-        let r_scope = rustudio_core::bench::scope("r_static_cull");
+        let r_scope = studio_core::bench::scope("r_static_cull");
         // Static batches: frustum + occlusion test per cell, then trim the smallest parts.
         // Pre-classify each spatial cell once so occluded or out-of-frustum
         // cells skip all their batches in O(1), and fully-visible cells skip
@@ -11537,7 +11537,7 @@ impl Renderer {
         self.cull_scratch.cell_cull = cell_cull;
 
         drop(r_scope);
-        let r_scope = rustudio_core::bench::scope("r_per_frame_cull");
+        let r_scope = studio_core::bench::scope("r_per_frame_cull");
         // Per-frame items: moving, new and see-through parts. Reuse persistent
         // scratch buffers to avoid per-frame WASM heap allocations.
         let mut scratch = std::mem::take(&mut self.cull_scratch);
@@ -11588,9 +11588,9 @@ impl Renderer {
         let lit_reach: Vec<(Vec3, f32)> = if self.reduced || self.lshadow.disabled {
             Vec::new()
         } else {
-            frame.lights[..frame.lights.len().min(rustudio_core::mech::MAX_LIGHTS)]
+            frame.lights[..frame.lights.len().min(studio_core::mech::MAX_LIGHTS)]
                 .iter()
-                .filter(|l| l.extra[3] >= 0.0 && (l.extra[3] as usize) < rustudio_core::mech::LSHADOW_MAX_LIGHTS)
+                .filter(|l| l.extra[3] >= 0.0 && (l.extra[3] as usize) < studio_core::mech::LSHADOW_MAX_LIGHTS)
                 .map(|l| (Vec3::from_slice(&l.pos_range[..3]), l.pos_range[3] + l.extra[0].hypot(l.extra[1])))
                 .collect()
         };
@@ -11600,7 +11600,7 @@ impl Renderer {
         // reaches the view [verified: Studio 0.748
         // ShadowCascadeDispatchView::shouldVisitNode tests the node swept
         // 2000 studs along the light against the camera's planes].
-        let sweep = frame.sun_cascades[0].travel * rustudio_core::mech::SUN_SHADOW_SWEEP;
+        let sweep = frame.sun_cascades[0].travel * studio_core::mech::SUN_SHADOW_SWEEP;
         let shadow_in_view = |c: Vec3, r: f32| {
             let rel = c - cam;
             planes.iter().all(|p| {
@@ -11754,7 +11754,7 @@ impl Renderer {
             }
         }
         drop(r_scope);
-        let r_scope = rustudio_core::bench::scope("r_sort_upload");
+        let r_scope = studio_core::bench::scope("r_sort_upload");
         // (stable sorts of indices: the same order as sorting the 144-byte
         // instances in place, without moving them around)
         sort_stable_by(dyn_opaque, |a, b| a.0.cmp(&b.0));
@@ -11880,29 +11880,29 @@ impl Renderer {
 
         drop(r_scope);
         let max_lights = if self.caps.storage_buffers() {
-            rustudio_core::mech::MAX_LIGHTS
+            studio_core::mech::MAX_LIGHTS
         } else {
             UNIFORM_MAX_LIGHTS
         };
         let n_lights = frame.lights.len().min(max_lights);
         self.gui_n_lights = n_lights as u32;
-        rustudio_core::bench::add("count: lights", n_lights as f64, 1);
+        studio_core::bench::add("count: lights", n_lights as f64, 1);
         if n_lights > 0 {
             queue.write_buffer(&self.lights_buf, 0, bytemuck::cast_slice(&frame.lights[..n_lights]));
         }
         // The lights per world cell around the camera (light_cells.rs).
         {
-            let _cells_scope = rustudio_core::bench::scope("r_light_cells");
+            let _cells_scope = studio_core::bench::scope("r_light_cells");
             let cam = frame.globals.cam_pos;
             let c0 = [
-                (cam[0] / rustudio_core::mech::LIGHT_CELL_STUDS).floor() as i32,
-                (cam[1] / rustudio_core::mech::LIGHT_CELL_STUDS).floor() as i32,
-                (cam[2] / rustudio_core::mech::LIGHT_CELL_STUDS).floor() as i32,
+                (cam[0] / studio_core::mech::LIGHT_CELL_STUDS).floor() as i32,
+                (cam[1] / studio_core::mech::LIGHT_CELL_STUDS).floor() as i32,
+                (cam[2] / studio_core::mech::LIGHT_CELL_STUDS).floor() as i32,
             ];
             let c1 = [
-                (cam[0] / rustudio_core::mech::LIGHT_CELL_MID_STUDS).floor() as i32,
-                (cam[1] / rustudio_core::mech::LIGHT_CELL_MID_STUDS).floor() as i32,
-                (cam[2] / rustudio_core::mech::LIGHT_CELL_MID_STUDS).floor() as i32,
+                (cam[0] / studio_core::mech::LIGHT_CELL_MID_STUDS).floor() as i32,
+                (cam[1] / studio_core::mech::LIGHT_CELL_MID_STUDS).floor() as i32,
+                (cam[2] / studio_core::mech::LIGHT_CELL_MID_STUDS).floor() as i32,
             ];
             let lights_hash = {
                 use std::hash::{Hash, Hasher};
@@ -11922,10 +11922,10 @@ impl Renderer {
         }
 
         // The sun's shadow cascades (sun_shadow.rs): which to redraw.
-        let diagnostic_back = std::env::var_os("RUSTUDIO_CULL_BACK").is_some() || std::env::var_os("RUSTUDIO_CULL_SWITCH").is_some_and(|p| std::path::Path::new(&p).exists());
+        let diagnostic_back = std::env::var_os("STUDIO_CULL_BACK").is_some() || std::env::var_os("STUDIO_CULL_SWITCH").is_some_and(|p| std::path::Path::new(&p).exists());
         let scene_gen = self.caster_gen.wrapping_add(if diagnostic_back { 1u64 << 63 } else { 0 });
         static GRASS_SHADOWS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let grass_shadows = *GRASS_SHADOWS.get_or_init(|| std::env::var_os("RUSTUDIO_NO_GRASS_SHADOW").is_none());
+        let grass_shadows = *GRASS_SHADOWS.get_or_init(|| std::env::var_os("STUDIO_NO_GRASS_SHADOW").is_none());
         let grass_radius_scale = if frame.quality.is_some_and(|p| p.grass() == 1) { 0.5 } else { 1.0 };
         let preserve_shadow_cache = std::mem::take(&mut self.preserve_shadow_cache);
         let mut sun_due = if frame.shadows {
@@ -12162,7 +12162,7 @@ impl Renderer {
         if frame.shadows {
             self.sun.clear_atlas_if_needed(&mut encoder);
         }
-        let r_scope = rustudio_core::bench::scope("r_sun_encode");
+        let r_scope = studio_core::bench::scope("r_sun_encode");
         for (ci, cascade) in frame.sun_cascades.iter().enumerate() {
             if !sun_due[ci] {
                 continue;
@@ -12217,7 +12217,7 @@ impl Renderer {
                 if low_detail {
                     (cascade.centre, 0.0f32)
                 } else {
-                    let step = (2.0 / rustudio_core::mech::SUN_CASCADE_SNAP * cascade.radius).max(1.0);
+                    let step = (2.0 / studio_core::mech::SUN_CASCADE_SNAP * cascade.radius).max(1.0);
                     let snapped = (cam / step).round() * step;
                     (snapped, step * 0.866_025_4)
                 }
@@ -12256,7 +12256,7 @@ impl Renderer {
                         continue;
                     }
                     let dist = (box_distance(trim_from, b.lo, b.hi) - trim_bias).max(0.0);
-                    let r_min = lod_k * dist * rustudio_core::mech::SHADOW_LOD_SCALE;
+                    let r_min = lod_k * dist * studio_core::mech::SHADOW_LOD_SCALE;
                     let radii = &self.st.radii[b.start as usize..(b.start + b.count) as usize];
                     let n = radii.partition_point(|r| *r >= r_min) as u32;
                     if n == 0 {
@@ -12296,7 +12296,7 @@ impl Renderer {
             let cast_bound: Bound = std::cell::Cell::new(UNBOUND);
             let cast = |pass: &mut wgpu::RenderPass, key: (usize, usize), range: std::ops::Range<u32>| {
                 if let Some(mesh) = self.meshes.get(key.0) {
-                    rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64 * (range.end - range.start) as u64);
+                    studio_core::bench::perf::draw(studio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64 * (range.end - range.start) as u64);
                     draw_top::add(1 + ci as u8, key.0, (mesh.count / 3) as u64, (range.end - range.start) as u64);
                     mesh.draw_bound(pass, range, &cast_bound);
                 }
@@ -12320,7 +12320,7 @@ impl Renderer {
                         continue;
                     }
                     if c.grass_ranges.is_empty() {
-                        rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SHADOW, 1, (c.count / 3) as u64);
+                        studio_core::bench::perf::draw(studio_core::bench::perf::SHADOW, 1, (c.count / 3) as u64);
                         draw_top::add(1 + ci as u8, usize::MAX, (c.count / 3) as u64, 1);
                         pass.set_vertex_buffer(0, c.vbuf.slice(..));
                         pass.draw(0..c.count, 0..1);
@@ -12338,14 +12338,14 @@ impl Renderer {
                                 pass.set_vertex_buffer(0, c.vbuf.slice(..));
                                 bound = true;
                             }
-                            rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SHADOW, 1, (count / 3) as u64);
+                            studio_core::bench::perf::draw(studio_core::bench::perf::SHADOW, 1, (count / 3) as u64);
                             draw_top::add(1 + ci as u8, usize::MAX, (count / 3) as u64, 1);
                             pass.draw(range.start..range.start + count, 0..1);
                         }
                     }
                 }
             };
-            if let Some(dir) = std::env::var_os("RUSTUDIO_CULL_EXPORT") {
+            if let Some(dir) = std::env::var_os("STUDIO_CULL_EXPORT") {
                 let dir = std::path::PathBuf::from(dir);
                 std::fs::create_dir_all(&dir).unwrap();
                 let vp = cascade.view_proj();
@@ -12456,7 +12456,7 @@ impl Renderer {
                                 entry.planes = [sp[0], sp[1], sp[2], sp[3]];
                                 entry.skinned_ranges = sk_opaque;
                                 entry.skinned_cutout_ranges = sk_cutout;
-                                rustudio_core::bench::add("sun_cache_redraw", 0.0, 1);
+                                studio_core::bench::add("sun_cache_redraw", 0.0, 1);
                                 let mut pass = depth_pass(&mut encoder, &entry.view, "sun cascade static casters", true);
                                 draw_static(&mut pass, false);
                                 drop(pass);
@@ -12526,7 +12526,7 @@ impl Renderer {
         }
         crate::gpu_timing::mark(&mut encoder, "gpu: sun shadows");
         drop(r_scope);
-        let r_scope = rustudio_core::bench::scope("r_scene_encode");
+        let r_scope = studio_core::bench::scope("r_scene_encode");
         // Local light shadow maps (Studio's Future path): the lights the
         // light list gave a slot (LightRaw.extra.w), each face storing EVSM
         // moments. lshadow.rs picks the faces to bring up to date this
@@ -12536,7 +12536,7 @@ impl Renderer {
         // lights a frame, the nearest and longest waiting first.
         // (the reduced binding set and mobile memory budget have no light shadow atlas to read)
         if !frame.wireframe && !self.reduced && !self.lshadow.disabled {
-            let _ls = rustudio_core::bench::scope("r_lshadow");
+            let _ls = studio_core::bench::scope("r_lshadow");
             let unit = self.lshadow.unit;
             struct Lit<'a> {
                 slot: usize,
@@ -12552,7 +12552,7 @@ impl Renderer {
             }
             let lits: Vec<Lit> = frame.lights[..n_lights]
                 .iter()
-                .filter(|l| l.extra[3] >= 0.0 && (l.extra[3] as usize) < rustudio_core::mech::LSHADOW_MAX_LIGHTS)
+                .filter(|l| l.extra[3] >= 0.0 && (l.extra[3] as usize) < studio_core::mech::LSHADOW_MAX_LIGHTS)
                 .map(|light| {
                     let pos = Vec3::from_slice(&light.pos_range[..3]);
                     let range = light.pos_range[3];
@@ -12568,8 +12568,8 @@ impl Renderer {
             // halved; big faces while the atlas has room) and its place in
             // the atlas: a new place is reserved now and taken when the
             // light is redrawn there.
-            if self.lshadow.sizes.len() < rustudio_core::mech::LSHADOW_MAX_LIGHTS {
-                self.lshadow.sizes.resize(rustudio_core::mech::LSHADOW_MAX_LIGHTS, Default::default());
+            if self.lshadow.sizes.len() < studio_core::mech::LSHADOW_MAX_LIGHTS {
+                self.lshadow.sizes.resize(studio_core::mech::LSHADOW_MAX_LIGHTS, Default::default());
             }
             let wants: Vec<(f32, f32)> = lits
                 .iter()
@@ -12722,12 +12722,12 @@ impl Renderer {
             let place_of: HashMap<usize, crate::lshadow::Place> =
                 updates.iter().filter_map(|u| self.lshadow.atlas.place(u.slot).map(|p| (u.slot, p))).collect();
             let atlas_px = self.lshadow.atlas_side as f32;
-            rustudio_core::bench::add("count: lshadow lights", lits.len() as f64, 1);
-            rustudio_core::bench::add("count: lshadow lit movers", movers.len() as f64, 1);
-            rustudio_core::bench::add("count: lshadow lights updated", updates.len() as f64, 1);
-            rustudio_core::bench::add("count: lshadow lights waiting", self.lshadow.planner.waiting as f64, 1);
-            rustudio_core::bench::add("count: lshadow static faces", updates.iter().map(|u| u.statics.count_ones()).sum::<u32>() as f64, 1);
-            rustudio_core::bench::add("count: lshadow live faces", updates.iter().map(|u| u.live.count_ones()).sum::<u32>() as f64, 1);
+            studio_core::bench::add("count: lshadow lights", lits.len() as f64, 1);
+            studio_core::bench::add("count: lshadow lit movers", movers.len() as f64, 1);
+            studio_core::bench::add("count: lshadow lights updated", updates.len() as f64, 1);
+            studio_core::bench::add("count: lshadow lights waiting", self.lshadow.planner.waiting as f64, 1);
+            studio_core::bench::add("count: lshadow static faces", updates.iter().map(|u| u.statics.count_ones()).sum::<u32>() as f64, 1);
+            studio_core::bench::add("count: lshadow live faces", updates.iter().map(|u| u.live.count_ones()).sum::<u32>() as f64, 1);
             let by_slot: HashMap<usize, usize> = lits.iter().enumerate().map(|(i, l)| (l.slot, i)).collect();
             // The updated lights' face projections, then every light's fade.
             let mut slots_changed = false;
@@ -12874,7 +12874,7 @@ impl Renderer {
                                 }
                                 match self.meshes.get(b.key.0) {
                                     Some(mesh) => {
-                                        rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64 * b.count as u64);
+                                        studio_core::bench::perf::draw(studio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64 * b.count as u64);
                                         mesh.draw_bound(&mut pass, b.start..b.start + b.count, &lbound);
                                     }
                                     None => missing_by_bi[bi] |= 1 << f,
@@ -12900,7 +12900,7 @@ impl Renderer {
                                 }
                                 match self.meshes.get(b.key.0) {
                                     Some(mesh) => {
-                                        rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64 * b.count as u64);
+                                        studio_core::bench::perf::draw(studio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64 * b.count as u64);
                                         mesh.draw_bound(&mut pass, b.start..b.start + b.count, &lbound);
                                     }
                                     None => missing_by_bi[bi] |= 1 << f,
@@ -12935,7 +12935,7 @@ impl Renderer {
                         }
                     }
                 }
-                let max_faces = rustudio_core::mech::LSHADOW_MAX_LIGHTS.max(1) * 6;
+                let max_faces = studio_core::mech::LSHADOW_MAX_LIGHTS.max(1) * 6;
                 live_faces.truncate(max_faces);
                 if !live_faces.is_empty() {
                     let stride = LSHADOW_BLUR_STRIDE as usize;
@@ -12996,7 +12996,7 @@ impl Renderer {
                                             bound_t = key.1;
                                         }
                                         if let Some(mesh) = self.meshes.get(key.0) {
-                                            rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64);
+                                            studio_core::bench::perf::draw(studio_core::bench::perf::SHADOW, 1, (mesh.count / 3) as u64);
                                             mesh.draw_bound(&mut pass, at..at + 1, &lbound);
                                         }
                                     }
@@ -13149,7 +13149,7 @@ impl Renderer {
             let corners = mesh.lod_corners(lod);
             let triangles = u64::from((corners.end - corners.start) / 3);
             let instances = u64::from(range.end - range.start);
-            rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SCENE, 1, triangles * instances);
+            studio_core::bench::perf::draw(studio_core::bench::perf::SCENE, 1, triangles * instances);
             draw_top::add(0, key.0, triangles, instances);
             mesh.draw_bound_range(pass, range, corners, &bound_mesh);
             *calls += 1;
@@ -13195,8 +13195,8 @@ impl Renderer {
                     let (fwd, up) = env_probe_gpu::face_basis(f);
                     let centre = pf.centre;
                     let fov = std::f32::consts::FRAC_PI_2;
-                    let reverse = Mat4::perspective_rh(fov, 1.0, env_probe_gpu::FAR, rustudio_core::mech::NEAR);
-                    let ordinary = Mat4::perspective_rh(fov, 1.0, rustudio_core::mech::NEAR, env_probe_gpu::FAR);
+                    let reverse = Mat4::perspective_rh(fov, 1.0, env_probe_gpu::FAR, studio_core::mech::NEAR);
+                    let ordinary = Mat4::perspective_rh(fov, 1.0, studio_core::mech::NEAR, env_probe_gpu::FAR);
                     let view_rel = Mat4::look_to_rh(Vec3::ZERO, fwd, up);
                     let mut pg = globals;
                     pg.view_proj = (reverse.as_dmat4() * view_rel.as_dmat4()).as_mat4().to_cols_array_2d();
@@ -13395,7 +13395,7 @@ impl Renderer {
         let resolve_glass = refract_glass || ((snapshot || effects.is_some()) && fx_depth_copy);
         let run_ao = !frame.wireframe
             && frame.quality.map_or_else(
-                || rustudio_core::rustudio_settings::performance_value("ssao") != "off",
+                || studio_core::studio_settings::performance_value("ssao") != "off",
                 |profile| profile.ssao(),
             );
         let depth_key = ((run_ao || resolve_glass || effects.is_some())
@@ -13620,7 +13620,7 @@ impl Renderer {
                 && viewport.has_opaque_low())
                 .then(|| usize::from(frame.quality.map_or(frame.shadows, |profile| profile.shadow_tile_divisor() != 0)));
             static NO_PLAIN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            let no_debug_view = (viewport.plain_spec_enabled || viewport.opaque_plain.is_some()) && frame.globals.sky_rot[2] <= 0.5 && !*NO_PLAIN.get_or_init(|| std::env::var_os("RUSTUDIO_NO_PLAIN_PIPELINE").is_some());
+            let no_debug_view = (viewport.plain_spec_enabled || viewport.opaque_plain.is_some()) && frame.globals.sky_rot[2] <= 0.5 && !*NO_PLAIN.get_or_init(|| std::env::var_os("STUDIO_NO_PLAIN_PIPELINE").is_some());
             let plain_spec = if no_debug_view { viewport.plain_for(device, spec_mask(&globals)) } else { None };
             let opaque_pipe = |key: (usize, usize), instances: &[InstanceRaw]| {
                 let culls_back = self.culls_back(key.0);
@@ -13661,7 +13661,7 @@ impl Renderer {
             let mut bound = PipelineBinder::new();
             if low_opaque_shadowed.is_none()
                 && self.caps.use_depth_prepass()
-                && !*NO_DEPTH_PREPASS.get_or_init(|| std::env::var_os("RUSTUDIO_NO_DEPTH_PREPASS").is_some())
+                && !*NO_DEPTH_PREPASS.get_or_init(|| std::env::var_os("STUDIO_NO_DEPTH_PREPASS").is_some())
             {
                 let water = |inst: &[InstanceRaw]| inst.iter().any(|p| (p.extra[0] as u32 & 7) == 5);
                 unbind();
@@ -13721,7 +13721,7 @@ impl Renderer {
                         .collect();
                     terrain_order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
                     for (_, c) in terrain_order {
-                        rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SCENE, 1, (c.count / 3) as u64);
+                        studio_core::bench::perf::draw(studio_core::bench::perf::SCENE, 1, (c.count / 3) as u64);
                         draw_top::add(0, usize::MAX, (c.count / 3) as u64, 1);
                         pass.set_vertex_buffer(0, c.vbuf.slice(..));
                         pass.draw(0..c.count, 0..1);
@@ -13744,7 +13744,7 @@ impl Renderer {
                             }
                             let dist = box_distance(cam, c.lo, c.hi);
                             if dist > draw_distance
-                                || dist >= rustudio_core::mech::GRASS_RADIUS * grass_radius_scale
+                                || dist >= studio_core::mech::GRASS_RADIUS * grass_radius_scale
                                 || self.occlusion.is_occluded(c.lo, c.hi)
                             {
                                 return None;
@@ -13755,7 +13755,7 @@ impl Renderer {
                     grass_order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
                     for (_, c) in grass_order {
                         if c.grass_ranges.is_empty() {
-                            rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SCENE, 1, (c.count / 3) as u64);
+                            studio_core::bench::perf::draw(studio_core::bench::perf::SCENE, 1, (c.count / 3) as u64);
                             draw_top::add(0, usize::MAX, (c.count / 3) as u64, 1);
                             pass.set_vertex_buffer(0, c.vbuf.slice(..));
                             pass.draw(0..c.count, 0..1);
@@ -13773,7 +13773,7 @@ impl Renderer {
                                     pass.set_vertex_buffer(0, c.vbuf.slice(..));
                                     bound = true;
                                 }
-                                rustudio_core::bench::perf::draw(rustudio_core::bench::perf::SCENE, 1, (count / 3) as u64);
+                                studio_core::bench::perf::draw(studio_core::bench::perf::SCENE, 1, (count / 3) as u64);
                                 draw_top::add(0, usize::MAX, (count / 3) as u64, 1);
                                 pass.draw(range.start..range.start + count, 0..1);
                             }
@@ -13835,7 +13835,7 @@ impl Renderer {
         // SSAO runs on opaque geometry ONLY (before water, glass, transparents,
         // waterfalls, beams, and particles) so behind-surface opaque depth never
         // bleeds dark AO onto foreground transparents.
-        let r_ssao_scope = rustudio_core::bench::scope("r_ssao_encode");
+        let r_ssao_scope = studio_core::bench::scope("r_ssao_encode");
         if run_ao {
             {
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -13880,7 +13880,7 @@ impl Renderer {
                 ("ssao apply", apply_pipe, 4, apply_view, apply_resolve, false),
             ];
             for (label, pipeline, bg, view, resolve_target, clear) in steps.into_iter().skip(if reuse_ao { 3 } else { 0 }) {
-                if label == "ssao apply" && (std::env::var_os("RUSTUDIO_TERRAIN_CAPTURE_NO_AO").is_some() || std::env::var_os("RUSTUDIO_TERRAIN_CAPTURE_ID").is_some()) { continue; }
+                if label == "ssao apply" && (std::env::var_os("STUDIO_TERRAIN_CAPTURE_NO_AO").is_some() || std::env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some()) { continue; }
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some(label),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -13916,7 +13916,7 @@ impl Renderer {
         crate::gpu_timing::mark(&mut encoder, "gpu: ssao");
         drop(r_ssao_scope);
         if split {
-            let r_split_scope = rustudio_core::bench::scope("r_water_glass_encode");
+            let r_split_scope = studio_core::bench::scope("r_water_glass_encode");
             // A separate immutable snapshot prevents sampling an active depth attachment.
             if resolve_glass && !(same_depth && target.depth_history.glass) {
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -14002,8 +14002,8 @@ impl Renderer {
                     pass.set_bind_group(1, &self.textures[0], &[]);
                     pass.set_vertex_buffer(1, self.terrain_water_instance_buf.slice(..));
                     for &(_, c) in &visible_water_chunks {
-                        rustudio_core::bench::perf::draw(
-                            rustudio_core::bench::perf::SCENE,
+                        studio_core::bench::perf::draw(
+                            studio_core::bench::perf::SCENE,
                             1,
                             (c.count / 3) as u64,
                         );
@@ -14040,7 +14040,7 @@ impl Renderer {
             }
             drop(r_split_scope);
             {
-                let _r_st_scope = rustudio_core::bench::scope("r_see_through_encode");
+                let _r_st_scope = studio_core::bench::scope("r_see_through_encode");
                 let mut pass = scene_pass(&mut encoder, "see-through", false, true);
                 pass.set_bind_group(0, &self.globals_bg, &[]);
                 if let Some(bg) = probe_bg.as_ref() {
@@ -14091,18 +14091,18 @@ impl Renderer {
         // GPU starts drawing sun shadows, opaque geometry, and SSAO in parallel
         // with the main thread's GUI/FX/post preparation (~1.0–1.5 ms earlier
         // GPU finish at 144 Hz). Mobile/GL/inline keep coalesced `finish`.
-        let _r_sub_scope = rustudio_core::bench::scope("r_scene_submit");
+        let _r_sub_scope = studio_core::bench::scope("r_scene_submit");
         let after = self.clouds[cloud_slot].as_mut().and_then(|c| c.after_submit());
         crate::gpu_timing::end_scene_encoder(&mut encoder);
         static HOLD_SUBMIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let hold = *HOLD_SUBMIT.get_or_init(|| std::env::var("RUSTUDIO_HOLD_SCENE_SUBMIT").ok().as_deref() == Some("1"));
+        let hold = *HOLD_SUBMIT.get_or_init(|| std::env::var("STUDIO_HOLD_SCENE_SUBMIT").ok().as_deref() == Some("1"));
         if !hold && !self.tight && !crate::render_thread::is_inline() && self.caps.backend != wgpu::Backend::Gl {
             crate::render_thread::perform(queue, vec![encoder], after);
         } else {
             crate::render_thread::finish(queue, vec![encoder], after);
         }
         self.stats = stats;
-        rustudio_core::bench::perf::end_frame(svc_t0.elapsed().as_secs_f64(), 0.0);
+        studio_core::bench::perf::end_frame(svc_t0.elapsed().as_secs_f64(), 0.0);
         draw_top::end_frame();
         self.texture_id
     }
@@ -14167,7 +14167,7 @@ impl Renderer {
 /// per texel, whatever the order, so the result is the full redraw's. Studio
 /// keeps its cascades too (tiled depth cache); on a low-end laptop
 /// Place B redrew 1.3M static caster triangles a frame, Studio's Play drew
-/// 60-68k (stats().ShadowsTriangleCount). RUSTUDIO_SHADOW_CACHE=0: off.
+/// 60-68k (stats().ShadowsTriangleCount). STUDIO_SHADOW_CACHE=0: off.
 struct SunCache {
     enabled: bool,
     max_entries: usize,
@@ -14214,7 +14214,7 @@ impl Drop for SunCacheSlot {
 impl SunCache {
     fn on() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *ON.get_or_init(|| std::env::var("RUSTUDIO_SHADOW_CACHE").ok().as_deref() != Some("0"))
+        *ON.get_or_init(|| std::env::var("STUDIO_SHADOW_CACHE").ok().as_deref() != Some("0"))
     }
 
     fn enabled(&self) -> bool {
@@ -14314,7 +14314,7 @@ impl SunCache {
             return None;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "sun cascade cache allocation failed ({side}x{side}): {err}");
+            log::warn!(target: "studio::gpu", "sun cascade cache allocation failed ({side}x{side}): {err}");
             return None;
         }
         Some(SunCacheEntry {
@@ -14366,7 +14366,7 @@ impl SunCache {
                 return None;
             }
             if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "sun cascade cache work allocation failed ({side}x{side}): {err}");
+                log::warn!(target: "studio::gpu", "sun cascade cache work allocation failed ({side}x{side}): {err}");
                 return None;
             }
             self.slots[ci] = Some(SunCacheSlot {
@@ -14406,7 +14406,7 @@ impl SunCache {
     }
 }
 
-/// RUSTUDIO_DRAW_TOP=N: every N frames, print the meshes with the most
+/// STUDIO_DRAW_TOP=N: every N frames, print the meshes with the most
 /// triangles drawn per frame, per pass (a measurement switch).
 mod draw_top {
     use std::cell::RefCell;
@@ -14416,7 +14416,7 @@ mod draw_top {
     }
     pub fn every() -> Option<u32> {
         static N: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
-        *N.get_or_init(|| std::env::var("RUSTUDIO_DRAW_TOP").ok().and_then(|v| v.parse().ok()))
+        *N.get_or_init(|| std::env::var("STUDIO_DRAW_TOP").ok().and_then(|v| v.parse().ok()))
     }
     /// pass 0 scene, 1 + i sun cascade i; `tris` per instance.
     pub fn add(pass: u8, slot: usize, tris: u64, instances: u64) {
@@ -14497,7 +14497,7 @@ impl Renderer {
     /// Uploads a mesh laid out on the asset workers (`vertex::Prepared`),
     /// all its levels together: the ordinary draw and collision-independent
     /// tools use the first range; scene batches may choose another range.
-    pub fn add_mesh_prepared(&mut self, device: &wgpu::Device, p: &rustudio_core::vertex::Prepared) -> u32 {
+    pub fn add_mesh_prepared(&mut self, device: &wgpu::Device, p: &studio_core::vertex::Prepared) -> u32 {
         let usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
         let mesh = Mesh::upload_prepared(&mut self.pool, device, "loaded mesh", p, usage)
             .or_else(|| Mesh::try_upload_pooled(&mut self.pool, device, "loaded mesh", &p.corner_list(), usage, None))
@@ -14541,7 +14541,7 @@ impl Renderer {
         &mut self, device: &wgpu::Device, positions: &[Vec3], normals: &[Vec3],
         uvs: &[glam::Vec2], colors: &[glam::Vec4], planes: &[glam::Vec4], storage: bool,
     ) -> u32 {
-        let verts = rustudio_core::vertex::corners(positions, normals, uvs, colors, planes);
+        let verts = studio_core::vertex::corners(positions, normals, uvs, colors, planes);
         if !storage {
             return self.add_corners_pooled(device, &verts);
         }
@@ -14605,7 +14605,7 @@ impl Renderer {
         }
         if !verts.is_empty() {
             queue.write_buffer(&m.vbuf, (m.base_vertex as u64 + first as u64) * std::mem::size_of::<Vertex>() as u64, bytemuck::cast_slice(verts));
-            rustudio_core::bench::add("live_mesh_bytes", 0.0, (verts.len() * std::mem::size_of::<Vertex>()) as u64);
+            studio_core::bench::add("live_mesh_bytes", 0.0, (verts.len() * std::mem::size_of::<Vertex>()) as u64);
             // (the box grows to hold the new vertices: it stays a box the
             // mesh is inside, for culling and screen bounds)
             if let Some(m) = self.meshes.get_mut(index as usize + BUILTIN_MESHES) {
@@ -14648,7 +14648,7 @@ impl Renderer {
             .collect();
         let Some(verts) = m.contents(&verts) else { return false };
         queue.write_buffer(&m.vbuf, m.base_vertex as u64 * std::mem::size_of::<Vertex>() as u64, bytemuck::cast_slice(&verts));
-        rustudio_core::bench::add("live_mesh_bytes", 0.0, (verts.len() * std::mem::size_of::<Vertex>()) as u64);
+        studio_core::bench::add("live_mesh_bytes", 0.0, (verts.len() * std::mem::size_of::<Vertex>()) as u64);
         let storage = m.storage;
         // (every vertex is new: the box is theirs)
         let bounds = verts.iter().fold(None, |b: Option<(Vec3, Vec3)>, v| {
@@ -14691,7 +14691,7 @@ impl Renderer {
                 let i = self.add_mesh_with(device, &base.positions, &base.normals, &base.uvs, &base.colors, &[], true);
                 let b = base.positions.len() as u64 * std::mem::size_of::<Vertex>() as u64;
                 self.skin.bytes += b;
-                rustudio_core::bench::add("skin_upload_bytes", 0.0, b);
+                studio_core::bench::add("skin_upload_bytes", 0.0, b);
                 i
             }
         };
@@ -14831,7 +14831,7 @@ impl Renderer {
             if d.mat_layer >= 0 && (d.custom_mesh.is_none() || union) && d.tex_mode == TexMode::None {
                 // Studio returns no offset for a MaterialVariant.
                 let variant = self.materials.cpu.get(d.mat_layer as usize)
-                    .is_some_and(|m| rustudio_core::texture_pack::is_variant_pack(m.pack));
+                    .is_some_and(|m| studio_core::texture_pack::is_variant_pack(m.pack));
                 let off = if variant {
                     [0.0; 2]
                 } else {
@@ -14972,7 +14972,7 @@ impl Renderer {
             return;
         }
         self.last_quiet_scan = Instant::now();
-        if std::env::var_os("RUSTUDIO_ITEMS_DIAG").is_some() {
+        if std::env::var_os("STUDIO_ITEMS_DIAG").is_some() {
             let (mut dynamic, mut pending, mut recent, mut blend) = (0, 0, 0, 0);
             for r in &self.per_frame {
                 let Some(item) = self.items.get(r) else { continue };
@@ -14981,7 +14981,7 @@ impl Renderer {
                     ItemState::Pending => pending += 1,
                     _ => {}
                 }
-                if item.moved.elapsed().as_secs_f32() < rustudio_core::mech::DYNAMIC_SETTLE_S {
+                if item.moved.elapsed().as_secs_f32() < studio_core::mech::DYNAMIC_SETTLE_S {
                     recent += 1;
                 }
                 if !item.draws.iter().all(|d| !shows(d) || pass_of(d).is_some()) {
@@ -14995,7 +14995,7 @@ impl Renderer {
             let Some(item) = self.items.get_mut(r) else { continue };
             let hl_glass = self.highlighted_glass.contains(r);
             if item.state == ItemState::Dynamic
-                && item.moved.elapsed().as_secs_f32() >= rustudio_core::mech::DYNAMIC_SETTLE_S
+                && item.moved.elapsed().as_secs_f32() >= studio_core::mech::DYNAMIC_SETTLE_S
                 && item.draws.iter().all(|d| !shows_for(d, hl_glass) || pass_of(d).is_some())
             {
                 item.state = ItemState::Pending;
@@ -15196,7 +15196,7 @@ impl Renderer {
         match device.poll(wait) {
             Ok(_) => true,
             Err(err) => {
-                log::warn!(target: "rustudio::gpu", "GPU drain timed out or failed during {context}: {err:?}");
+                log::warn!(target: "studio::gpu", "GPU drain timed out or failed during {context}: {err:?}");
                 false
             }
         }
@@ -15616,8 +15616,8 @@ fn shader_source_opt(
 }
 
 fn shader_source_all() -> String {
-    let grass = format!("const GRASS_RADIUS: f32 = {:?};\nconst GRASS_FADE_LEN: f32 = {:?};\nconst GRASS_NEAR_RADIUS: f32 = {:?};\nconst GRASS_NEAR_FADE_LEN: f32 = {:?};\n", rustudio_core::mech::GRASS_RADIUS, rustudio_core::mech::GRASS_FADE_LEN, rustudio_core::mech::GRASS_NEAR_RADIUS, rustudio_core::mech::GRASS_NEAR_FADE_LEN);
-    use rustudio_core::mech as m;
+    let grass = format!("const GRASS_RADIUS: f32 = {:?};\nconst GRASS_FADE_LEN: f32 = {:?};\nconst GRASS_NEAR_RADIUS: f32 = {:?};\nconst GRASS_NEAR_FADE_LEN: f32 = {:?};\n", studio_core::mech::GRASS_RADIUS, studio_core::mech::GRASS_FADE_LEN, studio_core::mech::GRASS_NEAR_RADIUS, studio_core::mech::GRASS_NEAR_FADE_LEN);
+    use studio_core::mech as m;
     let [a, b, c, d, e] = m::TONE_CURVE;
     format!(
         "const SUN_DIST: f32 = {:?};\nconst HYBRID_LERP_SLOPE: f32 = {:?};\nconst TONE_A: f32 = {a:?};\nconst TONE_B: f32 = {b:?};\nconst TONE_C: f32 = {c:?};\nconst TONE_D: f32 = {d:?};\nconst TONE_E: f32 = {e:?};\nconst BLOOM_SIGMA_NARROW: f32 = {:?};\nconst BLOOM_SIGMA_WIDE: f32 = {:?};\nconst BLOOM_WIDE_SHARE: f32 = {:?};\nconst BLOOM_GAIN: f32 = {:?};\nconst BLOOM_MAX_RADIUS: i32 = {};\nconst ATMOS_BAND_DEG: f32 = {:?};\nconst ATMOS_BAND_POW: f32 = {:?};\nconst ATMOS_BAND_FLOOR: f32 = {:?};\nconst ENV_SPEC_LOD_SPAN: f32 = {:?};\nconst LIGHTGRID_BORDER: f32 = {:?};\nconst LIGHTOCC_DENSITY: f32 = {:?};\nconst LIGHTOCC_START_VOXELS: f32 = {:?};\nconst LIGHTOCC_LIGHT_SKIP_VOXELS: f32 = {:?};\nconst LIGHTOCC_MAX_STEPS: f32 = {:?};\nconst ATMOS_T_EPS: f32 = {:?};\nconst ATMOS_FOG_MIP: f32 = {:?};\nconst ATMOS_ENV_CUBE_LEVELS: f32 = {:?};\nconst ENV_SPEC_FADE: f32 = {:?};\nconst ENV_ROUGH_BASE: f32 = {:?};\nconst ENV_ROUGH_SCALE: f32 = {:?};\nconst ENV_SPEC_MIP_PER_ROUGHNESS: f32 = {:?};\nconst ENV_REFLECT_UP_GAIN: f32 = {:?};\nconst SSAO_DEPTH_SCALE: f32 = {:?};\nconst SSAO_DEPTH_MAX: f32 = {:?};\nconst SSAO_RADIUS_K: f32 = {:?};\nconst SSAO_RADIUS_MIN_TEXELS: f32 = {:?};\nconst SSAO_RADIUS_MAX_TEXELS: f32 = {:?};\nconst SSAO_SAMPLES: u32 = {}u;\nconst SSAO_DEPTH_GAIN: f32 = {:?};\nconst SSAO_BLUR_K: f32 = {:?};\nconst SSAO_BLUR_DEPTH: f32 = {:?};\nconst SSAO_BLUR_DEPTH_MIN: f32 = {:?};\nconst SSAO_BLUR_DEPTH_MAX: f32 = {:?};\nconst SSAO_UPSAMPLE_DEPTH: f32 = {:?};\nconst EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}",
@@ -15661,13 +15661,13 @@ fn shader_source_all() -> String {
         m::EVSM_NEG_EXP,
         m::EVSM_SHADOW_BIAS,
         m::EVSM_BLEED_CUT,
-        format!("const TERRAIN_CAPTURE_ID: bool = {};\nconst TERRAIN_CAPTURE_NO_AO: bool = {};\nconst DETILE_LEVELS: f32 = {:?};\nconst WANG_CELLS: f32 = {:?};\nconst MATERIAL_DIFFUSE_FADE_DEPTH: f32 = {:?};\nconst MATERIAL_LQ_DIFFUSE_CUTOFF: f32 = {:?};\n{}{}", std::env::var_os("RUSTUDIO_TERRAIN_CAPTURE_ID").is_some(), std::env::var_os("RUSTUDIO_TERRAIN_CAPTURE_NO_AO").is_some(), m::DETILE_LEVELS, m::WANG_CELLS, m::MATERIAL_DIFFUSE_FADE_DEPTH, m::MATERIAL_LQ_DIFFUSE_CUTOFF, shadow_consts(), format!("{grass}{}", include_str!("shader.wgsl")))
+        format!("const TERRAIN_CAPTURE_ID: bool = {};\nconst TERRAIN_CAPTURE_NO_AO: bool = {};\nconst DETILE_LEVELS: f32 = {:?};\nconst WANG_CELLS: f32 = {:?};\nconst MATERIAL_DIFFUSE_FADE_DEPTH: f32 = {:?};\nconst MATERIAL_LQ_DIFFUSE_CUTOFF: f32 = {:?};\n{}{}", std::env::var_os("STUDIO_TERRAIN_CAPTURE_ID").is_some(), std::env::var_os("STUDIO_TERRAIN_CAPTURE_NO_AO").is_some(), m::DETILE_LEVELS, m::WANG_CELLS, m::MATERIAL_DIFFUSE_FADE_DEPTH, m::MATERIAL_LQ_DIFFUSE_CUTOFF, shadow_consts(), format!("{grass}{}", include_str!("shader.wgsl")))
     )
 }
 
 /// Sun-shadow caster constants injected into `shader.wgsl`.
 fn shadow_consts() -> String {
-    format!("const SHADOW_CASTER_MIN_ALPHA: f32 = {:?};\n", rustudio_core::mech::SHADOW_CASTER_MIN_ALPHA)
+    format!("const SHADOW_CASTER_MIN_ALPHA: f32 = {:?};\n", studio_core::mech::SHADOW_CASTER_MIN_ALPHA)
 }
 
 fn mip_levels(w: u32, h: u32) -> u32 {
@@ -15679,7 +15679,7 @@ fn mip_levels(w: u32, h: u32) -> u32 {
 #[test]
 fn pbr_mips_preserve_linear_channels() {
     let px = [0,0,0,0, 255,255,255,255, 0,0,0,0, 255,255,255,255];
-    assert_eq!(&rustudio_core::texture::data_mip_chain(2,2,&px)[16..], &[128;4]);
+    assert_eq!(&studio_core::texture::data_mip_chain(2,2,&px)[16..], &[128;4]);
 }
 
 /// Cache key for the Atmosphere-baked `PrefilteredEnvTexture` mips of `sky_tex`.
@@ -15719,7 +15719,7 @@ impl SkyEnvKey {
 /// or SkyLinearFS for a plain sky, filters its environment mips, and
 /// encodes each mip level as 6 contiguous RGBA8 cube faces.
 fn prefilter_env_mips(base_raw: &[u8], base_size: u32, atmos: Option<&Globals>) -> Vec<(u32, Vec<u8>)> {
-    use rustudio_core::mech as m;
+    use studio_core::mech as m;
     let bw = base_size as usize;
     // Six faces of exactly base_size; anything else would read or write past
     // a level (nothing is uploaded, the sky keeps its plain mips).
@@ -15808,7 +15808,7 @@ pub fn cube_mips(size: u32, faces: &[Vec<u8>; 6]) -> Vec<u8> {
     let stride = (width as usize).pow(2) * 4;
     let mut raw = Vec::with_capacity(6 * stride);
     for face in faces {
-        let chain = rustudio_core::texture::mip_chain(size, size, face);
+        let chain = studio_core::texture::mip_chain(size, size, face);
         if data.is_empty() {
             data.reserve_exact(6 * chain.len());
         }
@@ -15911,7 +15911,7 @@ fn material_grow_candidates(cur_size: u32, target_size: u32, need: u32, cap: u32
 /// Match env_sky_lod in shader.wgsl. A 900px sky has ten levels, so the
 /// shader starts at level two (225px), even though no level is exactly 128px.
 fn reflection_base_mip(size: u32) -> u32 {
-    mip_levels(size, size).saturating_sub(rustudio_core::mech::ATMOS_ENV_CUBE_LEVELS as u32)
+    mip_levels(size, size).saturating_sub(studio_core::mech::ATMOS_ENV_CUBE_LEVELS as u32)
 }
 
 /// A unit direction's cube face (wgpu order +X, −X, +Y, −Y, +Z, −Z) and its
@@ -16324,7 +16324,7 @@ mod texture_budget_tests {
     #[test]
     fn downscale_mip_chain_skips_top_levels() {
         let base = vec![200u8; 64 * 64 * 4];
-        let mips = rustudio_core::texture::mip_chain(64, 64, &base);
+        let mips = studio_core::texture::mip_chain(64, 64, &base);
         let levels = mip_levels(64, 64);
         assert_eq!(levels, 7);
         let (w, h, l, slice) = downscale_mip_chain(64, 64, levels, &mips, 16);
@@ -17073,15 +17073,15 @@ mod separate_surface_maps_tests {
             &queue,
             SeparateMapInput { key: Some("color://1"), width: 64, height: 64, rgba: &color_px, editable: false },
             None,
-            Some(SeparateMapInput { key: Some("rbxtemp://rustudio/editable/img/1@1"), width: 16, height: 16, rgba: &normal_px, editable: true }),
-            Some(SeparateMapInput { key: Some("rbxtemp://rustudio/editable/img/2@1"), width: 8, height: 8, rgba: &rough_px, editable: true }),
+            Some(SeparateMapInput { key: Some("rbxtemp://studio/editable/img/1@1"), width: 16, height: 16, rgba: &normal_px, editable: true }),
+            Some(SeparateMapInput { key: Some("rbxtemp://studio/editable/img/2@1"), width: 8, height: 8, rgba: &rough_px, editable: true }),
             Some(SeparateMapInput { key: Some("metal://1"), width: 1, height: 1, rgba: &metal_px, editable: false }),
             true,
         );
         assert!(renderer.has_surface_slot(slot));
         assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Color, Some("color://1")));
-        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Normal, Some("rbxtemp://rustudio/editable/img/1@1")));
-        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Roughness, Some("rbxtemp://rustudio/editable/img/2@1")));
+        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Normal, Some("rbxtemp://studio/editable/img/1@1")));
+        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Roughness, Some("rbxtemp://studio/editable/img/2@1")));
         assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Metalness, Some("metal://1")));
         assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Emissive, None));
 
@@ -17112,7 +17112,7 @@ mod separate_surface_maps_tests {
             slot,
             SeparateSurfaceUpdates {
                 normal: Some(Some(SeparateMapInput {
-                    key: Some("rbxtemp://rustudio/editable/img/1@2"),
+                    key: Some("rbxtemp://studio/editable/img/1@2"),
                     width: 16,
                     height: 16,
                     rgba: &normal_px2,
@@ -17125,8 +17125,8 @@ mod separate_surface_maps_tests {
         assert!(ok);
         assert!(renderer.pending_mips.is_empty(), "editable in-place update must not queue mipgen");
         assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Color, Some("color://1")));
-        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Normal, Some("rbxtemp://rustudio/editable/img/1@2")));
-        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Roughness, Some("rbxtemp://rustudio/editable/img/2@1")));
+        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Normal, Some("rbxtemp://studio/editable/img/1@2")));
+        assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Roughness, Some("rbxtemp://studio/editable/img/2@1")));
         assert!(renderer.surface_slot_key_matches(slot, SurfaceChannel::Metalness, Some("metal://1")));
     }
 }

@@ -74,7 +74,7 @@ pub fn type_name(v: &Value) -> String {
         Value::Nil => "nil".into(),
         Value::Boolean(_) => "boolean".into(),
         Value::Integer(_) | Value::Number(_) => "number".into(),
-        // Vector3 is Luau's vector (typeof "Vector3", crates/rustudio-engine/src/dtmeta.rs).
+        // Vector3 is Luau's vector (typeof "Vector3", crates/studio-engine/src/dtmeta.rs).
         Value::Vector(_) => "Vector3".into(),
         Value::String(_) => "string".into(),
         Value::Table(_) => "table".into(),
@@ -239,7 +239,7 @@ unsafe fn with_function_name(l: *mut ffi::lua_State, body: &[u8]) -> Option<Vec<
 }
 
 /// Upvalues: 1 the implementation, 2 the error-to-string function,
-/// 3 whether the implementation answers `(ok, ...)` (rustudio's
+/// 3 whether the implementation answers `(ok, ...)` (studio's
 /// `checked`) instead of raising, 4 the `Spec` (light userdata) or nil,
 /// 5 whether to pass the key's atom after the arguments, 6 a `Fast`
 /// (light userdata) or nil.
@@ -278,7 +278,7 @@ unsafe extern "C-unwind" fn meta_trampoline(l: *mut ffi::lua_State) -> c_int {
         }
         let mut n = ffi::lua_gettop(l);
         // Upvalue 5 set: the implementation also takes the key's Luau atom
-        // (crates/rustudio-engine/src/runtime_routes.rs), read as Studio's bridge does.
+        // (crates/studio-engine/src/runtime_routes.rs), read as Studio's bridge does.
         if ffi::lua_toboolean(l, ffi::lua_upvalueindex(5)) != 0 {
             let mut atom: c_int = -1;
             if ffi::lua_tostringatom(l, 2, &mut atom).is_null() {
@@ -575,7 +575,7 @@ unsafe extern "C-unwind" fn namecall_fn(l: *mut ffi::lua_State) -> c_int {
 }
 
 unsafe extern "C-unwind" {
-    /// vendor/luau0-src (rustudio): enter (1) / leave (-1) a stretch of
+    /// vendor/luau0-src (studio): enter (1) / leave (-1) a stretch of
     /// host code in which Lua calls are never yieldable.
     fn lua_hostcall(l: *mut ffi::lua_State, delta: c_int);
 }

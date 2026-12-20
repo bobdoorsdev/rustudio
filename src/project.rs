@@ -1,4 +1,4 @@
-//! Project folders: rustudio opens a game's Rojo / Argon project directly
+//! Project folders: studio opens a game's Rojo / Argon project directly
 //! (no server, no plugin). The `*.project.json` tree and the files it maps
 //! are read the way Argon reads them (its default sync rules, in order —
 //! argon-rbx/argon src/constants.rs — which are Rojo 7's conventions plus a
@@ -23,7 +23,7 @@
 //! there, else an empty DataModel.
 //!
 //! Files are the truth: a watcher (`notify`) applies changes on disk to the
-//! open place (src/project_sync.rs), and edits in rustudio are written back
+//! open place (src/project_sync.rs), and edits in studio are written back
 //! to the file each synced instance came from.
 
 use std::collections::{BTreeMap, HashMap};
@@ -33,8 +33,8 @@ use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
 use serde_json::Value as J;
 
-use rustudio_core::doc::Document;
-use rustudio_core::project_values::resolve;
+use studio_core::doc::Document;
+use studio_core::project_values::resolve;
 
 /// Script, value and model file kinds (the middleware Argon picks).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,7 +114,7 @@ pub type Warnings = Vec<String>;
 
 /// A top-level `DataModel` service in the reflection database.
 fn is_datamodel_service(name: &str) -> bool {
-    rustudio_core::doc::db()
+    studio_core::doc::db()
         .classes
         .get(name)
         .is_some_and(|c| c.tags.contains(&rbx_reflection::ClassTag::Service))
@@ -134,7 +134,7 @@ pub fn is_service(name: &str) -> bool {
 /// `StarterCharacterScripts` directly under `StarterPlayer`.
 fn inferred_container_class(parent_class: &str, name: &str) -> Option<&'static str> {
     if parent_class == "DataModel" && is_datamodel_service(name) {
-        return rustudio_core::doc::db().classes.get(name).map(|c| c.name.as_ref());
+        return studio_core::doc::db().classes.get(name).map(|c| c.name.as_ref());
     }
     if parent_class == "StarterPlayer" {
         return match name {
@@ -540,7 +540,7 @@ impl<'a> Reader<'a> {
         let Some(v) = self.json(data) else { return };
         if may_set_class {
             if let Some(c) = v.get("className").and_then(|c| c.as_str()) {
-                if rustudio_core::doc::is_creatable_class(c) {
+                if studio_core::doc::is_creatable_class(c) {
                     s.class = c.to_string();
                 } else {
                     self.warnings.push(format!(
@@ -606,7 +606,7 @@ impl<'a> Reader<'a> {
                 || (parent_class == "DataModel" && is_datamodel_service(c))
                 || (parent_class == "StarterPlayer"
                     && matches!(c, "StarterPlayerScripts" | "StarterCharacterScripts"));
-            if !valid_container && !rustudio_core::doc::is_creatable_class(c) {
+            if !valid_container && !studio_core::doc::is_creatable_class(c) {
                 self.warnings.push(format!(
                     "{}: node {:?} specifies non-creatable $className {:?}",
                     project.display(),
@@ -625,7 +625,7 @@ impl<'a> Reader<'a> {
             let inside = self.inside(&full);
             if !inside {
                 self.warnings
-                    .push(format!("{}: $path {} is outside the project's repository (Studio Settings > rustudio > Projects allows it)", project.display(), full.display()));
+                    .push(format!("{}: $path {} is outside the project's repository (Studio Settings > studio > Projects allows it)", project.display(), full.display()));
             }
             match inside.then(|| self.snapshot(&full)).flatten() {
                 Some(mut ps) => {
@@ -709,13 +709,13 @@ pub fn clean(p: &Path) -> PathBuf {
 
 /// The folder a project's paths must stay inside: the git repository that
 /// holds the project folder (a `.git` folder or file in it or an ancestor),
-/// else the project folder itself. `None` when Studio Settings > rustudio >
-/// Projects lets project files reach anywhere (`RUSTUDIO_PROJECT_ANY_PATH`).
+/// else the project folder itself. `None` when Studio Settings > studio >
+/// Projects lets project files reach anywhere (`STUDIO_PROJECT_ANY_PATH`).
 /// The repository, not the folder, so a test project in `tests/ui/x/` can
 /// map `../../../src` (as Rojo allows) while a downloaded project still
 /// can't reach `~/.ssh`.
 pub fn bound(root: &Path) -> Option<PathBuf> {
-    if rustudio_core::rustudio_settings::project_any_path() {
+    if studio_core::studio_settings::project_any_path() {
         return None;
     }
     Some(repo_root(root))
@@ -926,7 +926,7 @@ mod tests {
     #[test]
     fn nested_service_named_folders_stay_folders_while_top_services_infer() {
         let dir = std::env::temp_dir().join(format!(
-            "rustudio-project-nested-svc-{}-{:?}",
+            "studio-project-nested-svc-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -1008,14 +1008,14 @@ mod tests {
         assert_eq!(find(sp, "StarterCharacterScripts").class, "StarterCharacterScripts");
 
         // Core creatable helper sanity check.
-        assert!(rustudio_core::doc::is_creatable_class("Folder"));
-        assert!(rustudio_core::doc::is_creatable_class("ModuleScript"));
-        assert!(rustudio_core::doc::is_creatable_class("SurfaceAppearance"));
-        assert!(!rustudio_core::doc::is_creatable_class("Packages"));
-        assert!(!rustudio_core::doc::is_creatable_class("ReplicatedStorage"));
-        assert!(!rustudio_core::doc::is_creatable_class("DataModel"));
-        assert!(!rustudio_core::doc::is_creatable_class("StarterPlayerScripts"));
-        assert!(!rustudio_core::doc::is_creatable_class("NoSuchClass"));
+        assert!(studio_core::doc::is_creatable_class("Folder"));
+        assert!(studio_core::doc::is_creatable_class("ModuleScript"));
+        assert!(studio_core::doc::is_creatable_class("SurfaceAppearance"));
+        assert!(!studio_core::doc::is_creatable_class("Packages"));
+        assert!(!studio_core::doc::is_creatable_class("ReplicatedStorage"));
+        assert!(!studio_core::doc::is_creatable_class("DataModel"));
+        assert!(!studio_core::doc::is_creatable_class("StarterPlayerScripts"));
+        assert!(!studio_core::doc::is_creatable_class("NoSuchClass"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

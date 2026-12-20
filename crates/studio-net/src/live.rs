@@ -23,9 +23,9 @@ use crate::rtcio::{self, lane_tag, CH_CONTROL0, CH_PING, CH_REPLICATION, TAG_CTR
 use crate::sessioncrypto::Hello;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::transport::{connect_quic, QuicTarget};
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 #[cfg(not(target_arch = "wasm32"))]
-use rustudio_core::time::{SystemTime, UNIX_EPOCH};
+use studio_core::time::{SystemTime, UNIX_EPOCH};
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     mpsc, Arc, Mutex,
@@ -96,7 +96,7 @@ impl BandwidthPacer {
 
     pub(crate) fn studio_default(now: Instant) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
-        let rate_bps = std::env::var("RUSTUDIO_TC_MAX_BPS")
+        let rate_bps = std::env::var("STUDIO_TC_MAX_BPS")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
             .map(|v| v.clamp(10_000, 10_000_000))
@@ -135,7 +135,7 @@ impl BandwidthPacer {
 
 pub(crate) fn maybe_compress_outgoing(packet: Vec<u8>) -> Vec<u8> {
     #[cfg(not(target_arch = "wasm32"))]
-    if std::env::var_os("RUSTUDIO_TC_NO_COMPRESS").is_some_and(|v| v == "1") {
+    if std::env::var_os("STUDIO_TC_NO_COMPRESS").is_some_and(|v| v == "1") {
         return packet;
     }
     crate::writer::compress_packet(&packet).unwrap_or(packet)
@@ -185,7 +185,7 @@ pub enum LiveEvent {
     /// created. Saving stays blocked, as for `EditRejected`.
     EditFailed { id: u64, error: String },
     /// Instance `id` was created without property `name`, which this server
-    /// cannot take from rustudio (`reason`). The rest of it was sent.
+    /// cannot take from studio (`reason`). The rest of it was sent.
     PropertySkipped { id: u64, name: String, reason: String },
     Error(String),
     Disconnected(String),
@@ -405,7 +405,7 @@ impl LiveSession {
         let pending_bytes = Arc::new(AtomicUsize::new(0));
         let worker_pending_bytes = pending_bytes.clone();
         std::thread::Builder::new()
-            .name("rustudio-team-create".into())
+            .name("studio-team-create".into())
             .spawn(move || {
                 log::info!("Team Create join started (place={place}, universe={universe})");
                 let result = prepare_and_run(
@@ -651,19 +651,19 @@ fn prepare_and_run(
     }
     let _ = tx.send(LiveEvent::Stage(JoinStage::SignIn));
     let cookie = match account {
-        Some(id) => rustudio_account::session::account_cookie(id)
+        Some(id) => studio_account::session::account_cookie(id)
             .ok_or_else(|| NetError::Other(format!("No saved sign-in for account {id}")))?,
         // The same sign-in the editor uses (Client::open): the cookie file is
         // read too unless the person signed out (it is the only copy where no
         // keyring exists).
-        None => rustudio_account::session::load_cookie(
-            !rustudio_account::AccountConfig::load().map(|c| c.signed_out).unwrap_or(false),
+        None => studio_account::session::load_cookie(
+            !studio_account::AccountConfig::load().map(|c| c.signed_out).unwrap_or(false),
         )
             .map_err(|_| NetError::Other("Could not load your Roblox sign-in".into()))?
             .ok_or_else(|| NetError::Other("Sign in to Roblox before joining Team Create".into()))?
             .0,
     };
-    let session = rustudio_account::Session::validate(cookie)
+    let session = studio_account::Session::validate(cookie)
         .map_err(|_| NetError::Other("Your Roblox sign-in could not be validated".into()))?;
     if cancel.load(Ordering::Acquire) {
         return Ok(());
@@ -790,7 +790,7 @@ fn spawn_initial_builder(
 ) -> mpsc::Sender<BuilderMsg> {
     let (btx, brx) = mpsc::channel::<BuilderMsg>();
     let _ = std::thread::Builder::new()
-        .name("rustudio-tc-builder".into())
+        .name("studio-tc-builder".into())
         .spawn(move || {
             let mut model = crate::model::LiveModel::new();
             let mut terrain: Vec<(u64, Vec<crate::replicator::TerrainChunk>)> = Vec::new();
@@ -846,7 +846,7 @@ fn spawn_initial_builder(
                             batches,
                         });
                         if model.dom_mut().share_properties() >= 10_000 {
-                            rustudio_core::heap::trim();
+                            studio_core::heap::trim();
                         }
                         let init = InitialLiveData {
                             model,
@@ -1032,7 +1032,7 @@ async fn receive_lane(
     let mut schema_frame = Vec::new();
     let mut warned_terrain = false;
     let mut capture = if primary {
-        std::env::var("RUSTUDIO_TC_STREAM_OUT")
+        std::env::var("STUDIO_TC_STREAM_OUT")
             .ok()
             .and_then(|path| {
                 use std::io::Write;
@@ -1050,12 +1050,12 @@ async fn receive_lane(
     } else {
         None
     };
-    // RUSTUDIO_TC_LANES_OUT=DIR: every other lane's frames too, one file per
+    // STUDIO_TC_LANES_OUT=DIR: every other lane's frames too, one file per
     // channel and lane (same format), for offline decoding.
     let mut lane_capture = if primary {
         None
     } else {
-        std::env::var("RUSTUDIO_TC_LANES_OUT").ok().and_then(|dir| {
+        std::env::var("STUDIO_TC_LANES_OUT").ok().and_then(|dir| {
             use std::io::Write;
             let name = format!("ch{channel}-{}.stream", tag.iter().map(|b| format!("{b:02x}")).collect::<String>());
             let mut options = std::fs::OpenOptions::new();
@@ -1263,7 +1263,7 @@ async fn receive_lane(
                 &tx,
                 &cancel,
                 LiveEvent::Notice(format!(
-                    "skipped a live update rustudio can't read yet (item {}); the session continues, but a change from a collaborator may be missing",
+                    "skipped a live update studio can't read yet (item {}); the session continues, but a change from a collaborator may be missing",
                     kinds.join(", ")
                 )),
             )
@@ -1330,7 +1330,7 @@ async fn receive_lane(
                     frame.len()
                 );
             }
-            if let Ok(path) = std::env::var("RUSTUDIO_TC_BAD_FRAME") {
+            if let Ok(path) = std::env::var("STUDIO_TC_BAD_FRAME") {
                 use std::io::Write;
                 let mut options = std::fs::OpenOptions::new();
                 options.write(true).create(true).truncate(true);
@@ -1595,7 +1595,7 @@ async fn run(
     // The last edits written, logged if the server ends the session, so a
     // reset ("Error while receiving data") can be traced to an item.
     let mut recent: std::collections::VecDeque<(Instant, String)> = Default::default();
-    let mut dgram_capture = std::env::var("RUSTUDIO_TC_LANES_OUT").ok().and_then(|dir| {
+    let mut dgram_capture = std::env::var("STUDIO_TC_LANES_OUT").ok().and_then(|dir| {
         std::fs::File::create(std::path::Path::new(&dir).join("datagrams.bin")).ok()
     });
     let (reply_tx, mut reply_rx) =
@@ -2572,12 +2572,12 @@ mod tests {
 }
 
 /// Writes a message with an unknown item (after its schema message, in the
-/// `RUSTUDIO_TC_BAD_FRAME` format) to `<cache>/rustudio/tc-unknown/` so the
+/// `STUDIO_TC_BAD_FRAME` format) to `<cache>/studio/tc-unknown/` so the
 /// item can be decoded later. Keeps the newest 20.
 #[cfg(not(target_arch = "wasm32"))]
 fn save_unknown_frame(schema: &[u8], frame: &[u8], kinds: &str) -> Option<std::path::PathBuf> {
     use std::io::Write;
-    let dir = std::env::var("RUSTUDIO_CACHE_DIR")
+    let dir = std::env::var("STUDIO_CACHE_DIR")
         .ok()
         .filter(|s| !s.is_empty())
         .map(std::path::PathBuf::from)
@@ -2586,7 +2586,7 @@ fn save_unknown_frame(schema: &[u8], frame: &[u8], kinds: &str) -> Option<std::p
                 .filter(|s| !s.is_empty())
                 .map(std::path::PathBuf::from)
                 .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache")))
-                .map(|d| d.join("rustudio"))
+                .map(|d| d.join("studio"))
         })?
         .join("tc-unknown");
     std::fs::create_dir_all(&dir).ok()?;

@@ -1,4 +1,4 @@
-// rustudio: pure Windows undecorated-window frame, style, and WM_NCCALCSIZE helpers.
+// studio: pure Windows undecorated-window frame, style, and WM_NCCALCSIZE helpers.
 // Kept free of windows-sys types so unit tests run on every host target.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

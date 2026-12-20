@@ -5,7 +5,7 @@
 //!
 //! The store is studio code, which sits above the engine: it installs this
 //! hook once, at start-up (`studio_settings::init`). With nothing installed
-//! the engine still runs (an engine-only build, the future rustudio-player
+//! the engine still runs (an engine-only build, the future studio-player
 //! binary): those members are left unanswered, as settings() leaves a member
 //! it has no answerer for, and the runtime keeps its own default for the
 //! script timeout. Values travel as Luau values and "did it change", because

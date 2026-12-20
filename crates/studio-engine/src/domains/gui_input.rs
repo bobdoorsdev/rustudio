@@ -351,7 +351,7 @@ const STORED: &[(&str, &str, VariantType, &str, &str)] = &[
 ];
 
 fn stored(class: &str, key: &str) -> Option<&'static (&'static str, &'static str, VariantType, &'static str, &'static str)> {
-    STORED.iter().find(|s| s.1 == key && rustudio_core::doc::is_a(class, s.0))
+    STORED.iter().find(|s| s.1 == key && studio_core::doc::is_a(class, s.0))
 }
 
 /// Computed properties answered by gui_input.luau's `get["Class.Prop"]`
@@ -420,7 +420,7 @@ const LUA_PROPS: &[(&str, &str)] = &[
 fn lua_prop(class: &str, key: &str) -> Option<&'static str> {
     LUA_PROPS
         .iter()
-        .find(|(c, k)| *k == key && rustudio_core::doc::is_a(class, c))
+        .find(|(c, k)| *k == key && studio_core::doc::is_a(class, c))
         .map(|(c, _)| *c)
 }
 
@@ -447,7 +447,7 @@ const LUA_WRITES: &[(&str, &str)] = &[
 fn lua_write(class: &str, key: &str) -> Option<&'static str> {
     LUA_WRITES
         .iter()
-        .find(|(c, k)| *k == key && rustudio_core::doc::is_a(class, c))
+        .find(|(c, k)| *k == key && studio_core::doc::is_a(class, c))
         .map(|(c, _)| *c)
 }
 
@@ -512,7 +512,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
     };
     let base = METHODS
         .iter()
-        .find(|(m, b)| *m == name && rustudio_core::doc::is_a(&class, b))
+        .find(|(m, b)| *m == name && studio_core::doc::is_a(&class, b))
         .map(|(_, b)| *b)?;
     if base == "Path2D" {
         return Some(path2d::call(lua, name, this, args));
@@ -586,7 +586,7 @@ fn default_of(lua: &Lua, expr: &str) -> mlua::Result<Value> {
 
 pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlua::Result<bool> {
     // Path2D.Thickness clamps to [0, 100] on write; a non-number falls through to the type check.
-    if key == "Thickness" && rustudio_core::doc::is_a(class, "Path2D") {
+    if key == "Thickness" && studio_core::doc::is_a(class, "Path2D") {
         let n = match value {
             Value::Integer(i) => Some(*i as f64),
             Value::Number(n) => Some(*n),
@@ -598,7 +598,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
             return Ok(true);
         }
     }
-    if key == "Transparency" && rustudio_core::doc::is_a(class, "UIBlur") {
+    if key == "Transparency" && studio_core::doc::is_a(class, "UIBlur") {
         let n = match value {
             Value::Integer(i) => Some(*i as f64),
             Value::Number(n) => Some(*n),
@@ -614,7 +614,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
     // "ranges-2d": TimeScale -1 -> 0, 7 -> 1; Brightness 1e9 -> 10000;
     // FlipbookSizeY 100000 -> 64; Rate -5 stays).
     let range = match key {
-        "TimeScale" if rustudio_core::doc::is_a(class, "ParticleEmitter") || class == "ParticleEmitter2D" => Some((0.0, 1.0, false)),
+        "TimeScale" if studio_core::doc::is_a(class, "ParticleEmitter") || class == "ParticleEmitter2D" => Some((0.0, 1.0, false)),
         "Blend" if class == "ParticleEmitter2D" => Some((0.0, 1.0, false)),
         "Brightness" if class == "ParticleEmitter2D" => Some((0.0, 10000.0, false)),
         "FlipbookSizeX" | "FlipbookSizeY" if class == "ParticleEmitter2D" => Some((1.0, 64.0, true)),
@@ -676,7 +676,7 @@ pub fn write_acts(class: &str, key: &str) -> bool {
 /// order inside each, clipped by ClipsDescendants and ScrollingFrames. Boxes
 /// are AbsolutePosition / AbsoluteSize as a script reads them (abs_now).
 fn objects_at(w: &mut World, guis: &[Ref], x: f32, y: f32) -> Vec<Ref> {
-    use rustudio_core::doc::is_a;
+    use studio_core::doc::is_a;
     fn class(w: &World, r: Ref) -> Option<&str> {
         w.d().dom.get_by_ref(r).map(|i| i.class.as_str())
     }
@@ -827,9 +827,9 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         "log",
         lua.create_function(|lua, (level, msg): (String, String)| {
             let lv = match level.as_str() {
-                "error" => rustudio_core::log::Level::Error,
-                "warn" => rustudio_core::log::Level::Warn,
-                _ => rustudio_core::log::Level::Info,
+                "error" => studio_core::log::Level::Error,
+                "warn" => studio_core::log::Level::Warn,
+                _ => studio_core::log::Level::Info,
             };
             world(lua)?.output.push((lv, msg));
             Ok(())
@@ -947,13 +947,13 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                         .and_then(|a| d.class_of(a).map(|c| (a, c)))
                 };
                 let pos = match holder {
-                    Some((a, c)) if rustudio_core::doc::is_a(&c, "BasePart") => {
+                    Some((a, c)) if studio_core::doc::is_a(&c, "BasePart") => {
                         v3_opt(&index_entry(lua, a, "Position", -1)?).map(|v| v.0)
                     }
-                    Some((a, c)) if rustudio_core::doc::is_a(&c, "Attachment") => {
+                    Some((a, c)) if studio_core::doc::is_a(&c, "Attachment") => {
                         v3_opt(&index_entry(lua, a, "WorldPosition", -1)?).map(|v| v.0)
                     }
-                    Some((a, c)) if rustudio_core::doc::is_a(&c, "Model") => Some(model_pivot(&*world(lua)?, a).pos),
+                    Some((a, c)) if studio_core::doc::is_a(&c, "Model") => Some(model_pivot(&*world(lua)?, a).pos),
                     _ => None,
                 };
                 let Some(pos) = pos else { continue };
@@ -1212,7 +1212,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             let b = {
                 let mut w = world(lua)?;
                 let d = w.d();
-                let in_gui = d.dom.get_by_ref(r).and_then(|i| d.class_of(i.parent())).is_some_and(|c| rustudio_core::doc::is_a(&c, "GuiBase2d"));
+                let in_gui = d.dom.get_by_ref(r).and_then(|i| d.class_of(i.parent())).is_some_and(|c| studio_core::doc::is_a(&c, "GuiBase2d"));
                 if in_gui { crate::runtime::ext::layout_box_now(&mut w, r) } else { None }
             };
             Ok(match b.and_then(|b| b.window.zip(b.canvas)) {
@@ -1240,7 +1240,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             Ok(out)
         })?,
     )?;
-    // The viewport GUI's shared state (crates/rustudio-engine/src/gui.rs GuiShare).
+    // The viewport GUI's shared state (crates/studio-engine/src/gui.rs GuiShare).
     g.set(
         "focus",
         lua.create_function(|lua, ()| {
@@ -1341,7 +1341,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                     if inst.class == "CorePackages" {
                         continue;
                     }
-                    if classes.iter().any(|c| rustudio_core::doc::is_a(&inst.class, c)) {
+                    if classes.iter().any(|c| studio_core::doc::is_a(&inst.class, c)) {
                         out.push(r);
                     }
                     for &child in inst.children().iter().rev() {
@@ -1384,7 +1384,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 24 => "input_refresh",
                 _ => return Err(rt_err("unknown GUI step phase")),
             };
-            let _scope = rustudio_core::bench::scope(name);
+            let _scope = studio_core::bench::scope(name);
             step.call::<()>(args)
         })?,
     )?;
@@ -1422,7 +1422,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             let (class, capable) = {
                 let w = world(lua)?;
                 let c = w.d().class_of(r).map(|u| u.to_string()).unwrap_or_default();
-                let cap = rustudio_core::doc::is_a(&c, "GuiBase2d");
+                let cap = studio_core::doc::is_a(&c, "GuiBase2d");
                 (c, cap)
             };
             match style_match::selector::pseudo_target(&class, capable, active, &text) {
@@ -1454,15 +1454,15 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             if crate::runtime::prop_hidden_from_scripts(&class, &prop) {
                 return Ok(false);
             }
-            let is_prop = rustudio_core::api::get()
+            let is_prop = studio_core::api::get()
                 .and_then(|a| a.lookup(&class, &prop))
-                .is_some_and(|(_, m)| m.kind == rustudio_core::api::Kind::Property)
-                || rustudio_core::doc::db()
+                .is_some_and(|(_, m)| m.kind == studio_core::api::Kind::Property)
+                || studio_core::doc::db()
                     .classes
                     .get(class.as_str())
                     .is_some_and(|c| c.properties.contains_key(prop.as_str()))
                 || crate::runtime::stubs::lookup(&class, &prop)
-                    .is_some_and(|s| s.kind == rustudio_core::api::Kind::Property);
+                    .is_some_and(|s| s.kind == studio_core::api::Kind::Property);
             Ok(is_prop)
         })?,
     )?;
@@ -1706,7 +1706,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             Value::Nil,
                         ));
                     };
-                    let out_v = if canon_key == "AnchorPoint" && rustudio_core::doc::is_a(&cls, "GuiObject") {
+                    let out_v = if canon_key == "AnchorPoint" && studio_core::doc::is_a(&cls, "GuiObject") {
                         glam::Vec2::new(v.0.x.clamp(0.0, 1.0), v.0.y.clamp(0.0, 1.0))
                     } else {
                         v.0
@@ -1776,10 +1776,10 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 return Err(rt_err("GetStyledPropertyChangedSignal: Instance expected"));
             };
             let cls = world(lua)?.d().class_of(r).map(|c| c.to_string()).unwrap_or_default();
-            let is_prop = rustudio_core::api::get()
+            let is_prop = studio_core::api::get()
                 .and_then(|a| a.lookup(&cls, &prop))
-                .is_some_and(|(_, m)| m.kind == rustudio_core::api::Kind::Property)
-                || rustudio_core::doc::db()
+                .is_some_and(|(_, m)| m.kind == studio_core::api::Kind::Property)
+                || studio_core::doc::db()
                     .classes
                     .get(cls.as_str())
                     .is_some_and(|c| c.properties.contains_key(prop.as_str()));
@@ -1838,7 +1838,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             let node = d.dom.get_by_ref(top)?;
                             if node.parent() == dm {
                                 if !matches!(node.class.as_str(), "Workspace" | "Players" | "StarterGui" | "Lighting" | "CoreGui")
-                                    && !rustudio_core::doc::is_a(&node.class, "PluginGui")
+                                    && !studio_core::doc::is_a(&node.class, "PluginGui")
                                 {
                                     return None;
                                 }
@@ -1907,8 +1907,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             let mut pairs = Vec::new();
             let ok = {
                 let mut w = world(lua)?;
-                w.dm().visit_marks_for(rustudio_core::doc::Reader::StyleProps, |mark| {
-                    if let rustudio_core::doc::Mark::Prop(r, name) = *mark {
+                w.dm().visit_marks_for(studio_core::doc::Reader::StyleProps, |mark| {
+                    if let studio_core::doc::Mark::Prop(r, name) = *mark {
                         if names.contains(&name) && seen.insert((r, name)) {
                             pairs.push((r, name));
                         }
@@ -1928,7 +1928,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         "style_props_discard",
         lua.create_function(|lua, ()| {
             let mut w = world(lua)?;
-            w.dm().discard_marks_for(rustudio_core::doc::Reader::StyleProps);
+            w.dm().discard_marks_for(studio_core::doc::Reader::StyleProps);
             Ok(())
         })?,
     )?;
@@ -1949,7 +1949,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             )| {
                 let mut sets: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = Vec::new();
                 let mut dels: Vec<(Ref, Option<rbx_dom_weak::Ustr>)> = Vec::new();
-                let mut marks: Vec<rustudio_core::doc::Mark> = Vec::new();
+                let mut marks: Vec<studio_core::doc::Mark> = Vec::new();
                 let mut modifiers = Vec::new();
                 let doc_id = {
                     let w = world(lua)?;
@@ -1972,7 +1972,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                                 }
                             }
                             modifiers.push((r, components));
-                            marks.push(rustudio_core::doc::Mark::Tree(r));
+                            marks.push(studio_core::doc::Mark::Tree(r));
                         }
                     }
                     if let (Some(insts), Some(keys), Some(vals)) = (set_insts, set_keys, set_vals) {
@@ -2014,7 +2014,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             if let Ok(var) = lua_to_variant(ck, &val, vt, en_owned.as_deref(), existing.as_ref()) {
                                 let uk = rbx_dom_weak::ustr(ck);
                                 sets.push((r, uk, var));
-                                marks.push(rustudio_core::doc::Mark::Prop(r, uk));
+                                marks.push(studio_core::doc::Mark::Prop(r, uk));
                             }
                         }
                     }
@@ -2032,8 +2032,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                                 _ => None,
                             };
                             match k_opt {
-                                Some(uk) => marks.push(rustudio_core::doc::Mark::Prop(r, uk)),
-                                None => marks.push(rustudio_core::doc::Mark::Tree(r)),
+                                Some(uk) => marks.push(studio_core::doc::Mark::Prop(r, uk)),
+                                None => marks.push(studio_core::doc::Mark::Tree(r)),
                             }
                             dels.push((r, k_opt));
                         }
@@ -2088,7 +2088,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     g.set(
         "style_watch_changed",
         lua.create_function(move |lua, ()| {
-            let _scope = rustudio_core::bench::scope("input_style_watch_changed");
+            let _scope = studio_core::bench::scope("input_style_watch_changed");
             let (any_changed, sheets_changed, dirty, sel_rules_all, sel_rules_dirty) = {
                 let mut w = world(lua)?;
                 let d = w.dm();
@@ -2096,8 +2096,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 if watch.document != d.id {
                     return Ok((true, true, Value::Boolean(true), true, Value::Nil));
                 }
-                let rustudio_core::doc::Marks::Some(marks) = d.take_style_marks() else {
-                    rustudio_core::bench::add("input_style_journal_miss", 0.0, 1);
+                let studio_core::doc::Marks::Some(marks) = d.take_style_marks() else {
+                    studio_core::bench::add("input_style_journal_miss", 0.0, 1);
                     return Ok((true, true, Value::Boolean(true), true, Value::Nil));
                 };
                 let mut any_changed = false;
@@ -2108,7 +2108,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 if watch.tree_roots.is_empty() && watch.sheet_roots.is_empty() {
                     for &mark in &marks {
                         match mark {
-                            rustudio_core::doc::Mark::Tree(r) => {
+                            studio_core::doc::Mark::Tree(r) => {
                                 if !sel_rules_all
                                     && d.class_of(r).is_some_and(|c| {
                                         matches!(
@@ -2120,7 +2120,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                                     sel_rules_all = true;
                                 }
                             }
-                            rustudio_core::doc::Mark::Prop(r, name) => {
+                            studio_core::doc::Mark::Prop(r, name) => {
                                 if !sel_rules_all
                                     && name.as_str() == "Selector"
                                     && d.class_of(r).as_deref() == Some("StyleRule")
@@ -2163,7 +2163,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 };
                 for &mark in &marks {
                     let (r, matching) = match mark {
-                        rustudio_core::doc::Mark::Tree(r) => {
+                        studio_core::doc::Mark::Tree(r) => {
                             let cls = d.class_of(r);
                             if !sel_rules_all
                                 && cls.as_ref().is_some_and(|c| {
@@ -2184,7 +2184,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             }
                             (r, true)
                         }
-                        rustudio_core::doc::Mark::Prop(r, name) => {
+                        studio_core::doc::Mark::Prop(r, name) => {
                             let ns = name.as_str();
                             let matching = matches!(ns, "Name" | "Tags" | "Interactable");
                             if !matching && ns != "Selector" && !watch.sheet_members.contains(&r) {
@@ -2210,7 +2210,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                         any_changed = true;
                     }
                     let live = d.dom.get_by_ref(r).is_some();
-                    if matches!(mark, rustudio_core::doc::Mark::Tree(_)) && live {
+                    if matches!(mark, studio_core::doc::Mark::Tree(_)) && live {
                         // (a new member can enter an old watched root, or a
                         // new sheet rule enter a sheet)
                         let mut cur = d.dom.get_by_ref(r).map_or(Ref::none(), |i| i.parent());
@@ -2241,7 +2241,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             for &root in roots.iter() {
                                 dirty.entry(root).or_default().push(r);
                             }
-                            if matches!(mark, rustudio_core::doc::Mark::Tree(_)) {
+                            if matches!(mark, studio_core::doc::Mark::Tree(_)) {
                                 joined.push((r, near));
                             }
                         }
@@ -2310,7 +2310,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             let mut w = world(lua)?;
             let d = w.dm();
             let mut watch = watch.borrow_mut();
-            let _scope = rustudio_core::bench::scope("input_style_watch_reset");
+            let _scope = studio_core::bench::scope("input_style_watch_reset");
             watch.tree_members.clear();
             watch.tree_ancestors.clear();
             watch.sheet_members.clear();
@@ -2679,16 +2679,16 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             if DISABLE_STUDIO_PROMPT_UI.with(|c| c.get()) {
                 return Ok(Value::Nil);
             }
-            let Some(dir) = rustudio_core::default_scripts::studio_dir() else { return Ok(Value::Nil) };
+            let Some(dir) = studio_core::default_scripts::studio_dir() else { return Ok(Value::Nil) };
             let path = dir.join("ExtraContent/scripts/CoreScripts/CoreScripts/ProximityPrompt.lua");
-            let Some(raw) = rustudio_core::studio_vfs::read_vfs_path_text(&path)
+            let Some(raw) = studio_core::studio_vfs::read_vfs_path_text(&path)
                 .or_else(|| std::fs::read_to_string(&path).ok()) else { return Ok(Value::Nil) };
             let src = match apply_prompt_ui_shims(&raw) {
                 Ok(s) => s,
                 Err(missing) => {
                     if let Ok(mut w) = world(lua) {
                         w.output.push((
-                            rustudio_core::log::Level::Warn,
+                            studio_core::log::Level::Warn,
                             format!("ProximityPrompt UI: Studio CoreScript shim did not match {missing:?}; falling back to built-in UI"),
                         ));
                     }
@@ -2707,9 +2707,9 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     g.set(
         "dialog_ui",
         lua.create_function(|lua, ()| {
-            let Some(dir) = rustudio_core::default_scripts::studio_dir() else { return Ok(Value::Nil) };
+            let Some(dir) = studio_core::default_scripts::studio_dir() else { return Ok(Value::Nil) };
             let path = dir.join("ExtraContent/scripts/CoreScripts/CoreScripts/MainBotChatScript2.lua");
-            let Some(mut src) = rustudio_core::studio_vfs::read_vfs_path_text(&path)
+            let Some(mut src) = studio_core::studio_vfs::read_vfs_path_text(&path)
                 .or_else(|| std::fs::read_to_string(&path).ok()) else { return Ok(Value::Nil) };
             let once: [(&str, &str); 14] = [
                 ("local CoreGui = game:GetService(\"CoreGui\")", "local CoreGui = __D.coregui"),
@@ -2845,10 +2845,10 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     )?;
     let m: Table = lua
         .load(include_str!("gui_input.luau"))
-        .set_name("=rustudio.gui_input")
+        .set_name("=studio.gui_input")
         .call(g)?;
     m.set("prompt_rules", lua.create_function(|lua, ()| {
-        prompt_rules(lua, rustudio_core::client_flags::current().as_deref())
+        prompt_rules(lua, studio_core::client_flags::current().as_deref())
     })?)?;
     m.set("defaults", lua.create_table()?)?;
     lua.set_named_registry_value("rs_gui_input", m)?;
@@ -2866,10 +2866,10 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             _ => return Err(rt_err("Argument 1 missing or nil")),
         };
         let cls = world(lua)?.d().class_of(r).map(|c| c.to_string()).unwrap_or_default();
-        let is_prop = rustudio_core::api::get()
+        let is_prop = studio_core::api::get()
             .and_then(|a| a.lookup(&cls, &prop))
-            .is_some_and(|(_, m)| m.kind == rustudio_core::api::Kind::Property)
-            || rustudio_core::doc::db()
+            .is_some_and(|(_, m)| m.kind == studio_core::api::Kind::Property)
+            || studio_core::doc::db()
                 .classes
                 .get(cls.as_str())
                 .is_some_and(|c| c.properties.contains_key(prop.as_str()));
@@ -2888,8 +2888,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
 
 /// Server validation switches in Studio 0.750 .
 /// Read the rollout from the document since the Workspace property is NotScriptable.
-fn prompt_rules(lua: &Lua, flags: Option<&rustudio_core::client_flags::Flags>) -> mlua::Result<(bool, bool, bool, f32, f32)> {
-    use rustudio_core::{doc::enum_u32, engine_flags::engine_variable};
+fn prompt_rules(lua: &Lua, flags: Option<&studio_core::client_flags::Flags>) -> mlua::Result<(bool, bool, bool, f32, f32)> {
+    use studio_core::{doc::enum_u32, engine_flags::engine_variable};
     let w = world(lua)?;
     let d = w.d();
     let place = match d.prop(d.dom.root_ref(), "PlaceId") {
@@ -2921,7 +2921,7 @@ fn prompt_rules(lua: &Lua, flags: Option<&rustudio_core::client_flags::Flags>) -
 
 /// First argument marking a client → server message as the engine's own
 /// (not a RemoteEvent's).
-const ENGINE_MSG: &[u8] = b"\x01rustudio.gui_input";
+const ENGINE_MSG: &[u8] = b"\x01studio.gui_input";
 
 /// Whether a client → server message is one of this domain's (play.rs
 /// hands those to `engine_message` instead of OnServerEvent).
@@ -2943,7 +2943,7 @@ pub fn engine_message(rt: &Runtime, inst: Ref, player: Ref, args: &[Xfer], map: 
     };
     if let Err(e) = run() {
         if let Ok(mut w) = world(lua) {
-            w.output.push((rustudio_core::log::Level::Error, format!("gui_input: {}", error_message(&e))));
+            w.output.push((studio_core::log::Level::Error, format!("gui_input: {}", error_message(&e))));
         }
     }
     rt.dispatch();
@@ -3068,7 +3068,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         if skip {
             return Ok(());
         }
-        let _scope = rustudio_core::bench::scope(if side == Some(Side::Server) {
+        let _scope = studio_core::bench::scope(if side == Some(Side::Server) {
             "input_step_server"
         } else {
             "input_step_client"
@@ -3079,7 +3079,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
             Ok(b) => b,
             Err(e) => {
                 if let Ok(mut w) = world(lua) {
-                    w.output.push((rustudio_core::log::Level::Error, format!("gui_input step: {}", error_message(&e))));
+                    w.output.push((studio_core::log::Level::Error, format!("gui_input step: {}", error_message(&e))));
                 }
                 true
             }
@@ -3100,7 +3100,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         });
         return Ok(());
     }
-    let _scope = rustudio_core::bench::scope(if side == Some(Side::Server) {
+    let _scope = studio_core::bench::scope(if side == Some(Side::Server) {
         "input_step_server"
     } else {
         "input_step_client"
@@ -3109,7 +3109,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
     let f: Function = m.get("step")?;
     if let Err(e) = f.call::<Value>(dt) {
         if let Ok(mut w) = world(lua) {
-            w.output.push((rustudio_core::log::Level::Error, format!("gui_input step: {}", error_message(&e))));
+            w.output.push((studio_core::log::Level::Error, format!("gui_input step: {}", error_message(&e))));
         }
     }
     if side != Some(Side::Server) {
@@ -3124,7 +3124,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
 /// `Enabled ~= false`. Matches Roblox's effective-visibility check for
 /// `GuiService.SelectedCoreObject` / `SelectedObject` and pointer-entry events.
 pub fn gui_is_effectively_visible(
-    d: &rustudio_core::doc::Document,
+    d: &studio_core::doc::Document,
     r: Ref,
     require_core_gui: bool,
 ) -> bool {
@@ -3144,12 +3144,12 @@ pub fn gui_is_effectively_visible(
         if cls == "CoreGui" {
             saw_core_gui = true;
         }
-        if rustudio_core::doc::is_a(cls, "GuiObject")
+        if studio_core::doc::is_a(cls, "GuiObject")
             && matches!(d.prop(cur, "Visible"), Some(Variant::Bool(false)))
         {
             return false;
         }
-        if rustudio_core::doc::is_a(cls, "LayerCollector")
+        if studio_core::doc::is_a(cls, "LayerCollector")
             && matches!(d.prop(cur, "Enabled"), Some(Variant::Bool(false)))
         {
             return false;
@@ -3189,7 +3189,7 @@ pub fn validate_selection(lua: &Lua) -> bool {
     if let Err(e) = f.call::<()>((clear_core, clear_game)) {
         if let Ok(mut w) = world(lua) {
             w.output.push((
-                rustudio_core::log::Level::Error,
+                studio_core::log::Level::Error,
                 format!("gui_input validate_selection: {}", error_message(&e)),
             ));
         }
@@ -3214,7 +3214,7 @@ pub fn restyle_dt(lua: &Lua, dt: f64) {
     let Ok(f) = m.get::<Function>("restyle") else { return };
     if let Err(e) = f.call::<()>(dt) {
         if let Ok(mut w) = world(lua) {
-            w.output.push((rustudio_core::log::Level::Error, format!("gui_input restyle: {}", error_message(&e))));
+            w.output.push((studio_core::log::Level::Error, format!("gui_input restyle: {}", error_message(&e))));
         }
     }
 }
@@ -3227,7 +3227,7 @@ pub fn flush_style_signals(lua: &Lua) {
     let Ok(f) = m.get::<Function>("flush_style_signals") else { return };
     if let Err(e) = f.call::<()>(()) {
         if let Ok(mut w) = world(lua) {
-            w.output.push((rustudio_core::log::Level::Error, format!("gui_input flush_style_signals: {}", error_message(&e))));
+            w.output.push((studio_core::log::Level::Error, format!("gui_input flush_style_signals: {}", error_message(&e))));
         }
     }
 }
@@ -3239,7 +3239,7 @@ pub fn style_rule_arrived(lua: &Lua, r: Ref) {
     let Ok(rule) = inst_value(lua, r) else { return };
     if let Err(e) = f.call::<()>(rule) {
         if let Ok(mut w) = world(lua) {
-            w.output.push((rustudio_core::log::Level::Error, format!("gui_input style_rule_arrived: {}", error_message(&e))));
+            w.output.push((studio_core::log::Level::Error, format!("gui_input style_rule_arrived: {}", error_message(&e))));
         }
     }
 }
@@ -3371,7 +3371,7 @@ ViewportFrame Active,Ambient,AnchorPoint,AutoLocalize,AutomaticSize,BackgroundCo
         }
         m
     });
-    let db = rustudio_core::doc::db();
+    let db = studio_core::doc::db();
     let mut cur = Some(class);
     let list = loop {
         let c = cur?;
@@ -3386,7 +3386,7 @@ ViewportFrame Active,Ambient,AnchorPoint,AutoLocalize,AutomaticSize,BackgroundCo
     let &(_, canon) = LEGACY.iter().find(|&&(old, _)| old == prop)?;
     if list.binary_search(&canon).is_ok() {
         // Legacy alias applies when the class actually declares it.
-        let has = rustudio_core::api::get()
+        let has = studio_core::api::get()
             .and_then(|a| a.lookup(class, prop))
             .is_some();
         if has {
@@ -3462,7 +3462,7 @@ fn style_text_number(text: &str) -> Option<f64> {
 }
 
 fn style_apply_number_limit(class: &str, prop: &str, n: f64) -> Option<f64> {
-    use rustudio_core::doc::is_a;
+    use studio_core::doc::is_a;
     match prop {
         "ImageTransparency"
             if is_a(class, "ImageLabel")
@@ -3523,13 +3523,13 @@ mod prompt_ui_tests {
 
     fn prompt_server(overrides: &[u8]) -> (Runtime, Ref, Ref, Ref) {
         let rt = Runtime::new().unwrap();
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         doc.ensure_services();
         rt.enter(World::new(doc, RunMode::Play));
         rt.bind_globals().unwrap();
         // Use the compiled defaults and these per-test overrides, independent
         // of any locally cached client settings or concurrent Play sessions.
-        let flags = rustudio_core::client_flags::Flags::parse(overrides).unwrap();
+        let flags = studio_core::client_flags::Flags::parse(overrides).unwrap();
         let rules = rt.lua.create_function(move |lua, ()| prompt_rules(lua, Some(&flags))).unwrap();
         module(&rt.lua).unwrap().set("prompt_rules", rules).unwrap();
         // (CoreScript identity: the command bar holds no WritePlayer to make
@@ -3573,7 +3573,7 @@ mod prompt_ui_tests {
         engine_message(rt, prompt, player, &args, &Some);
         let log: String = rt.lua.load("local s = table.concat(log, ',') log = {} return s").eval().unwrap();
         let w = world(&rt.lua).unwrap();
-        assert!(w.output.iter().all(|(l, _)| *l != rustudio_core::log::Level::Error), "{:?}", w.output);
+        assert!(w.output.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "{:?}", w.output);
         assert_eq!(log, expected, "{kind}");
     }
 
@@ -3677,7 +3677,7 @@ mod prompt_ui_tests {
     fn gui_context_action_service_hidden_events_are_gated_from_game_scripts() {
         use crate::runtime::{RunMode, Runtime, Side, World};
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
 
         let names = [
             "BoundActionAdded",
@@ -3741,7 +3741,7 @@ mod prompt_ui_tests {
     fn gui_gamepad_queries_follow_the_device_table() {
         use crate::runtime::ext::GamepadDevice;
         use crate::runtime::{RunMode, Runtime, Side, World};
-        use rustudio_core::doc::Document;
+        use studio_core::doc::Document;
         let rt = Runtime::new().unwrap();
         let mut w = World::new(Document::new_place(), RunMode::Play);
         w.side = Side::Client;
@@ -3847,8 +3847,8 @@ mod prompt_ui_tests {
     #[test]
     fn selected_core_and_game_object_clear_when_ancestor_hidden() {
         use rbx_dom_weak::InstanceBuilder;
-        use rustudio_core::doc::Document;
-        use rustudio_core::log::Level;
+        use studio_core::doc::Document;
+        use studio_core::log::Level;
 
         let mut d = Document::new_place();
         let root = d.dom.root_ref();

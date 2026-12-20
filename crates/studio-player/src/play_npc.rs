@@ -2,7 +2,7 @@
 //! (checks/humanoid-physics SPEC.md §4.1 item 8): a character that isn't the
 //! player's — an NPC a server Script walks with Humanoid:Move / MoveTo, a
 //! dummy that just stands — is the same dynamic assembly
-//! (physics_humanoid.rs) pushed by the same controller (rustudio_physics::humanoid) as
+//! (physics_humanoid.rs) pushed by the same controller (studio_physics::humanoid) as
 //! the player's (play_humanoid.rs), simulated by the server: its Humanoid's
 //! values are the server's, its joint transforms the server Animator's, its
 //! pose is written to the server's DataModel and the client's copy.
@@ -16,8 +16,8 @@
 //! walk, jump, fall, tip over and get up).
 
 use super::*;
-use rustudio_physics::humanoid::{FrameIn, Humanoid, StepIn};
-use rustudio_physics::physics::hum_body::HumCtl;
+use studio_physics::humanoid::{FrameIn, Humanoid, StepIn};
+use studio_physics::physics::hum_body::HumCtl;
 use rapier3d::rayon::prelude::*;
 
 /// Frames between looks for new / gone Humanoids under Workspace.
@@ -29,7 +29,7 @@ pub(crate) struct Npc {
     rig: rig::Rig,
     rig_key: u64,
     r6: bool,
-    shape: rustudio_physics::physics::HumShape,
+    shape: studio_physics::physics::HumShape,
     pub(crate) hum: Humanoid,
     had_floor: bool,
     floor_part: Option<Ref>,
@@ -62,7 +62,7 @@ pub(crate) struct Npc {
     posed_on: Option<rapier3d::prelude::RigidBodyHandle>,
     /// Cached static-floor sample `(root_pos, floor, frames_since_raycast)` so
     /// stationary NPCs skip redundant 5-ray Rapier BVH queries every frame.
-    cached_floor: Option<(Vec3, (rustudio_physics::humanoid::Floor, Option<Ref>), u8)>,
+    cached_floor: Option<(Vec3, (studio_physics::humanoid::Floor, Option<Ref>), u8)>,
     /// Whether `transforms` changed since the last `npc_post` write.
     transforms_dirty: bool,
     /// Root transform that `npc_post` last wrote to both documents.
@@ -236,9 +236,9 @@ impl Game {
             let new = found.iter().filter(|f| by_model.is_none_or(|m| !m.contains_key(&f.0))).count();
             (new <= 1).then_some(found)
         });
-        // RUSTUDIO_NPC_SCAN_CHECK=1: the full walk as well, compared.
+        // STUDIO_NPC_SCAN_CHECK=1: the full walk as well, compared.
         static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if let (Some(q), true) = (&quick, *CHECK.get_or_init(|| std::env::var_os("RUSTUDIO_NPC_SCAN_CHECK").is_some())) {
+        if let (Some(q), true) = (&quick, *CHECK.get_or_init(|| std::env::var_os("STUDIO_NPC_SCAN_CHECK").is_some())) {
             let full: Vec<(Ref, Ref, Ref)> =
                 doc.dom.descendants_of(ws).filter(|i| i.class == "Humanoid").filter_map(|i| drivable(i.referent())).collect();
             let key = |v: &[(Ref, Ref, Ref)]| {
@@ -246,9 +246,9 @@ impl Game {
                 k.sort();
                 k
             };
-            rustudio_core::bench::add("npc_scan_checked", 0.0, 1);
+            studio_core::bench::add("npc_scan_checked", 0.0, 1);
             if key(q) != key(&full) {
-                rustudio_core::bench::add("npc_scan_mismatch", 0.0, 1);
+                studio_core::bench::add("npc_scan_mismatch", 0.0, 1);
                 eprintln!("NPC_SCAN_CHECK mismatch: quick {} full {}", q.len(), full.len());
             }
         }
@@ -344,13 +344,13 @@ impl Game {
                 transforms_dirty: true,
                 last_posed_root: None,
             };
-            if rustudio_physics::physics::hum_debug() {
+            if studio_physics::physics::hum_debug() {
                 let name = |r: Ref| self.doc.dom.get_by_ref(r).map(|i| i.name.clone()).unwrap_or_default();
                 eprintln!(
                     "HUMDBG npc added: {} {:?} at {:?} (player characters: {:?})",
                     name(model),
                     model,
-                    rustudio_render::scene::xform_of(&self.doc, root).map(|x| x.pos),
+                    studio_render::scene::xform_of(&self.doc, root).map(|x| x.pos),
                     mine.iter().copied().map(name).collect::<Vec<_>>(),
                 );
             }
@@ -460,7 +460,7 @@ impl Game {
                 .dead
                 .iter()
                 .copied()
-                .filter(|&h| match self.doc.prop_key(h, rustudio_core::ukey!("Health")) {
+                .filter(|&h| match self.doc.prop_key(h, studio_core::ukey!("Health")) {
                     Some(Variant::Float32(v)) => v != 0.0,
                     Some(Variant::Float64(v)) => v != 0.0,
                     _ => false,
@@ -526,7 +526,7 @@ impl Game {
             }
             let h_props = self.doc.dom.get_by_ref(humanoid).map(|i| &i.properties);
             let eval_sm = !matches!(
-                h_props.and_then(|p| p.get(&rustudio_core::ukey!("EvaluateStateMachine"))),
+                h_props.and_then(|p| p.get(&studio_core::ukey!("EvaluateStateMachine"))),
                 Some(Variant::Bool(false))
             );
             if !eval_sm {
@@ -535,7 +535,7 @@ impl Game {
                 }
                 continue;
             }
-            let health = match h_props.and_then(|p| p.get(&rustudio_core::ukey!("Health"))) {
+            let health = match h_props.and_then(|p| p.get(&studio_core::ukey!("Health"))) {
                 Some(Variant::Float32(v)) => *v,
                 Some(Variant::Float64(v)) => *v as f32,
                 _ => 100.0,
@@ -545,15 +545,15 @@ impl Game {
                 .as_ref()
                 .is_some_and(|s| s.npcs.states_off.get(&humanoid).is_some_and(|o| o.contains("Dead")));
             let requires_neck = !matches!(
-                h_props.and_then(|p| p.get(&rustudio_core::ukey!("RequiresNeck"))),
+                h_props.and_then(|p| p.get(&studio_core::ukey!("RequiresNeck"))),
                 Some(Variant::Bool(false))
             );
             let cached_neck = self.play.as_ref().and_then(|s| s.npcs.by_model.get(&model)?.neck_joint);
             let found_neck = if requires_neck {
-                let r15 = rustudio_render::scene::enum_u32(
-                    h_props.and_then(|p| p.get(&rustudio_core::ukey!("RigType"))).cloned(),
+                let r15 = studio_render::scene::enum_u32(
+                    h_props.and_then(|p| p.get(&studio_core::ukey!("RigType"))).cloned(),
                 ) == Some(1);
-                rustudio_engine::runtime::domains::anim::find_neck_joint(&self.doc, model, r15, cached_neck)
+                studio_engine::runtime::domains::anim::find_neck_joint(&self.doc, model, r15, cached_neck)
             } else {
                 None
             };
@@ -576,7 +576,7 @@ impl Game {
             let lived = lived
                 || (health <= 0.0
                     && self
-                        .with_side(Side::Server, |rt, _, _| rustudio_engine::runtime::domains::anim::humanoid_lived(&rt.lua, humanoid))
+                        .with_side(Side::Server, |rt, _, _| studio_engine::runtime::domains::anim::humanoid_lived(&rt.lua, humanoid))
                         .unwrap_or(false));
             if ((lived && health <= 0.0) || lost_neck) && !dead_disabled {
                 // (one asked another state in the frame it dies goes there
@@ -591,7 +591,7 @@ impl Game {
                 }
             }
             if matches!(
-                self.doc.dom.get_by_ref(root).and_then(|i| i.properties.get(&rustudio_core::ukey!("Anchored"))),
+                self.doc.dom.get_by_ref(root).and_then(|i| i.properties.get(&studio_core::ukey!("Anchored"))),
                 Some(Variant::Bool(true))
             ) {
                 self.npc_remove(model);
@@ -639,11 +639,11 @@ impl Game {
                     }
                 }
             }
-            let doc_root = rustudio_render::scene::xform_of(&self.doc, root);
+            let doc_root = studio_render::scene::xform_of(&self.doc, root);
             // The body, at the parts' poses (only when it is built or its
             // parts may have changed).
             let posed = |doc: &Document, list: &[Ref]| -> Vec<(Ref, Xform)> {
-                list.iter().filter_map(|r| rustudio_render::scene::xform_of(doc, *r).map(|x| (*r, x))).collect()
+                list.iter().filter_map(|r| studio_render::scene::xform_of(doc, *r).map(|x| (*r, x))).collect()
             };
             {
                 let s = self.play.as_mut().expect("playing");
@@ -661,7 +661,7 @@ impl Game {
                     if view.verified.is_none() || view.verified != sig {
                         let parts = posed(&self.doc, &view.parts);
                         s.physics.refresh_humanoid(&self.doc, model, root, &parts);
-                        view.verified = rustudio_physics::physics::Physics::humanoid_parts_settled(&self.doc, &view.parts)
+                        view.verified = studio_physics::physics::Physics::humanoid_parts_settled(&self.doc, &view.parts)
                             .then(|| s.physics.humanoid_sig_of(model))
                             .flatten();
                     }
@@ -680,14 +680,14 @@ impl Game {
                 if let Some(body) = s.physics.humanoid_body_handle(model) {
                     if view.applied_collide != Some(body) {
                         s.physics.sync_humanoid_collide(model, &view.collide);
-                        let cg_key = rustudio_core::ukey!("CollisionGroup");
+                        let cg_key = studio_core::ukey!("CollisionGroup");
                         let groups: Vec<(Ref, &str)> = view
                             .parts
                             .iter()
                             .map(|&r| {
                                 let g = match self.doc.dom.get_by_ref(r).and_then(|i| i.properties.get(&cg_key)) {
                                     Some(Variant::String(s)) if !s.is_empty() => s.as_str(),
-                                    _ => rustudio_core::collision_groups::DEFAULT,
+                                    _ => studio_core::collision_groups::DEFAULT,
                                 };
                                 (r, g)
                             })
@@ -699,7 +699,7 @@ impl Game {
             }
         }
         let sensed = {
-            let _scope = rustudio_core::bench::scope("npc_floor");
+            let _scope = studio_core::bench::scope("npc_floor");
             let cam_pos = self.cam.pos;
             let s = self.play.as_ref().expect("playing");
             let physics = &*s.physics;
@@ -712,7 +712,7 @@ impl Game {
                 let live_hip_height = match doc
                     .dom
                     .get_by_ref(npc.humanoid)
-                    .and_then(|i| i.properties.get(&rustudio_core::ukey!("HipHeight")))
+                    .and_then(|i| i.properties.get(&studio_core::ukey!("HipHeight")))
                 {
                     Some(Variant::Float32(v)) => *v,
                     Some(Variant::Float64(v)) => *v as f32,
@@ -788,25 +788,25 @@ impl Game {
                 _ => d,
             };
             // The Humanoid's values (the server's).
-            let speed = f(rustudio_core::ukey!("WalkSpeed"), mech::WALK_SPEED);
-            let jump_velocity = if b(rustudio_core::ukey!("UseJumpPower"), true) {
-                f(rustudio_core::ukey!("JumpPower"), mech::JUMP_POWER)
+            let speed = f(studio_core::ukey!("WalkSpeed"), mech::WALK_SPEED);
+            let jump_velocity = if b(studio_core::ukey!("UseJumpPower"), true) {
+                f(studio_core::ukey!("JumpPower"), mech::JUMP_POWER)
             } else {
-                ((2.0 * gravity * f(rustudio_core::ukey!("JumpHeight"), mech::JUMP_HEIGHT)).max(0.0).sqrt() / mech::JUMP_TAKEOFF_FACTOR).clamp(0.0, mech::JUMP_SPEED_MAX)
+                ((2.0 * gravity * f(studio_core::ukey!("JumpHeight"), mech::JUMP_HEIGHT)).max(0.0).sqrt() / mech::JUMP_TAKEOFF_FACTOR).clamp(0.0, mech::JUMP_SPEED_MAX)
             };
-            let max_slope = f(rustudio_core::ukey!("MaxSlopeAngle"), mech::MAX_SLOPE_DEG);
-            let hip_height = f(rustudio_core::ukey!("HipHeight"), 0.0);
-            let auto_rotate = b(rustudio_core::ukey!("AutoRotate"), true);
-            let sit = b(rustudio_core::ukey!("Sit"), false);
-            let platform = b(rustudio_core::ukey!("PlatformStand"), false);
-            let jump_prop = b(rustudio_core::ukey!("Jump"), false);
-            if !b(rustudio_core::ukey!("EvaluateStateMachine"), true) {
+            let max_slope = f(studio_core::ukey!("MaxSlopeAngle"), mech::MAX_SLOPE_DEG);
+            let hip_height = f(studio_core::ukey!("HipHeight"), 0.0);
+            let auto_rotate = b(studio_core::ukey!("AutoRotate"), true);
+            let sit = b(studio_core::ukey!("Sit"), false);
+            let platform = b(studio_core::ukey!("PlatformStand"), false);
+            let jump_prop = b(studio_core::ukey!("Jump"), false);
+            if !b(studio_core::ukey!("EvaluateStateMachine"), true) {
                 if let Some(s) = self.play.as_mut() {
                     s.physics.set_humanoid_ctl(model, None);
                 }
                 continue;
             }
-            let move_dir = match h_props.and_then(|p| p.get(&rustudio_core::ukey!("MoveDirection"))) {
+            let move_dir = match h_props.and_then(|p| p.get(&studio_core::ukey!("MoveDirection"))) {
                 Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
                 _ => Vec3::ZERO,
             };
@@ -858,7 +858,7 @@ impl Game {
             } else {
                 s.physics.humanoid_water_state(root_xf.pos, root_xf.rot, n.shape.root_size)
             };
-            let scale = rustudio_render::scene::f32_of(self.doc.prop(model, "Scale"))
+            let scale = studio_render::scene::f32_of(self.doc.prop(model, "Scale"))
                 .filter(|v| v.is_finite() && *v > 1e-3)
                 .unwrap_or(1.0);
             let ladder = if !is_off("Climbing")
@@ -992,7 +992,7 @@ impl Game {
                 && n.view.as_ref().is_some_and(|v| {
                     let head_y = v
                         .head
-                        .and_then(|h| rustudio_render::scene::vec3_of(self.doc.prop(h, "Size")))
+                        .and_then(|h| studio_render::scene::vec3_of(self.doc.prop(h, "Size")))
                         .map(|sz| sz.y);
                     let rot = glam::Quat::from_mat3(&root_xf.rot);
                     s.physics.jump_ceiling(root_xf.pos, rot, n.shape.root_size, head_y, &v.own)
@@ -1031,7 +1031,7 @@ impl Game {
                         .filter(|i| doc::is_a(&i.class, "BasePart"))
                         .filter_map(|i| {
                             let r = i.referent();
-                            rustudio_render::scene::xform_of(&self.doc, r).map(|x| (r, x))
+                            studio_render::scene::xform_of(&self.doc, r).map(|x| (r, x))
                         })
                         .collect();
                     s.physics.add_humanoid(&self.doc, model, root, &parts);
@@ -1141,13 +1141,13 @@ impl Game {
                         .map(|n| ustr(n))
                         .collect();
                     }
-                    let name_key = rustudio_core::ukey!("Name");
-                    let cf_key = rustudio_core::ukey!("CFrame");
-                    let tr_key = rustudio_core::ukey!("Transform");
-                    let alv_key = rustudio_core::ukey!("AssemblyLinearVelocity");
-                    let aav_key = rustudio_core::ukey!("AssemblyAngularVelocity");
+                    let name_key = studio_core::ukey!("Name");
+                    let cf_key = studio_core::ukey!("CFrame");
+                    let tr_key = studio_core::ukey!("Transform");
+                    let alv_key = studio_core::ukey!("AssemblyLinearVelocity");
+                    let aav_key = studio_core::ukey!("AssemblyAngularVelocity");
                     let mark_joint_endpoints = |j: Ref, dirty: &mut Vec<Ref>, dirty_players: &mut HashSet<Ref>| {
-                        if let Some((a, b)) = rustudio_core::body::joint_parts(&self.doc, j) {
+                        if let Some((a, b)) = studio_core::body::joint_parts(&self.doc, j) {
                             for ep in [a, b] {
                                 if let Some(&(model, _)) = npcs.member_of.get(&ep) {
                                     dirty.push(model);
@@ -1200,7 +1200,7 @@ impl Game {
                                     if let Some(&(model, _)) = npcs.member_of.get(&r) {
                                         dirty.push(model);
                                     }
-                                    if self.doc.class_of(r).is_some_and(|c| rustudio_core::body::is_rigid_joint(&c)) {
+                                    if self.doc.class_of(r).is_some_and(|c| studio_core::body::is_rigid_joint(&c)) {
                                         mark_joint_endpoints(r, &mut dirty, &mut dirty_players);
                                     } else if !self.doc.exists(r) {
                                         // A removed external joint could detach a carried external part.
@@ -1285,7 +1285,7 @@ impl Game {
         let view = self.lod_view();
         let Some(s) = self.play.as_mut() else { return };
         s.server_joints.set_view(view);
-        s.server_joints.set_lod(rustudio_physics::client_joints::Lod::Off);
+        s.server_joints.set_lod(studio_physics::client_joints::Lod::Off);
         let mut skip = std::mem::take(&mut s.npcs.skip_scratch);
         skip.clear();
         skip.extend(s.npcs.by_model.keys().copied());
@@ -1300,7 +1300,7 @@ impl Game {
     pub(super) fn npc_pose(&mut self) {
         let Some(s) = self.play.as_mut() else { return };
         let ident = Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY };
-        let key = rustudio_core::ukey!("Transform");
+        let key = studio_core::ukey!("Transform");
         let mut local = std::mem::take(&mut s.npcs.pose_local_scratch);
         for (model, n) in s.npcs.by_model.iter_mut() {
             if s.physics.is_humanoid_articulated(*model) {
@@ -1350,7 +1350,7 @@ impl Game {
         let Some(s) = self.play.as_ref() else { return };
         let fallen_height = s.physics.fallen_height;
         let poses = {
-            let _scope = rustudio_core::bench::scope("npc_solve_pose");
+            let _scope = studio_core::bench::scope("npc_solve_pose");
             let inputs: Vec<_> = s.npcs.by_model.iter().filter_map(|(&model, npc)| {
                 let (root, _, _) = s.physics.humanoid_root_shown(model)?;
                 let articulated = s.physics.is_humanoid_articulated(model);
@@ -1372,8 +1372,8 @@ impl Game {
                 None => inputs.into_iter().map(solve).collect::<Vec<_>>(),
             }
         };
-        let mat_key = rustudio_core::ukey!("Material");
-        let fm_key = rustudio_core::ukey!("FloorMaterial");
+        let mat_key = studio_core::ukey!("Material");
+        let fm_key = studio_core::ukey!("FloorMaterial");
         for (model, root_xf, pose) in poses {
             let Some(s) = self.play.as_mut() else { return };
             let Some(n) = s.npcs.by_model.get_mut(&model) else { continue };
@@ -1388,10 +1388,10 @@ impl Game {
                 Some(p) if self.doc.class_of(p).is_some_and(|k| k == "Terrain") => s
                     .physics
                     .terrain_material_under(root_xf.pos - Vec3::Y * (n.shape.hip + n.shape.root_size.y * 0.5) + Vec3::Y * 0.1)
-                    .and_then(|m| rustudio_engine::ltypes::LEnumItem::from_name("Material", rustudio_core::terrain::material_name(m)))
+                    .and_then(|m| studio_engine::ltypes::LEnumItem::from_name("Material", studio_core::terrain::material_name(m)))
                     .map(|e| e.value)
                     .unwrap_or(256),
-                Some(p) => rustudio_render::scene::enum_u32(
+                Some(p) => studio_render::scene::enum_u32(
                     self.doc.dom.get_by_ref(p).and_then(|i| i.properties.get(&mat_key)).cloned(),
                 )
                 .unwrap_or(256),
@@ -1404,7 +1404,7 @@ impl Game {
                 let root = n.root;
                 n.transforms_dirty = false;
                 n.last_posed_root = Some(root_xf);
-                let asm_root = rustudio_engine::runtime::domains::world::part::with_graph(&self.doc, |g| g.root(&self.doc, root));
+                let asm_root = studio_engine::runtime::domains::world::part::with_graph(&self.doc, |g| g.root(&self.doc, root));
                 s.write_pose_to_all_clients(&pose, asm_root);
                 rig::write_pose(&mut self.doc, &pose, None);
             }
@@ -1436,12 +1436,12 @@ fn npc_view(doc: &Document, npcs: &mut Npcs, model: Ref) {
         members.push(r);
         npcs.member_of.insert(r, (model, part));
         // (A part without a pose isn't part of the body.)
-        if part && rustudio_render::scene::xform_of(doc, r).is_some() {
+        if part && studio_render::scene::xform_of(doc, r).is_some() {
             parts.push(r);
         }
     }
     for r in n.rig.posed_parts() {
-        if !parts.contains(&r) && rustudio_render::scene::xform_of(doc, r).is_some() {
+        if !parts.contains(&r) && studio_render::scene::xform_of(doc, r).is_some() {
             parts.push(r);
             members.push(r);
             npcs.member_of.insert(r, (model, true));
@@ -1455,7 +1455,7 @@ fn npc_view(doc: &Document, npcs: &mut Npcs, model: Ref) {
         }
     }
     let legs = if n.r6 {
-        rustudio_engine::rig::r6_leg_height(doc, model)
+        studio_engine::rig::r6_leg_height(doc, model)
     } else {
         0.0
     };
@@ -1469,7 +1469,7 @@ fn npc_view(doc: &Document, npcs: &mut Npcs, model: Ref) {
 #[cfg(test)]
 mod tests {
     use crate::game::Game;
-    use rustudio_engine::runtime::{RunMode, Side};
+    use studio_engine::runtime::{RunMode, Side};
 
     /// Humanoid.Jump on a server NPC is a latch (Studio 0.747, server NPC on
     /// a Baseplate): set once it jumps once and reads false from the jump on;

@@ -67,13 +67,13 @@ impl Payload {
         if let Value::UserData(u) = value {
             let id = u.to_pointer() as usize;
             if seen.len() == 32 || !seen.insert(id) {
-                return Err(rt_err("rustudio: cyclic or excessively deep Actor userdata"));
+                return Err(rt_err("studio: cyclic or excessively deep Actor userdata"));
             }
             let datatype = actor_datatype::Datatype::pack(u, |v| Self::visit(v, seen))?;
             seen.remove(&id);
             if let Some(x) = datatype { return Ok(Self::Datatype(x)); }
         }
-        Err(rt_err(format!("rustudio: cannot transfer {} between Actor VMs", value.type_name())))
+        Err(rt_err(format!("studio: cannot transfer {} between Actor VMs", value.type_name())))
     }
     pub fn unpack(&self, lua: &Lua) -> mlua::Result<Value> {
         match self {

@@ -1,8 +1,8 @@
 //! Match a received authoritative state to the guest input the host
 //! actually consumed. The host and guest display clocks are independent.
 use super::*;
-use rustudio_engine::prediction::{self, PartPhysicsState};
-use rustudio_physics::humanoid::Humanoid;
+use studio_engine::prediction::{self, PartPhysicsState};
+use studio_physics::humanoid::Humanoid;
 use serde::{Deserialize, Serialize};
 
 /// A transport budget, independent of the in-process prediction limit.

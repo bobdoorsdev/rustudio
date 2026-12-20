@@ -88,14 +88,14 @@ impl Profile {
     }
     pub fn grass(self) -> usize {
         // (weak-GPU mode: off below level 4, where sun shadows start)
-        if self.0 <= 3 && rustudio_core::rustudio_settings::weak_gpu() {
+        if self.0 <= 3 && studio_core::studio_settings::weak_gpu() {
             2
         } else if cfg!(target_arch = "wasm32") {
             // Keep grass density constant across automatic levels on wasm32 so
             // stepping across L6 <-> L7 never tears down and rebuilds every
             // grass chunk on the main thread (which caused ~10s oscillation
             // spikes and visible grass popping on terrain places like Castle).
-            if rustudio_core::rustudio_settings::mobile_ui() { 1 } else { 0 }
+            if studio_core::studio_settings::mobile_ui() { 1 } else { 0 }
         } else if self.0 <= 6 {
             1
         } else {
@@ -134,7 +134,7 @@ impl Profile {
     }
     pub fn particle_budget(self) -> usize {
         let sprite = usize::from(SPRITE_QUALITY[usize::from(self.0 - 1)]);
-        rustudio_core::mech::FX_PARTICLES_MAX * (sprite + 3) / 20
+        studio_core::mech::FX_PARTICLES_MAX * (sprite + 3) / 20
     }
     /// Maximum summed viewport-clipped particle quad area per frame (`1.0` =
     /// one full screen of blended fragment overdraw). Prevents fill-rate
@@ -144,10 +144,10 @@ impl Profile {
     pub fn particle_overdraw_budget(self) -> f32 {
         let t = f32::from(SPRITE_QUALITY[usize::from(self.0 - 1)]) / 17.0;
         if cfg!(any(target_os = "ios", target_os = "android"))
-            || (cfg!(target_arch = "wasm32") && rustudio_core::rustudio_settings::mobile_ui())
+            || (cfg!(target_arch = "wasm32") && studio_core::studio_settings::mobile_ui())
         {
             20.0 + 60.0 * t
-        } else if rustudio_core::rustudio_settings::weak_gpu() {
+        } else if studio_core::studio_settings::weak_gpu() {
             20.0 + 60.0 * t
         } else {
             20.0 + 100.0 * t
@@ -159,10 +159,10 @@ impl Profile {
 /// (`FrameIn::quality == None`).
 pub fn default_particle_overdraw_budget() -> f32 {
     if cfg!(any(target_os = "ios", target_os = "android"))
-        || (cfg!(target_arch = "wasm32") && rustudio_core::rustudio_settings::mobile_ui())
+        || (cfg!(target_arch = "wasm32") && studio_core::studio_settings::mobile_ui())
     {
         96.0
-    } else if rustudio_core::rustudio_settings::weak_gpu() {
+    } else if studio_core::studio_settings::weak_gpu() {
         96.0
     } else {
         128.0
@@ -228,7 +228,7 @@ const SAVED_PLACES: usize = 24;
 
 /// The levels learned on `gpu`, a place key each, most recent first.
 fn saved_places(gpu: &str) -> Vec<(String, u8)> {
-    let Some(saved) = rustudio_core::rustudio_settings::saved_value(AUTO_QUALITY_KEY) else {
+    let Some(saved) = studio_core::studio_settings::saved_value(AUTO_QUALITY_KEY) else {
         return Vec::new();
     };
     if saved.get("gpu").and_then(|v| v.as_str()) != Some(gpu) {
@@ -259,9 +259,9 @@ pub fn max_auto_level() -> u8 {
     max_auto_level_for(
         cfg!(target_arch = "wasm32"),
         cfg!(any(target_os = "ios", target_os = "android")),
-        rustudio_core::rustudio_settings::mobile_ui(),
+        studio_core::studio_settings::mobile_ui(),
         if cfg!(target_os = "ios") {
-            rustudio_core::platform::ios_is_ultra_low_ram()
+            studio_core::platform::ios_is_ultra_low_ram()
         } else if cfg!(target_os = "android") {
             crate::gpu_caps::android_is_low_ram()
         } else {
@@ -297,7 +297,7 @@ pub const QUALITY_LEVEL_MAX: u32 = MAX_LEVEL as u32;
 /// Resolved viewport quality choice for a single frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct QualitySelection {
-    /// Profile passed to the renderer (`None` = Manual mode honoring rustudio's
+    /// Profile passed to the renderer (`None` = Manual mode honoring studio's
     /// individual Performance settings).
     pub profile: Option<Profile>,
     /// True when the automatic FRM ladder should observe this frame's timing
@@ -309,7 +309,7 @@ pub struct QualitySelection {
 
 /// Resolves the active Edit-mode viewport quality from Studio Settings
 /// (`RenderSettings.EditQualityLevel`, `FrameRateManager`, `AutoFRMLevel`),
-/// rustudio's Performance quality mode (`automatic` vs `manual`), the current
+/// studio's Performance quality mode (`automatic` vs `manual`), the current
 /// FRM ladder level, and the platform automatic ceiling.
 ///
 /// - Explicit `EditQualityLevel` `1..=20` (`Level 01`..`Level 20`) is strictly
@@ -319,12 +319,12 @@ pub struct QualitySelection {
 ///   `FrameRateManager == Off`, in which case Manual mode is used.
 /// - `EditQualityLevel == Level 21` (the Studio schema default) defers to
 ///   `FrameRateManager` (`Off` -> Manual, `On` -> Automatic FRM,
-///   `Automatic` -> rustudio's Performance quality setting).
+///   `Automatic` -> studio's Performance quality setting).
 pub fn resolve_editor_quality(
     edit_quality_level: u32,
     frame_rate_manager: u32,
     auto_frm_level: u8,
-    rustudio_quality_automatic: bool,
+    studio_quality_automatic: bool,
     auto_level: u8,
     platform_auto_cap: u8,
 ) -> QualitySelection {
@@ -377,7 +377,7 @@ pub fn resolve_editor_quality(
                 auto_cap: base_cap,
             },
             _ => {
-                if rustudio_quality_automatic {
+                if studio_quality_automatic {
                     QualitySelection {
                         profile: Some(Profile::at(auto_level.min(base_cap))),
                         observe_auto: true,
@@ -396,13 +396,13 @@ pub fn resolve_editor_quality(
 }
 
 /// Resolves Play-mode viewport quality from `UserGameSettings.SavedQualityLevel`,
-/// `RenderSettings.FrameRateManager`, `AutoFRMLevel`, rustudio's Performance
+/// `RenderSettings.FrameRateManager`, `AutoFRMLevel`, studio's Performance
 /// quality mode, and the platform automatic ceiling.
 pub fn resolve_play_quality(
     saved_quality: Option<u8>,
     frame_rate_manager: u32,
     auto_frm_level: u8,
-    rustudio_quality_automatic: bool,
+    studio_quality_automatic: bool,
     auto_level: u8,
     platform_auto_cap: u8,
 ) -> QualitySelection {
@@ -437,7 +437,7 @@ pub fn resolve_play_quality(
             observe_auto: true,
             auto_cap: base_cap,
         },
-        _ if rustudio_quality_automatic => QualitySelection {
+        _ if studio_quality_automatic => QualitySelection {
             profile: Some(Profile::at(auto_level.min(base_cap))),
             observe_auto: true,
             auto_cap: base_cap,
@@ -491,7 +491,7 @@ pub fn cap_profile(profile: Option<Profile>, cap: u8) -> Option<Profile> {
 
 /// Shading detail value (`0.0` low, `1.0` medium, `2.0` high) for Manual mode.
 pub fn manual_detail_value() -> f32 {
-    match rustudio_core::rustudio_settings::performance_value("detail") {
+    match studio_core::studio_settings::performance_value("detail") {
         "low" => 0.0,
         "medium" => 1.0,
         _ => 2.0,
@@ -509,7 +509,7 @@ pub fn manual_detail_value() -> f32 {
 ///   to the desktop PBR uber-shader on entry-level mobile GPUs.
 pub fn use_low_detail_path(quality: Option<Profile>, detail: f32) -> bool {
     let weak_or_mobile = cfg!(any(target_os = "ios", target_os = "android"))
-        || rustudio_core::rustudio_settings::weak_gpu();
+        || studio_core::studio_settings::weak_gpu();
     use_low_detail_path_for(quality, detail, weak_or_mobile)
 }
 
@@ -529,7 +529,7 @@ const WEAK_START_LEVEL: u8 = 1;
 impl Default for Automatic {
     fn default() -> Self {
         Self {
-            level: if rustudio_core::rustudio_settings::weak_gpu() { WEAK_START_LEVEL } else { START_LEVEL },
+            level: if studio_core::studio_settings::weak_gpu() { WEAK_START_LEVEL } else { START_LEVEL },
             times: History::default(),
             averages: History::default(),
             render_times: History::default(),
@@ -547,13 +547,13 @@ impl Default for Automatic {
 
 impl Automatic {
     /// Creates an automatic quality ladder keyed to `gpu_name`, restoring the
-    /// last settled level for that GPU if saved in `rustudio_settings`.
+    /// last settled level for that GPU if saved in `studio_settings`.
     /// In weak-GPU mode, startup begins at `WEAK_START_LEVEL` (level 1) so
     /// weak/mobile GPUs do not boot straight into a previously saved high level
     /// from an empty or lighter scene (per-place learned levels in `enter_place`
     /// still apply when reopening a known place).
     pub fn for_gpu(gpu_name: &str) -> Self {
-        Self::for_gpu_with(gpu_name, rustudio_core::rustudio_settings::weak_gpu(), max_auto_level())
+        Self::for_gpu_with(gpu_name, studio_core::studio_settings::weak_gpu(), max_auto_level())
     }
 
     fn for_gpu_with(gpu_name: &str, is_weak_gpu: bool, max_level: u8) -> Self {
@@ -565,7 +565,7 @@ impl Automatic {
             return me;
         }
         if !is_weak_gpu {
-            if let Some(saved) = rustudio_core::rustudio_settings::saved_value(AUTO_QUALITY_KEY) {
+            if let Some(saved) = studio_core::studio_settings::saved_value(AUTO_QUALITY_KEY) {
                 let saved_gpu = saved.get("gpu").and_then(|v| v.as_str());
                 let saved_level = saved.get("level").and_then(|v| v.as_u64()).and_then(|v| u8::try_from(v).ok());
                 if saved_gpu == Some(gpu_name) {
@@ -605,7 +605,7 @@ impl Automatic {
     pub fn profile(&self) -> Profile {
         static FIXED: std::sync::OnceLock<Option<u8>> = std::sync::OnceLock::new();
         let fixed = FIXED.get_or_init(|| {
-            std::env::var("RUSTUDIO_AUTO_QUALITY_LEVEL")
+            std::env::var("STUDIO_AUTO_QUALITY_LEVEL")
                 .ok()?
                 .parse::<u8>()
                 .ok()
@@ -729,7 +729,7 @@ impl Automatic {
     fn step_for(&mut self, up: bool, fast: bool, levels: u8, is_mobile: bool) {
         let previous = self.level;
         let next = if up { self.level + 1 } else { self.level.saturating_sub(levels).max(1) };
-        if std::env::var_os("RUSTUDIO_QUALITY_TRACE").is_some() {
+        if std::env::var_os("STUDIO_QUALITY_TRACE").is_some() {
             eprintln!(
                 "render quality {} -> {next} (frame {:.2} ms, render {:.2} ms, fast={fast})",
                 self.level, self.times.mean(), self.render_times.mean(),
@@ -762,7 +762,7 @@ impl Automatic {
                     places.insert(0, (key.clone(), self.level));
                     places.truncate(SAVED_PLACES);
                 }
-                rustudio_core::rustudio_settings::set(
+                studio_core::studio_settings::set(
                     AUTO_QUALITY_KEY,
                     Some(serde_json::json!({ "gpu": gpu, "level": self.level, "places": places })),
                 );
@@ -861,7 +861,7 @@ mod tests {
         assert!(Profile(21).ssao());
         assert_eq!(
             Profile(21).particle_budget(),
-            rustudio_core::mech::FX_PARTICLES_MAX
+            studio_core::mech::FX_PARTICLES_MAX
         );
     }
 
@@ -940,7 +940,7 @@ mod tests {
     #[test]
     fn automatic_persists_and_restores_learned_level_per_gpu() {
         let _guard = AUTO_KEY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        rustudio_core::rustudio_settings::set(AUTO_QUALITY_KEY, None);
+        studio_core::studio_settings::set(AUTO_QUALITY_KEY, None);
         let mut first = Automatic::for_gpu("TestGPU-Alpha");
         assert_eq!(first.level, START_LEVEL);
         // Trigger a fast downshift so the ladder learns START_LEVEL - 1.
@@ -958,7 +958,7 @@ mod tests {
         assert_eq!(other.level, START_LEVEL);
 
         // A place keeps its own learned level (same test: the setting is global).
-        rustudio_core::rustudio_settings::set(AUTO_QUALITY_KEY, None);
+        studio_core::studio_settings::set(AUTO_QUALITY_KEY, None);
         let mut heavy = Automatic::for_gpu("TestGPU-Places");
         heavy.enter_place(1, || Some("heavy.rbxl".into()));
         for _ in 0..5 {
@@ -979,7 +979,7 @@ mod tests {
         again.enter_place(4, || Some("new.rbxl".into()));
         assert_eq!(again.level, START_LEVEL - 1);
         // Clean up global in-memory setting.
-        rustudio_core::rustudio_settings::set(AUTO_QUALITY_KEY, None);
+        studio_core::studio_settings::set(AUTO_QUALITY_KEY, None);
     }
 
     #[test]
@@ -1031,7 +1031,7 @@ mod tests {
         assert_eq!(sel_default_frm_off.profile, None);
         assert!(!sel_default_frm_off.observe_auto);
 
-        // Default Level 21 + FRM Automatic preserves rustudio_settings "quality".
+        // Default Level 21 + FRM Automatic preserves studio_settings "quality".
         let sel_default_auto = resolve_editor_quality(21, FRM_AUTOMATIC, 21, true, 7, 10);
         assert_eq!(sel_default_auto.profile, Some(Profile::at(7)));
         assert!(sel_default_auto.observe_auto);
@@ -1103,12 +1103,12 @@ mod tests {
     #[test]
     fn weak_gpu_starts_at_level_1_ignoring_global_saved_level() {
         let _guard = AUTO_KEY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        rustudio_core::rustudio_settings::set(
+        studio_core::studio_settings::set(
             AUTO_QUALITY_KEY,
             Some(serde_json::json!({ "gpu": "TestWeakMali", "level": 10, "places": [] })),
         );
         let auto = Automatic::for_gpu_with("TestWeakMali", true, 10);
-        rustudio_core::rustudio_settings::set(AUTO_QUALITY_KEY, None);
+        studio_core::studio_settings::set(AUTO_QUALITY_KEY, None);
         assert_eq!(auto.level, WEAK_START_LEVEL);
     }
 

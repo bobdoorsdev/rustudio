@@ -21,11 +21,11 @@ static JOBS: std::sync::LazyLock<Mutex<Jobs>> =
 
 /// The signed-in session, waiting briefly for a check still under way.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn session() -> Option<rustudio_account::session::Session> {
-    if !rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
+pub(crate) fn session() -> Option<studio_account::session::Session> {
+    if !studio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
         return None;
     }
-    let client = rustudio_core::assets::session_client()?;
+    let client = studio_core::assets::session_client()?;
     let g = client.lock().ok()?;
     g.as_ref().map(|c| c.session.downloader())
 }
@@ -37,7 +37,7 @@ pub fn user_id() -> u64 {
         0
     }
     #[cfg(not(target_arch = "wasm32"))]
-    rustudio_core::assets::session_client()
+    studio_core::assets::session_client()
         .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|c| c.user_id())))
         .unwrap_or(0)
 }
@@ -138,7 +138,7 @@ pub fn start_asset(id: u64, format: Option<String>) -> u64 {
         #[cfg(target_arch = "wasm32")]
         {
             let r = if format.is_none() {
-                rustudio_core::assets::remote_cached(id).map(|b| (*b).clone())
+                studio_core::assets::remote_cached(id).map(|b| (*b).clone())
             } else {
                 Err(http_error(401))
             };
@@ -158,7 +158,7 @@ pub fn start_asset(id: u64, format: Option<String>) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
     crate::runtime::domains::spawn_io(move || {
-        let cache = rustudio_core::assets::cache_dir().join(format!(
+        let cache = studio_core::assets::cache_dir().join(format!(
             "assets/{id}_{}.bin",
             format.as_deref().unwrap_or("vlatest")
         ));
@@ -166,7 +166,7 @@ pub fn start_asset(id: u64, format: Option<String>) -> u64 {
             Ok(b) if !b.is_empty() => Ok(b),
             _ => (|| {
                 if format.is_none() {
-                    return rustudio_core::assets::remote_cached(id).map(|b| (*b).clone());
+                    return studio_core::assets::remote_cached(id).map(|b| (*b).clone());
                 }
                 let s = session().ok_or_else(|| http_error(401))?;
                 let body = serde_json::json!([{ "assetId": id, "requestId": "0", "assetFormat": format }]).to_string();
@@ -221,14 +221,14 @@ mod prefetch {
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, LazyLock, Mutex};
-    use rustudio_core::time::{Duration, Instant};
+    use studio_core::time::{Duration, Instant};
 
     const HIT_TTL: Duration = Duration::from_secs(60);
     const MISS_TTL: Duration = Duration::from_secs(5);
     const MAX_AVATAR_ENTRIES: usize = 128;
     const MAX_ASSET_ENTRIES: usize = 256;
 
-    type AvatarEntry = (Instant, Option<rustudio_account::avatar::AvatarInfo>);
+    type AvatarEntry = (Instant, Option<studio_account::avatar::AvatarInfo>);
 
     static USER_AVATARS: LazyLock<Mutex<HashMap<u64, AvatarEntry>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -243,22 +243,22 @@ mod prefetch {
         at.elapsed() < if hit { HIT_TTL } else { MISS_TTL }
     }
 
-    pub fn cached_user_avatar(uid: u64) -> Option<Option<rustudio_account::avatar::AvatarInfo>> {
+    pub fn cached_user_avatar(uid: u64) -> Option<Option<studio_account::avatar::AvatarInfo>> {
         let g = USER_AVATARS.lock().ok()?;
         let (at, info) = g.get(&uid)?;
         fresh(*at, info.is_some()).then(|| info.clone())
     }
 
-    pub fn fetch_user_avatar_cached(uid: u64) -> Option<rustudio_account::avatar::AvatarInfo> {
+    pub fn fetch_user_avatar_cached(uid: u64) -> Option<studio_account::avatar::AvatarInfo> {
         if let Some(hit) = cached_user_avatar(uid) {
             return hit;
         }
         let info = {
             let json = super::session()
-                .and_then(|s| rustudio_account::characters::user_avatar(&s, uid).ok());
+                .and_then(|s| studio_account::characters::user_avatar(&s, uid).ok());
             match json {
                 Some(v) => Some(crate::avatar::info_from_json(uid, &v)),
-                None => rustudio_account::avatar::fetch_avatar(uid).ok(),
+                None => studio_account::avatar::fetch_avatar(uid).ok(),
             }
         };
         if let Ok(mut g) = USER_AVATARS.lock() {
@@ -273,18 +273,18 @@ mod prefetch {
         info
     }
 
-    pub fn cached_outfit_avatar(oid: u64) -> Option<Option<rustudio_account::avatar::AvatarInfo>> {
+    pub fn cached_outfit_avatar(oid: u64) -> Option<Option<studio_account::avatar::AvatarInfo>> {
         let g = OUTFIT_AVATARS.lock().ok()?;
         let (at, info) = g.get(&oid)?;
         fresh(*at, info.is_some()).then(|| info.clone())
     }
 
-    pub fn fetch_outfit_avatar_cached(oid: u64) -> Option<rustudio_account::avatar::AvatarInfo> {
+    pub fn fetch_outfit_avatar_cached(oid: u64) -> Option<studio_account::avatar::AvatarInfo> {
         if let Some(hit) = cached_outfit_avatar(oid) {
             return hit;
         }
         let info = super::session()
-            .and_then(|s| rustudio_account::characters::outfit_details(&s, oid).ok())
+            .and_then(|s| studio_account::characters::outfit_details(&s, oid).ok())
             .map(|json| crate::avatar::info_from_json(0, &json));
         if let Ok(mut g) = OUTFIT_AVATARS.lock() {
             if g.len() >= MAX_AVATAR_ENTRIES {
@@ -309,11 +309,11 @@ mod prefetch {
             Some(fmt) => crate::avatar::asset_in_format(id, fmt),
             None => {
                 // Local-only / ledger / disk cache / network fetch (same order as load_asset).
-                rustudio_core::assets::local_only_asset_path(id)
+                studio_core::assets::local_only_asset_path(id)
                     .and_then(|p| std::fs::read(p).ok())
-                    .or_else(|| rustudio_core::assets::upload_ledger_path(id).and_then(|p| std::fs::read(p).ok()))
+                    .or_else(|| studio_core::assets::upload_ledger_path(id).and_then(|p| std::fs::read(p).ok()))
                     .or_else(|| {
-                        let p = rustudio_core::assets::cache_dir().join(format!("assets/{id}_vlatest.bin"));
+                        let p = studio_core::assets::cache_dir().join(format!("assets/{id}_vlatest.bin"));
                         std::fs::read(p).ok().filter(|b| !b.is_empty())
                     })
                     .or_else(|| crate::runtime::domains::assets_cloud::web::load::asset_bytes(id).ok())

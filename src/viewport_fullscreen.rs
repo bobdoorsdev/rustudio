@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use egui::{Context, Event, Key, KeyboardShortcut, Modifiers, RawInput, ViewportCommand};
-use rustudio_core::time::Instant;
-use rustudio_engine::theme;
+use studio_core::time::Instant;
+use studio_engine::theme;
 
 use crate::app::Editor;
 
@@ -15,7 +15,7 @@ const RESTORE_TIMEOUT: Duration = Duration::from_millis(150);
 
 pub(crate) fn supported() -> bool {
     !cfg!(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))
-        && !rustudio_core::rustudio_settings::mobile_ui()
+        && !studio_core::studio_settings::mobile_ui()
 }
 
 struct Session {

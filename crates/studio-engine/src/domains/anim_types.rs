@@ -1,4 +1,4 @@
-//! Animation curve key datatypes Studio has and rustudio's ltypes.rs
+//! Animation curve key datatypes Studio has and studio's ltypes.rs
 //! doesn't: RotationCurveKey and ValueCurveKey (FloatCurveKey is in
 //! ltypes.rs). Measured in Studio (offline Studio, 2026-11-07):
 //! - `RotationCurveKey.new(time, cframe, interp = Cubic)` keeps only the
@@ -13,7 +13,7 @@ use glam::{Mat3, Vec3};
 use mlua::{Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
 
 use crate::ltypes::{enum_arg, enum_value, rt_err, LCFrame, LEnumItem};
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 /// Studio's `%.9g` number text ("0.540302336", "5.96046448e-08").
 pub fn g9(x: f64) -> String {

@@ -3,7 +3,7 @@
 //! The matchmaker reply is a `GameJoinResponse`; its `joinScript` (or
 //! `joinScriptUrl`) carries a `JoinInformation` object. Studio's native
 //! parsers read the fields listed in `docs/TEAMCREATE.md` §3.4. We model the set
-//! rustudio needs to bring up a transport, and accept both the PascalCase
+//! studio needs to bring up a transport, and accept both the PascalCase
 //! form (`TeamCreateJoinPayload`, as RCC emits) and the camelCase
 //! `JoinInformation` form, via serde aliases.
 //!
@@ -21,7 +21,7 @@ pub struct ServerEndpoint {
     pub port: u16,
 }
 
-/// The transport rustudio should bring up for this session.
+/// The transport studio should bring up for this session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportChoice {
     /// RbxTransport (QUIC) to `NetStackPort` with the NetStack token. Chosen

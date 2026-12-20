@@ -1,7 +1,7 @@
 //! WrapTarget projects its parent MeshPart's render UVs onto a cage
 //! or samples an image in that space back onto the part.
 use super::*;
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 pub(super) fn wrap_inputs(
     d: &Document,
@@ -14,7 +14,7 @@ pub(super) fn wrap_inputs(
         .map(|i| i.parent())
         .filter(|p| {
             d.class_of(*p)
-                .is_some_and(|c| rustudio_core::doc::is_a(&c, "MeshPart"))
+                .is_some_and(|c| studio_core::doc::is_a(&c, "MeshPart"))
         })
         .ok_or_else(|| rt_err(format!("{method}: WrapTarget has no parent MeshPart.")))?;
     let mesh = transfer::content(d, part, "MeshContent", "MeshId");

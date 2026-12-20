@@ -118,7 +118,7 @@ impl Api {
 }
 
 fn dump_path() -> std::path::PathBuf {
-    std::env::var_os("RUSTUDIO_API_DUMP")
+    std::env::var_os("STUDIO_API_DUMP")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| crate::paths::resource("api-dump.json"))
 }
@@ -135,7 +135,7 @@ fn built_in() -> Option<String> {
 
 /// The dump at `path`, else the built-in copy. A binary whose source tree
 /// is not on the machine it runs on (built on a build host or from a git
-/// dependency, as rustudio-client is) had no dump before the built-in copy:
+/// dependency, as studio-client is) had no dump before the built-in copy:
 /// scripts then lost the dump's LegacyNames (`Enum.Font.GothamSemibold` is
 /// GothamMedium) and the member check that makes `module.source` a child
 /// named "source" rather than the Source property.
@@ -143,7 +143,7 @@ fn read_dump(path: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(path).ok().or_else(built_in)
 }
 
-/// The dump's JSON text: `RUSTUDIO_API_DUMP`, else api-dump.json beside the
+/// The dump's JSON text: `STUDIO_API_DUMP`, else api-dump.json beside the
 /// executable or in the source tree, else the copy built in.
 pub fn dump_text() -> Option<String> {
     read_dump(&dump_path())

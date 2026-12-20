@@ -1,4 +1,4 @@
-Info: rustudio 0.1.0 ready. Reflection database has 931 classes.
+Info: studio 0.1.0 ready. Reflection database has 931 classes.
 Info: Loaded the sample scene
 Info: Checking the Roblox session…
 Info: Signed in as @testuser1 (session from the login keyring)
@@ -8,7 +8,7 @@ Info: Not shown yet:  (MoodAnimation)
 Info: Avatar ready for Play (user 10000000001, R6): the next character uses it
 Info: Default player scripts from Studio: PlayerScriptsLoader, PlayerModule, RbxCharacterSounds
 Info: ▶ Play: a server and a client are running; WASD + Space to move, Shift+F5 to stop
-Info: [Server] Hello from rustudio  —  ServerScriptService.Main:1
+Info: [Server] Hello from studio  —  ServerScriptService.Main:1
 Info: Character: R15 (from the place setting)
 Info: Sky: 1024px faces, light from above 0.156 0.399 0.666
 Info: [Client] DT|client|Vector3.writeKnown|false|string|Players.testuser1.PlayerScripts.DatatypeExtras:49: attempt to index Vector3 with 'X'  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
@@ -166,14 +166,14 @@ Info: [Client] DT|client|PathWaypoint.constructor.shape|true|table|table|nil|fal
 Info: [Client] DT|client|PathWaypoint.constructor.new.info|true|[C]|-1||0|true  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|SharedTable.index.namecall.same|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|SharedTable.constructor.shape|true|table|table|nil|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.cloneAndFreeze.info|true|rustudio.library|1467|cloneAndFreeze|2|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.size.info|true|rustudio.library|1469|size|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.clone.info|true|rustudio.library|1466|clone|2|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.isFrozen.info|true|rustudio.library|1468|isFrozen|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.clear.info|true|rustudio.library|1470|clear|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.increment.info|true|rustudio.library|1471|increment|3|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.update.info|true|rustudio.library|1472|update|3|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|SharedTable.constructor.new.info|true|rustudio.library|1461|new|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.cloneAndFreeze.info|true|studio.library|1467|cloneAndFreeze|2|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.size.info|true|studio.library|1469|size|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.clone.info|true|studio.library|1466|clone|2|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.isFrozen.info|true|studio.library|1468|isFrozen|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.clear.info|true|studio.library|1470|clear|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.increment.info|true|studio.library|1471|increment|3|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.update.info|true|studio.library|1472|update|3|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|SharedTable.constructor.new.info|true|studio.library|1461|new|1|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|Content.writeKnown|false|string|Players.testuser1.PlayerScripts.DatatypeExtras:49: attempt to index Content with 'Uri'  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|Content.index.namecall.same|true  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|Content.constructor.shape|true|table|table|nil|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
@@ -184,7 +184,7 @@ Info: [Client] DT|client|RBXScriptSignal.index.namecall.same|true  —  Players.
 Info: [Client] DT|client|RBXScriptConnection.writeKnown|false|string|Players.testuser1.PlayerScripts.DatatypeExtras:49: attempt to index RBXScriptConnection with 'Connected'  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|RBXScriptConnection.index.namecall.same|false  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|signal.Connect.missing|false|string|Players.testuser1.PlayerScripts.DatatypeExtras:60: Attempt to connect failed: Passed value is not a function  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-Info: [Client] DT|client|signal.Once.missing|false|userdata|bad argument #3: error converting Lua nil to function\nstack traceback:\n	[C]: in ?\n	rustudio.prelude:36: in function 'Once'\n	Players.testuser1.PlayerScripts.DatatypeExtras:60: in function <Players.testuser1.PlayerScripts.DatatypeExtras:60>\n	[C]: in function 'pcall'\n	Players.testuser1.PlayerScripts.DatatypeExtras:3: in function 'test'\n	Players.testuser1.PlayerScripts.DatatypeExtras:60: in function <Players.testuser1.PlayerScripts.DatatypeExtras:1>\n  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
+Info: [Client] DT|client|signal.Once.missing|false|userdata|bad argument #3: error converting Lua nil to function\nstack traceback:\n	[C]: in ?\n	studio.prelude:36: in function 'Once'\n	Players.testuser1.PlayerScripts.DatatypeExtras:60: in function <Players.testuser1.PlayerScripts.DatatypeExtras:60>\n	[C]: in function 'pcall'\n	Players.testuser1.PlayerScripts.DatatypeExtras:3: in function 'test'\n	Players.testuser1.PlayerScripts.DatatypeExtras:60: in function <Players.testuser1.PlayerScripts.DatatypeExtras:1>\n  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
 Info: [Client] DT|client|EXTRA_DONE|  —  Players.testuser1.PlayerScripts.DatatypeExtras:2
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/datatypes/extras.png
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/datatypes/extras.view.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/datatypes/extras.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/datatypes/extras.view.png

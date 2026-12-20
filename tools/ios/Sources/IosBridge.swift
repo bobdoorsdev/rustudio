@@ -52,19 +52,19 @@ private typealias ObjcExceptionCallback = @convention(c) (
 private var gPreviousObjCExceptionHandler: (@convention(c) (NSException) -> Void)?
 private var gObjcExceptionCb: ObjcExceptionCallback?
 
-private let rustudioUncaughtObjCExceptionHandler: @convention(c) (NSException) -> Void = { exception in
+private let studioUncaughtObjCExceptionHandler: @convention(c) (NSException) -> Void = { exception in
     let name = exception.name.rawValue
     let reason = exception.reason ?? ""
     let stack = exception.callStackSymbols.joined(separator: "\n")
-    RustudioIosBridge.shared.recordUncaughtException(name: name, reason: reason, stack: stack)
+    StudioIosBridge.shared.recordUncaughtException(name: name, reason: reason, stack: stack)
     gPreviousObjCExceptionHandler?(exception)
 }
 
 /// Real `UIApplicationDelegate` instantiated by `UIApplicationMain` (wired via
 /// vendored `winit`). Handles cold- and warm-launch document opens from the iOS
 /// Files app, AirDrop, Discord, and the Share Sheet.
-@objc(RustudioAppDelegate)
-public final class RustudioAppDelegate: NSObject, UIApplicationDelegate {
+@objc(StudioAppDelegate)
+public final class StudioAppDelegate: NSObject, UIApplicationDelegate {
     public override init() {
         super.init()
     }
@@ -74,7 +74,7 @@ public final class RustudioAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         if let url = launchOptions?[.url] as? URL {
-            RustudioIosBridge.shared.noteLaunchURL(url)
+            StudioIosBridge.shared.noteLaunchURL(url)
         }
         return true
     }
@@ -84,12 +84,12 @@ public final class RustudioAppDelegate: NSObject, UIApplicationDelegate {
         open url: URL,
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
-        RustudioIosBridge.shared.clearLaunchURL()
-        return RustudioIosBridge.shared.handleIncomingOpenURL(url)
+        StudioIosBridge.shared.clearLaunchURL()
+        return StudioIosBridge.shared.handleIncomingOpenURL(url)
     }
 }
 
-private final class RustudioIosTextPosition: UITextPosition {
+private final class StudioIosTextPosition: UITextPosition {
     let offset: Int
 
     init(offset: Int) {
@@ -98,15 +98,15 @@ private final class RustudioIosTextPosition: UITextPosition {
     }
 }
 
-private final class RustudioIosTextRange: UITextRange {
-    let startPos: RustudioIosTextPosition
-    let endPos: RustudioIosTextPosition
+private final class StudioIosTextRange: UITextRange {
+    let startPos: StudioIosTextPosition
+    let endPos: StudioIosTextPosition
 
     init(start: Int, end: Int) {
         let lo = min(start, end)
         let hi = max(start, end)
-        self.startPos = RustudioIosTextPosition(offset: lo)
-        self.endPos = RustudioIosTextPosition(offset: hi)
+        self.startPos = StudioIosTextPosition(offset: lo)
+        self.endPos = StudioIosTextPosition(offset: hi)
         super.init()
     }
 
@@ -115,7 +115,7 @@ private final class RustudioIosTextRange: UITextRange {
     override var isEmpty: Bool { startPos.offset == endPos.offset }
 }
 
-private final class RustudioIosTextSelectionRect: UITextSelectionRect {
+private final class StudioIosTextSelectionRect: UITextSelectionRect {
     private let _rect: CGRect
     private let _writingDirection: NSWritingDirection
     private let _containsStart: Bool
@@ -212,8 +212,8 @@ private struct SyncedTextRow {
 /// - Marked-text / IME composition support and reliable Return key delivery
 /// - Pass-through `hitTest` outside the active focused `TextEdit` rect (and on any
 ///   overlapping egui popups/pills) so viewport, panels, and scrolling stay unaffected
-private final class RustudioIosTextInputView: UIView, UITextInput, UITextInteractionDelegate {
-    weak var bridge: RustudioIosBridge?
+private final class StudioIosTextInputView: UIView, UITextInput, UITextInteractionDelegate {
+    weak var bridge: StudioIosBridge?
     weak var inputDelegate: UITextInputDelegate?
     var markedTextStyle: [NSAttributedString.Key: Any]?
 
@@ -265,7 +265,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     var hasActiveMarkedText: Bool { !markedText.isEmpty }
     var hasSyncedSelection: Bool { hasSyncedDocument && selStartUtf16 < selEndUtf16 }
 
-    init(bridge: RustudioIosBridge) {
+    init(bridge: StudioIosBridge) {
         self.bridge = bridge
         super.init(frame: .zero)
         self.isUserInteractionEnabled = true
@@ -366,8 +366,8 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
 
     private func isNearSelectionHandle(_ point: CGPoint) -> Bool {
         guard hasSyncedDocument, selStartUtf16 < selEndUtf16 else { return false }
-        let startCaret = caretRect(for: RustudioIosTextPosition(offset: selStartUtf16))
-        let endCaret = caretRect(for: RustudioIosTextPosition(offset: selEndUtf16))
+        let startCaret = caretRect(for: StudioIosTextPosition(offset: selStartUtf16))
+        let endCaret = caretRect(for: StudioIosTextPosition(offset: selEndUtf16))
         let grabPad: CGFloat = 28.0
         let startZone = startCaret.insetBy(dx: -grabPad, dy: -grabPad)
         let endZone = endCaret.insetBy(dx: -grabPad, dy: -grabPad)
@@ -736,7 +736,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
 
     override func select(_ sender: Any?) {
         guard hasSyncedDocument, docUtf16Count > 0 else { return }
-        let pos = RustudioIosTextPosition(offset: selStartUtf16)
+        let pos = StudioIosTextPosition(offset: selStartUtf16)
         let fwd = UITextDirection(rawValue: UITextStorageDirection.forward.rawValue)
         let bwd = UITextDirection(rawValue: UITextStorageDirection.backward.rawValue)
         if let wordRange = tokenizer.rangeEnclosingPosition(pos, with: .word, inDirection: fwd)
@@ -750,7 +750,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
             let end = min(docUtf16Count, start + 1)
             if start < end {
                 inputDelegate?.selectionWillChange(self)
-                selectedTextRange = RustudioIosTextRange(start: start, end: end)
+                selectedTextRange = StudioIosTextRange(start: start, end: end)
                 inputDelegate?.selectionDidChange(self)
             }
         }
@@ -896,24 +896,24 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     // MARK: - UITextInput
 
     var beginningOfDocument: UITextPosition {
-        RustudioIosTextPosition(offset: 0)
+        StudioIosTextPosition(offset: 0)
     }
 
     var endOfDocument: UITextPosition {
-        RustudioIosTextPosition(offset: docUtf16Length)
+        StudioIosTextPosition(offset: docUtf16Length)
     }
 
     var selectedTextRange: UITextRange? {
         get {
             if hasSyncedDocument {
-                return RustudioIosTextRange(start: selStartUtf16, end: selEndUtf16)
+                return StudioIosTextRange(start: selStartUtf16, end: selEndUtf16)
             }
             let pos = defaultCaretOffset
-            return RustudioIosTextRange(start: pos, end: pos)
+            return StudioIosTextRange(start: pos, end: pos)
         }
         set {
             guard hasSyncedDocument else { return }
-            guard let r = newValue as? RustudioIosTextRange else { return }
+            guard let r = newValue as? StudioIosTextRange else { return }
             let lo = clampOffset(r.startPos.offset)
             let hi = clampOffset(r.endPos.offset)
             if lo == selStartUtf16 && hi == selEndUtf16 {
@@ -935,9 +935,9 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
         if hasSyncedDocument {
             let end = clampOffset(selEndUtf16)
             let start = max(0, end - markedText.utf16.count)
-            return RustudioIosTextRange(start: start, end: end)
+            return StudioIosTextRange(start: start, end: end)
         }
-        return RustudioIosTextRange(start: 1, end: 1 + markedText.utf16.count)
+        return StudioIosTextRange(start: 1, end: 1 + markedText.utf16.count)
     }
 
     var tokenizer: UITextInputTokenizer {
@@ -945,7 +945,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func text(in range: UITextRange) -> String? {
-        guard let r = range as? RustudioIosTextRange else { return nil }
+        guard let r = range as? StudioIosTextRange else { return nil }
         let doc = activeDocument
         let utf16 = doc.utf16
         let start = clampOffset(r.startPos.offset)
@@ -959,7 +959,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
 
     func replace(_ range: UITextRange, withText text: String) {
         if hasSyncedDocument {
-            guard isEditableField, let r = range as? RustudioIosTextRange else { return }
+            guard isEditableField, let r = range as? StudioIosTextRange else { return }
             flushMarkedTextToBackspace()
             let lo = clampOffset(r.startPos.offset)
             let hi = clampOffset(r.endPos.offset)
@@ -996,21 +996,21 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func textRange(from fromPosition: UITextPosition, to toPosition: UITextPosition) -> UITextRange? {
-        guard let a = fromPosition as? RustudioIosTextPosition,
-              let b = toPosition as? RustudioIosTextPosition
+        guard let a = fromPosition as? StudioIosTextPosition,
+              let b = toPosition as? StudioIosTextPosition
         else { return nil }
-        return RustudioIosTextRange(start: clampOffset(a.offset), end: clampOffset(b.offset))
+        return StudioIosTextRange(start: clampOffset(a.offset), end: clampOffset(b.offset))
     }
 
     func position(from position: UITextPosition, offset: Int) -> UITextPosition? {
-        guard let p = position as? RustudioIosTextPosition else { return nil }
+        guard let p = position as? StudioIosTextPosition else { return nil }
         let target = p.offset + offset
         guard target >= 0 && target <= docUtf16Length else { return nil }
-        return RustudioIosTextPosition(offset: target)
+        return StudioIosTextPosition(offset: target)
     }
 
     func position(from position: UITextPosition, in direction: UITextLayoutDirection, offset: Int) -> UITextPosition? {
-        guard let p = position as? RustudioIosTextPosition else { return nil }
+        guard let p = position as? StudioIosTextPosition else { return nil }
         if hasSyncedDocument && !syncedRows.isEmpty && (direction == .up || direction == .down) {
             let caret = caretRect(for: p)
             let rowStep = max(caret.height, 16.0)
@@ -1031,8 +1031,8 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func compare(_ position: UITextPosition, to other: UITextPosition) -> ComparisonResult {
-        guard let a = position as? RustudioIosTextPosition,
-              let b = other as? RustudioIosTextPosition
+        guard let a = position as? StudioIosTextPosition,
+              let b = other as? StudioIosTextPosition
         else { return .orderedSame }
         if a.offset < b.offset { return .orderedAscending }
         if a.offset > b.offset { return .orderedDescending }
@@ -1040,14 +1040,14 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func offset(from: UITextPosition, to toPosition: UITextPosition) -> Int {
-        guard let a = from as? RustudioIosTextPosition,
-              let b = toPosition as? RustudioIosTextPosition
+        guard let a = from as? StudioIosTextPosition,
+              let b = toPosition as? StudioIosTextPosition
         else { return 0 }
         return b.offset - a.offset
     }
 
     func position(within range: UITextRange, farthestIn direction: UITextLayoutDirection) -> UITextPosition? {
-        guard let r = range as? RustudioIosTextRange else { return nil }
+        guard let r = range as? StudioIosTextRange else { return nil }
         switch direction {
         case .left, .up:
             return r.startPos
@@ -1059,14 +1059,14 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func characterRange(byExtending position: UITextPosition, in direction: UITextLayoutDirection) -> UITextRange? {
-        guard let p = position as? RustudioIosTextPosition else { return nil }
+        guard let p = position as? StudioIosTextPosition else { return nil }
         switch direction {
         case .left, .up:
-            return RustudioIosTextRange(start: 0, end: clampOffset(p.offset))
+            return StudioIosTextRange(start: 0, end: clampOffset(p.offset))
         case .right, .down:
-            return RustudioIosTextRange(start: clampOffset(p.offset), end: docUtf16Length)
+            return StudioIosTextRange(start: clampOffset(p.offset), end: docUtf16Length)
         @unknown default:
-            return RustudioIosTextRange(start: clampOffset(p.offset), end: docUtf16Length)
+            return StudioIosTextRange(start: clampOffset(p.offset), end: docUtf16Length)
         }
     }
 
@@ -1098,7 +1098,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func firstRect(for range: UITextRange) -> CGRect {
-        if hasSyncedDocument, let r = range as? RustudioIosTextRange {
+        if hasSyncedDocument, let r = range as? StudioIosTextRange {
             let rects = selectionRects(for: r)
             if let first = rects.first, !first.rect.isEmpty {
                 return first.rect
@@ -1109,7 +1109,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func caretRect(for position: UITextPosition) -> CGRect {
-        if hasSyncedDocument, let p = position as? RustudioIosTextPosition {
+        if hasSyncedDocument, let p = position as? StudioIosTextPosition {
             let off = clampOffset(p.offset)
             if let idx = rowIndex(forUtf16Offset: off) {
                 let row = syncedRows[idx]
@@ -1127,7 +1127,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 
     func selectionRects(for range: UITextRange) -> [UITextSelectionRect] {
-        guard hasSyncedDocument, let r = range as? RustudioIosTextRange, !syncedRows.isEmpty else {
+        guard hasSyncedDocument, let r = range as? StudioIosTextRange, !syncedRows.isEmpty else {
             return []
         }
         let lo = clampOffset(r.startPos.offset)
@@ -1163,7 +1163,7 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
             let containsStart = lo >= row.startUtf16 && lo <= rowSpanEnd
             let containsEnd = hi >= row.startUtf16 && hi <= rowSpanEnd
             out.append(
-                RustudioIosTextSelectionRect(
+                StudioIosTextSelectionRect(
                     rect: clipped,
                     containsStart: containsStart,
                     containsEnd: containsEnd
@@ -1191,23 +1191,23 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
             }
             let row = syncedRows[bestIdx]
             let off = clampOffset(row.closestOffset(toX: point.x))
-            return RustudioIosTextPosition(offset: off)
+            return StudioIosTextPosition(offset: off)
         }
-        return RustudioIosTextPosition(offset: defaultCaretOffset)
+        return StudioIosTextPosition(offset: defaultCaretOffset)
     }
 
     func closestPosition(to point: CGPoint, within range: UITextRange) -> UITextPosition? {
-        guard let r = range as? RustudioIosTextRange else { return range.end }
-        guard let pos = closestPosition(to: point) as? RustudioIosTextPosition else { return r.endPos }
+        guard let r = range as? StudioIosTextRange else { return range.end }
+        guard let pos = closestPosition(to: point) as? StudioIosTextPosition else { return r.endPos }
         let clamped = max(r.startPos.offset, min(r.endPos.offset, pos.offset))
-        return RustudioIosTextPosition(offset: clamped)
+        return StudioIosTextPosition(offset: clamped)
     }
 
     func characterRange(at point: CGPoint) -> UITextRange? {
-        if hasSyncedDocument, let pos = closestPosition(to: point) as? RustudioIosTextPosition {
+        if hasSyncedDocument, let pos = closestPosition(to: point) as? StudioIosTextPosition {
             let start = clampOffset(pos.offset)
             let end = min(docUtf16Length, start + 1)
-            return RustudioIosTextRange(start: start, end: end)
+            return StudioIosTextRange(start: start, end: end)
         }
         return selectedTextRange
     }
@@ -1289,9 +1289,9 @@ private final class RustudioIosTextInputView: UIView, UITextInput, UITextInterac
     }
 }
 
-/// Native UIKit/AVFoundation bridge called from Rust (`crates/rustudio-core/src/ios_ffi.rs`).
-private final class RustudioIosBridge: NSObject {
-    static let shared = RustudioIosBridge()
+/// Native UIKit/AVFoundation bridge called from Rust (`crates/studio-core/src/ios_ffi.rs`).
+private final class StudioIosBridge: NSObject {
+    static let shared = StudioIosBridge()
 
     private let lock = NSLock()
     private var cachedSafeInsets: (Float, Float, Float, Float) = (0, 0, 0, 0)
@@ -1315,7 +1315,7 @@ private final class RustudioIosBridge: NSObject {
     private var isReloadingTextTraits = false
     private var nativeAccessoryHidden = false
     private var keyboardAutocorrect = false
-    private var textInputView: RustudioIosTextInputView?
+    private var textInputView: StudioIosTextInputView?
     private var hardwareKeyboardConnected = false
     private var sawHardwareKey = false
     private var modifierMask: UInt32 = 0
@@ -1336,9 +1336,9 @@ private final class RustudioIosBridge: NSObject {
     private var backgroundTaskId: UIBackgroundTaskIdentifier = .invalid
 
     func install() {
-        // Keep `RustudioAppDelegate` linked and registered with the ObjC runtime
+        // Keep `StudioAppDelegate` linked and registered with the ObjC runtime
         // before `winit` calls `UIApplicationMain`.
-        _ = RustudioAppDelegate.self
+        _ = StudioAppDelegate.self
         installUncaughtExceptionHandlerIfNeeded()
         // Create `Documents/` and `Documents/Logs/` immediately before touching
         // UIKit, Audio, or GameController so Files.app and early crash reports
@@ -1376,7 +1376,7 @@ private final class RustudioIosBridge: NSObject {
         exceptionHandlerInstalled = true
         lock.unlock()
         gPreviousObjCExceptionHandler = NSGetUncaughtExceptionHandler()
-        NSSetUncaughtExceptionHandler(rustudioUncaughtObjCExceptionHandler)
+        NSSetUncaughtExceptionHandler(studioUncaughtObjCExceptionHandler)
     }
 
     func setObjcExceptionCallback(_ cb: ObjcExceptionCallback?) {
@@ -1384,7 +1384,7 @@ private final class RustudioIosBridge: NSObject {
     }
 
     func recordUncaughtException(name: String, reason: String, stack: String) {
-        NSLog("[RustudioIosBridge] Uncaught NSException %@: %@\n%@", name, reason, stack)
+        NSLog("[StudioIosBridge] Uncaught NSException %@: %@\n%@", name, reason, stack)
         if let cb = gObjcExceptionCb {
             name.withCString { namePtr in
                 reason.withCString { reasonPtr in
@@ -1404,7 +1404,7 @@ private final class RustudioIosBridge: NSObject {
             return
         }
         let crashDir = caches
-            .appendingPathComponent("rustudio", isDirectory: true)
+            .appendingPathComponent("studio", isDirectory: true)
             .appendingPathComponent("crash", isDirectory: true)
         try? fm.createDirectory(at: crashDir, withIntermediateDirectories: true)
         let df = DateFormatter()
@@ -1415,9 +1415,9 @@ private final class RustudioIosBridge: NSObject {
         let path = crashDir.appendingPathComponent("\(stamp)-\(pid).txt")
         let summary = reason.isEmpty ? name : "\(name): \(reason)"
         let body = """
-        rustudio crashed: fatal objc exception: \(summary)
+        studio crashed: fatal objc exception: \(summary)
 
-        rustudio (ios pre-init) crashed: objc exception
+        studio (ios pre-init) crashed: objc exception
         pid \(pid)
 
         NSException: \(name)
@@ -1466,9 +1466,9 @@ private final class RustudioIosBridge: NSObject {
         let fm = FileManager.default
         if let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
             try? fm.createDirectory(at: docs, withIntermediateDirectories: true)
-            // iOS Files hides an app's "On My iPhone/iPad > Rustudio" folder while
+            // iOS Files hides an app's "On My iPhone/iPad > Studio" folder while
             // `Documents/` is empty. Pre-create user-facing subfolders so the
-            // Rustudio folder appears in Files immediately on first launch.
+            // Studio folder appears in Files immediately on first launch.
             for folder in ["Projects", "Screenshots", "Addons", "Plugins", "AutoSaves", "Logs"] {
                 try? fm.createDirectory(
                     at: docs.appendingPathComponent(folder, isDirectory: true),
@@ -1488,7 +1488,7 @@ private final class RustudioIosBridge: NSObject {
             options: []
         ) else { return }
         let cutoff = Date().addingTimeInterval(-3600.0)
-        for item in items where item.lastPathComponent.hasPrefix("rustudio_export_") {
+        for item in items where item.lastPathComponent.hasPrefix("studio_export_") {
             let mtime = (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
                 ?? .distantPast
             if mtime < cutoff {
@@ -1684,7 +1684,7 @@ private final class RustudioIosBridge: NSObject {
         endBackgroundKeepAliveTask()
         let app = UIApplication.shared
         var taskId: UIBackgroundTaskIdentifier = .invalid
-        taskId = app.beginBackgroundTask(withName: "RustudioNetworkKeepAlive") { [weak self] in
+        taskId = app.beginBackgroundTask(withName: "StudioNetworkKeepAlive") { [weak self] in
             if let self {
                 self.lock.lock()
                 let current = self.backgroundTaskId
@@ -1893,7 +1893,7 @@ private final class RustudioIosBridge: NSObject {
         lock.unlock()
     }
 
-    fileprivate func ensureTextInputView(in root: UIView) -> RustudioIosTextInputView {
+    fileprivate func ensureTextInputView(in root: UIView) -> StudioIosTextInputView {
         lock.lock()
         let hidden = nativeAccessoryHidden
         let autocorrect = keyboardAutocorrect
@@ -1911,7 +1911,7 @@ private final class RustudioIosBridge: NSObject {
             root.bringSubviewToFront(existing)
             return existing
         }
-        let view = RustudioIosTextInputView(bridge: self)
+        let view = StudioIosTextInputView(bridge: self)
         view.setNativeAccessoryHidden(hidden)
         view.setAutocorrectEnabled(autocorrect)
         view.frame = root.bounds
@@ -1974,7 +1974,7 @@ private final class RustudioIosBridge: NSObject {
         guard Thread.isMainThread else { return }
         guard !openUrlHookInstalled else { return }
         guard let delegate = UIApplication.shared.delegate else { return }
-        if delegate is RustudioAppDelegate {
+        if delegate is StudioAppDelegate {
             openUrlHookInstalled = true
             return
         }
@@ -1986,7 +1986,7 @@ private final class RustudioIosBridge: NSObject {
         let origImp = hadMethod ? class_getMethodImplementation(delegateCls, openSel) : nil
         let openBlock: @convention(block) (AnyObject, UIApplication, NSURL, NSDictionary) -> Bool = { obj, app, nsUrl, options in
             let url = nsUrl as URL
-            if RustudioIosBridge.shared.handleIncomingOpenURL(url) {
+            if StudioIosBridge.shared.handleIncomingOpenURL(url) {
                 return true
             }
             if hadMethod, let origImp {
@@ -2046,7 +2046,7 @@ private final class RustudioIosBridge: NSObject {
         let ext = url.pathExtension.lowercased()
         let supported = ["rbxl", "rbxlx", "rbxm", "rbxmx", "lua", "luau"]
         guard supported.contains(ext) else {
-            NSLog("[RustudioIosBridge] handleIncomingOpenURL: ignoring unsupported file %@", url.path)
+            NSLog("[StudioIosBridge] handleIncomingOpenURL: ignoring unsupported file %@", url.path)
             return false
         }
 
@@ -2111,7 +2111,7 @@ private final class RustudioIosBridge: NSObject {
             let canPerformSel = #selector(UIResponder.canPerformAction(_:withSender:))
             let origCanPerform = class_getMethodImplementation(viewCls, canPerformSel)
             let canPerformBlock: @convention(block) (AnyObject, Selector, AnyObject?) -> Bool = { obj, action, sender in
-                if RustudioIosBridge.shared.canPerformEditAction(action) {
+                if StudioIosBridge.shared.canPerformEditAction(action) {
                     return true
                 }
                 guard let origCanPerform else { return false }
@@ -2126,16 +2126,16 @@ private final class RustudioIosBridge: NSObject {
             class_replaceMethod(viewCls, canPerformSel, imp_implementationWithBlock(canPerformBlock), "B@::@")
 
             let pasteBlock: @convention(block) (AnyObject, AnyObject?) -> Void = { _, _ in
-                RustudioIosBridge.shared.enqueuePaste(shift: false)
+                StudioIosBridge.shared.enqueuePaste(shift: false)
             }
             let copyBlock: @convention(block) (AnyObject, AnyObject?) -> Void = { _, _ in
-                RustudioIosBridge.shared.enqueueSimpleAction("A:copy")
+                StudioIosBridge.shared.enqueueSimpleAction("A:copy")
             }
             let cutBlock: @convention(block) (AnyObject, AnyObject?) -> Void = { _, _ in
-                RustudioIosBridge.shared.enqueueSimpleAction("A:cut")
+                StudioIosBridge.shared.enqueueSimpleAction("A:cut")
             }
             let selectAllBlock: @convention(block) (AnyObject, AnyObject?) -> Void = { _, _ in
-                RustudioIosBridge.shared.enqueueSimpleAction("A:select_all")
+                StudioIosBridge.shared.enqueueSimpleAction("A:select_all")
             }
             class_replaceMethod(viewCls, #selector(UIResponderStandardEditActions.paste(_:)), imp_implementationWithBlock(pasteBlock), "v@:@")
             class_replaceMethod(viewCls, #selector(UIResponderStandardEditActions.copy(_:)), imp_implementationWithBlock(copyBlock), "v@:@")
@@ -2150,7 +2150,7 @@ private final class RustudioIosBridge: NSObject {
             let becomeSel = #selector(UIResponder.becomeFirstResponder)
             let origBecome = class_getMethodImplementation(viewCls, becomeSel)
             let becomeBlock: @convention(block) (AnyObject) -> Bool = { obj in
-                let bridge = RustudioIosBridge.shared
+                let bridge = StudioIosBridge.shared
                 if let view = obj as? UIView,
                    !bridge.isRedirectingFirstResponder,
                    view.window?.rootViewController?.presentedViewController == nil
@@ -2170,7 +2170,7 @@ private final class RustudioIosBridge: NSObject {
             let resignSel = #selector(UIResponder.resignFirstResponder)
             let origResign = class_getMethodImplementation(viewCls, resignSel)
             let resignBlock: @convention(block) (AnyObject) -> Bool = { obj in
-                let bridge = RustudioIosBridge.shared
+                let bridge = StudioIosBridge.shared
                 if !bridge.isRedirectingFirstResponder {
                     bridge.isRedirectingFirstResponder = true
                     bridge.resignTextInputIfNeeded()
@@ -2211,7 +2211,7 @@ private final class RustudioIosBridge: NSObject {
             let vcCls: AnyClass = type(of: vc)
             let sel = #selector(getter: UIViewController.prefersPointerLocked)
             let block: @convention(block) (AnyObject) -> Bool = { _ in
-                RustudioIosBridge.shared.isPointerLockedWanted()
+                StudioIosBridge.shared.isPointerLockedWanted()
             }
             class_replaceMethod(vcCls, sel, imp_implementationWithBlock(block), "B@:")
         }
@@ -2375,11 +2375,11 @@ private final class RustudioIosBridge: NSObject {
                     event.map { Unmanaged.passUnretained($0).toOpaque() }
                 )
             }
-            guard let window = obj as? UIWindow, RustudioIosBridge.shared.shouldInterceptWindow(window) else {
+            guard let window = obj as? UIWindow, StudioIosBridge.shared.shouldInterceptWindow(window) else {
                 forward(presses)
                 return
             }
-            let unhandled = RustudioIosBridge.shared.handlePresses(window: window, presses: presses, phase: phase)
+            let unhandled = StudioIosBridge.shared.handlePresses(window: window, presses: presses, phase: phase)
             if !unhandled.isEmpty {
                 forward(unhandled as NSSet)
             }
@@ -2509,7 +2509,7 @@ private final class RustudioIosBridge: NSObject {
             }
 
             if textFocused {
-                // Let `RustudioIosTextInputView` (`UITextInput`) handle plain/Shift/Option
+                // Let `StudioIosTextInputView` (`UITextInput`) handle plain/Shift/Option
                 // typing and plain/Shift Backspace (preserves dead keys, accents, CJK
                 // composition, and OS key-repeat with zero double-input).
                 // Intercept plain Return directly unless an IME composition is active, so
@@ -2723,7 +2723,7 @@ private final class RustudioIosBridge: NSObject {
         // iCloud/FileProvider downloads complete and UIKit sandbox/tmp purges
         // never invalidate the path before Rust opens it asynchronously.
         guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            NSLog("[RustudioIosBridge] importScopedFile: missing Documents directory for %@", resolvedPath)
+            NSLog("[StudioIosBridge] importScopedFile: missing Documents directory for %@", resolvedPath)
             return retainAndReturnOriginal()
         }
         let imported = docs.appendingPathComponent("Imported", isDirectory: true)
@@ -2741,7 +2741,7 @@ private final class RustudioIosBridge: NSObject {
         do {
             try fm.createDirectory(at: slotDir, withIntermediateDirectories: true)
         } catch {
-            NSLog("[RustudioIosBridge] importScopedFile: createDirectory failed for %@: %@", slotDir.path, error.localizedDescription)
+            NSLog("[StudioIosBridge] importScopedFile: createDirectory failed for %@: %@", slotDir.path, error.localizedDescription)
             return retainAndReturnOriginal()
         }
 
@@ -2767,7 +2767,7 @@ private final class RustudioIosBridge: NSObject {
                 } catch let secondErr {
                     copyError = secondErr
                     NSLog(
-                        "[RustudioIosBridge] importScopedFile: coordinated copy failed for %@ (copyItem: %@, Data: %@)",
+                        "[StudioIosBridge] importScopedFile: coordinated copy failed for %@ (copyItem: %@, Data: %@)",
                         srcURL.path,
                         firstErr.localizedDescription,
                         secondErr.localizedDescription
@@ -2778,7 +2778,7 @@ private final class RustudioIosBridge: NSObject {
 
         if let coordinatorError {
             NSLog(
-                "[RustudioIosBridge] importScopedFile: NSFileCoordinator error for %@: %@",
+                "[StudioIosBridge] importScopedFile: NSFileCoordinator error for %@: %@",
                 url.path,
                 coordinatorError.localizedDescription
             )
@@ -2804,7 +2804,7 @@ private final class RustudioIosBridge: NSObject {
                     return dest.path
                 } catch let directDataErr {
                     NSLog(
-                        "[RustudioIosBridge] importScopedFile: direct fallback copy failed for %@ (copyItem: %@, Data: %@)",
+                        "[StudioIosBridge] importScopedFile: direct fallback copy failed for %@ (copyItem: %@, Data: %@)",
                         resolvedPath,
                         directCopyErr.localizedDescription,
                         directDataErr.localizedDescription
@@ -3014,7 +3014,7 @@ private final class RustudioIosBridge: NSObject {
     ) {
         let alert = UIAlertController(
             title: title,
-            message: "Save to On My iPhone/iPad > Rustudio, or choose any folder in the Files app.",
+            message: "Save to On My iPhone/iPad > Studio, or choose any folder in the Files app.",
             preferredStyle: .alert
         )
         alert.addTextField { tf in
@@ -3040,13 +3040,13 @@ private final class RustudioIosBridge: NSObject {
             self.lock.unlock()
             let fm = FileManager.default
             let stageDir = fm.temporaryDirectory.appendingPathComponent(
-                "rustudio_export_\(stamp)_\(seq)",
+                "studio_export_\(stamp)_\(seq)",
                 isDirectory: true
             )
             do {
                 try fm.createDirectory(at: stageDir, withIntermediateDirectories: true)
             } catch {
-                NSLog("[RustudioIosBridge] presentSaveDialog: createDirectory failed for %@: %@", stageDir.path, error.localizedDescription)
+                NSLog("[StudioIosBridge] presentSaveDialog: createDirectory failed for %@: %@", stageDir.path, error.localizedDescription)
                 completion(nil)
                 return
             }
@@ -3055,7 +3055,7 @@ private final class RustudioIosBridge: NSObject {
             completion(stagedPath)
         })
 
-        alert.addAction(UIAlertAction(title: "Save to Rustudio Folder", style: .default) { [weak alert] _ in
+        alert.addAction(UIAlertAction(title: "Save to Studio Folder", style: .default) { [weak alert] _ in
             let raw = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let safeName = (raw.isEmpty ? defaultName : raw).replacingOccurrences(of: "/", with: "_")
             guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
@@ -3099,7 +3099,7 @@ private final class RustudioIosBridge: NSObject {
 
                 for item in items {
                     let name = item.lastPathComponent
-                    if name.hasSuffix(".tmp") || name.hasPrefix(".rustudio_") {
+                    if name.hasSuffix(".tmp") || name.hasPrefix(".studio_") {
                         hasTmp = true
                         continue
                     }
@@ -3248,81 +3248,81 @@ private func dupCString(_ s: String?) -> UnsafeMutablePointer<CChar>? {
     return strdup(s)
 }
 
-@_cdecl("rustudio_ios_init_bridge")
-public func rustudio_ios_init_bridge() {
-    RustudioIosBridge.shared.install()
+@_cdecl("studio_ios_init_bridge")
+public func studio_ios_init_bridge() {
+    StudioIosBridge.shared.install()
 }
 
-@_cdecl("rustudio_ios_free_str")
-public func rustudio_ios_free_str(_ ptr: UnsafeMutablePointer<CChar>?) {
+@_cdecl("studio_ios_free_str")
+public func studio_ios_free_str(_ ptr: UnsafeMutablePointer<CChar>?) {
     if let ptr {
         free(ptr)
     }
 }
 
-@_cdecl("rustudio_ios_safe_insets")
-public func rustudio_ios_safe_insets(_ outLtrb: UnsafeMutablePointer<Float>?) {
+@_cdecl("studio_ios_safe_insets")
+public func studio_ios_safe_insets(_ outLtrb: UnsafeMutablePointer<Float>?) {
     guard let outLtrb else { return }
-    let (l, t, r, b) = RustudioIosBridge.shared.safeInsets()
+    let (l, t, r, b) = StudioIosBridge.shared.safeInsets()
     outLtrb[0] = l
     outLtrb[1] = t
     outLtrb[2] = r
     outLtrb[3] = b
 }
 
-@_cdecl("rustudio_ios_ime_height")
-public func rustudio_ios_ime_height() -> Float {
-    RustudioIosBridge.shared.imeHeight()
+@_cdecl("studio_ios_ime_height")
+public func studio_ios_ime_height() -> Float {
+    StudioIosBridge.shared.imeHeight()
 }
 
-@_cdecl("rustudio_ios_take_input_blurred")
-public func rustudio_ios_take_input_blurred() -> Bool {
-    RustudioIosBridge.shared.takeInputBlurred()
+@_cdecl("studio_ios_take_input_blurred")
+public func studio_ios_take_input_blurred() -> Bool {
+    StudioIosBridge.shared.takeInputBlurred()
 }
 
-@_cdecl("rustudio_ios_show_keyboard")
-public func rustudio_ios_show_keyboard() {
-    RustudioIosBridge.shared.showKeyboard()
+@_cdecl("studio_ios_show_keyboard")
+public func studio_ios_show_keyboard() {
+    StudioIosBridge.shared.showKeyboard()
 }
 
-@_cdecl("rustudio_ios_hide_keyboard")
-public func rustudio_ios_hide_keyboard() {
-    RustudioIosBridge.shared.hideKeyboard()
+@_cdecl("studio_ios_hide_keyboard")
+public func studio_ios_hide_keyboard() {
+    StudioIosBridge.shared.hideKeyboard()
 }
 
-@_cdecl("rustudio_ios_set_keyboard_accessory_hidden")
-public func rustudio_ios_set_keyboard_accessory_hidden(_ hidden: Bool) {
-    RustudioIosBridge.shared.setKeyboardAccessoryHidden(hidden)
+@_cdecl("studio_ios_set_keyboard_accessory_hidden")
+public func studio_ios_set_keyboard_accessory_hidden(_ hidden: Bool) {
+    StudioIosBridge.shared.setKeyboardAccessoryHidden(hidden)
 }
 
-@_cdecl("rustudio_ios_set_keyboard_autocorrect")
-public func rustudio_ios_set_keyboard_autocorrect(_ enabled: Bool) {
-    RustudioIosBridge.shared.setKeyboardAutocorrect(enabled)
+@_cdecl("studio_ios_set_keyboard_autocorrect")
+public func studio_ios_set_keyboard_autocorrect(_ enabled: Bool) {
+    StudioIosBridge.shared.setKeyboardAutocorrect(enabled)
 }
 
-@_cdecl("rustudio_ios_sync_text_selection")
-public func rustudio_ios_sync_text_selection(_ jsonUtf8: UnsafePointer<CChar>?) {
+@_cdecl("studio_ios_sync_text_selection")
+public func studio_ios_sync_text_selection(_ jsonUtf8: UnsafePointer<CChar>?) {
     guard let jsonUtf8 else { return }
-    RustudioIosBridge.shared.syncTextSelection(json: String(cString: jsonUtf8))
+    StudioIosBridge.shared.syncTextSelection(json: String(cString: jsonUtf8))
 }
 
-@_cdecl("rustudio_ios_clear_text_selection")
-public func rustudio_ios_clear_text_selection() {
-    RustudioIosBridge.shared.clearTextSelection()
+@_cdecl("studio_ios_clear_text_selection")
+public func studio_ios_clear_text_selection() {
+    StudioIosBridge.shared.clearTextSelection()
 }
 
-@_cdecl("rustudio_ios_set_orientation")
-public func rustudio_ios_set_orientation(_ mode: UInt8) {
-    RustudioIosBridge.shared.setOrientation(mode: mode)
+@_cdecl("studio_ios_set_orientation")
+public func studio_ios_set_orientation(_ mode: UInt8) {
+    StudioIosBridge.shared.setOrientation(mode: mode)
 }
 
-@_cdecl("rustudio_ios_haptic")
-public func rustudio_ios_haptic(_ kind: UInt8) {
-    RustudioIosBridge.shared.haptic(kind: kind)
+@_cdecl("studio_ios_haptic")
+public func studio_ios_haptic(_ kind: UInt8) {
+    StudioIosBridge.shared.haptic(kind: kind)
 }
 
-@_cdecl("rustudio_ios_clipboard_set")
-public func rustudio_ios_clipboard_set(_ text: UnsafePointer<CChar>?) {
+@_cdecl("studio_ios_clipboard_set")
+public func studio_ios_clipboard_set(_ text: UnsafePointer<CChar>?) {
     guard let text else { return }
     let s = String(cString: text)
     if Thread.isMainThread {
@@ -3334,39 +3334,39 @@ public func rustudio_ios_clipboard_set(_ text: UnsafePointer<CChar>?) {
     }
 }
 
-@_cdecl("rustudio_ios_clipboard_get")
-public func rustudio_ios_clipboard_get() -> UnsafeMutablePointer<CChar>? {
-    dupCString(RustudioIosBridge.shared.readPasteboardText())
+@_cdecl("studio_ios_clipboard_get")
+public func studio_ios_clipboard_get() -> UnsafeMutablePointer<CChar>? {
+    dupCString(StudioIosBridge.shared.readPasteboardText())
 }
 
-@_cdecl("rustudio_ios_share_text")
-public func rustudio_ios_share_text(
+@_cdecl("studio_ios_share_text")
+public func studio_ios_share_text(
     _ title: UnsafePointer<CChar>?,
     _ text: UnsafePointer<CChar>?
 ) -> Bool {
     let t = title.map { String(cString: $0) } ?? ""
     let b = text.map { String(cString: $0) } ?? ""
-    return RustudioIosBridge.shared.shareText(title: t, text: b)
+    return StudioIosBridge.shared.shareText(title: t, text: b)
 }
 
-@_cdecl("rustudio_ios_open_url")
-public func rustudio_ios_open_url(_ url: UnsafePointer<CChar>?) {
+@_cdecl("studio_ios_open_url")
+public func studio_ios_open_url(_ url: UnsafePointer<CChar>?) {
     guard let url else { return }
-    RustudioIosBridge.shared.openURL(String(cString: url))
+    StudioIosBridge.shared.openURL(String(cString: url))
 }
 
-@_cdecl("rustudio_ios_low_memory")
-public func rustudio_ios_low_memory() -> Bool {
-    RustudioIosBridge.shared.lowMemory()
+@_cdecl("studio_ios_low_memory")
+public func studio_ios_low_memory() -> Bool {
+    StudioIosBridge.shared.lowMemory()
 }
 
-@_cdecl("rustudio_ios_take_memory_warning")
-public func rustudio_ios_take_memory_warning() -> Bool {
-    RustudioIosBridge.shared.takeMemoryWarning()
+@_cdecl("studio_ios_take_memory_warning")
+public func studio_ios_take_memory_warning() -> Bool {
+    StudioIosBridge.shared.takeMemoryWarning()
 }
 
-@_cdecl("rustudio_ios_memory_stats")
-public func rustudio_ios_memory_stats(
+@_cdecl("studio_ios_memory_stats")
+public func studio_ios_memory_stats(
     _ outFootprintMb: UnsafeMutablePointer<UInt64>?,
     _ outAvailMb: UnsafeMutablePointer<UInt64>?
 ) {
@@ -3387,8 +3387,8 @@ public func rustudio_ios_memory_stats(
 
 private let cachedMetalDevice: MTLDevice? = MTLCreateSystemDefaultDevice()
 
-@_cdecl("rustudio_ios_memory_breakdown")
-public func rustudio_ios_memory_breakdown(
+@_cdecl("studio_ios_memory_breakdown")
+public func studio_ios_memory_breakdown(
     _ outHeapUsedMb: UnsafeMutablePointer<UInt64>?,
     _ outHeapAllocMb: UnsafeMutablePointer<UInt64>?,
     _ outMetalMb: UnsafeMutablePointer<UInt64>?
@@ -3401,13 +3401,13 @@ public func rustudio_ios_memory_breakdown(
     outMetalMb?.pointee = metalBytes >> 20
 }
 
-@_cdecl("rustudio_ios_take_pending_open_url")
-public func rustudio_ios_take_pending_open_url() -> UnsafeMutablePointer<CChar>? {
-    dupCString(RustudioIosBridge.shared.takePendingOpenPath())
+@_cdecl("studio_ios_take_pending_open_url")
+public func studio_ios_take_pending_open_url() -> UnsafeMutablePointer<CChar>? {
+    dupCString(StudioIosBridge.shared.takePendingOpenPath())
 }
 
-@_cdecl("rustudio_ios_file_dialog")
-public func rustudio_ios_file_dialog(
+@_cdecl("studio_ios_file_dialog")
+public func studio_ios_file_dialog(
     _ mode: UInt8,
     _ title: UnsafePointer<CChar>?,
     _ defaultName: UnsafePointer<CChar>?,
@@ -3416,7 +3416,7 @@ public func rustudio_ios_file_dialog(
     let t = title.map { String(cString: $0) } ?? ""
     let n = defaultName.map { String(cString: $0) } ?? ""
     let e = extensionsCsv.map { String(cString: $0) } ?? ""
-    return dupCString(RustudioIosBridge.shared.runFileDialog(
+    return dupCString(StudioIosBridge.shared.runFileDialog(
         mode: mode,
         title: t,
         defaultName: n,
@@ -3424,18 +3424,18 @@ public func rustudio_ios_file_dialog(
     ))
 }
 
-@_cdecl("rustudio_ios_alert")
-public func rustudio_ios_alert(
+@_cdecl("studio_ios_alert")
+public func studio_ios_alert(
     _ title: UnsafePointer<CChar>?,
     _ body: UnsafePointer<CChar>?
 ) {
-    let t = title.map { String(cString: $0) } ?? "Rustudio"
+    let t = title.map { String(cString: $0) } ?? "Studio"
     let b = body.map { String(cString: $0) } ?? ""
-    RustudioIosBridge.shared.presentAlert(title: t, body: b)
+    StudioIosBridge.shared.presentAlert(title: t, body: b)
 }
 
-@_cdecl("rustudio_ios_fallback_fonts")
-public func rustudio_ios_fallback_fonts() -> UnsafeMutablePointer<CChar>? {
+@_cdecl("studio_ios_fallback_fonts")
+public func studio_ios_fallback_fonts() -> UnsafeMutablePointer<CChar>? {
     // Keep only lightweight single-face symbol/script fallbacks on iOS.
     // Loading multi-face CJK `.ttc` collections (PingFang/Hiragino/AppleSDGothicNeo)
     // and SFUI into Rust's leaked font Vec adds ~145 MiB of permanent heap at boot
@@ -3483,39 +3483,39 @@ public func rustudio_ios_fallback_fonts() -> UnsafeMutablePointer<CChar>? {
     return found.isEmpty ? nil : dupCString(found.joined(separator: "\n"))
 }
 
-@_cdecl("rustudio_ios_is_ipad")
-public func rustudio_ios_is_ipad() -> Bool {
-    RustudioIosBridge.shared.isIpad()
+@_cdecl("studio_ios_is_ipad")
+public func studio_ios_is_ipad() -> Bool {
+    StudioIosBridge.shared.isIpad()
 }
 
-@_cdecl("rustudio_ios_has_hardware_keyboard")
-public func rustudio_ios_has_hardware_keyboard() -> Bool {
-    RustudioIosBridge.shared.hasHardwareKeyboard()
+@_cdecl("studio_ios_has_hardware_keyboard")
+public func studio_ios_has_hardware_keyboard() -> Bool {
+    StudioIosBridge.shared.hasHardwareKeyboard()
 }
 
-@_cdecl("rustudio_ios_modifier_flags")
-public func rustudio_ios_modifier_flags() -> UInt32 {
-    RustudioIosBridge.shared.currentModifierFlags()
+@_cdecl("studio_ios_modifier_flags")
+public func studio_ios_modifier_flags() -> UInt32 {
+    StudioIosBridge.shared.currentModifierFlags()
 }
 
-@_cdecl("rustudio_ios_pop_input_event")
-public func rustudio_ios_pop_input_event() -> UnsafeMutablePointer<CChar>? {
-    dupCString(RustudioIosBridge.shared.popInputEvent())
+@_cdecl("studio_ios_pop_input_event")
+public func studio_ios_pop_input_event() -> UnsafeMutablePointer<CChar>? {
+    dupCString(StudioIosBridge.shared.popInputEvent())
 }
 
-@_cdecl("rustudio_ios_set_pointer_capture")
-public func rustudio_ios_set_pointer_capture(_ capture: Bool) {
-    RustudioIosBridge.shared.setPointerCapture(capture)
+@_cdecl("studio_ios_set_pointer_capture")
+public func studio_ios_set_pointer_capture(_ capture: Bool) {
+    StudioIosBridge.shared.setPointerCapture(capture)
 }
 
-@_cdecl("rustudio_ios_set_input_wake_cb")
-public func rustudio_ios_set_input_wake_cb(_ cb: (@convention(c) () -> Void)?) {
-    RustudioIosBridge.shared.setInputWakeCallback(cb)
+@_cdecl("studio_ios_set_input_wake_cb")
+public func studio_ios_set_input_wake_cb(_ cb: (@convention(c) () -> Void)?) {
+    StudioIosBridge.shared.setInputWakeCallback(cb)
 }
 
-@_cdecl("rustudio_ios_set_objc_exception_cb")
-public func rustudio_ios_set_objc_exception_cb(
+@_cdecl("studio_ios_set_objc_exception_cb")
+public func studio_ios_set_objc_exception_cb(
     _ cb: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void)?
 ) {
-    RustudioIosBridge.shared.setObjcExceptionCallback(cb)
+    StudioIosBridge.shared.setObjcExceptionCallback(cb)
 }

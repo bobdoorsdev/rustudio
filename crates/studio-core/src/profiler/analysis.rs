@@ -470,8 +470,8 @@ pub fn lane_info(name: &str) -> (String, &'static str, u32) {
     let num = |prefix: &str| name.strip_prefix(prefix).map(|n| n.parse::<u32>().map_or(0, |n| n + 1));
     const POOLS: &[(&str, &str, &str, u32)] = &[
         ("physics-par-", "Physics", "solver workers", 30),
-        ("rustudio-character-", "Characters", "humanoid workers", 40),
-        ("rustudio-path-", "Pathfinding", "path search pool", 50),
+        ("studio-character-", "Characters", "humanoid workers", 40),
+        ("studio-path-", "Pathfinding", "path search pool", 50),
         ("asset-download-", "Asset download", "web loader", 60),
         ("tex-decode-", "Texture decode", "image decode pool", 70),
         ("toolbox-", "Toolbox", "search and thumbnails", 90),
@@ -483,12 +483,12 @@ pub fn lane_info(name: &str) -> (String, &'static str, u32) {
     }
     let (title, sub, order) = match name {
         "main" => ("Main", "editor + Play client", 0),
-        "rustudio-gameplay" => ("Play worker", "server · scripts + sim", 10),
+        "studio-gameplay" => ("Play worker", "server · scripts + sim", 10),
         "GPU" => ("GPU", "timestamp queries", 20),
         "collision" => ("Collision", "broadphase", 35),
-        "rustudio-http" => ("HTTP", "HttpService requests", 80),
-        "rustudio-team-create" => ("Team Create", "live session", 85),
-        "rustudio-webstream" => ("Web stream", "streamed requests", 86),
+        "studio-http" => ("HTTP", "HttpService requests", 80),
+        "studio-team-create" => ("Team Create", "live session", 85),
+        "studio-webstream" => ("Web stream", "streamed requests", 86),
         "layered clothing" => ("Layered clothing", "wrap solve", 75),
         "material packs" => ("Material packs", "loader", 76),
         "hsr" => ("Surface removal", "hidden surfaces", 77),

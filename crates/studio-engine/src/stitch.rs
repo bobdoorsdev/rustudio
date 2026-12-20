@@ -39,7 +39,7 @@ pub enum Source {
 
 impl Source {
     /// The same source on the other side (`map` maps this side's refs).
-    pub fn mapped(self, map: &rustudio_core::RefMap) -> Option<Source> {
+    pub fn mapped(self, map: &studio_core::RefMap) -> Option<Source> {
         Some(match self {
             Source::Script(r) => Source::Script(*map.get(&r)?),
             Source::Instance(r) => Source::Instance(*map.get(&r)?),
@@ -105,7 +105,7 @@ impl Stitch {
     pub fn next_key(&mut self, class: Ustr, source: Source, frame: u64) -> StitchKey {
         // Keep counters at or after the oldest active rollback window so
         // rollback + resimulation can reset and replay cleanly.
-        if let Some(keep_from) = frame.checked_sub(rustudio_core::mech::SA_HISTORY_FRAMES as u64) {
+        if let Some(keep_from) = frame.checked_sub(studio_core::mech::SA_HISTORY_FRAMES as u64) {
             self.counters.retain(|(_, f), _| *f >= keep_from);
         }
         let n = self.counters.entry((source, frame)).or_insert(0);
@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn keys_map_to_the_other_side() {
         let (cs, ss) = (Ref::new(), Ref::new());
-        let mut c2s = rustudio_core::RefMap::default();
+        let mut c2s = studio_core::RefMap::default();
         c2s.insert(cs, ss);
         let mut client = Stitch::default();
         let mut server = Stitch::default();

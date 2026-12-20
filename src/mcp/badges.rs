@@ -4,10 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
-use rustudio_account::badges::{
+use studio_account::badges::{
     BadgeIconUpload, BadgesApi, CreateBadgeRequest, OrderingBin, PaymentSourceType,
 };
-use rustudio_core::time::Duration;
+use studio_core::time::Duration;
 use serde_json::{json, Value as J};
 
 use super::{Op, Step};
@@ -200,7 +200,7 @@ where
 {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name(format!("rustudio-mcp-{label}"))
+        .name(format!("studio-mcp-{label}"))
         .spawn(move || {
             let _ = tx.send(f());
         })
@@ -212,8 +212,8 @@ where
 }
 
 impl Editor {
-    fn mcp_roblox_session(&self) -> R<(rustudio_account::session::Session, u64)> {
-        if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+    fn mcp_roblox_session(&self) -> R<(studio_account::session::Session, u64)> {
+        if std::env::var_os("STUDIO_NO_SESSION").is_some() {
             return Err(
                 "Not signed in to a Roblox account (sign in via the account button in the top-right corner)."
                     .into(),
@@ -771,7 +771,7 @@ mod tests {
 
     #[test]
     fn read_badge_icon_file_validates_extension_and_non_empty() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-badge-icon-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-mcp-badge-icon-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 

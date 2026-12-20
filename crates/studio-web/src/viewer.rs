@@ -1,4 +1,4 @@
-//! Milestone 1 — Browser 3D Roblox Place Viewer powered by `rustudio-core` + `rustudio-render`.
+//! Milestone 1 — Browser 3D Roblox Place Viewer powered by `studio-core` + `studio-render`.
 
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -7,17 +7,17 @@ use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{CFrame, Color3, Color3uint8, Matrix3, Ref, Variant, Vector3};
 use rbx_dom_weak::InstanceBuilder;
 
-use rustudio_core::doc::{self, Document};
-use rustudio_core::mech;
-use rustudio_core::time::Instant;
-use rustudio_render::camera::{Camera, CameraPrefs};
-use rustudio_render::gpu_caps::GpuCaps;
-use rustudio_render::lighting::{self, LightCache};
-use rustudio_render::render::{Frame, LineVertex, Renderer};
-use rustudio_render::scene::{self, Scene};
-use rustudio_render::{clouds, sun_shadow, water};
+use studio_core::doc::{self, Document};
+use studio_core::mech;
+use studio_core::time::Instant;
+use studio_render::camera::{Camera, CameraPrefs};
+use studio_render::gpu_caps::GpuCaps;
+use studio_render::lighting::{self, LightCache};
+use studio_render::render::{Frame, LineVertex, Renderer};
+use studio_render::scene::{self, Scene};
+use studio_render::{clouds, sun_shadow, water};
 
-/// Build the iconic Rustudio demo scene (matching desktop `rustudio --demo`).
+/// Build the iconic Studio demo scene (matching desktop `studio --demo`).
 pub fn build_demo_place() -> Document {
     let mut doc = Document::new_place();
     doc.title = "Demo Place".to_owned();
@@ -132,7 +132,7 @@ impl PlaceViewer {
         let (caps, renderer) = if let Some(rs) = &render_state {
             let caps = GpuCaps::of_adapter(&rs.adapter, &rs.device);
             log::info!(
-                "Initializing rustudio-render: {} ({:?}, {:?}), max_tex={}, sampled_tex={}, max_varyings={}, reduced={}, compute={}",
+                "Initializing studio-render: {} ({:?}, {:?}), max_tex={}, sampled_tex={}, max_varyings={}, reduced={}, compute={}",
                 caps.name,
                 caps.backend,
                 caps.device_type,
@@ -195,7 +195,7 @@ impl PlaceViewer {
     pub fn open_file_dialog(&self, ctx: egui::Context) {
         let tx = self.file_tx.clone();
         #[cfg(target_arch = "wasm32")]
-        rustudio_core::task::spawn_local(async move {
+        studio_core::task::spawn_local(async move {
             let handle = rfd::AsyncFileDialog::new()
                 .add_filter("Roblox Places & Models", &["rbxl", "rbxlx", "rbxm", "rbxmx"])
                 .pick_file()
@@ -208,7 +208,7 @@ impl PlaceViewer {
             }
         });
         #[cfg(not(target_arch = "wasm32"))]
-        let _ = rustudio_core::task::spawn_named("web-open-dialog", move || {
+        let _ = studio_core::task::spawn_named("web-open-dialog", move || {
             if let Some(path) = rfd::FileDialog::new()
                 .add_filter("Roblox Places & Models", &["rbxl", "rbxlx", "rbxm", "rbxmx"])
                 .pick_file()
@@ -237,7 +237,7 @@ impl PlaceViewer {
             {
                 let tx = self.file_tx.clone();
                 let ctx = ctx.clone();
-                rustudio_core::task::spawn_local(async move {
+                studio_core::task::spawn_local(async move {
                     let res = file.bytes_async().await;
                     let _ = tx.send((name, res));
                     ctx.request_repaint();
@@ -356,15 +356,15 @@ impl PlaceViewer {
         renderer.clear_terrain();
         self.terrain_tris = 0;
 
-        let Some(Ok(voxels)) = rustudio_core::terrain::Voxels::from_dom(&self.doc.dom) else {
+        let Some(Ok(voxels)) = studio_core::terrain::Voxels::from_dom(&self.doc.dom) else {
             return;
         };
         let use2022 = scene::use_2022_materials(&self.doc);
-        rustudio_core::terrain::set_use2022(use2022);
-        let cube = |m: u8| rustudio_core::terrain_mat::material(m, use2022).is_some_and(|t| t.cube);
-        let dirty = rustudio_core::terrain::dirty_chunks(None, &voxels);
+        studio_core::terrain::set_use2022(use2022);
+        let cube = |m: u8| studio_core::terrain_mat::material(m, use2022).is_some_and(|t| t.cube);
+        let dirty = studio_core::terrain::dirty_chunks(None, &voxels);
         for batch in dirty.chunks(128) {
-            let meshed = rustudio_core::terrain::chunk_triangles_many(&voxels, batch, &cube);
+            let meshed = studio_core::terrain::chunk_triangles_many(&voxels, batch, &cube);
             for (key, verts) in batch.iter().zip(meshed) {
                 renderer.set_terrain_chunk(&device, *key, &verts);
             }
@@ -527,11 +527,11 @@ impl PlaceViewer {
             (rect.width() * ppp).round().max(1.0) as u32,
             (rect.height() * ppp).round().max(1.0) as u32,
         ];
-        let planes = rustudio_render::render::frustum(self.cam.view_proj(rect));
+        let planes = studio_render::render::frustum(self.cam.view_proj(rect));
         let lights = self.lights.gather(
             &mut self.doc,
             &self.cam,
-            &|c, r| rustudio_render::render::sphere_visible(&planes, c, r),
+            &|c, r| studio_render::render::sphere_visible(&planes, c, r),
             false,
         );
         self.drawn_lights = lights.len();
@@ -642,7 +642,7 @@ impl PlaceViewer {
     }
 
     fn pick_part(&self, origin: Vec3, dir: Vec3) -> Option<Ref> {
-        let ray = rustudio_core::math::Ray { origin, dir };
+        let ray = studio_core::math::Ray { origin, dir };
         let mut best: Option<(f32, Ref)> = None;
         for part in &self.scene.parts {
             if part.locked {

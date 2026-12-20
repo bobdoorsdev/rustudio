@@ -7,11 +7,11 @@
 //! `a8` builds a fresh 0xa8 and sends an empty shared-string cache (0xa7);
 //! `a8-cached` uses the template's hash list. `a8-sync` stops after 0x90.
 //! `replay-crypto` replays both template messages verbatim.
-use rustudio_net::handshake::*;
-use rustudio_net::matchmaker::{LiveJoinConsent, Matchmaker, PollBudget};
-use rustudio_net::rtcio::{self, *};
-use rustudio_net::sessioncrypto::Hello;
-use rustudio_net::transport::{QuicTarget, connect_quic};
+use studio_net::handshake::*;
+use studio_net::matchmaker::{LiveJoinConsent, Matchmaker, PollBudget};
+use studio_net::rtcio::{self, *};
+use studio_net::sessioncrypto::Hello;
+use studio_net::transport::{QuicTarget, connect_quic};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -20,7 +20,7 @@ fn main() {
     let tpl = std::fs::read(&a[2]).unwrap();
     let secs: u64 = a[3].parse().unwrap();
     let crypto_mode = a.get(4).map(String::as_str).unwrap_or("a8");
-    let (_, _, msgs) = rustudio_net::replicator::split_stream(&tpl).unwrap();
+    let (_, _, msgs) = studio_net::replicator::split_stream(&tpl).unwrap();
     let find = |id: u8| {
         msgs.iter()
             .find(|m| m.first() == Some(&id))
@@ -38,10 +38,10 @@ fn main() {
         return;
     }
 
-    let (cookie, _) = rustudio_account::session::load_cookie(false)
+    let (cookie, _) = studio_account::session::load_cookie(false)
         .unwrap()
         .unwrap();
-    let s = rustudio_account::Session::validate(cookie).unwrap();
+    let s = studio_account::Session::validate(cookie).unwrap();
     let r = Matchmaker::new(&s)
         .join(
             universe,
@@ -94,10 +94,10 @@ fn main() {
                     };
                     println!("srv {id}: ch {ch} tag {}", hex(&tag));
                     let mut n = 0;
-                    let mut decoder = rustudio_net::replicator::Decoder::new();
-                    let mut model = rustudio_net::model::LiveModel::new();
+                    let mut decoder = studio_net::replicator::Decoder::new();
+                    let mut model = studio_net::model::LiveModel::new();
                     let mut capture = if ch == CH_REPLICATION && tag == lane_tag(1) {
-                        std::env::var("RUSTUDIO_PROBE_STREAM_OUT").ok().map(|path| {
+                        std::env::var("STUDIO_PROBE_STREAM_OUT").ok().map(|path| {
                             use std::io::Write;
                             let mut options = std::fs::OpenOptions::new();
                             options.write(true).create(true).truncate(true);

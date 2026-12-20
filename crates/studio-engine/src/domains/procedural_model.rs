@@ -99,7 +99,7 @@ pub fn evaluate(lua: &Lua, this: Ref) -> mlua::Result<bool> {
             Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
             _ => Vec3::ZERO,
         };
-        let scale = rustudio_render::scene::f32_of(d.prop(this, "Scale")).unwrap_or(1.0);
+        let scale = studio_render::scene::f32_of(d.prop(this, "Scale")).unwrap_or(1.0);
         let existing_attrs = match d.prop(this, "Attributes") {
             Some(Variant::Attributes(a)) => a,
             _ => Attributes::new(),
@@ -519,7 +519,7 @@ pub fn write_acts(class: &str, key: &str) -> bool {
 /// Inserts a `ProceduralModel` + `ProceduralGeneration` `ModuleScript` + `Dependencies`
 /// directly into a `Document` (without needing a running VM yet).
 pub fn insert_procedural_model_tree(
-    doc: &mut rustudio_core::doc::Document,
+    doc: &mut studio_core::doc::Document,
     parent: Ref,
     name: &str,
     size: Option<Vec3>,
@@ -560,7 +560,7 @@ pub fn insert_procedural_model_tree(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     #[test]
     fn procedural_model_generates_and_regenerates_atomically() {

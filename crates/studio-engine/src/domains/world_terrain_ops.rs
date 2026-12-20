@@ -10,13 +10,13 @@
 //! - Studio gates them all on FFlagMegaClusterDisableAsyncAPIs being false
 //!   (and a terrain-config byte); Studio's StudioAppSettings.json serves it
 //!   True, so Studio says "Beta is not enabled" before any argument check.
-//!   rustudio does the same unless the beta is switched on
-//!   (`RUSTUDIO_TERRAIN_ASYNC_BETA=1`; tests use `set_async_beta`).
+//!   studio does the same unless the beta is switched on
+//!   (`STUDIO_TERRAIN_ASYNC_BETA=1`; tests use `set_async_beta`).
 //! - Argument checks and their messages, in Studio's order (its argument
 //!   parser): Region3, resolution (a power of 2 in 4…8388608), region size
 //!   (non-empty, at most TerrainMaxBufferSizeBytes voxels), 1…4 channel ids,
 //!   each a known name; SolidSdf / LiquidSdf are refused on a grid without
-//!   smooth voxels (rustudio's grid is the occupancy one); SolidMaterial and
+//!   smooth voxels (studio's grid is the occupancy one); SolidMaterial and
 //!   SolidMaterialIndex can't be asked for together.
 //! - A block is `{Size = Vector3 (voxels), Channels = {[id] = buffer}}`, one
 //!   byte per voxel per channel, x fastest then y then z (GetBlock: a
@@ -43,7 +43,7 @@
 //!   block and Ready fires once.
 //! - TerrainReadOperation.Ready is a latched signal in Studio (a late
 //!   Connect still gets the block); here it is a plain signal.
-//! - Resolutions above 4: Studio reads its coarser grid levels; rustudio has
+//! - Resolutions above 4: Studio reads its coarser grid levels; studio has
 //!   only the 4-stud grid, so a coarse cell reads its lowest-corner voxel
 //!   and a write fills every voxel of the cell (estimate).
 
@@ -57,7 +57,7 @@ use super::super::util::*;
 use super::{put_back, voxels, SLOTS};
 use crate::ltypes::*;
 use crate::runtime::*;
-use rustudio_core::terrain;
+use studio_core::terrain;
 
 /// Studio's channel ids (its channel-name switch), the ones a grid without
 /// smooth voxels takes.
@@ -111,7 +111,7 @@ thread_local! {
 fn beta_on() -> bool {
     BETA.with(|b| {
         *b.get().get_or_insert_with(|| {
-            std::env::var_os("RUSTUDIO_TERRAIN_ASYNC_BETA").is_some_and(|v| !v.is_empty() && v != "0")
+            std::env::var_os("STUDIO_TERRAIN_ASYNC_BETA").is_some_and(|v| !v.is_empty() && v != "0")
         })
     })
 }
@@ -336,7 +336,7 @@ fn commit(lua: &Lua, op: &Op, block: &Value) -> mlua::Result<()> {
         let bytes = match chans.raw_get::<Value>(channel_name(*ch))? {
             Value::Buffer(b) => b.to_vec(),
             Value::Nil => return Err(rt_err("invalid unordered_map<K, T> key")),
-            // (rustudio's message: Studio's for a non-buffer wasn't read.)
+            // (studio's message: Studio's for a non-buffer wasn't read.)
             v => return Err(rt_err(format!("Channels.{} must be a buffer, got {}", channel_name(*ch), cast_name(&v)))),
         };
         if bytes.len() < n {
@@ -442,7 +442,7 @@ pub fn op_call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue)
                 completing: op.completing,
             })
         });
-        // An operation object no creator made (rustudio's coverage probe
+        // An operation object no creator made (studio's coverage probe
         // builds one of every class): no terrain behind it.
         let Some(op) = state else {
             return Err(rt_err("Terrain missing"));

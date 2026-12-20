@@ -3,9 +3,9 @@
 //! the guest integrates a grant, including forces and actuators driven locally.
 
 use super::*;
-use rustudio_engine::runtime::domains::world::part::{with_graph, Graph};
-use rustudio_physics::physics::client::MeshProof;
-use rustudio_physics::solver::{self, SolverKind};
+use studio_engine::runtime::domains::world::part::{with_graph, Graph};
+use studio_physics::physics::client::MeshProof;
+use studio_physics::solver::{self, SolverKind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -156,14 +156,14 @@ struct JointSpec {
 impl JointSpec {
     fn read(d: &Document, joint: Ref) -> Option<Self> {
         let ws = d.workspace()?;
-        if !d.is_ancestor(ws, joint) || !rustudio_core::body::joint_enabled(d, joint) {
+        if !d.is_ancestor(ws, joint) || !studio_core::body::joint_enabled(d, joint) {
             return None;
         }
         let endpoint = |name| match d.prop(joint, name)? {
             Variant::Ref(r) if d.class_of(r)? == "Attachment" => {
                 let part = d.dom.get_by_ref(r)?.parent();
                 if !d.is_ancestor(ws, part)
-                    || !rustudio_core::doc::is_a(d.class_of(part)?.as_str(), "BasePart")
+                    || !studio_core::doc::is_a(d.class_of(part)?.as_str(), "BasePart")
                 {
                     return None;
                 }
@@ -1486,7 +1486,7 @@ mod tests {
         let mut part = InstanceBuilder::new("MeshPart")
             .with_property("Size", Vector3::new(1., 2., 3.))
             .with_property("InitialSize", Vector3::new(1., 1., 1.));
-        let config = rustudio_physics::physics_mesh::build_box_physical_config(Vec3::ONE);
+        let config = studio_physics::physics_mesh::build_box_physical_config(Vec3::ONE);
         for (key, value) in config.dom_properties() {
             part = part.with_property(key, value);
         }

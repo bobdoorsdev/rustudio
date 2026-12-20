@@ -1,4 +1,4 @@
-//! The Play side of play-testing teleports (rustudio_engine::play_teleport):
+//! The Play side of play-testing teleports (studio_engine::play_teleport):
 //! takes a server's TeleportAsync request, loads the destination place and
 //! hands it to the host, which ends this Play session and starts one on it.
 //!
@@ -7,11 +7,11 @@
 //! its latest saved version. The old server's player leaves (PlayerRemoving,
 //! BindToClose) about half a second after the client's OnTeleport events.
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 
-use rustudio_core::doc::Document;
-use rustudio_core::log::Level;
-use rustudio_engine::play_teleport::{self, Arrival, Request};
+use studio_core::doc::Document;
+use studio_core::log::Level;
+use studio_engine::play_teleport::{self, Arrival, Request};
 
 use crate::game::Game;
 
@@ -104,7 +104,7 @@ impl Game {
                     let g = g.lock().map_err(|_| "the session is busy".to_string())?;
                     g.as_ref().ok_or("sign in to teleport to other places")?.session.downloader()
                 };
-                let api = rustudio_account::cloud::CloudApi::new(session, rustudio_account::Endpoints::default(), None);
+                let api = studio_account::cloud::CloudApi::new(session, studio_account::Endpoints::default(), None);
                 let mut origin = api.resolve(place).map_err(|e| e.0)?;
                 if origin.universe_id != universe {
                     return Err(format!("place {place} is in another experience"));

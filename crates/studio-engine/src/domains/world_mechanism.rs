@@ -465,7 +465,7 @@ mod tests {
     #[test]
     fn network_ownership_mechanism_waits_for_all_bounds_and_replica_roots() {
         use rbx_dom_weak::types::{CFrame, Vector3};
-        use rustudio_physics::physics::Physics;
+        use studio_physics::physics::Physics;
         let mut d = Document::new_place();
         let a = part(&mut d, 4, false);
         let b = part(&mut d, 1, false);

@@ -3,7 +3,7 @@
 //! through Motor6D C0/C1/Transform, accessories attached by matching
 //! attachment names, and a simple procedural walk / idle / jump animation.
 //!
-//! The default body is rustudio's own blocky design made of plain parts;
+//! The default body is studio's own blocky design made of plain parts;
 //! sizes and joint positions are estimates .
 
 use std::collections::HashMap;
@@ -12,14 +12,14 @@ use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{CFrame, Color3, Color3uint8, Enum, Ref, Variant, Vector3};
 use rbx_dom_weak::{ustr, InstanceBuilder};
 
-use rustudio_core::body::{joint_frames, limb_of, Limb};
-use rustudio_core::doc::{self, Document};
+use studio_core::body::{joint_frames, limb_of, Limb};
+use studio_core::doc::{self, Document};
 use crate::ltypes::{cf_inv, cf_mul};
-use rustudio_core::math::Xform;
-use rustudio_core::mech;
-use rustudio_render::scene::{f32_of, vec3_of};
+use studio_core::math::Xform;
+use studio_core::mech;
+use studio_render::scene::{f32_of, vec3_of};
 
-pub use rustudio_core::rig_type::RigType;
+pub use studio_core::rig_type::RigType;
 
 /// Whether a character part collides on Studio's spawned character.
 pub fn studio_collides(name: &str, rig: RigType) -> bool {
@@ -697,12 +697,12 @@ fn cframe12(c: [f32; 12]) -> CFrame {
 /// The Studio install's default character file for a rig type
 /// (content/avatar, read only).
 pub fn studio_character_file(rig: RigType) -> Option<std::path::PathBuf> {
-    let dir = rustudio_core::default_scripts::studio_dir()?.join("content/avatar");
+    let dir = studio_core::default_scripts::studio_dir()?.join("content/avatar");
     let p = match rig {
         RigType::R15 => dir.join("characterR15DynamicHeadV2.rbxm"),
         RigType::R6 => dir.join("character.rbxm"),
     };
-    (rustudio_core::studio_vfs::exists_vfs_path(&p) || p.exists()).then_some(p)
+    (studio_core::studio_vfs::exists_vfs_path(&p) || p.exists()).then_some(p)
 }
 
 fn dom_child(dom: &rbx_dom_weak::WeakDom, parent: Ref, name: &str) -> Option<Ref> {
@@ -730,7 +730,7 @@ fn set(dom: &mut rbx_dom_weak::WeakDom, r: Ref, key: &str, v: impl Into<Variant>
 
 /// Inserts a character Model under `parent`: Roblox's own default body from
 /// the Studio install when there is one (real body-part meshes, cages,
-/// attachments and joints), else rustudio's blocky stand-in. `humanoid`
+/// attachments and joints), else studio's blocky stand-in. `humanoid`
 /// replaces the file's Humanoid (it carries StarterPlayer's settings); the
 /// file's HipHeight and RigType are kept.
 pub fn insert_character(
@@ -821,7 +821,7 @@ fn take_from_file(
     parent: Ref,
     class: &str,
 ) -> Option<Ref> {
-    let bytes = rustudio_core::studio_vfs::read_vfs_path(path)
+    let bytes = studio_core::studio_vfs::read_vfs_path(path)
         .map(|b| b.as_ref().clone())
         .or_else(|| std::fs::read(path).ok())?;
     let mut file = Document::decode(&bytes).ok()?;
@@ -923,8 +923,8 @@ fn studio_character(
                         _ => None,
                     },
                 )
-                .and_then(|s| rustudio_core::assets::asset_ref(&s));
-            let keep_v2 = head_mesh.is_some_and(|a| rustudio_core::assets::reachable(a.id));
+                .and_then(|s| studio_core::assets::asset_ref(&s));
+            let keep_v2 = head_mesh.is_some_and(|a| studio_core::assets::reachable(a.id));
             if let Some(old) = dom_child(dom, m, "Head").filter(|_| !keep_v2) {
                 if let Some(new) = take_from_file(&head_file, dom, m, "MeshPart") {
                     if let Some(neck) = dom_child(dom, old, "Neck") {
@@ -1319,7 +1319,7 @@ pub fn root_height(doc: &Document, model: Ref) -> f32 {
         .and_then(|r| vec3_of(doc.prop(r, "Size")))
         .map(|s| s.y * 0.5)
         .unwrap_or(1.0);
-    let r6 = humanoid.is_some_and(|h| rustudio_render::scene::enum_u32(doc.prop(h, "RigType")) == Some(0));
+    let r6 = humanoid.is_some_and(|h| studio_render::scene::enum_u32(doc.prop(h, "RigType")) == Some(0));
     if r6 {
         half + r6_leg_height(doc, model) + hip
     } else {
@@ -1382,7 +1382,7 @@ pub fn joints_key(doc: &Document, model: Ref) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for i in doc.dom.descendants_of(model).filter(|i| is_rig_joint(&i.class)) {
-        if !rustudio_core::body::joint_enabled(doc, i.referent()) {
+        if !studio_core::body::joint_enabled(doc, i.referent()) {
             continue;
         }
         let Some((p0, p1, c0, c1)) = joint_frames(doc, i.referent()) else { continue };
@@ -1465,13 +1465,13 @@ fn push_rigid_edge(
         return;
     }
     let Some(ji) = doc.dom.get_by_ref(j) else { return };
-    let rigid = ji.class != "AnimationConstraint" && rustudio_core::body::is_rigid_joint(&ji.class);
-    if !rigid || !rustudio_core::body::joint_enabled(doc, j) {
+    let rigid = ji.class != "AnimationConstraint" && studio_core::body::is_rigid_joint(&ji.class);
+    if !rigid || !studio_core::body::joint_enabled(doc, j) {
         return;
     }
-    if let Some((a, b)) = rustudio_core::body::joint_parts(doc, j) {
+    if let Some((a, b)) = studio_core::body::joint_parts(doc, j) {
         let held = match ji.class.as_str() {
-            "WeldConstraint" => rustudio_core::body::weld_offset(doc, j),
+            "WeldConstraint" => studio_core::body::weld_offset(doc, j),
             "RigidConstraint" => {
 
                 let att = |k: &str| match doc.prop(j, k) {
@@ -1507,7 +1507,7 @@ impl Rig {
             .filter(|i| is_rig_joint(&i.class))
             .filter_map(|i| {
                 let r = i.referent();
-                if !rustudio_core::body::joint_enabled(doc, r) {
+                if !studio_core::body::joint_enabled(doc, r) {
                     return None;
                 }
                 let (part0, part1, c0, c1) = joint_frames(doc, r)?;
@@ -1753,7 +1753,7 @@ impl Rig {
                 .unwrap_or_default();
             let found = handle_kids.iter().find_map(|&c| {
                 let i = doc.dom.get_by_ref(c)?;
-                if !rustudio_core::body::joint_enabled(doc, c) {
+                if !studio_core::body::joint_enabled(doc, c) {
                     return None;
                 }
                 match i.class.as_str() {
@@ -1925,14 +1925,14 @@ pub fn character_pool(rigs: usize) -> Option<&'static rapier3d::rayon::ThreadPoo
         }
         rapier3d::rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .thread_name(|i| format!("rustudio-character-{i}"))
+            .thread_name(|i| format!("studio-character-{i}"))
             .build()
             .ok()
     }).as_ref()
 }
 
 /// Writes solved part CFrames into a document.
-pub fn write_pose(doc: &mut Document, pose: &[(Ref, Xform)], map: Option<&rustudio_core::RefMap>) {
+pub fn write_pose(doc: &mut Document, pose: &[(Ref, Xform)], map: Option<&studio_core::RefMap>) {
     static CFRAME_KEY: std::sync::OnceLock<rbx_dom_weak::Ustr> = std::sync::OnceLock::new();
     let key = *CFRAME_KEY.get_or_init(|| ustr("CFrame"));
     for (r, xf) in pose {
@@ -1978,7 +1978,7 @@ pub fn place_by_joints(doc: &mut Document, model: Ref) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_render::scene::xform_of;
+    use studio_render::scene::xform_of;
 
     fn spawn(rig: RigType) -> (Document, Ref) {
         let mut d = Document::new_place();
@@ -2618,7 +2618,7 @@ pub fn joint_upgrade(doc: &Document) -> bool {
 /// of the `JointRotation` attachments (Part0 side, Part1 side) it uses
 /// instead of the rig attachments. MaxFrictionTorque is Studio's value for
 /// its default body (it depends on the body's masses; it only acts when a
-/// ball socket is simulated, and rustudio's joints are kinematic while
+/// ball socket is simulated, and studio's joints are kinematic while
 /// alive and disabled on death, as Studio's are).
 pub struct UpgradeSpec {
     pub upper: f32,

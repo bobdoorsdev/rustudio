@@ -104,7 +104,7 @@ pub struct PingData {
     pub extra_float: Option<f32>,
 }
 
-/// A decoded replicator op in rustudio's own terms: what to do to the live
+/// A decoded replicator op in studio's own terms: what to do to the live
 /// DataModel. Instance identity is the server's referent (a wire id); the
 /// model maps it to an rbx-dom [`Ref`].
 #[derive(Debug, Clone)]

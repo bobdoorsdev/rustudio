@@ -176,7 +176,7 @@ fn sample() -> Capture {
     c.frames.insert(FrameKindKey::Render, vec![FrameRec { start: 0, end: 10_000 }].into());
     c.counters.push(CounterTrack { name: "memory".into(), cat: Cat::Other, unit: Unit::Bytes, samples: vec![(5_000, 1024.0)].into() });
     c.render_track = Some(1);
-    c.locations = vec!["crates/rustudio-physics/src/physics.rs:3678".into()];
+    c.locations = vec!["crates/studio-physics/src/physics.rs:3678".into()];
     c.extensions.insert("scripts".into(), serde_json::json!({"x": 1}));
     c
 }
@@ -212,7 +212,7 @@ fn chrome_round_trip() {
     assert_eq!(back.extensions, c.extensions);
     assert_eq!(main.marks.len(), 1);
     let phys = main.spans.iter().find(|s| back.name(s.name) == "physics").unwrap();
-    assert_eq!(back.location(phys.loc), Some("crates/rustudio-physics/src/physics.rs:3678"));
+    assert_eq!(back.location(phys.loc), Some("crates/studio-physics/src/physics.rs:3678"));
 }
 
 #[test]
@@ -293,7 +293,7 @@ fn rate_counter_is_per_second() {
     assert_eq!(c.unit, Unit::BytesPerSec);
 }
 
-/// `cargo test --profile agent -p rustudio-core --lib profiler::tests::overhead -- --ignored --nocapture`
+/// `cargo test --profile agent -p studio-core --lib profiler::tests::overhead -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn overhead() {
@@ -395,12 +395,12 @@ fn per_frame_stats_gpu_passes_and_categories() {
     assert_eq!(lane_info("main").2, 0);
 }
 
-/// Analysis speed on a real capture: RUSTUDIO_PROFILE_FILE=X.rsprof
-/// `cargo test --profile agent -p rustudio-core --lib profiler::tests::analysis_speed -- --ignored --nocapture`
+/// Analysis speed on a real capture: STUDIO_PROFILE_FILE=X.rsprof
+/// `cargo test --profile agent -p studio-core --lib profiler::tests::analysis_speed -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn analysis_speed() {
-    let Some(path) = std::env::var_os("RUSTUDIO_PROFILE_FILE") else { return };
+    let Some(path) = std::env::var_os("STUDIO_PROFILE_FILE") else { return };
     let t = std::time::Instant::now();
     let cap = export::open(std::path::Path::new(&path)).unwrap();
     println!("open: {:?} ({} spans)", t.elapsed(), cap.span_count());

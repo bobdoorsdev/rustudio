@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker proxy for Rustudio Web (`/__rbx/<host>/<path>`).
+ * Cloudflare Worker proxy for Studio Web (`/__rbx/<host>/<path>`).
  *
  * Mirrors `handleRbxProxy` in `scripts/serve-web.mjs` so browser sessions can
  * reach `*.roblox.com` and `*.rbxcdn.com` without CORS blocks while keeping
@@ -11,8 +11,8 @@ const PRESIGNED_S3_HOST_RE = /^([a-z0-9-]+\.)+s3([.-][a-z0-9-]+)?\.amazonaws\.co
 const RBXCDN_HOST_RE = /^([a-z0-9-]+\.)+rbxcdn\.com$/i;
 const REALTIME_HOST_RE = /^realtime[a-z0-9-]*\.roblox\.com$/i;
 const DEFAULT_ALLOWED_ORIGINS = [
-  "https://web.rustudio.org",
-  "https://rustudio.org",
+  "https://web.studio.org",
+  "https://studio.org",
 ];
 
 function parseAllowedOrigins(env) {
@@ -126,7 +126,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
     return new Response("Not found", { status: 404 });
   }
 
-  // Handle CORS preflight when served on a separate origin (e.g. proxy.rustudio.org)
+  // Handle CORS preflight when served on a separate origin (e.g. proxy.studio.org)
   if (request.method === "OPTIONS") {
     if (!isOriginAllowed(origin, url.origin, allowedOrigins)) {
       return new Response("Forbidden origin", { status: 403 });
@@ -173,7 +173,7 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   // Quick Login (`auth-token-service` + `auth.roblox.com`) and authenticated
   // `.ROBLOSECURITY` requests require a consistent egress IP (Roblox binds
   // AuthToken, CSRF tokens, and Account Session Protection cookies to source IP).
-  // When mounted on the same host as the origin server (e.g. web.rustudio.org),
+  // When mounted on the same host as the origin server (e.g. web.studio.org),
   // pass those requests straight through to the static-IP origin while keeping
   // all unauthenticated / *.rbxcdn.com asset traffic on Cloudflare's edge.
   const passthroughHost = typeof env?.PASSTHROUGH_AUTH_HOST === "string" ? env.PASSTHROUGH_AUTH_HOST.trim().toLowerCase() : "";

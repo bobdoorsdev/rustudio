@@ -40,7 +40,7 @@ pub fn path() -> Option<&'static Path> {
 pub fn open_folder() -> io::Result<()> {
     let dir = dir();
     fs::create_dir_all(&dir)?;
-    if std::env::var_os("RUSTUDIO_NO_OPEN").is_none() {
+    if std::env::var_os("STUDIO_NO_OPEN").is_none() {
         crate::platform::open_path(&dir)?;
     }
     Ok(())
@@ -53,7 +53,7 @@ fn create_session() -> io::Result<Session> {
         let name = entry.file_name();
         if name
             .to_str()
-            .is_some_and(|s| s.starts_with("rustudio-") && s.ends_with(".log"))
+            .is_some_and(|s| s.starts_with("studio-") && s.ends_with(".log"))
             && entry
                 .metadata()
                 .and_then(|m| m.modified())
@@ -66,7 +66,7 @@ fn create_session() -> io::Result<Session> {
     }
 
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S-%3f");
-    let path = dir.join(format!("rustudio-{stamp}-{}.log", std::process::id()));
+    let path = dir.join(format!("studio-{stamp}-{}.log", std::process::id()));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -79,7 +79,7 @@ fn create_session() -> io::Result<Session> {
     let (tx, rx) = mpsc::sync_channel::<LogCmd>(LOG_QUEUE_CAP);
     let bg_writer = Arc::clone(&writer);
     let spawned = std::thread::Builder::new()
-        .name("rustudio-log".into())
+        .name("studio-log".into())
         .spawn(move || {
             let mut dirty = false;
             loop {
@@ -156,7 +156,7 @@ struct DiagnosticLogger;
 impl ::log::Log for DiagnosticLogger {
     fn enabled(&self, metadata: &::log::Metadata<'_>) -> bool {
         let target = metadata.target();
-        metadata.level() <= ::log::Level::Info && target.starts_with("rustudio")
+        metadata.level() <= ::log::Level::Info && target.starts_with("studio")
             // The graphics stack's warnings and errors: a lost device or a
             // refused allocation is otherwise only a panic with no cause.
             || metadata.level() <= ::log::Level::Warn
@@ -216,7 +216,7 @@ fn write_android_logcat(level: ::log::Level, target: &str, text: &str) {
     if let Ok(c_msg) = std::ffi::CString::new(msg.replace('\0', " ")) {
         // SAFETY: both pointers are valid NUL-terminated C strings.
         unsafe {
-            __android_log_write(prio, c"Rustudio".as_ptr(), c_msg.as_ptr());
+            __android_log_write(prio, c"Studio".as_ptr(), c_msg.as_ptr());
         }
     }
 }
@@ -300,7 +300,7 @@ pub(crate) fn panic_at(location: &str) {
             write_record(
                 &mut writer,
                 ::log::Level::Error,
-                "rustudio::crash",
+                "studio::crash",
                 &format!("Panic at {location}; see crash report"),
             );
             let _ = writer.flush();
@@ -313,7 +313,7 @@ pub(crate) fn panic_at(location: &str) {
 pub(crate) fn fatal_note(note: &str) {
     if let Some(session) = SESSION.get() {
         if let Ok(mut writer) = session.writer.try_lock() {
-            write_record(&mut writer, ::log::Level::Error, "rustudio::crash", note);
+            write_record(&mut writer, ::log::Level::Error, "studio::crash", note);
             let _ = writer.flush();
         }
     }

@@ -2,9 +2,9 @@
 //!
 //! `android-activity`'s `native-activity` backend exports `ANativeActivity_onCreate`,
 //! spawns the Rust thread, and calls `android_main(app)`. We initialize the JNI
-//! bridge (`rustudio_core::android_ffi`), diagnostic logging (teed to both
+//! bridge (`studio_core::android_ffi`), diagnostic logging (teed to both
 //! `logcat` and external `Logs/`), and early-release telemetry before handing
-//! `app` to `rustudio::run_android`.
+//! `app` to `studio::run_android`.
 
 #![cfg(target_os = "android")]
 
@@ -13,13 +13,13 @@ use std::path::PathBuf;
 use android_activity::AndroidApp;
 
 #[global_allocator]
-static ALLOC: rustudio_core::profiler::alloc::CountingAlloc =
-    rustudio_core::profiler::alloc::CountingAlloc;
+static ALLOC: studio_core::profiler::alloc::CountingAlloc =
+    studio_core::profiler::alloc::CountingAlloc;
 
 #[no_mangle]
 pub fn android_main(app: AndroidApp) {
-    rustudio_core::profiler::alloc::CountingAlloc::mark_installed();
-    rustudio_core::profiler::set_build(option_env!("STUDIO_GIT_SHA").unwrap_or(""));
+    studio_core::profiler::alloc::CountingAlloc::mark_installed();
+    studio_core::profiler::set_build(option_env!("STUDIO_GIT_SHA").unwrap_or(""));
 
     let files_dir = app
         .internal_data_path()
@@ -42,7 +42,7 @@ pub fn android_main(app: AndroidApp) {
 
     // SAFETY: `vm_as_ptr` and `activity_as_ptr` are valid for the lifetime of `AndroidApp`.
     unsafe {
-        rustudio_core::android_ffi::init(
+        studio_core::android_ffi::init(
             app.vm_as_ptr(),
             app.activity_as_ptr(),
             files_dir,
@@ -56,7 +56,7 @@ pub fn android_main(app: AndroidApp) {
     // wgpu can return an error. Select GLES in the guest before any GPU probe.
     #[cfg(target_arch = "arm")]
     if std::env::var_os("WGPU_BACKEND").is_none()
-        && rustudio_core::android_ffi::primary_abi().starts_with("x86")
+        && studio_core::android_ffi::primary_abi().starts_with("x86")
     {
         // SAFETY: still on the startup thread, before spawning workers as above.
         unsafe { std::env::set_var("WGPU_BACKEND", "gl") };
@@ -65,8 +65,8 @@ pub fn android_main(app: AndroidApp) {
     // Initialize diagnostics first so `DiagnosticLogger` owns the global logger
     // and tees every record to Android `logcat`, `Android/data/.../files/Logs/`,
     // and early-release auto-telemetry.
-    rustudio_core::diagnostics::init();
-    rustudio_core::android_telemetry::init(
+    studio_core::diagnostics::init();
+    studio_core::android_telemetry::init(
         env!("CARGO_PKG_VERSION"),
         option_env!("STUDIO_GIT_SHA").or(option_env!("STUDIO_GIT")),
     );
@@ -74,23 +74,23 @@ pub fn android_main(app: AndroidApp) {
     log::info!(
         target: "studio::android",
         "Starting Roblox Studio Android (sid={}, test_loop={})",
-        rustudio_core::android_telemetry::session_id(),
-        rustudio_core::android_ffi::is_test_loop(),
+        studio_core::android_telemetry::session_id(),
+        studio_core::android_ffi::is_test_loop(),
     );
 
-    match rustudio::run_android(app) {
+    match studio::run_android(app) {
         Ok(()) => {
             log::info!(target: "studio::android", "Roblox Studio Android exited cleanly");
-            rustudio_core::android_telemetry::flush_now();
+            studio_core::android_telemetry::flush_now();
         }
         Err(error) => {
             log::error!(target: "studio::android", "Roblox Studio Android startup or event loop failed: {error}");
-            rustudio_core::android_telemetry::flush_now();
+            studio_core::android_telemetry::flush_now();
             let mut body = format!("Roblox Studio could not start:\n\n{error}");
-            if let Some(log_path) = rustudio_core::diagnostics::path() {
+            if let Some(log_path) = studio_core::diagnostics::path() {
                 body.push_str(&format!("\n\nDiagnostic log:\n{}", log_path.display()));
             }
-            rustudio_core::android_ffi::alert("Roblox Studio failed to start", &body);
+            studio_core::android_ffi::alert("Roblox Studio failed to start", &body);
         }
     }
 }
@@ -111,7 +111,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeMouseCapture(
     abs_y: f32,
     is_captured: u8,
 ) {
-    rustudio::virtual_mouse::on_mouse_capture(
+    studio::virtual_mouse::on_mouse_capture(
         action,
         dx,
         dy,
@@ -131,7 +131,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeHardwareMouseDetec
     _class: *mut std::ffi::c_void,
     active: u8,
 ) {
-    rustudio::virtual_mouse::on_hardware_mouse_detected(active != 0);
+    studio::virtual_mouse::on_hardware_mouse_detected(active != 0);
 }
 
 #[no_mangle]
@@ -140,7 +140,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativePointerCaptureChan
     _class: *mut std::ffi::c_void,
     has_capture: u8,
 ) {
-    rustudio::virtual_mouse::on_pointer_capture_changed(has_capture != 0);
+    studio::virtual_mouse::on_pointer_capture_changed(has_capture != 0);
 }
 
 #[no_mangle]
@@ -153,7 +153,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeWindowMetrics(
     b: f32,
     ime_h: f32,
 ) {
-    rustudio_core::android_ffi::on_window_metrics(l, t, r, b, ime_h);
+    studio_core::android_ffi::on_window_metrics(l, t, r, b, ime_h);
 }
 
 #[no_mangle]
@@ -161,7 +161,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeInputBlurred(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
-    rustudio_core::android_ffi::on_input_blurred();
+    studio_core::android_ffi::on_input_blurred();
 }
 
 #[no_mangle]
@@ -169,7 +169,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeImeEventsDirty(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
-    rustudio_core::android_ffi::on_ime_events_dirty();
+    studio_core::android_ffi::on_ime_events_dirty();
 }
 
 #[no_mangle]
@@ -177,7 +177,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativePendingOpenDirty(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
-    rustudio_core::android_ffi::on_pending_open_dirty();
+    studio_core::android_ffi::on_pending_open_dirty();
 }
 
 #[no_mangle]
@@ -186,7 +186,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeHardwareKeyboardCh
     _class: *mut std::ffi::c_void,
     active: u8,
 ) {
-    rustudio_core::android_ffi::on_hardware_keyboard_changed(active != 0);
+    studio_core::android_ffi::on_hardware_keyboard_changed(active != 0);
 }
 
 #[no_mangle]
@@ -194,7 +194,7 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeLowMemory(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
 ) {
-    rustudio_core::android_ffi::set_low_memory(true);
+    studio_core::android_ffi::set_low_memory(true);
 }
 
 #[no_mangle]
@@ -203,5 +203,5 @@ pub extern "C" fn Java_com_studio_engine_StudioActivity_nativeHasClipboardText(
     _class: *mut std::ffi::c_void,
     has_text: u8,
 ) {
-    rustudio_core::android_ffi::on_has_clipboard_text(has_text != 0);
+    studio_core::android_ffi::on_has_clipboard_text(has_text != 0);
 }

@@ -18,13 +18,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bytes::BytesMut;
-use rustudio_net::pure_crypto::{
+use studio_net::pure_crypto::{
     make_test_ed25519_cert, pure_endpoint_config, pure_provider, sha256, PureHandshakeTokenKey,
     PureQuicClientConfig, PureQuicServerConfig,
 };
-use rustudio_net::rtcio;
-use rustudio_net::rupp::{self, RuppFramer};
-use rustudio_net::transport::{build_rbx_tls_config, build_transport_config, ALPN};
+use studio_net::rtcio;
+use studio_net::rupp::{self, RuppFramer};
+use studio_net::transport::{build_rbx_tls_config, build_transport_config, ALPN};
 
 struct ChildGuard(Child);
 impl Drop for ChildGuard {

@@ -1,20 +1,20 @@
 //! Yielding login-session web reads. Workers never access the Lua state.
 use super::*;
-use rustudio_account::web_social::Read;
+use studio_account::web_social::Read;
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
-fn login_session() -> Result<Arc<rustudio_account::Session>, String> {
-    static CACHE: Mutex<Option<(String, Arc<rustudio_account::Session>)>> = Mutex::new(None);
+fn login_session() -> Result<Arc<studio_account::Session>, String> {
+    static CACHE: Mutex<Option<(String, Arc<studio_account::Session>)>> = Mutex::new(None);
     // (the web unreachable: a request fails to connect, as a Roblox 0.747
     // server's with every request sent to a closed port; REE
     // loopback/character_appearance_offline "GroupService:GetGroupInfoAsync()
     // failed because HTTP unknown error (HttpError: ConnectFail)")
-    if rustudio_core::assets::offline() {
+    if studio_core::assets::offline() {
         return Err("HTTP unknown error (HttpError: ConnectFail)".into());
     }
-    let config = rustudio_account::AccountConfig::load().map_err(|e| e.to_string())?;
-    let (cookie, _) = rustudio_account::session::load_cookie(!config.signed_out)
+    let config = studio_account::AccountConfig::load().map_err(|e| e.to_string())?;
+    let (cookie, _) = studio_account::session::load_cookie(!config.signed_out)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "signed out".to_string())?;
     let key = cookie.cache_key();
@@ -26,7 +26,7 @@ fn login_session() -> Result<Arc<rustudio_account::Session>, String> {
             return Ok(session.clone());
         }
     }
-    let session = Arc::new(rustudio_account::Session::validate(cookie).map_err(|e| e.to_string())?);
+    let session = Arc::new(studio_account::Session::validate(cookie).map_err(|e| e.to_string())?);
     *cache = Some((key, session.clone()));
     Ok(session)
 }
@@ -40,13 +40,13 @@ const WEB_SOCIAL_EVENT_BACKLOG_LIMIT: usize = 128;
 
 #[derive(Default)]
 struct Jobs {
-    scope: rustudio_account::web_social::CacheScope,
+    scope: studio_account::web_social::CacheScope,
     next: u64,
     pending: HashMap<u64, Receiver<Result<String, String>>>,
     /// Step sequence number for the current frame's web-social delivery budget.
     step_seq: u64,
     /// Wall clock when the first completion was delivered in `step_seq`.
-    step_first_delivery: Option<rustudio_core::time::Instant>,
+    step_first_delivery: Option<studio_core::time::Instant>,
     /// Number of completions delivered so far in `step_seq`.
     step_deliveries: u32,
 }
@@ -81,11 +81,11 @@ impl Jobs {
         }
         if self.step_seq != step_seq {
             self.step_seq = step_seq;
-            self.step_first_delivery = Some(rustudio_core::time::Instant::now());
+            self.step_first_delivery = Some(studio_core::time::Instant::now());
             self.step_deliveries = 1;
         } else {
             self.step_first_delivery
-                .get_or_insert_with(rustudio_core::time::Instant::now);
+                .get_or_insert_with(studio_core::time::Instant::now);
             self.step_deliveries = self.step_deliveries.saturating_add(1);
         }
     }
@@ -295,7 +295,7 @@ fn read(lua: &Lua, name: &str, a: &mlua::Table) -> mlua::Result<Read> {
 }
 pub(super) fn background(
     lua: &Lua,
-    work: impl FnOnce(std::sync::Arc<rustudio_account::Session>, rustudio_account::web_social::CacheScope) -> Result<serde_json::Value,String> + Send + 'static,
+    work: impl FnOnce(std::sync::Arc<studio_account::Session>, studio_account::web_social::CacheScope) -> Result<serde_json::Value,String> + Send + 'static,
 ) -> mlua::Result<u64> {
     let (tx,rx)=mpsc::channel();
     let mut jobs=lua.app_data_mut::<Jobs>().ok_or_else(||rt_err("Web requests unavailable"))?;
@@ -338,7 +338,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             // `POST users.roblox.com/v1/users` is public; allow it when signed out
                             // (used by Character Loader plugins and InspectAndBuy).
                             let body = serde_json::json!({ "userIds": ids, "excludeBannedUsers": true });
-                            rustudio_account::api::agent()
+                            studio_account::api::agent()
                                 .post("https://users.roblox.com/v1/users")
                                 .send_json(&body)
                                 .map_err(|e| e.to_string())
@@ -1070,7 +1070,7 @@ end
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     #[test]
     fn poll_paces_burst_across_steps_while_delivering_first_immediately() {
@@ -1123,7 +1123,7 @@ mod tests {
                 // Simulate a heavy reactive callback queueing a large DescendantAdded burst.
                 let mut w = rt.world_mut().unwrap();
                 let root = w.d().dom.root_ref();
-                let key = rustudio_core::ukey!("DescendantAdded");
+                let key = studio_core::ukey!("DescendantAdded");
                 for _ in 0..WEB_SOCIAL_EVENT_BACKLOG_LIMIT {
                     w.events.push((root, key, Vec::new(), 0, 0));
                 }

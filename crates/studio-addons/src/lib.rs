@@ -1,6 +1,6 @@
 //! Pure-Rust addon manifest schema, declarative themes, icon/font/keymap/snippet
 //! packs, `.rsaddon` archive reader, built-in addons and discovery registry for
-//! RusTudio (Desktop & Web).
+//! Studio (Desktop & Web).
 
 pub mod archive;
 pub mod builtins;

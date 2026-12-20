@@ -1,5 +1,5 @@
 {
-  "name": "rustudio-rbx-proxy",
+  "name": "studio-rbx-proxy",
   "private": true,
   "type": "module",
   "scripts": {

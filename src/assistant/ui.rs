@@ -9,8 +9,8 @@ use egui::{
     Align, Color32, CornerRadius, FontFamily, FontId, Frame, Layout, Margin, Pos2, Rect, RichText,
     Sense, Stroke, StrokeKind, Vec2,
 };
-use rustudio_account::assistant::AssistantMode;
-use rustudio_engine::{theme, ti};
+use studio_account::assistant::AssistantMode;
+use studio_engine::{theme, ti};
 
 use crate::app::{Editor, Tab};
 use crate::mcp::tree;
@@ -2355,7 +2355,7 @@ impl Editor {
                         let storage_note = if cfg!(target_arch = "wasm32") {
                             "Stored locally in your browser (localStorage). Requests go directly to the provider API."
                         } else {
-                            "Stored locally in ~/.config/rustudio/assistant_byok.json (0600 permissions)."
+                            "Stored locally in ~/.config/studio/assistant_byok.json (0600 permissions)."
                         };
                         ui.label(RichText::new(storage_note).size(10.5).color(text_faint()));
                     });
@@ -7171,13 +7171,13 @@ mod model_picker_tests {
 
     #[test]
     fn model_picker_stays_open_when_filter_focused_and_viewport_resizes_for_ime() {
-        let _mobile = rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(true), Some(true));
+        let _mobile = studio_core::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
         let ctx = egui::Context::default();
-        rustudio_engine::theme::apply(&ctx);
+        studio_engine::theme::apply(&ctx);
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
 
         // Configure a BYOK provider so assistant_ui renders the composer and model picker.

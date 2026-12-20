@@ -1,7 +1,7 @@
 //! Pixel Path Inspector panel inside the Profiler's GPU tab.
 //!
-//! Styled to match `rustudio-profiler-ui`'s native design system (`theme.rs` +
-//! Tabler icons via `rustudio_engine::ti`): pinned loupe & colour hero header,
+//! Styled to match `studio-profiler-ui`'s native design system (`theme.rs` +
+//! Tabler icons via `studio_engine::ti`): pinned loupe & colour hero header,
 //! segmented sub-views (`All | Passes | Shader | World | GUI`), horizontal
 //! colour-evolution journey strip, proportional pass-delta & WGSL lighting
 //! energy bars, depth-railed 3D ray hits, and light/GUI attribution tables.
@@ -12,7 +12,7 @@ use egui::{
     Align, Align2, Color32, CornerRadius, FontId, Layout, Pos2, Rect, RichText, Sense, Stroke,
     StrokeKind, Ui, Vec2,
 };
-use rustudio_core::profiler::pixel_inspect::{
+use studio_core::profiler::pixel_inspect::{
     self, ColorSpace, PixelInspectResult, PixelPickRequest, ShaderFragmentSample,
 };
 
@@ -79,7 +79,7 @@ pub(crate) fn show_empty(ui: &mut Ui, pending: bool) {
         Stroke::new(1.0, tint(theme::accent(), 0.35)),
         StrokeKind::Inside,
     );
-    rustudio_engine::ti::paint(
+    studio_engine::ti::paint(
         p,
         icon_rect,
         if pending { "refresh" } else { "color-picker" },
@@ -475,7 +475,7 @@ fn show_color_journey(ui: &mut Ui, state: &mut State, res: &PixelInspectResult) 
                 for (i, tap) in steps.iter().enumerate() {
                     if i > 0 {
                         let (ar, _) = ui.allocate_exact_size(Vec2::new(12.0, 44.0), Sense::hover());
-                        rustudio_engine::ti::paint(
+                        studio_engine::ti::paint(
                             ui.painter(),
                             Rect::from_center_size(ar.center(), Vec2::splat(11.0)),
                             "chevron-right",
@@ -664,7 +664,7 @@ fn show_pass_waterfall(
         let p = ui.painter();
         let cy = rr.center().y;
         // Expand chevron
-        rustudio_engine::ti::paint(
+        studio_engine::ti::paint(
             p,
             Rect::from_center_size(Pos2::new(rr.left() + 12.0, cy), Vec2::splat(11.0)),
             if expanded { "chevron-down" } else { "chevron-right" },
@@ -1357,7 +1357,7 @@ fn icon_btn(ui: &mut Ui, icon: &str, tooltip: &str, active: bool) -> egui::Respo
     let fg = if active || resp.hovered() { theme::white() } else { theme::muted() };
     let p = ui.painter();
     p.rect(rect, CornerRadius::same(3), bg, Stroke::new(1.0, stroke), StrokeKind::Inside);
-    rustudio_engine::ti::paint(p, Rect::from_center_size(rect.center(), Vec2::splat(13.0)), icon, fg);
+    studio_engine::ti::paint(p, Rect::from_center_size(rect.center(), Vec2::splat(13.0)), icon, fg);
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }

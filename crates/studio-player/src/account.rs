@@ -1,19 +1,19 @@
 //! Roblox account window (docs/AUTH.md): one sign-in, the session cookie from the
-//! login keyring (imported once from ~/.config/rustudio/roblox-cookie).
+//! login keyring (imported once from ~/.config/studio/roblox-cookie).
 //! Network and keyring work runs on background threads; results come back
 //! over a channel and are polled each frame. The cookie never reaches this
-//! module: it stays inside rustudio_account's Session.
+//! module: it stays inside studio_account's Session.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use rustudio_account::{AccountConfig, Client, CookieSource, Profile, PublishKeyStore, SavedAccount, SignedOut};
+use studio_account::{AccountConfig, Client, CookieSource, Profile, PublishKeyStore, SavedAccount, SignedOut};
 
-use rustudio_core::log::Level;
-use rustudio_core::time::Instant;
-use rustudio_engine::theme;
+use studio_core::log::Level;
+use studio_core::time::Instant;
+use studio_engine::theme;
 
 enum Msg {
     Log(Level, String),
@@ -26,7 +26,7 @@ enum Msg {
     Failed(String),
     SignedOut(String),
     CachedName(Option<String>),
-    Avatar(Box<rustudio_engine::avatar::AvatarLook>),
+    Avatar(Box<studio_engine::avatar::AvatarLook>),
     AvatarFailed,
     Done,
 }
@@ -52,7 +52,7 @@ pub struct Account {
     rx: Receiver<Msg>,
     jobs: usize,
     restored: bool,
-    avatar: Option<rustudio_engine::avatar::AvatarLook>,
+    avatar: Option<studio_engine::avatar::AvatarLook>,
     avatar_requested: bool,
     avatar_loading: bool,
     avatar_fetched_at: Option<Instant>,
@@ -144,12 +144,12 @@ impl Account {
     }
 
     /// The loaded avatar, if any.
-    pub fn avatar(&self) -> Option<&rustudio_engine::avatar::AvatarLook> {
+    pub fn avatar(&self) -> Option<&studio_engine::avatar::AvatarLook> {
         self.avatar.as_ref()
     }
 
     #[cfg(test)]
-    pub(crate) fn set_test_avatar(&mut self, look: rustudio_engine::avatar::AvatarLook) {
+    pub(crate) fn set_test_avatar(&mut self, look: studio_engine::avatar::AvatarLook) {
         self.avatar = Some(look);
         self.avatar_revision += 1;
     }
@@ -192,7 +192,7 @@ impl Account {
     }
 
     /// The signed-in client, for asset downloads (None when signed out).
-    pub fn shared_client(&self) -> Option<rustudio_core::assets::SharedClient> {
+    pub fn shared_client(&self) -> Option<studio_core::assets::SharedClient> {
         self.signed_in().then(|| self.client.clone())
     }
 
@@ -210,14 +210,14 @@ impl Account {
                 let _ = txl.send(Msg::Log(Level::Info, s));
             };
             let snapshot = Arc::new(Mutex::new(Some(client_snapshot(client)?)));
-            match rustudio_engine::avatar::load(&snapshot, &mut log) {
+            match studio_engine::avatar::load(&snapshot, &mut log) {
                 Ok(look) => {
                     let _ = tx.send(Msg::Avatar(Box::new(look)));
                     Ok(())
                 }
                 Err(e) => {
                     let _ = tx.send(Msg::AvatarFailed);
-                    Err(rustudio_account::Error::new(e))
+                    Err(studio_account::Error::new(e))
                 }
             }
         });
@@ -230,7 +230,7 @@ impl Account {
             let snapshot = Arc::new(Mutex::new(Some(snap)));
             let tx = self.tx.clone();
             self.spawn_async("Loading the avatar for Play", async move {
-                match rustudio_engine::avatar::load_async(snapshot).await {
+                match studio_engine::avatar::load_async(snapshot).await {
                     Ok((look, logs)) => {
                         for s in logs {
                             let _ = tx.send(Msg::Log(Level::Info, s));
@@ -492,7 +492,7 @@ impl Account {
     fn spawn(
         &mut self,
         label: &str,
-        f: impl FnOnce(&Arc<Mutex<Option<Client>>>, &Sender<Msg>) -> rustudio_account::Result<()>
+        f: impl FnOnce(&Arc<Mutex<Option<Client>>>, &Sender<Msg>) -> studio_account::Result<()>
             + Send
             + 'static,
     ) {
@@ -540,7 +540,7 @@ impl Account {
             self.connect("Checking the Roblox session", false, move |cfg| {
                 let cached = Client::cached_profile().map(|c| c.profile.display());
                 let _ = tx.send(Msg::CachedName(cached));
-                // Tokens an older (OAuth) rustudio left in the keyring go.
+                // Tokens an older (OAuth) studio left in the keyring go.
                 PublishKeyStore::forget_oauth_tokens();
                 Client::open(cfg)
             });
@@ -550,7 +550,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            rustudio_core::assets::session_checking(true);
+            studio_core::assets::session_checking(true);
             self.spawn_async("Checking the Roblox session", async move {
                 let cached = Client::cached_profile().map(|c| c.profile.display());
                 let _ = tx.send(Msg::CachedName(cached));
@@ -573,7 +573,7 @@ impl Account {
         open: impl FnOnce(AccountConfig) -> Result<Client, SignedOut> + Send + 'static,
     ) {
         let cfg = self.config().clone();
-        rustudio_core::assets::session_checking(true);
+        studio_core::assets::session_checking(true);
         self.spawn(label, move |client, tx| {
             // Downloads waiting on the check (LoadAsset at Play start) go on
             // as soon as it ends, without waiting for the next frame.
@@ -627,7 +627,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            rustudio_core::assets::session_checking(true);
+            studio_core::assets::session_checking(true);
             self.spawn_async(&format!("Switching to {name}"), async move {
                 let mut r = Client::switch_account_async(cfg.clone(), id).await;
                 if let Err(e) = &r {
@@ -658,7 +658,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            rustudio_core::assets::session_checking(true);
+            studio_core::assets::session_checking(true);
             self.spawn_async("Signing in", async move {
                 let mut r = Client::sign_in_with_async(cfg.clone(), &raw).await;
                 if let Err(e) = &r {
@@ -692,7 +692,7 @@ impl Account {
     /// code, sends the browser to Roblox's confirm page, and once the person
     /// confirms there, the session it yields is added like a pasted one.
     pub fn browser_sign_in(&mut self) {
-        use rustudio_account::quick_login::{QuickLogin, QuickStatus};
+        use studio_account::quick_login::{QuickLogin, QuickStatus};
         self.add_error = None;
         self.adding = true;
         self.adding_pending = true;
@@ -733,7 +733,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            rustudio_core::assets::session_checking(true);
+            studio_core::assets::session_checking(true);
             self.spawn_async("Signing in with the browser", async move {
                 let fail = |m: String| SignedOut::Rejected(m);
                 let step: Result<Client, SignedOut> = async {
@@ -790,7 +790,7 @@ impl Account {
         #[cfg(not(target_arch = "wasm32"))]
         self.spawn("Signing out", move |client, tx| {
             client.lock().unwrap().take();
-            rustudio_core::assets::session_ready(None);
+            studio_core::assets::session_ready(None);
             if let Some(id) = id {
                 Client::forget_account(id);
             }
@@ -804,7 +804,7 @@ impl Account {
             let tx = self.tx.clone();
             self.spawn_async("Signing out", async move {
                 client.lock().unwrap().take();
-                rustudio_core::assets::session_ready(None);
+                studio_core::assets::session_ready(None);
                 if let Some(id) = id {
                     Client::forget_account(id);
                 }
@@ -844,10 +844,10 @@ impl Account {
         let wake = ctx.clone();
         #[cfg(not(target_arch = "wasm32"))]
         std::thread::spawn(move || {
-            let list = match rustudio_account::headshots(&ids) {
+            let list = match studio_account::headshots(&ids) {
                 Ok(l) => l,
                 Err(e) => {
-                    eprintln!("rustudio: account headshots fetch failed: {e}");
+                    eprintln!("studio: account headshots fetch failed: {e}");
                     return;
                 }
             };
@@ -865,7 +865,7 @@ impl Account {
         });
         #[cfg(target_arch = "wasm32")]
         wasm_bindgen_futures::spawn_local(async move {
-            let Ok(list) = rustudio_account::api::headshots_async(&ids).await else { return };
+            let Ok(list) = studio_account::api::headshots_async(&ids).await else { return };
             let mut sent = false;
             for (id, bytes) in list {
                 let Ok(img) = image::load_from_memory(&bytes) else { continue };
@@ -929,12 +929,12 @@ fn finish_connect(
             let profile = c.session.profile.clone();
             let source = c.source;
             *client.lock().unwrap() = Some(c);
-            rustudio_core::assets::session_ready(Some(client.clone()));
+            studio_core::assets::session_ready(Some(client.clone()));
             let _ = tx.send(Msg::SignedIn { profile, source });
         }
         Err(e) => {
             *client.lock().unwrap() = None;
-            rustudio_core::assets::session_ready(None);
+            studio_core::assets::session_ready(None);
             let _ = tx.send(Msg::SignedOut(e.describe()));
         }
     }
@@ -942,9 +942,9 @@ fn finish_connect(
 
 /// Copy the session under a short lock before doing network work. Downloader
 /// copies share cookie rotations with the signed-in session.
-pub fn client_snapshot(shared: &rustudio_core::assets::SharedClient) -> rustudio_account::Result<Client> {
-    let guard = shared.lock().map_err(|_| rustudio_account::Error::new("Account session is unavailable"))?;
-    let client = guard.as_ref().ok_or_else(|| rustudio_account::Error::new("Sign in to Roblox"))?;
+pub fn client_snapshot(shared: &studio_core::assets::SharedClient) -> studio_account::Result<Client> {
+    let guard = shared.lock().map_err(|_| studio_account::Error::new("Account session is unavailable"))?;
+    let client = guard.as_ref().ok_or_else(|| studio_account::Error::new("Sign in to Roblox"))?;
     Ok(Client {
         config: client.config.clone(),
         session: client.session.downloader(),
@@ -955,7 +955,7 @@ pub fn client_snapshot(shared: &rustudio_core::assets::SharedClient) -> rustudio
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_engine::avatar::AvatarLook;
+    use studio_engine::avatar::AvatarLook;
     use std::time::Duration;
 
     fn signed_in_account(user_id: u64) -> Account {

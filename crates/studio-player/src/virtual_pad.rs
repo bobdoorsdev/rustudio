@@ -100,8 +100,8 @@ impl VirtualPad {
     }
 
     /// The engine's device-table view of the virtual controller's current state.
-    pub fn device(&self) -> rustudio_engine::runtime::ext::GamepadDevice {
-        let mut dev = rustudio_engine::runtime::ext::GamepadDevice::standard();
+    pub fn device(&self) -> studio_engine::runtime::ext::GamepadDevice {
+        let mut dev = studio_engine::runtime::ext::GamepadDevice::standard();
         for &(k, name) in BUTTONS.iter().chain(TRIGGERS) {
             if self.held.contains(k) {
                 dev.held.push(name);

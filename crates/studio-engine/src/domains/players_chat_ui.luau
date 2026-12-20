@@ -1,4 +1,4 @@
--- rustudio engine library: CoreGui-based ExperienceChat, BubbleChat,
+-- studio engine library: CoreGui-based ExperienceChat, BubbleChat,
 -- ChannelTabs, TopBar chat toggle, and LegacyChat UI.
 -- Built entirely on the engine GUI path (ScreenGui / BillboardGui under CoreGui),
 -- matching Roblox Studio's layout, styling, keybinds, and behaviour.

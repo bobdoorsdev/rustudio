@@ -1327,8 +1327,8 @@ mod tests {
             quota.next_reset_eligible_time
         );
 
-        let place_id = std::env::var("RUSTUDIO_TEST_PLACE_ID")
-            .expect("set RUSTUDIO_TEST_PLACE_ID for the live probe")
+        let place_id = std::env::var("STUDIO_TEST_PLACE_ID")
+            .expect("set STUDIO_TEST_PLACE_ID for the live probe")
             .parse::<u64>().expect("expected a numeric place ID");
         let threads = list_cloud_threads(&session, place_id, 5);
         println!("Cloud threads for place: {:?}", threads.map(|v| v.to_string()));
@@ -1355,7 +1355,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis();
-        let thread_id = format!("rustudio-probe-{ts}");
+        let thread_id = format!("studio-probe-{ts}");
         let mut messages = vec![ApiMessage {
             role: "user".into(),
             content: vec![ContentBlock::Text {
@@ -1365,7 +1365,7 @@ mod tests {
 
         let mut agentic_mode = false;
         for turn in 1..=2 {
-            let req_id = format!("rustudio-req-{turn}-{ts}");
+            let req_id = format!("studio-req-{turn}-{ts}");
             let req = CreateConversationRequest {
                 thread_id: thread_id.clone(),
                 message_id: format!("msg-{turn}-{ts}"),
@@ -1498,7 +1498,7 @@ mod tests {
                         name,
                         content: vec![json!({
                             "type": "text",
-                            "text": "{\"mode\":\"Edit\",\"placeName\":\"RustudioTestBaseplate\"}"
+                            "text": "{\"mode\":\"Edit\",\"placeName\":\"StudioTestBaseplate\"}"
                         })],
                         is_error: Some(false),
                     })
@@ -1534,9 +1534,9 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis();
-        let req_id = format!("rustudio-vis-red-{ts}");
+        let req_id = format!("studio-vis-red-{ts}");
         let req = CreateConversationRequest {
-            thread_id: format!("rustudio-vis-thread-{ts}"),
+            thread_id: format!("studio-vis-thread-{ts}"),
             message_id: format!("msg-vis-{ts}"),
             request_id: req_id.clone(),
             conversation: ConversationPayload {

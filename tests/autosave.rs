@@ -7,19 +7,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rbx_dom_weak::types::Variant;
 use rbx_dom_weak::InstanceBuilder;
-use rustudio::autosave::{
+use studio::autosave::{
     delete_recovery_entry, mark_entry_dismissed, meta_path, scan_and_clean_dir,
     write_autosave_snapshot, AutoSaveState, RecoveryMeta,
 };
-use rustudio::studio_settings;
-use rustudio_core::doc::Document;
+use studio::studio_settings;
+use studio_core::doc::Document;
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
 
 fn temp_dir(tag: &str) -> PathBuf {
     let n = SEQ.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "rustudio_autosave_it_{tag}_{}_{n}",
+        "studio_autosave_it_{tag}_{}_{n}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -231,8 +231,8 @@ fn clean_exit_and_document_close_remove_adopted_recovery_files() {
     assert!(!mp.exists());
 
     // Process liveness sanity checks.
-    assert!(rustudio_core::platform::process_alive(std::process::id()));
-    assert!(!rustudio_core::platform::process_alive(0));
+    assert!(studio_core::platform::process_alive(std::process::id()));
+    assert!(!studio_core::platform::process_alive(0));
 
     let _ = std::fs::remove_dir_all(&dir);
 }

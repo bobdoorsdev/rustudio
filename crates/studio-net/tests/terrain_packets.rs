@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 
-use rustudio_net::replicator::{Decoder, RepOp, TerrainChunk, TerrainRun};
+use studio_net::replicator::{Decoder, RepOp, TerrainChunk, TerrainRun};
 
-/// SmoothGrid material names in index order (matches `rustudio_core::terrain::MATERIALS`).
+/// SmoothGrid material names in index order (matches `studio_core::terrain::MATERIALS`).
 const MATERIALS: [&str; 23] = [
     "Air",
     "Water",

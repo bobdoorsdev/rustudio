@@ -1,4 +1,4 @@
-Info: rustudio 0.1.0 ready. Reflection database has 931 classes.
+Info: studio 0.1.0 ready. Reflection database has 931 classes.
 Info: Loaded the sample scene
 Info: Checking the Roblox session…
 Info: Signed in as @testuser1 (session from the login keyring)
@@ -8,16 +8,16 @@ Info: Not shown yet:  (MoodAnimation)
 Info: Avatar ready for Play (user 10000000001, R6): the next character uses it
 Info: Default player scripts from Studio: PlayerScriptsLoader, PlayerModule, RbxCharacterSounds
 Info: ▶ Play: a server and a client are running; WASD + Space to move, Shift+F5 to stop
-Info: [Server] Hello from rustudio  —  ServerScriptService.Main:1
+Info: [Server] Hello from studio  —  ServerScriptService.Main:1
 Info: Character: R15 (from the place setting)
 Info: Sky: 1024px faces, light from above 0.156 0.399 0.666
 Info: [Client] SECIDENT|client  —  Players.testuser1.PlayerGui.SecurityProbe:4
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|global:settings|false|Players.testuser1.PlayerGui.SecurityProbe:6: The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|global:stats|true|table: 0x0000555a3e8053b0  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|global:UserSettings|true|table: 0x0000555a3e82a620  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|global:PluginManager|false|Players.testuser1.PlayerGui.SecurityProbe:6: attempt to call a nil value  —  Players.testuser1.PlayerGui.SecurityProbe:2
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|global:printidentity|true|nil  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|global:loadstring|true|function  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|global:getfenv|true|table: 0x0000555a3e575d40  —  Players.testuser1.PlayerGui.SecurityProbe:2
@@ -25,22 +25,22 @@ Info: [Client] SEC|client|global:setfenv|false|Players.testuser1.PlayerGui.Secur
 Info: [Client] SEC|client|global:newproxy|true|userdata: 0x0000555a3f5935a0  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|global:collectgarbage|true|nil  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|spawn  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:spawn|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|coroutine.create  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:coroutine.create|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|coroutine.wrap  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:coroutine.wrap|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|xpcall  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:xpcall|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|metamethod  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:metamethod|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|BindableEvent  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:BindableEvent|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|IsStudio|true|true  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|Instance.DataCost:read:LocalUserSecurity|true|nil  —  Players.testuser1.PlayerGui.SecurityProbe:2
@@ -352,11 +352,11 @@ Info: [Client] SEC|client|UserInputService.SendAppUISizes:call:RobloxScriptSecur
 Info: [Client] SEC|client|UserInputService.StatusBarTapped:connect:RobloxScriptSecurity|false|StatusBarTapped is not a valid member of UserInputService "UserInputService"  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SEC|client|UserInputService.StatusBarTapped:wait:RobloxScriptSecurity|false|StatusBarTapped is not a valid member of UserInputService "UserInputService"  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|defer  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:defer|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECIDENT|client|delay  —  Players.testuser1.PlayerGui.SecurityProbe:8
-Info: [Client] Current identity is 2  —  rustudio.library:26
+Info: [Client] Current identity is 2  —  studio.library:26
 Info: [Client] SEC|client|inherit:delay|false|The current thread cannot call 'settings' (lacking capability Plugin)  —  Players.testuser1.PlayerGui.SecurityProbe:2
 Info: [Client] SECEND|client  —  Players.testuser1.PlayerGui.SecurityProbe:334
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/security/client.png
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/security/client.view.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/security/client.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/security/client.view.png

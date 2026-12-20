@@ -1,4 +1,4 @@
-//! Modular Built-in Suite registrations for Rustudio's native Rust Studio tools.
+//! Modular Built-in Suite registrations for Studio's native Rust Studio tools.
 //!
 //! Each native Rust tool registers as a first-class [`NativePlugin`] entry in
 //! [`super::native::NativePluginHost`] so it appears in **Plugins → Manage
@@ -8,18 +8,18 @@
 
 use std::any::Any;
 
-use rustudio_core::rustudio_settings::BuiltinTool;
+use studio_core::studio_settings::BuiltinTool;
 
 use super::native::{NativePlugin, NativePluginEntry, NativePluginHost, NativePluginMeta};
 
-pub const TOOLBOX_ID: &str = "rustudio_Toolbox";
-pub const TERRAIN_EDITOR_ID: &str = "rustudio_TerrainEditor";
-pub const ASSET_MANAGER_ID: &str = "rustudio_AssetManager";
-pub const RIG_BUILDER_ID: &str = "rustudio_RigBuilder";
-pub const VIEW_SELECTOR_ID: &str = "rustudio_ViewSelector";
-pub const MATERIAL_PICKER_ID: &str = "rustudio_MaterialPicker";
-pub const DRAGGERS_ID: &str = "rustudio_Draggers";
-pub const UI_EDITOR_ID: &str = "rustudio_UiEditor";
+pub const TOOLBOX_ID: &str = "studio_Toolbox";
+pub const TERRAIN_EDITOR_ID: &str = "studio_TerrainEditor";
+pub const ASSET_MANAGER_ID: &str = "studio_AssetManager";
+pub const RIG_BUILDER_ID: &str = "studio_RigBuilder";
+pub const VIEW_SELECTOR_ID: &str = "studio_ViewSelector";
+pub const MATERIAL_PICKER_ID: &str = "studio_MaterialPicker";
+pub const DRAGGERS_ID: &str = "studio_Draggers";
+pub const UI_EDITOR_ID: &str = "studio_UiEditor";
 
 /// All 8 native Rust built-in tools registered by this module.
 pub const ALL_IDS: &[&str] = &[

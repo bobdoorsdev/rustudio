@@ -1,10 +1,10 @@
 //! The Luau ↔ Instance/Enum bridge as scripts observe it (Studio probes;
-//! crates/rustudio-engine/src/cmeta.rs): metatables, namecall, method functions, Lua-written
+//! crates/studio-engine/src/cmeta.rs): metatables, namecall, method functions, Lua-written
 //! methods that yield, Enum types and the index/newindex errors.
 
 use crate::runtime::{RunMode, Runtime, Side, World};
 use rbx_dom_weak::InstanceBuilder;
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 
 /// Runs `src` as a client LocalScript for `frames` steps; Output lines
 /// without their location suffix.
@@ -612,7 +612,7 @@ fn bridge_native_module() {
     expect(
         &text,
         &[
-            // (The interpreter's output too: RUSTUDIO_NO_NATIVE=1.)
+            // (The interpreter's output too: STUDIO_NO_NATIVE=1.)
             "native 548.727801 0, 2, 0 1, 2, 3, 0.87758255, 0, 0.47942555, 0, 1, 0, -0.47942555, 0, 0.87758255",
             "err StarterPlayer.StarterPlayerScripts.T:9: attempt to index nil with 'x'",
             "err2 StarterPlayer.StarterPlayerScripts.T:10: attempt to perform arithmetic (add) on number and table",

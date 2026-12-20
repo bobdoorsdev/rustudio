@@ -24,8 +24,8 @@
 
 use glam::Vec3;
 
-use rustudio_core::mech;
-use rustudio_core::terrain::{Voxels, WATER};
+use studio_core::mech;
+use studio_core::terrain::{Voxels, WATER};
 
 /// Voxels per chunk (X, Y, Z).
 pub const CHUNK: [usize; 3] = [32, 16, 32];
@@ -121,7 +121,7 @@ pub struct Prim {
 }
 
 impl Prim {
-    pub fn new(kind: Kind, size: Vec3, xf: &rustudio_core::math::Xform, transparency: f32) -> Prim {
+    pub fn new(kind: Kind, size: Vec3, xf: &studio_core::math::Xform, transparency: f32) -> Prim {
         let m = xf.rot;
         let rot = [
             m.x_axis.x, m.y_axis.x, m.z_axis.x, m.x_axis.y, m.y_axis.y, m.z_axis.y, m.x_axis.z, m.y_axis.z,
@@ -282,7 +282,7 @@ pub fn terrain_plane(t: &Voxels, origin: [i32; 3]) -> Option<Vec<u8>> {
     // The stored byte ((byte + 1) / 256 as read) for each raw occupancy
     // byte: the same expression, once per byte value instead of per voxel.
     let stored: [u8; 256] = std::array::from_fn(|b| {
-        (rustudio_core::terrain::occupancy_from_byte(b as u8) * 256.0 - 1.0).round().clamp(0.0, 255.0) as u8
+        (studio_core::terrain::occupancy_from_byte(b as u8) * 256.0 - 1.0).round().clamp(0.0, 255.0) as u8
     });
     // Terrain chunk by terrain chunk (32³, aligned), reading its bytes.
     let blocks = |o: i32, n: usize| {
@@ -1094,7 +1094,7 @@ pub fn build_grid(
     // depend on it, only the sun channel is swept again below)
     let kept = kept.filter(|(st, _, l)| {
         st.origin == origin && st.shadows == shadows && same_terrain(&st.terrain) && l.origin == origin
-            && std::env::var_os("RUSTUDIO_LIGHTGRID_FULL").is_none()
+            && std::env::var_os("STUDIO_LIGHTGRID_FULL").is_none()
     });
     if let Some((mut state, occ, mut locals)) = kept {
         let sun_turned = state.sun != sun_bits;
@@ -1258,7 +1258,7 @@ pub fn build_grid(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::math::Xform;
+    use studio_core::math::Xform;
     use glam::{Mat3, Vec3};
 
     // The original whole-grid sweeps, kept to prove the faster ones equal.
@@ -1627,7 +1627,7 @@ mod tests {
     }
 
     /// Times a full rebuild over terrain filling the grid's lower half.
-    /// cargo test --release -p rustudio-render --lib lightgrid_timing -- --ignored --nocapture
+    /// cargo test --release -p studio-render --lib lightgrid_timing -- --ignored --nocapture
     #[test]
     #[ignore]
     fn lightgrid_timing() {
@@ -1642,7 +1642,7 @@ mod tests {
         }
         v.set_many(cells);
         let origin = [-128, -32, -128];
-        let t = rustudio_core::time::Instant::now();
+        let t = studio_core::time::Instant::now();
         let plane = terrain_plane(&v, origin).unwrap();
         let read = t.elapsed();
         let mut o = Occupancy::new(origin);
@@ -1652,7 +1652,7 @@ mod tests {
     }
 
     /// Times a rebuild over a real place's parts and terrain at a point.
-    /// RS_LG_PLACE=…rbxl RS_LG_AT=x,y,z cargo test --release -p rustudio-render --lib
+    /// RS_LG_PLACE=…rbxl RS_LG_AT=x,y,z cargo test --release -p studio-render --lib
     /// lightgrid_place_timing -- --ignored --nocapture
     #[test]
     #[ignore]
@@ -1663,18 +1663,18 @@ mod tests {
             .split(',')
             .map(|s| s.parse().unwrap())
             .collect();
-        let mut doc = rustudio_core::doc::Document::open(std::path::Path::new(&place)).unwrap();
+        let mut doc = studio_core::doc::Document::open(std::path::Path::new(&place)).unwrap();
         let mut scene = crate::scene::Scene::default();
         scene.sync(&mut doc);
         let v = Voxels::from_dom(&doc.dom).and_then(|r| r.ok());
         let place = follow(None, Vec3::new(at[0], at[1], at[2]));
         let origin = [place[0] * 32, place[1] * 16, place[2] * 32];
-        let t = rustudio_core::time::Instant::now();
+        let t = studio_core::time::Instant::now();
         let prims: Vec<Prim> = scene.parts.iter().filter_map(|p| p.light).collect();
         let t_prims = t.elapsed();
         let plane = v.as_ref().and_then(|v| terrain_plane(v, origin));
         let t_terrain = t.elapsed() - t_prims;
-        let t = rustudio_core::time::Instant::now();
+        let t = studio_core::time::Instant::now();
         let mut o = Occupancy::new(origin);
         for p in &prims {
             o.add_prim(p);
@@ -1696,7 +1696,7 @@ mod tests {
     /// Compares against a Studio dump: set
     /// RS_LG_DUMP=prefix (prefix.hdr / .occ.bin / .sky.bin) and
     /// RS_LG_PARTS=parts.txt, or RS_LG_PLACE=place.rbxl for parts + terrain.
-    /// cargo test --release -p rustudio-render --lib lightgrid_vs_studio -- --ignored --nocapture
+    /// cargo test --release -p studio-render --lib lightgrid_vs_studio -- --ignored --nocapture
     #[test]
     #[ignore]
     fn lightgrid_vs_studio() {
@@ -1745,7 +1745,7 @@ mod tests {
             }
         }
         if let Ok(place) = std::env::var("RS_LG_PLACE") {
-            let mut doc = rustudio_core::doc::Document::open(std::path::Path::new(&place)).unwrap();
+            let mut doc = studio_core::doc::Document::open(std::path::Path::new(&place)).unwrap();
             if std::env::var("RS_LG_PARTS").is_err() {
                 let mut scene = crate::scene::Scene::default();
                 scene.sync(&mut doc);
@@ -1789,8 +1789,8 @@ mod tests {
         for k in 0..3 {
             so.planes[k].copy_from_slice(&socc[k * n..(k + 1) * n]);
         }
-        for (name, occ) in [("studio occupancy", &so), ("rustudio occupancy", &o)] {
-            let t = rustudio_core::time::Instant::now();
+        for (name, occ) in [("studio occupancy", &so), ("studio occupancy", &o)] {
+            let t = studio_core::time::Instant::now();
             let mut g = skylight(occ);
             let el = t.elapsed();
             let mut hist = [0usize; 5];
@@ -1806,7 +1806,7 @@ mod tests {
                     _ => 4,
                 }] += 1;
             }
-            if let (Ok(out), true) = (std::env::var("RS_LG_SKY_OUT"), name == "rustudio occupancy") {
+            if let (Ok(out), true) = (std::env::var("RS_LG_SKY_OUT"), name == "studio occupancy") {
                 if let Ok(sun) = std::env::var("RS_LG_SUN") {
                     let v: Vec<f32> = sun.split(',').map(|s| s.parse().unwrap()).collect();
                     sunlight(occ, &mut g, Vec3::new(v[0], v[1], v[2]));
@@ -2312,15 +2312,15 @@ impl LocalLights {
                 }
             }
         }
-        rustudio_core::bench::add("local_light_changes", 0.0, changed as u64);
+        studio_core::bench::add("local_light_changes", 0.0, changed as u64);
         let regions = Self::regions(&dirty, self.dims);
-        rustudio_core::bench::add("local_light_voxel_regions", 0.0, regions.len() as u64);
+        studio_core::bench::add("local_light_voxel_regions", 0.0, regions.len() as u64);
         let filter_voxels: usize = regions.iter().map(|r| box_volume(grow(r.0, r.1, self.dims))).sum();
         if fresh.saturating_add(filter_voxels) > max_voxels {
-            rustudio_core::bench::add("local_light_deferred", 0.0, 1);
+            studio_core::bench::add("local_light_deferred", 0.0, 1);
             return Err(());
         }
-        rustudio_core::bench::add("local_light_sync_voxels", 0.0, filter_voxels as u64);
+        studio_core::bench::add("local_light_sync_voxels", 0.0, filter_voxels as u64);
         self.kept = Self::keep(occ, lights, self.dims, &old);
         self.lights = lights.to_vec();
         Ok(self.relight(&regions))

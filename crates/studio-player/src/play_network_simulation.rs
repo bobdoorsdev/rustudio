@@ -2,11 +2,11 @@
 //! Carry changes to the guest's ordinary client phase before Heartbeat.
 //! The same phase handles enum arguments, seat cameras and prediction overlays.
 use super::*;
-use rustudio_engine::runtime::{PlayHumanoidEvent, PlayNpcEvent};
+use studio_engine::runtime::{PlayHumanoidEvent, PlayNpcEvent};
 use serde::{Deserialize, Serialize};
 
 use rustc_hash::FxHashMap;
-use rustudio_physics::physics::live;
+use studio_physics::physics::live;
 use std::hash::BuildHasher;
 
 type Spin = (Vec3, Vec3); // angular velocity, world center of mass

@@ -1,11 +1,11 @@
-//! Offline: what a captured join stream (RUSTUDIO_TC_STREAM_OUT format) says
+//! Offline: what a captured join stream (STUDIO_TC_STREAM_OUT format) says
 //! about some classes. Prints each class's replicated properties and wire
 //! types, the props the server's own NewObject carried for the first instance
 //! of the class, and SET_GLOBALS' service table with the services that never
 //! arrive as NewInstance. Reads a file; sends nothing.
 //!
-//!   cargo run -p rustudio-net --example tc_schema_dump -- STREAM.bin LocalScript Folder
-use rustudio_net::replicator::{packet_id, top_services, Decoder, RepOp};
+//!   cargo run -p studio-net --example tc_schema_dump -- STREAM.bin LocalScript Folder
+use studio_net::replicator::{packet_id, top_services, Decoder, RepOp};
 use std::collections::{HashMap, HashSet};
 
 fn main() {

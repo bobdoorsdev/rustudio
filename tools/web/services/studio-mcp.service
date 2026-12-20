@@ -1,17 +1,17 @@
 [Unit]
-Description=Rustudio MCP relay and OAuth server
+Description=Studio MCP relay and OAuth server
 After=network.target
 
 [Service]
-User=rustudio
-Group=rustudio
-WorkingDirectory=/opt/rustudio-mcp
-ExecStart=/usr/bin/node /opt/rustudio-mcp/serve-mcp.mjs
+User=studio
+Group=studio
+WorkingDirectory=/opt/studio-mcp
+ExecStart=/usr/bin/node /opt/studio-mcp/serve-mcp.mjs
 Environment=PORT=8090
-Environment=MCP_PUBLIC_ORIGIN=https://web.rustudio.org
+Environment=MCP_PUBLIC_ORIGIN=https://web.studio.org
 # Keep existing grants and session IDs across the one-time migration.
-Environment=MCP_STATE_FILE=/var/lib/rustudio-web/mcp-state.json
-StateDirectory=rustudio-web
+Environment=MCP_STATE_FILE=/var/lib/studio-web/mcp-state.json
+StateDirectory=studio-web
 StateDirectoryMode=0700
 Restart=always
 RestartSec=2

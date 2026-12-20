@@ -1764,7 +1764,7 @@ pub fn make_test_ed25519_cert() -> (CertificateDer<'static>, PrivateKeyDer<'stat
     let version = der_tlv(0xa0, &[0x02, 0x01, 0x02]);
     let serial = [0x02u8, 0x01, 0x01];
     let cn_oid = [0x06u8, 0x03, 0x55, 0x04, 0x03];
-    let cn_val = der_tlv(0x0c, b"rustudio-test");
+    let cn_val = der_tlv(0x0c, b"studio-test");
     let name = der_seq(&[&der_tlv(0x31, &der_seq(&[&cn_oid, &cn_val]))]);
     let not_before = der_tlv(0x17, b"200101000000Z");
     let not_after = der_tlv(0x17, b"490101000000Z");
@@ -1911,7 +1911,7 @@ mod tests {
 
             let pn = 0x1234u64;
             let header_orig = [0x41u8, 0x12, 0x34];
-            let payload_orig = b"hello rustudio quic payload over pure rust!";
+            let payload_orig = b"hello studio quic payload over pure rust!";
 
             let mut pure_buf = Vec::new();
             pure_buf.extend_from_slice(&header_orig);
@@ -2047,9 +2047,9 @@ mod tests {
         // Version v3: [0] EXPLICIT INTEGER 2
         let version = der_tlv(0xa0, &[0x02, 0x01, 0x02]);
         let serial = [0x02u8, 0x01, 0x01];
-        // Subject / Issuer: CN=rustudio-test
+        // Subject / Issuer: CN=studio-test
         let cn_oid = [0x06u8, 0x03, 0x55, 0x04, 0x03];
-        let cn_val = der_tlv(0x0c, b"rustudio-test");
+        let cn_val = der_tlv(0x0c, b"studio-test");
         let name = der_seq(&[&der_tlv(0x31, &der_seq(&[&cn_oid, &cn_val]))]);
         // Validity: 2020-01-01 to 2049-01-01 (UTCTime)
         let not_before = der_tlv(0x17, b"200101000000Z");

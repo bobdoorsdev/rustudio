@@ -3,9 +3,9 @@
 //! The transport is opt-in. Local Play never creates a socket or codec.
 use super::*;
 use crate::play_link::{Link, Listener};
-use rustudio_engine::anim_replicate::{collect_client_tracks, ClientTrackSnap, SLOTS};
-use rustudio_core::time::{Duration, Instant};
-use rustudio_engine::runtime::RemoteMsg;
+use studio_engine::anim_replicate::{collect_client_tracks, ClientTrackSnap, SLOTS};
+use studio_core::time::{Duration, Instant};
+use studio_engine::runtime::RemoteMsg;
 use std::net::SocketAddr;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -710,7 +710,7 @@ pub(crate) struct Guest {
     /// lagging behind a host round-trip.
     last_camera_yaw: Option<f32>,
     /// Last `ClientLinkSync` sent to host (diff-gating).
-    last_link_sync: Option<rustudio_physics::physics::ClientLinkSync>,
+    last_link_sync: Option<studio_physics::physics::ClientLinkSync>,
     /// Replicated wire `Ref`s currently hidden outside Workspace on client.
     link_hidden: rustc_hash::FxHashMap<Ref, Ref>,
     /// Replicated wire `Ref`s currently `CanCollide=false` on client while colliding on mirror.
@@ -724,7 +724,7 @@ pub(crate) struct Guest {
     /// on this guest (drives client `Equipped` / `Unequipped` signals).
     guest_equipped_tool: Option<Ref>,
     /// Signed-in avatar forwarded for local Play Solo client threads.
-    local_avatar: Option<rustudio_engine::avatar::AvatarLook>,
+    local_avatar: Option<studio_engine::avatar::AvatarLook>,
     /// Highest authoritative `FixedSim::frame()` received from the host
     /// (monotonic).
     latest_server_frame: Option<u64>,
@@ -764,7 +764,7 @@ impl Guest {
     pub(crate) fn new_local(
         link: GuestLink,
         client_tag: String,
-        avatar: Option<rustudio_engine::avatar::AvatarLook>,
+        avatar: Option<studio_engine::avatar::AvatarLook>,
     ) -> Self {
         let mut g = Self::new(link, Some(client_tag));
         g.local_avatar = avatar;
@@ -828,7 +828,7 @@ impl Guest {
         if !needed {
             return;
         }
-        let _scope = rustudio_core::bench::scope("guest_physics_build");
+        let _scope = studio_core::bench::scope("guest_physics_build");
         s.physics = PlayPhysics(Some(Box::new(Physics::new(&mut game.doc))));
         self.physics_ready = true;
     }
@@ -1071,8 +1071,8 @@ pub(crate) fn publish_local_peers(game: &mut Game, peers: &mut Vec<Peer>, host: 
 
 /// These engine requests use the event queue but have no RemoteEvent
 /// instance. The host identifies the player from its authenticated slot.
-fn gui_request(class: &str, args: &[rustudio_engine::runtime::Xfer]) -> bool {
-    use rustudio_engine::runtime::{domains::gui_input, Xfer};
+fn gui_request(class: &str, args: &[studio_engine::runtime::Xfer]) -> bool {
+    use studio_engine::runtime::{domains::gui_input, Xfer};
     if !gui_input::is_engine_msg(args) {
         return false;
     }
@@ -1375,7 +1375,7 @@ impl Peer {
                         // (MoveDirection / Jump / Sit / GameplayPaused), ignore
                         // physics overrides, movers, pose/velocity writes, and yaw.
                         if let Some(hum) = ctrl.state.humanoid {
-                            peer.humanoid = Some(rustudio_engine::runtime::PeerHumanoidState {
+                            peer.humanoid = Some(studio_engine::runtime::PeerHumanoidState {
                                 walk_speed: None,
                                 jump_power: None,
                                 jump_height: None,
@@ -1410,7 +1410,7 @@ impl Peer {
                     peer.vehicle_input = ctrl.state.vehicle_input.filter(|(_, tf, sf)| tf.is_finite() && sf.is_finite());
                     if let Some(hum) = ctrl.state.humanoid {
                         s.game.states_off = hum.states_off.into_iter().take(32).collect();
-                        peer.humanoid = Some(rustudio_engine::runtime::PeerHumanoidState {
+                        peer.humanoid = Some(studio_engine::runtime::PeerHumanoidState {
                             walk_speed: hum.walk_speed.filter(|v| v.is_finite()),
                             jump_power: hum.jump_power.filter(|v| v.is_finite()),
                             jump_height: hum.jump_height.filter(|v| v.is_finite()),
@@ -1461,7 +1461,7 @@ impl Peer {
                                 peer.linear_velocity_writes.clear();
                             }
                             if peer.linear_velocity_writes.len() < 32 {
-                                peer.linear_velocity_writes.push(rustudio_engine::runtime::PeerVelWrite {
+                                peer.linear_velocity_writes.push(studio_engine::runtime::PeerVelWrite {
                                     vel: v,
                                     base,
                                     additive,
@@ -1522,7 +1522,7 @@ impl Peer {
                                 RemoteKind::Event
                             }
                             CallKind::Unreliable if class == "UnreliableRemoteEvent" => {
-                                if !rustudio_engine::runtime::remote_xfer::check_unreliable_send(
+                                if !studio_engine::runtime::remote_xfer::check_unreliable_send(
                                     w, None, &call.args,
                                 ) {
                                     continue;
@@ -1608,12 +1608,12 @@ impl Guest {
         mut mirror: Document,
         player: Ref,
         host: Option<&mut dyn GameHost>,
-        local_avatar: Option<rustudio_engine::avatar::AvatarLook>,
+        local_avatar: Option<studio_engine::avatar::AvatarLook>,
     ) -> Result<(), String> {
         if !mirror.class_of(player).is_some_and(|c| c == "Player") {
             return Err("Missing joining player".into());
         }
-        let scripts_running = rustudio_core::assets::ScriptsRunning::new();
+        let scripts_running = studio_core::assets::ScriptsRunning::new();
         let (mut client, mut map) = replicate::initial_streamed_client_cow(&mut mirror, player);
         let local = *map.s2c.get(&player).ok_or("Missing local player")?;
         let players = client
@@ -1621,7 +1621,7 @@ impl Guest {
             .ok_or("Missing Players")?;
         client.set_prop_live(players, ustr("LocalPlayer"), Variant::Ref(local));
         map.joined = true;
-        rustudio_engine::runtime::domains::services::populate_starting_tree(&mut client, Side::Client);
+        studio_engine::runtime::domains::services::populate_starting_tree(&mut client, Side::Client);
         let core = init_client_core_scripts(&mut client);
         // (Fixed until the first character: mech::CAMERA_TYPE_FIXED)
         if let Some(cam) = Game::doc_camera(&client) {
@@ -1634,12 +1634,12 @@ impl Guest {
         // Baseline `ClientPhysics` marks before any LocalScript starts so
         // one-shot frame-1 edits (CFrame/Size/CanCollide/Material/Parent) are
         // observed on the very first `collect_client_link_sync`.
-        client.discard_marks_for(rustudio_core::doc::Reader::ClientPhysics);
+        client.discard_marks_for(studio_core::doc::Reader::ClientPhysics);
         let mut side = new_side(RunMode::Play, Side::Client, true, SignalMode::of(&client))?;
-        let authority = rustudio_core::authority::effective(&mirror);
+        let authority = studio_core::authority::effective(&mirror);
         let w = side.world.as_mut().unwrap();
         w.realtime = game.fixed_dt.is_none();
-        w.groups = rustudio_core::collision_groups::shared_from_place(&mirror);
+        w.groups = studio_core::collision_groups::shared_from_place(&mirror);
         w.avatar = local_avatar;
         w.authority = authority;
         w.guest_touch_interest = Some(Vec::new());
@@ -1665,8 +1665,8 @@ impl Guest {
         game.play = Some(session);
         game.with_side(Side::Client, |rt, _, map| {
             rt.bind_globals()
-                .and_then(|_| rustudio_engine::runtime::domains::services::wrap_post_bind(&rt.lua))
-                .map_err(|e| rustudio_engine::runtime::describe_error(&e))?;
+                .and_then(|_| studio_engine::runtime::domains::services::wrap_post_bind(&rt.lua))
+                .map_err(|e| studio_engine::runtime::describe_error(&e))?;
             replicate::note_server_humanoids(rt, &map.c2s.keys().copied().collect::<Vec<_>>());
             Ok::<_, String>(())
         })
@@ -1674,7 +1674,7 @@ impl Guest {
         if let Some(host) = host {
             game.with_side(Side::Client, |rt, _, _| host.load_plugins(rt));
             if game.keep_game_settings {
-                let saved = rustudio_core::game_settings::load();
+                let saved = studio_core::game_settings::load();
                 if let Some(s) = game.play.as_mut() {
                     s.game.menu.lua.extend(saved.client_lua());
                 }
@@ -1808,21 +1808,21 @@ impl Guest {
         let player = game.play.as_ref().unwrap().player;
         let game_realtime_interp = game.fixed_dt.is_none()
             && !game.play.as_ref().is_some_and(|s| s.authority.server);
-        let mut sound_events: Vec<(Ref, rustudio_engine::runtime::ext::SoundCmd)> = Vec::new();
+        let mut sound_events: Vec<(Ref, studio_engine::runtime::ext::SoundCmd)> = Vec::new();
         let mut sound_candidates: Vec<Ref> = delta.sound_candidates;
         for op in &delta.ops {
             match op {
                 RepOp::Event(r, "Played") => {
-                    sound_events.push((*r, rustudio_engine::runtime::ext::SoundCmd::Play));
+                    sound_events.push((*r, studio_engine::runtime::ext::SoundCmd::Play));
                 }
                 RepOp::Event(r, "Resumed") => {
-                    sound_events.push((*r, rustudio_engine::runtime::ext::SoundCmd::Resume));
+                    sound_events.push((*r, studio_engine::runtime::ext::SoundCmd::Resume));
                 }
                 RepOp::Event(r, "Paused") => {
-                    sound_events.push((*r, rustudio_engine::runtime::ext::SoundCmd::Pause));
+                    sound_events.push((*r, studio_engine::runtime::ext::SoundCmd::Pause));
                 }
                 RepOp::Event(r, "Stopped") => {
-                    sound_events.push((*r, rustudio_engine::runtime::ext::SoundCmd::Stop));
+                    sound_events.push((*r, studio_engine::runtime::ext::SoundCmd::Stop));
                 }
                 RepOp::Prop(r, prop) if prop.as_str() == "Playing" => {
                     sound_candidates.push(*r);
@@ -1866,7 +1866,7 @@ impl Guest {
                             RepOp::Moved(sr) => {
                                 let Some(&cr) = map.s2c.get(sr) else { continue };
                                 if Self::is_unanchored_part(cd, cr) {
-                                    if let Some(xf) = rustudio_render::scene::xform_of(cd, cr) {
+                                    if let Some(xf) = studio_render::scene::xform_of(cd, cr) {
                                         interp_prevs.push((cr, xf));
                                     }
                                 }
@@ -1900,7 +1900,7 @@ impl Guest {
                 self.host_clock.observe(sample_host_time, recv_now);
             }
             if !interp_prevs.is_empty() {
-                let cframe_key = rustudio_core::ukey!("CFrame");
+                let cframe_key = studio_core::ukey!("CFrame");
                 let prev_time = (sample_host_time - 1.0 / 60.0).max(0.0);
                 let incoming_states = frame.simulation.as_deref().map(|sim| sim.states());
                 if let Some(mut w) = rt.world_mut() {
@@ -1919,7 +1919,7 @@ impl Guest {
                                 self.pose_interp.remove(&cr);
                                 continue;
                             }
-                            let Some(new_curr) = rustudio_render::scene::xform_of(cd, cr) else {
+                            let Some(new_curr) = studio_render::scene::xform_of(cd, cr) else {
                                 continue;
                             };
                             let restore_xf = match self.pose_interp.get_mut(&cr) {
@@ -1979,7 +1979,7 @@ impl Guest {
                     // in-process client: REE loopback camera_respawn)
                     let first = self.camera_subject.is_none();
                     let follows = rt.world_mut().is_some_and(|w| {
-                        matches!(rustudio_render::scene::enum_u32(w.d().prop(cam, "CameraType")), Some(1 | 3 | 4 | 5))
+                        matches!(studio_render::scene::enum_u32(w.d().prop(cam, "CameraType")), Some(1 | 3 | 4 | 5))
                     });
                     if first || follows {
                         rt.set(cam, "CameraSubject", rt.inst(hum));
@@ -2147,7 +2147,7 @@ impl Guest {
         host: &mut dyn GameHost,
         budget: Duration,
     ) -> Result<bool, String> {
-        let _scope = rustudio_core::bench::scope("guest_drain_msgs");
+        let _scope = studio_core::bench::scope("guest_drain_msgs");
         game.server_front();
         let res = self.drain_pending_messages_inner(game, host, budget);
         game.shown_front();
@@ -2186,7 +2186,7 @@ impl Guest {
             let Some(msg) = self.link.recv()? else { break };
             live |= Self::msg_has_live_gameplay(&msg);
             {
-                let _s = rustudio_core::bench::scope("guest_deliver_msg");
+                let _s = studio_core::bench::scope("guest_deliver_msg");
                 self.deliver_msg(game, host, msg)?;
             }
         }
@@ -2235,7 +2235,7 @@ impl Guest {
             let Some(msg) = self.link.recv()? else { break };
             host_msgs_drained += 1;
             {
-                let _s = rustudio_core::bench::scope("guest_deliver_msg");
+                let _s = studio_core::bench::scope("guest_deliver_msg");
                 self.deliver_msg(game, host, msg)?;
             }
         }
@@ -2262,7 +2262,7 @@ impl Guest {
         let Some(s) = game.play.as_mut() else { return Ok(false) };
         let menu_lua = std::mem::take(&mut s.game.menu.lua);
         for code in menu_lua {
-            if let Some(e) = game.run_luau_as_active_client(&code, rustudio_engine::runtime::security::CORE) {
+            if let Some(e) = game.run_luau_as_active_client(&code, studio_engine::runtime::security::CORE) {
                 game.warn(format!("Settings: {e}"));
             }
         }
@@ -2273,8 +2273,8 @@ impl Guest {
             rt.resume_legacy(dt as f64);
             rt.dispatch();
         });
-        if rustudio_core::profiler::active() {
-            use rustudio_core::profiler::{counter_unit, Cat, Unit};
+        if studio_core::profiler::active() {
+            use studio_core::profiler::{counter_unit, Cat, Unit};
             if let Some(heap) = game
                 .play
                 .as_ref()
@@ -2324,7 +2324,7 @@ impl Guest {
             self.sim_host_pending = false;
             Some(dt)
         } else {
-            self.sim_accum = (self.sim_accum + dt).min(rustudio_core::mech::MAX_FRAME_DT);
+            self.sim_accum = (self.sim_accum + dt).min(studio_core::mech::MAX_FRAME_DT);
             let host_active = self
                 .last_host_sim_at
                 .is_some_and(|t| Instant::now().saturating_duration_since(t) < GUEST_HOST_ACTIVE_WINDOW);
@@ -2377,7 +2377,7 @@ impl Guest {
             self.link_sync_accum = 0.0;
             true
         } else {
-            self.link_sync_accum = (self.link_sync_accum + dt).min(rustudio_core::mech::MAX_FRAME_DT);
+            self.link_sync_accum = (self.link_sync_accum + dt).min(studio_core::mech::MAX_FRAME_DT);
             if self.link_sync_accum >= LINK_SYNC_STEP {
                 self.link_sync_accum = 0.0;
                 true
@@ -2415,7 +2415,7 @@ impl Guest {
         }
         game.collect_garbage(dt, host);
         game.with_side(Side::Client, |rt, _, _| {
-            rustudio_engine::runtime::domains::gui_input::restyle(&rt.lua);
+            studio_engine::runtime::domains::gui_input::restyle(&rt.lua);
         });
         let (char_model, char_hum, char_root) = {
             let s = game.play.as_ref().unwrap();
@@ -2490,7 +2490,7 @@ impl Guest {
                 w.velocity_requests.retain(|(r, _)| !is_char_part(*r));
                 w.velocity_write_bases.retain(|r, _| !is_char_part(*r));
             }
-            let spins = rustudio_physics::physics::live::take_spin_sets_of(doc_id, |r| is_char_part(r));
+            let spins = studio_physics::physics::live::take_spin_sets_of(doc_id, |r| is_char_part(r));
             if let Some((_, av)) = spins.last() {
                 if av.is_finite() {
                     char_ang_vel = Some(av.to_array());
@@ -2567,7 +2567,7 @@ impl Guest {
             cam_rel
                 .then(|| game.client_camera_heading().unwrap_or_else(|| game.cam.forward()))
                 .filter(|l| l.x.abs() + l.z.abs() >= 1e-4)
-                .map(rustudio_physics::humanoid::yaw_of_look)
+                .map(studio_physics::humanoid::yaw_of_look)
         };
         // Rotate the guest's own local character root + limbs immediately to
         // match this frame's `CameraRelative` heading (zero-lag shift lock /
@@ -2580,7 +2580,7 @@ impl Guest {
         let mirror_gravity = game
             .doc
             .workspace()
-            .and_then(|ws| rustudio_render::scene::f32_of(game.doc.prop(ws, "Gravity")))
+            .and_then(|ws| studio_render::scene::f32_of(game.doc.prop(ws, "Gravity")))
             .filter(|g| g.is_finite())
             .unwrap_or(mech::GRAVITY);
         let server_authority = game.play.as_ref().is_some_and(|s| s.authority.server);
@@ -2595,14 +2595,14 @@ impl Guest {
                     .is_some();
                 let workspace_gravity = doc
                     .workspace()
-                    .and_then(|ws| rustudio_render::scene::f32_of(doc.prop(ws, "Gravity")))
+                    .and_then(|ws| studio_render::scene::f32_of(doc.prop(ws, "Gravity")))
                     .filter(|&g| g.is_finite() && (g - mirror_gravity).abs() > 1e-4);
                 let gameplay_paused = local_player
                     .is_some_and(|lp| matches!(doc.prop(lp, "GameplayPaused"), Some(Variant::Bool(true))));
                 let mut prop_jump = false;
                 let mut vehicle_input = None;
                 let humanoid = char_hum.map(|h| {
-                    let f32p = |k: &str| rustudio_render::scene::f32_of(doc.prop(h, k)).filter(|v| v.is_finite());
+                    let f32p = |k: &str| studio_render::scene::f32_of(doc.prop(h, k)).filter(|v| v.is_finite());
                     let boolp = |k: &str| match doc.prop(h, k) {
                         Some(Variant::Bool(b)) => Some(b),
                         _ => None,
@@ -2649,16 +2649,16 @@ impl Guest {
                 });
                 let root_anchored = char_root.map(|cr| {
                     matches!(doc.prop(cr, "Anchored"), Some(Variant::Bool(true)))
-                        || rustudio_engine::runtime::domains::world::part::with_graph(doc, |g| g.grounded(doc, cr))
+                        || studio_engine::runtime::domains::world::part::with_graph(doc, |g| g.grounded(doc, cr))
                 });
                 let in_workspace = char_model
                     .is_some_and(|m| doc.workspace().is_some_and(|ws| doc.is_ancestor(ws, m)));
                 let collision_group = char_root.and_then(|cr| match doc.prop(cr, "CollisionGroup") {
-                    Some(Variant::String(g)) if !g.is_empty() && g != rustudio_core::collision_groups::DEFAULT => Some(g),
+                    Some(Variant::String(g)) if !g.is_empty() && g != studio_core::collision_groups::DEFAULT => Some(g),
                     _ => None,
                 });
                 let movers = char_model
-                    .map(|m| rustudio_physics::physics::extract_client_movers(doc, &s.map.c2s, m))
+                    .map(|m| studio_physics::physics::extract_client_movers(doc, &s.map.c2s, m))
                     .unwrap_or_default();
                 let req_jump = std::mem::take(&mut s.game.jump);
                 let any_jump = req_jump || prop_jump || (!has_player_module && jump);
@@ -2700,9 +2700,9 @@ impl Guest {
                 self.last_char_state = Some(state);
             }
             // Diff-gated ClientLinkSync (paced to 60 Hz host cadence on >60 Hz displays).
-            if run_link_sync && studio_path() && !rustudio_physics::physics::client_link::off() {
+            if run_link_sync && studio_path() && !studio_physics::physics::client_link::off() {
                 let sync = {
-                    let _s = rustudio_core::bench::scope("guest_client_link_sync");
+                    let _s = studio_core::bench::scope("guest_client_link_sync");
                     self.collect_client_link_sync(game, char_root)
                 };
                 let empty = sync.hidden.is_empty()
@@ -2724,12 +2724,12 @@ impl Guest {
         if !doc::is_a(&inst.class, "BasePart") || inst.class == "Terrain" {
             return false;
         }
-        !matches!(inst.properties.get(&rustudio_core::ukey!("Anchored")), Some(Variant::Bool(true)))
+        !matches!(inst.properties.get(&studio_core::ukey!("Anchored")), Some(Variant::Bool(true)))
     }
 
     fn effective_humanoid_state(
         hum: Ref,
-        c2s: &rustudio_core::RefMap,
+        c2s: &studio_core::RefMap,
         client_states: Option<&HashMap<Ref, &'static str>>,
         sim_states: &HashMap<Ref, &'static str>,
         incoming_sim_states: Option<&[(Ref, Option<State>)]>,
@@ -2755,7 +2755,7 @@ impl Guest {
     fn is_interpolatable_part(
         cd: &Document,
         cr: Ref,
-        c2s: &rustudio_core::RefMap,
+        c2s: &studio_core::RefMap,
         client_states: Option<&HashMap<Ref, &'static str>>,
         sim_states: &HashMap<Ref, &'static str>,
         incoming_sim_states: Option<&[(Ref, Option<State>)]>,
@@ -2824,7 +2824,7 @@ impl Guest {
             .map(|w| &w.humanoid_states);
         let c2s = &s.map.c2s;
         let Some(cd) = s.other_doc.as_mut() else { return };
-        let cframe_key = rustudio_core::ukey!("CFrame");
+        let cframe_key = studio_core::ukey!("CFrame");
         let client_sim = &s.client_sim;
         let sim_states = self.simulation.states();
         self.pose_interp.retain(|&cr, entry| {
@@ -2833,7 +2833,7 @@ impl Guest {
             {
                 return false;
             }
-            let Some(cur_xf) = rustudio_render::scene::xform_of(cd, cr) else {
+            let Some(cur_xf) = studio_render::scene::xform_of(cd, cr) else {
                 return false;
             };
             let latest = entry.latest();
@@ -2914,7 +2914,7 @@ impl Guest {
         &mut self,
         game: &mut Game,
         char_root: Option<Ref>,
-    ) -> rustudio_physics::physics::ClientLinkSync {
+    ) -> studio_physics::physics::ClientLinkSync {
         let mirror = &game.doc;
         let Some(s) = game.play.as_mut() else {
             return Default::default();
@@ -2932,11 +2932,11 @@ impl Guest {
         let mut mat_parts: Vec<Ref> = Vec::new();
         let mut moved_parts: Vec<Ref> = Vec::new();
         let mut all = false;
-        if !cd.visit_marks_for(rustudio_core::doc::Reader::ClientPhysics, |m| match *m {
-            rustudio_core::doc::Mark::Tree(c) => trees.push(c),
-            rustudio_core::doc::Mark::Prop(c, name) if name == can_collide => collide.push(c),
-            rustudio_core::doc::Mark::Prop(c, name) if name == material_key => mat_parts.push(c),
-            rustudio_core::doc::Mark::Prop(c, name)
+        if !cd.visit_marks_for(studio_core::doc::Reader::ClientPhysics, |m| match *m {
+            studio_core::doc::Mark::Tree(c) => trees.push(c),
+            studio_core::doc::Mark::Prop(c, name) if name == can_collide => collide.push(c),
+            studio_core::doc::Mark::Prop(c, name) if name == material_key => mat_parts.push(c),
+            studio_core::doc::Mark::Prop(c, name)
                 if name == cframe_key || name == size_key || name == anchored_key =>
             {
                 moved_parts.push(c)
@@ -2948,14 +2948,14 @@ impl Guest {
         let ws = cd.workspace();
         let is_part = |d: &Document, r: Ref| d.class_of(r).is_some_and(|c| doc::is_a(&c, "BasePart") && c != "Terrain");
         let inside = |c: Ref| ws.is_some_and(|w| cd.dom.get_by_ref(c).is_some() && cd.is_ancestor(w, c));
-        let mat_of = |d: &Document, r: Ref| rustudio_render::scene::enum_u32(d.prop(r, "Material")).unwrap_or(256);
+        let mat_of = |d: &Document, r: Ref| studio_render::scene::enum_u32(d.prop(r, "Material")).unwrap_or(256);
         let anchored_inst = |i: &rbx_dom_weak::Instance| {
             matches!(i.properties.get(&anchored_key), Some(Variant::Bool(true)))
         };
         let pose_size = |d: &Document, r: Ref, inst: &rbx_dom_weak::Instance| -> Option<(Xform, Vec3)> {
             let xf = match inst.properties.get(&cframe_key) {
                 Some(Variant::CFrame(c)) => Xform::from_cframe(c).orthonormalized(),
-                _ => rustudio_render::scene::xform_of(d, r)?,
+                _ => studio_render::scene::xform_of(d, r)?,
             };
             let sz = match inst.properties.get(&size_key) {
                 Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
@@ -3087,7 +3087,7 @@ impl Guest {
         materials.sort_unstable_by_key(|(r, _)| rbx_dom_weak::ref_order(*r));
         let (char_pos, char_speed) = char_root
             .and_then(|cr| {
-                let pos = rustudio_render::scene::xform_of(cd, cr)?.pos;
+                let pos = studio_render::scene::xform_of(cd, cr)?.pos;
                 let speed = s
                     .client
                     .as_ref()
@@ -3099,8 +3099,8 @@ impl Guest {
             .map_or((None, 0.0), |(p, sp)| (Some(p), sp));
         let mut moved: Vec<(Ref, Xform, [f32; 3])> = Vec::new();
         if let Some(center) = char_pos.filter(|p| p.is_finite() && char_speed.is_finite()) {
-            let margin = rustudio_physics::physics::client_link::STATIC_MARGIN
-                + char_speed.abs() * rustudio_physics::physics::client_link::STATIC_LEAD_S;
+            let margin = studio_physics::physics::client_link::STATIC_MARGIN
+                + char_speed.abs() * studio_physics::physics::client_link::STATIC_LEAD_S;
             let char_lo = center - Vec3::new(1.5, 3.5, 1.5) - Vec3::splat(margin);
             let char_hi = center + Vec3::new(1.5, 3.5, 1.5) + Vec3::splat(margin);
             let overlaps_char = |xf: Xform, size: Vec3| -> bool {
@@ -3128,7 +3128,7 @@ impl Guest {
             moved.truncate(512);
         }
         let (statics, proxies) = s.client_sim.extract_remote_link(cd, &s.map.c2s, char_pos, char_speed);
-        rustudio_physics::physics::ClientLinkSync { hidden, statics, proxies, materials, moved }
+        studio_physics::physics::ClientLinkSync { hidden, statics, proxies, materials, moved }
     }
 }
 
@@ -3743,7 +3743,7 @@ mod parallel_solo_parity_tests {
 
     #[test]
     fn parallel_solo_client_link_local_floor_supports_character() {
-        if !studio_path() || rustudio_physics::physics::client_link::off() {
+        if !studio_path() || studio_physics::physics::client_link::off() {
             return;
         }
         let mut pair = LocalSoloPair::new(|_| {});
@@ -3781,7 +3781,7 @@ mod parallel_solo_parity_tests {
 
     #[test]
     fn parallel_solo_floor_material_client_only_and_local_override() {
-        if !studio_path() || rustudio_physics::physics::client_link::off() {
+        if !studio_path() || studio_physics::physics::client_link::off() {
             return;
         }
         let mut pair = LocalSoloPair::new(|_| {});
@@ -4139,7 +4139,7 @@ mod parallel_solo_parity_tests {
 
     #[test]
     fn parallel_solo_client_sensor_does_not_leak_to_server_touched() {
-        if !studio_path() || rustudio_physics::physics::client_link::off() {
+        if !studio_path() || studio_physics::physics::client_link::off() {
             return;
         }
         let mut pair = LocalSoloPair::new(|doc| {
@@ -4233,7 +4233,7 @@ mod parallel_solo_parity_tests {
             .host
             .log
             .iter()
-            .filter(|e| e.level == rustudio_core::log::Level::Error && e.text.contains("no longer exists"))
+            .filter(|e| e.level == studio_core::log::Level::Error && e.text.contains("no longer exists"))
             .map(|e| e.text.as_str())
             .collect();
         assert!(errs.is_empty(), "host server Touched must not error on guest client-only sensor: {errs:?}");
@@ -5614,7 +5614,7 @@ mod parallel_solo_parity_tests {
             .unwrap()
             .properties
             .insert(ustr("CFrame"), Variant::CFrame(script_xf.to_cframe()));
-        let cur_xf = rustudio_render::scene::xform_of(&d, part).unwrap();
+        let cur_xf = studio_render::scene::xform_of(&d, part).unwrap();
         let latest = entry.latest();
         let yielded = (cur_xf.pos - entry.last_written.pos).length_squared() > 1e-4
             && (cur_xf.pos - latest.xf.pos).length_squared() > 1e-4;
@@ -6026,7 +6026,7 @@ mod parallel_solo_parity_tests {
                 .with_property("Enabled", Variant::Bool(true)),
         );
         let sr_hum = Ref::new();
-        let mut c2s = rustudio_core::RefMap::default();
+        let mut c2s = studio_core::RefMap::default();
         c2s.insert(hum, sr_hum);
         let mut client_states = HashMap::new();
         let mut sim_states = HashMap::new();
@@ -6067,7 +6067,7 @@ mod parallel_solo_parity_tests {
             .get_by_ref_mut(shoulder)
             .unwrap()
             .properties
-            .insert(rustudio_core::ukey!("Enabled"), Variant::Bool(false));
+            .insert(studio_core::ukey!("Enabled"), Variant::Bool(false));
         assert!(Guest::is_interpolatable_part(&cd, arm, &c2s, Some(&client_states), &sim_states, None));
 
         // Returning to Running restores root-only interpolation so limb entries evict.
@@ -6103,7 +6103,7 @@ mod parallel_solo_parity_tests {
             .get_by_ref_mut(player)
             .unwrap()
             .properties
-            .insert(rustudio_core::ukey!("Character"), Variant::Ref(model));
+            .insert(studio_core::ukey!("Character"), Variant::Ref(model));
 
         for blocked in ["Ragdoll", "Physics", "PlatformStanding", "Dead", "Seated"] {
             let mut states = HashMap::new();

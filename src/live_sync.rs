@@ -22,9 +22,9 @@
 //! Anything that cannot be sent is reported by path, never silently dropped.
 
 use rbx_types::{Ref, Variant};
-use rustudio_core::doc::{Document, Mark};
-use rustudio_net::model::LiveModel;
-use rustudio_net::replicator::PropValue;
+use studio_core::doc::{Document, Mark};
+use studio_net::model::LiveModel;
+use studio_net::replicator::PropValue;
 use std::collections::{HashMap, HashSet};
 
 /// One edit for the server, in send order.
@@ -143,7 +143,7 @@ pub fn plan(
             // DataModel services and NotCreatable classes cannot be created
             // over live replication; sending them resets the Team Create
             // session (receive packet error / 0x104).
-            if !rustudio_core::doc::is_creatable_class(inst.class.as_str()) {
+            if !studio_core::doc::is_creatable_class(inst.class.as_str()) {
                 out.unsynced.push((
                     r,
                     format!(
@@ -374,7 +374,7 @@ fn create_props(doc: &Document, model: &LiveModel, r: Ref, skipped: &mut Vec<(Re
             // values where the reflection database is wrong: a Part's Smooth
             // top, the database's default, has to be sent, or it is Studs).
             if !always
-                && rustudio_core::doc::class_default(class, target_name)
+                && studio_core::doc::class_default(class, target_name)
                     .as_ref()
                     .is_some_and(|def| same_default_value(def, value))
             {
@@ -441,8 +441,8 @@ fn same_default_value(default: &Variant, value: &Variant) -> bool {
 /// blob (with tangents) for Team Create `MeshData2` replication while outbound
 /// `0xa5` `NetAssetRef` streaming is not yet implemented.
 fn solid_mesh_to_csgmdl(bytes: &[u8]) -> Option<Vec<u8>> {
-    let m = rustudio_core::mesh::parse(bytes).ok()?;
-    rustudio_core::mesh::encode_csgmdl_v5_from_mesh(&m).ok()
+    let m = studio_core::mesh::parse(bytes).ok()?;
+    studio_core::mesh::encode_csgmdl_v5_from_mesh(&m).ok()
 }
 
 /// Repairs a legacy pre-0.11.2 `MeshData2` (`CSGMDL` v5 with `nt == 0`) into a
@@ -453,10 +453,10 @@ fn repair_legacy_mesh_data2_variant(value: &Variant) -> Option<Vec<u8>> {
         Variant::BinaryString(b) => b.as_ref(),
         _ => return None,
     };
-    if !rustudio_core::mesh::csgmdl_missing_tangents(bytes) {
+    if !studio_core::mesh::csgmdl_missing_tangents(bytes) {
         return None;
     }
-    rustudio_core::mesh::repair_csgmdl_missing_tangents(bytes).ok()
+    studio_core::mesh::repair_csgmdl_missing_tangents(bytes).ok()
 }
 
 /// Finds every server-bound `PartOperation` instance in a live Team Create
@@ -471,7 +471,7 @@ pub fn plan_legacy_union_repairs(doc: &Document, model: &LiveModel) -> Vec<LiveO
         let Some(inst) = doc.dom.get_by_ref(r) else { continue };
         if r != root && !is_local_live_instance(doc, model, r) {
             if let Some(id) = model.server_id(r) {
-                if let Some(bytes) = rustudio_core::doc::legacy_no_tangent_mesh_data2(inst) {
+                if let Some(bytes) = studio_core::doc::legacy_no_tangent_mesh_data2(inst) {
                     targets.push((r, id, inst.class.to_string(), bytes.to_vec()));
                 }
             }
@@ -491,7 +491,7 @@ pub fn plan_legacy_union_repairs(doc: &Document, model: &LiveModel) -> Vec<LiveO
         let repaired = if let Some(cached) = cache.get(&key) {
             cached.clone()
         } else {
-            let Ok(fixed) = rustudio_core::mesh::repair_csgmdl_missing_tangents(&raw) else {
+            let Ok(fixed) = studio_core::mesh::repair_csgmdl_missing_tangents(&raw) else {
                 continue;
             };
             cache.insert(key, fixed.clone());
@@ -590,7 +590,7 @@ pub fn renew_shared_script_guids(doc: &mut Document, model: &LiveModel, marks: &
         if others == 0 {
             continue;
         }
-        let new = rustudio_core::doc::new_script_guid();
+        let new = studio_core::doc::new_script_guid();
         log::info!("Team Create: {} shared ScriptGuid {guid} with another script; sent as {new}", path(doc, r));
         if let Some(list) = owners.get_mut(&guid) {
             list.retain(|&o| o != r);
@@ -609,12 +609,12 @@ fn canonical_live_props<'a>(class: &str, name: &'a str) -> Vec<&'a str> {
     match (class, name) {
         ("Lighting", "ClockTime") => return vec!["TimeOfDay"],
         ("ScreenGui", "IgnoreGuiInset") => return vec!["ScreenInsets"],
-        (c, "Enabled") if rustudio_core::doc::is_a(c, "BaseScript") => return vec!["Disabled"],
+        (c, "Enabled") if studio_core::doc::is_a(c, "BaseScript") => return vec!["Disabled"],
         ("WeldConstraint", "Enabled") => return vec!["State"],
         ("WeldConstraint", "Part0") => return vec!["Part0Internal"],
         ("WeldConstraint", "Part1") => return vec!["Part1Internal"],
         ("MaterialService", "Use2022Materials") => return vec!["Use2022MaterialsXml"],
-        (c, "BrickColor") if rustudio_core::doc::is_a(c, "BasePart") => return vec!["Color"],
+        (c, "BrickColor") if studio_core::doc::is_a(c, "BasePart") => return vec!["Color"],
         ("BodyColors", "HeadColor") => return vec!["HeadColor3"],
         ("BodyColors", "LeftArmColor") => return vec!["LeftArmColor3"],
         ("BodyColors", "LeftLegColor") => return vec!["LeftLegColor3"],
@@ -632,8 +632,8 @@ fn canonical_live_props<'a>(class: &str, name: &'a str) -> Vec<&'a str> {
         _ => {}
     }
     if class != "CharacterMesh" {
-        if let Some(twin) = rustudio_core::doc::content_twin(name) {
-            let db = rustudio_core::doc::db();
+        if let Some(twin) = studio_core::doc::content_twin(name) {
+            let db = studio_core::doc::db();
             let has_twin = db
                 .classes
                 .get(class)
@@ -692,8 +692,8 @@ pub fn server_owned(class: &str, name: &str) -> bool {
     {
         return true;
     }
-    let has_wire_alias = rustudio_net::writer::wire_name_for(class, name) != name;
-    let db = rustudio_core::doc::db();
+    let has_wire_alias = studio_net::writer::wire_name_for(class, name) != name;
+    let db = studio_core::doc::db();
     if let Some(cls) = db.classes.get(class) {
         if let Some(p) = db.superclasses_iter(cls).find_map(|c| c.properties.get(name)) {
             if !has_wire_alias
@@ -709,9 +709,9 @@ pub fn server_owned(class: &str, name: &str) -> bool {
         }
     }
     if !has_wire_alias {
-        if let Some(api) = rustudio_core::api::get() {
+        if let Some(api) = studio_core::api::get() {
             if let Some((_, m)) = api.lookup(class, name) {
-                return m.kind == rustudio_core::api::Kind::Property
+                return m.kind == studio_core::api::Kind::Property
                     && m.not_replicated
                     && !m.can_load
                     && !m.can_save;
@@ -775,11 +775,11 @@ pub fn is_local_live_instance(doc: &Document, model: &LiveModel, reference: Ref)
             return true;
         }
         if instance.parent() == doc.dom.root_ref() {
-            if rustudio_core::doc::UNSAVED_SERVICES.contains(&class) {
+            if studio_core::doc::UNSAVED_SERVICES.contains(&class) {
                 return true;
             }
             return model.server_id(current).is_none()
-                && rustudio_core::doc::db().classes.get(class).is_some_and(|descriptor| {
+                && studio_core::doc::db().classes.get(class).is_some_and(|descriptor| {
                     descriptor.tags.contains(&ClassTag::Service)
                         && (current == reference || descriptor.tags.contains(&ClassTag::NotReplicated))
                 });
@@ -787,7 +787,7 @@ pub fn is_local_live_instance(doc: &Document, model: &LiveModel, reference: Ref)
         // Non-replicated classes (e.g. Camera / Accessory.ThumbnailCamera) and
         // anything parented beneath them are never sent to the Team Create server.
         if model.server_id(current).is_none()
-            && rustudio_core::doc::db()
+            && studio_core::doc::db()
                 .classes
                 .get(class)
                 .is_some_and(|descriptor| descriptor.tags.contains(&ClassTag::NotReplicated))
@@ -801,7 +801,7 @@ pub fn is_local_live_instance(doc: &Document, model: &LiveModel, reference: Ref)
 
 pub fn live_value(value: &Variant, model: &LiveModel) -> Option<PropValue> {
     use rbx_types::Variant as V;
-    use rustudio_net::replicator::PropValue as P;
+    use studio_net::replicator::PropValue as P;
     Some(match value {
         V::Bool(v) => P::Bool(*v), V::Int32(v) => P::Int(*v as i64), V::Int64(v) => P::Int(*v),
         V::Float32(v) => P::Float(*v as f64), V::Float64(v) => P::Float(*v),
@@ -813,7 +813,7 @@ pub fn live_value(value: &Variant, model: &LiveModel) -> Option<PropValue> {
         V::Vector2(v) => P::Vector2([v.x, v.y]), V::Vector3(v) => P::Vector3([v.x, v.y, v.z]),
         V::CFrame(v) => P::CFrame { pos: [v.position.x, v.position.y, v.position.z], rot: [v.orientation.x.x, v.orientation.x.y, v.orientation.x.z, v.orientation.y.x, v.orientation.y.y, v.orientation.y.z, v.orientation.z.x, v.orientation.z.y, v.orientation.z.z] },
         V::Ref(v) if v.is_none() => P::Ref(None), V::Ref(v) => P::Ref(Some(model.server_id(*v)?)),
-        other => rustudio_net::model::typed_value(other)?,
+        other => studio_net::model::typed_value(other)?,
     })
 }
 
@@ -822,11 +822,11 @@ pub fn live_value(value: &Variant, model: &LiveModel) -> Option<PropValue> {
 pub(crate) fn write_live_terrain(
     inst: &mut rbx_dom_weak::Instance,
     lods: &mut HashMap<[i32; 3], u8>,
-    shared: &mut Option<std::sync::Arc<rustudio_core::terrain_store::Shared>>,
-    chunks: impl IntoIterator<Item = rustudio_net::replicator::TerrainChunk>,
+    shared: &mut Option<std::sync::Arc<studio_core::terrain_store::Shared>>,
+    chunks: impl IntoIterator<Item = studio_net::replicator::TerrainChunk>,
 ) -> usize {
-    use rustudio_core::terrain::Voxels;
-    use rustudio_core::terrain_store::{stand_in_of, Shared};
+    use studio_core::terrain::Voxels;
+    use studio_core::terrain_store::{stand_in_of, Shared};
 
     let property = rbx_dom_weak::ustr("SmoothGrid");
     let had_lods = !lods.is_empty();
@@ -866,11 +866,11 @@ pub(crate) fn write_live_terrain(
 /// run into world-space half-open voxel boxes `(lo, hi, raw)`.
 pub(crate) fn collect_live_terrain_boxes(
     lods: &mut HashMap<[i32; 3], u8>,
-    chunks: impl IntoIterator<Item = rustudio_net::replicator::TerrainChunk>,
+    chunks: impl IntoIterator<Item = studio_net::replicator::TerrainChunk>,
     out: &mut Vec<([i32; 3], [i32; 3], (u8, u8, u16))>,
 ) -> usize {
-    use rustudio_core::terrain::{material_name, WATER};
-    use rustudio_net::replicator::TerrainRun;
+    use studio_core::terrain::{material_name, WATER};
+    use studio_net::replicator::TerrainRun;
 
     let mut applied = 0;
     for mut chunk in chunks {
@@ -962,11 +962,11 @@ pub(crate) fn collect_live_terrain_boxes(
 }
 
 fn encode_dirty_chunk_16(
-    before: &rustudio_core::terrain::Voxels,
-    after: &rustudio_core::terrain::Voxels,
+    before: &studio_core::terrain::Voxels,
+    after: &studio_core::terrain::Voxels,
     origin: [i32; 3],
-) -> Option<rustudio_net::replicator::TerrainChunk> {
-    use rustudio_net::replicator::{TerrainChunk, TerrainRun};
+) -> Option<studio_net::replicator::TerrainChunk> {
+    use studio_net::replicator::{TerrainChunk, TerrainRun};
 
     let mut dirty = false;
     let mut all_air = true;
@@ -1037,11 +1037,11 @@ fn encode_dirty_chunk_16(
 /// Diffs two `Voxels` grids only within the inclusive voxel box `(lo, hi)` into
 /// changed 16×16×16 `TerrainChunk`s for fast mid-stroke 20 Hz streaming.
 pub(crate) fn diff_terrain_chunks_in_box(
-    before: &rustudio_core::terrain::Voxels,
-    after: &rustudio_core::terrain::Voxels,
+    before: &studio_core::terrain::Voxels,
+    after: &studio_core::terrain::Voxels,
     lo: [i32; 3],
     hi: [i32; 3],
-) -> Vec<rustudio_net::replicator::TerrainChunk> {
+) -> Vec<studio_net::replicator::TerrainChunk> {
     let c_lo = lo.map(|c| c >> 4);
     let c_hi = hi.map(|c| c >> 4);
     let mut out = Vec::new();
@@ -1061,9 +1061,9 @@ pub(crate) fn diff_terrain_chunks_in_box(
 /// Diffs two `Voxels` grids into the minimal set of changed 16×16×16 (`size_log2 = 4`,
 /// `lod = 0`) Roblox `TerrainChunk`s for outgoing `0x8d ClusterItem` replication.
 pub(crate) fn diff_terrain_chunks(
-    before: &rustudio_core::terrain::Voxels,
-    after: &rustudio_core::terrain::Voxels,
-) -> Vec<rustudio_net::replicator::TerrainChunk> {
+    before: &studio_core::terrain::Voxels,
+    after: &studio_core::terrain::Voxels,
+) -> Vec<studio_net::replicator::TerrainChunk> {
     use std::collections::BTreeSet;
 
     let mut keys: BTreeSet<[i32; 3]> = BTreeSet::new();
@@ -1094,7 +1094,7 @@ pub(crate) fn diff_terrain_chunks(
 mod tests {
     use super::*;
     use rbx_dom_weak::{InstanceBuilder, WeakDom};
-    use rustudio_net::model::LiveModel;
+    use studio_net::model::LiveModel;
 
     #[test]
     fn live_journal_excludes_local_services_and_keeps_place_edits() {
@@ -1153,7 +1153,7 @@ mod tests {
         let b = live.new_inst(InstanceBuilder::new("Script").with_name("Respawn").with_property("ScriptGuid", guid));
         live.set_parent(a, server);
         live.set_parent(b, server);
-        let rustudio_core::doc::Marks::Some(marks) = live.doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else { panic!() };
+        let studio_core::doc::Marks::Some(marks) = live.doc.marks_for(studio_core::doc::Reader::TeamCreate) else { panic!() };
         renew_shared_script_guids(&mut live.doc, &live.model, &marks);
         let g = |r| live.doc.prop(r, "ScriptGuid");
         assert_ne!(g(a), g(b));
@@ -1223,7 +1223,7 @@ mod tests {
         }
 
         fn plan(&mut self) -> Plan {
-            let rustudio_core::doc::Marks::Some(marks) = self.doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else {
+            let studio_core::doc::Marks::Some(marks) = self.doc.marks_for(studio_core::doc::Reader::TeamCreate) else {
                 panic!("the journal overflowed");
             };
             let next = &mut self.next;
@@ -1234,7 +1234,7 @@ mod tests {
         }
 
         fn start(&mut self) {
-            let _ = self.doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+            let _ = self.doc.marks_for(studio_core::doc::Reader::TeamCreate);
         }
 
         fn new_inst(&mut self, builder: InstanceBuilder) -> Ref {
@@ -1359,7 +1359,7 @@ mod tests {
     #[test]
     fn a_local_service_the_server_lists_is_bound() {
         let (mut live, _) = Live::new();
-        live.model.apply(rustudio_net::replicator::RepOp::Services(vec![(0x2110, "ReplicatedFirst".into())]));
+        live.model.apply(studio_net::replicator::RepOp::Services(vec![(0x2110, "ReplicatedFirst".into())]));
         let made = live.model.reference(0x2110).expect("the model makes the listed service");
         live.model.unbind(made);
         let root = live.doc.dom.root_ref();
@@ -1399,7 +1399,7 @@ mod tests {
         let mut ids = vec![0x40u64, 0x12];
         let n = live.new_inst(InstanceBuilder::new("ModuleScript").with_name("New"));
         live.set_parent(n, server);
-        let rustudio_core::doc::Marks::Some(marks) = live.doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else { panic!() };
+        let studio_core::doc::Marks::Some(marks) = live.doc.marks_for(studio_core::doc::Reader::TeamCreate) else { panic!() };
         let plan = plan(&live.doc, &mut live.model, &marks, &mut || Ok(ids.pop().unwrap()));
         assert!(matches!(&plan.ops[..], [LiveOp::Create { id: 0x40, .. }]), "{plan:?}");
         assert_eq!(live.model.server_id(a), Some(0x12), "A keeps its referent");
@@ -1493,8 +1493,8 @@ mod studio_parity_tests {
     /// One table for Names the wire leaves out, in both crates.
     #[test]
     fn default_name_tables_agree() {
-        for class in rustudio_core::doc::db().classes.keys() {
-            assert_eq!(rustudio_net::model::default_instance_name(class), rustudio_core::doc::default_instance_name(class), "{class}");
+        for class in studio_core::doc::db().classes.keys() {
+            assert_eq!(studio_net::model::default_instance_name(class), studio_core::doc::default_instance_name(class), "{class}");
         }
     }
 
@@ -1518,21 +1518,21 @@ mod studio_parity_tests {
     }
 
     /// Offline repro of a live push: builds the project items named in
-    /// RUSTUDIO_TC_REPRO_ITEMS (comma-separated paths) from the project at
-    /// RUSTUDIO_TC_REPRO_PROJECT the way File Sync creates them, plans them,
+    /// STUDIO_TC_REPRO_ITEMS (comma-separated paths) from the project at
+    /// STUDIO_TC_REPRO_PROJECT the way File Sync creates them, plans them,
     /// encodes them against the schema in the captured join stream at
-    /// RUSTUDIO_TC_REPRO_STREAM and decodes each frame back. Prints every
+    /// STUDIO_TC_REPRO_STREAM and decodes each frame back. Prints every
     /// create: class, wire properties (name:type), bytes. Sends nothing.
-    /// Offline: the creates one subtree of a place file (RUSTUDIO_TC_REPRO_RBXL,
-    /// the first instance whose child is named RUSTUDIO_TC_REPRO_CHILD, or
-    /// whose path is RUSTUDIO_TC_REPRO_PATH) turns into, encoded against the
-    /// captured join stream's schema (RUSTUDIO_TC_REPRO_STREAM) and decoded
+    /// Offline: the creates one subtree of a place file (STUDIO_TC_REPRO_RBXL,
+    /// the first instance whose child is named STUDIO_TC_REPRO_CHILD, or
+    /// whose path is STUDIO_TC_REPRO_PATH) turns into, encoded against the
+    /// captured join stream's schema (STUDIO_TC_REPRO_STREAM) and decoded
     /// back. Sends nothing.
     #[test]
     #[ignore = "needs a place file and a captured stream (env)"]
     fn repro_subtree_push_offline() {
-        use rustudio_net::replicator::{Decoder, RepOp};
-        let (Ok(file), Ok(stream)) = (std::env::var("RUSTUDIO_TC_REPRO_RBXL"), std::env::var("RUSTUDIO_TC_REPRO_STREAM")) else {
+        use studio_net::replicator::{Decoder, RepOp};
+        let (Ok(file), Ok(stream)) = (std::env::var("STUDIO_TC_REPRO_RBXL"), std::env::var("STUDIO_TC_REPRO_STREAM")) else {
             return;
         };
         let data = std::fs::read(stream).unwrap();
@@ -1549,7 +1549,7 @@ mod studio_parity_tests {
         let schema = dec.schema.clone().unwrap();
         let mut doc = Document::open(std::path::Path::new(&file)).unwrap();
         let all = doc.subtree(doc.dom.root_ref());
-        let top = match (std::env::var("RUSTUDIO_TC_REPRO_PATH"), std::env::var("RUSTUDIO_TC_REPRO_CHILD")) {
+        let top = match (std::env::var("STUDIO_TC_REPRO_PATH"), std::env::var("STUDIO_TC_REPRO_CHILD")) {
             (Ok(want), _) => all.iter().copied().find(|&r| path(&doc, r) == want),
             (_, Ok(child)) => all.iter().copied().find(|&r| {
                 doc.dom.get_by_ref(r).unwrap().children().iter().any(|&c| doc.dom.get_by_ref(c).unwrap().name == child)
@@ -1567,9 +1567,9 @@ mod studio_parity_tests {
                 model.bind_local(next, r);
             }
         }
-        let _ = doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+        let _ = doc.marks_for(studio_core::doc::Reader::TeamCreate);
         doc.mark_tree(top);
-        let rustudio_core::doc::Marks::Some(marks) = doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else { panic!() };
+        let studio_core::doc::Marks::Some(marks) = doc.marks_for(studio_core::doc::Reader::TeamCreate) else { panic!() };
         let mut next = (7u64 << 32) | 1;
         let plan = plan(&doc, &mut model, &marks, &mut || {
             next += 1;
@@ -1584,7 +1584,7 @@ mod studio_parity_tests {
         for op in plan.ops {
             let (reference, class, frame, skipped) = match op {
                 LiveOp::Create { reference, id, class, parent, props } => {
-                    let (frame, skipped) = rustudio_net::writer::create_partial(&schema, id, &class, parent, &props).unwrap();
+                    let (frame, skipped) = studio_net::writer::create_partial(&schema, id, &class, parent, &props).unwrap();
                     (reference, class, frame, skipped)
                 }
                 other => {
@@ -1668,9 +1668,9 @@ mod studio_parity_tests {
         model.bind_local(2, lighting);
 
         // Slider drag path (`set_prop_live`).
-        let _ = doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+        let _ = doc.marks_for(studio_core::doc::Reader::TeamCreate);
         doc.set_prop_live(lighting, rbx_dom_weak::ustr("ClockTime"), Variant::Float32(9.0));
-        let rustudio_core::doc::Marks::Some(marks) = doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else { panic!() };
+        let studio_core::doc::Marks::Some(marks) = doc.marks_for(studio_core::doc::Reader::TeamCreate) else { panic!() };
         let mut next = 100u64;
         let p = plan(&doc, &mut model, &marks, &mut || { next += 1; Ok(next) });
         assert!(p.unsynced.is_empty(), "{:?}", p.unsynced);
@@ -1720,7 +1720,7 @@ mod studio_parity_tests {
             model.bind_local((i + 1) as u64, r);
         }
 
-        let _ = doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+        let _ = doc.marks_for(studio_core::doc::Reader::TeamCreate);
 
         doc.set_prop_live(part, rbx_dom_weak::ustr("BrickColor"), Variant::BrickColor(BrickColor::BrightRed));
         doc.set_prop_live(script, rbx_dom_weak::ustr("Enabled"), Variant::Bool(false));
@@ -1739,7 +1739,7 @@ mod studio_parity_tests {
         doc.set_prop_live(decal, rbx_dom_weak::ustr("Texture"), Variant::ContentId(ContentId::from("rbxassetid://888")));
         doc.set_prop_live(weld, rbx_dom_weak::ustr("Enabled"), Variant::Bool(false));
 
-        let rustudio_core::doc::Marks::Some(marks) = doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else { panic!() };
+        let studio_core::doc::Marks::Some(marks) = doc.marks_for(studio_core::doc::Reader::TeamCreate) else { panic!() };
         let mut next = 100u64;
         let p = plan(&doc, &mut model, &marks, &mut || { next += 1; Ok(next) });
         assert!(p.unsynced.is_empty(), "{:?}", p.unsynced);
@@ -1790,16 +1790,16 @@ mod studio_parity_tests {
             assert!(!sent.contains(&forbidden), "should not send non-replicated {forbidden:?}; got {sent:?}");
         }
         // Verify class-aware wire names for Fire/Smoke/Model/TrussPart/Humanoid.
-        assert_eq!(rustudio_net::writer::wire_name_for("Fire", "Heat"), "heat_xml");
-        assert_eq!(rustudio_net::writer::wire_name_for("Fire", "Size"), "size_xml");
-        assert_eq!(rustudio_net::writer::wire_name_for("Part", "Size"), "size");
-        assert_eq!(rustudio_net::writer::wire_name_for("Smoke", "Opacity"), "opacity_xml");
-        assert_eq!(rustudio_net::writer::wire_name_for("Smoke", "RiseVelocity"), "riseVelocity_xml");
-        assert_eq!(rustudio_net::writer::wire_name_for("Smoke", "Size"), "size_xml");
-        assert_eq!(rustudio_net::writer::wire_name_for("Model", "Scale"), "ScaleFactor");
-        assert_eq!(rustudio_net::writer::wire_name_for("TrussPart", "Style"), "style");
-        assert_eq!(rustudio_net::writer::wire_name_for("Humanoid", "Health"), "Health_XML");
-        assert_eq!(rustudio_net::writer::wire_name_for("Sound", "PlaybackSpeed"), "Pitch");
+        assert_eq!(studio_net::writer::wire_name_for("Fire", "Heat"), "heat_xml");
+        assert_eq!(studio_net::writer::wire_name_for("Fire", "Size"), "size_xml");
+        assert_eq!(studio_net::writer::wire_name_for("Part", "Size"), "size");
+        assert_eq!(studio_net::writer::wire_name_for("Smoke", "Opacity"), "opacity_xml");
+        assert_eq!(studio_net::writer::wire_name_for("Smoke", "RiseVelocity"), "riseVelocity_xml");
+        assert_eq!(studio_net::writer::wire_name_for("Smoke", "Size"), "size_xml");
+        assert_eq!(studio_net::writer::wire_name_for("Model", "Scale"), "ScaleFactor");
+        assert_eq!(studio_net::writer::wire_name_for("TrussPart", "Style"), "style");
+        assert_eq!(studio_net::writer::wire_name_for("Humanoid", "Health"), "Health_XML");
+        assert_eq!(studio_net::writer::wire_name_for("Sound", "PlaybackSpeed"), "Pitch");
         assert!(!server_owned("Sound", "PlaybackSpeed"));
     }
 
@@ -1886,11 +1886,11 @@ mod studio_parity_tests {
     #[ignore = "needs a project and a captured stream (env)"]
     fn repro_live_push_offline() {
         use rbx_dom_weak::{InstanceBuilder, WeakDom};
-        use rustudio_net::replicator::{Decoder, RepOp};
+        use studio_net::replicator::{Decoder, RepOp};
         let (Ok(project), Ok(stream), Ok(items)) = (
-            std::env::var("RUSTUDIO_TC_REPRO_PROJECT"),
-            std::env::var("RUSTUDIO_TC_REPRO_STREAM"),
-            std::env::var("RUSTUDIO_TC_REPRO_ITEMS"),
+            std::env::var("STUDIO_TC_REPRO_PROJECT"),
+            std::env::var("STUDIO_TC_REPRO_STREAM"),
+            std::env::var("STUDIO_TC_REPRO_ITEMS"),
         ) else {
             return;
         };
@@ -1931,9 +1931,9 @@ mod studio_parity_tests {
                     r
                 });
             }
-            let _ = doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+            let _ = doc.marks_for(studio_core::doc::Reader::TeamCreate);
             crate::mcp::project_apply::create(&mut doc, parent, snap).unwrap();
-            let rustudio_core::doc::Marks::Some(marks) = doc.marks_for(rustudio_core::doc::Reader::TeamCreate) else { panic!() };
+            let studio_core::doc::Marks::Some(marks) = doc.marks_for(studio_core::doc::Reader::TeamCreate) else { panic!() };
             let plan = plan(&doc, &mut model, &marks, &mut || {
                 next += 1;
                 Ok(next)
@@ -1943,7 +1943,7 @@ mod studio_parity_tests {
             }
             for op in plan.ops {
                 let LiveOp::Create { reference, id, class, parent, props } = op else { continue };
-                let (frame, skipped) = rustudio_net::writer::create_partial(&schema, id, &class, parent, &props).unwrap();
+                let (frame, skipped) = studio_net::writer::create_partial(&schema, id, &class, parent, &props).unwrap();
                 let mut d = Decoder::new();
                 d.schema = Some(schema.clone());
                 let ops = d.decode_frame(frame[0], &frame[1..]);
@@ -2031,7 +2031,7 @@ mod studio_parity_tests {
     fn union_solid_mesh_holder_transcodes_to_valid_mesh_data2_for_team_create() {
         let mut doc = Document::new_place();
         let ws = doc.workspace().unwrap();
-        let holder = rustudio_core::mesh::encode_solid_mesh_holder(&manifold_tetrahedron_tris())
+        let holder = studio_core::mesh::encode_solid_mesh_holder(&manifold_tetrahedron_tris())
             .expect("encode SolidMeshHolder");
         let u = doc.dom.insert(
             ws,
@@ -2051,8 +2051,8 @@ mod studio_parity_tests {
                 _ => None,
             })
             .expect("MeshData2 fallback should be emitted for Team Create");
-        assert!(!rustudio_core::mesh::csgmdl_missing_tangents(md2));
-        assert!(rustudio_core::mesh::parse(md2).is_ok());
+        assert!(!studio_core::mesh::csgmdl_missing_tangents(md2));
+        assert!(studio_core::mesh::parse(md2).is_ok());
 
         // ChangeProperty("SolidMeshHolder") (e.g., SubstituteGeometry) must also
         // transcode to MeshData2 rather than failing sync.
@@ -2064,7 +2064,7 @@ mod studio_parity_tests {
         assert!(matches!(
             p.ops.as_slice(),
             [LiveOp::Property { id: 101, name, value: PropValue::SharedString(b), .. }]
-                if name == "MeshData2" && !rustudio_core::mesh::csgmdl_missing_tangents(b)
+                if name == "MeshData2" && !studio_core::mesh::csgmdl_missing_tangents(b)
         ));
     }
 
@@ -2073,7 +2073,7 @@ mod studio_parity_tests {
         let mut doc = Document::new_place();
         let ws = doc.workspace().unwrap();
         let broken = legacy_no_tangent_csgmdl();
-        assert!(rustudio_core::mesh::csgmdl_missing_tangents(&broken));
+        assert!(studio_core::mesh::csgmdl_missing_tangents(&broken));
 
         let old_u = doc.dom.insert(
             ws,
@@ -2104,14 +2104,14 @@ mod studio_parity_tests {
                 _ => None,
             })
             .expect("repaired MeshData2 on create");
-        assert!(!rustudio_core::mesh::csgmdl_missing_tangents(created_md2));
+        assert!(!studio_core::mesh::csgmdl_missing_tangents(created_md2));
 
         // Pre-publish Team Create repair fixes existing server unions and skips cloud unions.
         let repairs = plan_legacy_union_repairs(&doc, &model);
         assert_eq!(repairs.len(), 1);
         let repaired_bytes = match &repairs[0] {
             LiveOp::Property { id: 11, name, value: PropValue::SharedString(b), .. }
-                if name == "MeshData2" && !rustudio_core::mesh::csgmdl_missing_tangents(b) =>
+                if name == "MeshData2" && !studio_core::mesh::csgmdl_missing_tangents(b) =>
             {
                 b.clone()
             }

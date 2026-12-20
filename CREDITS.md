@@ -1,10 +1,10 @@
 # Credits: original files used
 
-rustudio is the person's own editor for their Roblox places. Nothing from
+studio is the person's own editor for their Roblox places. Nothing from
 Roblox Studio is copied into this repository or compiled into the program. The
 files below are downloaded from Roblox's own CDN into
-`~/.local/share/rustudio/studio` on first launch and read at run time only,
-through `~/.local/share/rustudio/content` (`RUSTUDIO_CONTENT_DIR` points it
+`~/.local/share/studio/studio` on first launch and read at run time only,
+through `~/.local/share/studio/content` (`STUDIO_CONTENT_DIR` points it
 elsewhere).
 
 | File in the game's folder | Used for |
@@ -17,16 +17,16 @@ elsewhere).
 | `content/fonts/BuilderSans-Regular.otf`, `SourceSansPro-Regular.ttf`, `NotoSans*UI-Regular.ttf`, `NotoNaskhArabicUI-Regular.ttf` | fallback glyphs for GUI text whose font lacks a character (e.g. "▶" in Sarpanch), after the text's own font |
 
 System fonts, read at run time when installed (not part of Studio or
-rustudio): `NotoSansSymbols2-Regular.ttf`, `NotoSansSymbols-Regular.ttf`
+studio): `NotoSansSymbols2-Regular.ttf`, `NotoSansSymbols-Regular.ttf`
 (Noto, SIL OFL) and `DejaVuSans.ttf` (DejaVu, Bitstream Vera licence) under
 `/usr/share/fonts`, as the last fallbacks for symbols in GUI text and the
 editor's own text.
 
 Read straight from the Studio install at run time (read only, never
-copied; found as `RUSTUDIO_STUDIO_DIR`, else the folder the content link
-points into, else the copy rustudio downloads on first run from Roblox's
-deployment CDN into `~/.local/share/rustudio/studio` (`crates/rustudio-core/src/studio_content.rs`),
-else `~/.local/share/rustudio/studio`):
+copied; found as `STUDIO_STUDIO_DIR`, else the folder the content link
+points into, else the copy studio downloads on first run from Roblox's
+deployment CDN into `~/.local/share/studio/studio` (`crates/studio-core/src/studio_content.rs`),
+else `~/.local/share/studio/studio`):
 
 | File in the game's folder | Used for |
 |---|---|
@@ -41,24 +41,24 @@ else `~/.local/share/rustudio/studio`):
 | `content/fonts/BuilderSans-Regular.otf`, `BuilderSans-Bold.otf` (through the content link) | the editor's own text, as Studio's panels and ribbon use |
 
 Studio's rules and default values (camera speed settings, the fly speed-up
-rule, wheel zoom, snap increments) are written into rustudio's own code; no
-Studio code is copied. Tuning values in `crates/rustudio-core/src/mech.rs`
+rule, wheel zoom, snap increments) are written into studio's own code; no
+Studio code is copied. Tuning values in `crates/studio-core/src/mech.rs`
 (camera speed, wheel step, field of view, snap increments, part defaults,
 theme colours, R15 hip height, resting height, jump apex, fall time, and walk
 speed) are based on observed Studio behaviour and measurements taken by
 `tools/fidelity/fidelity.py`.
 
-Downloaded at run time from Roblox's public asset delivery (no login; `docs/MATERIALS.md`) and cached in `~/.cache/rustudio/assets`: the material texture packs Studio uses and their images, the default animations Roblox's Animate scripts ask for, the body part meshes and cages the body files above point at, and any other public asset a place uses. The material tables (pack ids, colours), the HACD collision settings and the
+Downloaded at run time from Roblox's public asset delivery (no login; `docs/MATERIALS.md`) and cached in `~/.cache/studio/assets`: the material texture packs Studio uses and their images, the default animations Roblox's Animate scripts ask for, the body part meshes and cages the body files above point at, and any other public asset a place uses. The material tables (pack ids, colours), the HACD collision settings and the
 material texture repeat are matched to Studio; the values are written into
-rustudio's own code.
+studio's own code.
 
 With the person's own Roblox session (`docs/AUTH.md`; signed in only), the same endpoint also gives assets Roblox serves to signed-in accounts: the current dynamic head of the R15 body file (mesh, cage, face), the person's avatar items (clothing, accessories, layered clothing), models a place loads with InsertService, and the person's own places. Those meshes are often Draco-compressed; they are decoded with the `draco-core` crate (Apache-2.0, a Rust reading of Google's Draco format). The self-test's "catalog-assets" step puts on Roblox's catalog item "Hooded Jacket - Gray" (8516620262). The place-upload route `/ide/publish/UploadExistingAsset` is the one Studio uses for publishing (`docs/AUTH.md`).
 
 Other files read at run time, outside the game's folder: an optional local asset
-store (`RUSTUDIO_LOCAL_ASSETS=<folder>` of `<id>[.ext]` files, off by default) and the person's rbxasset
+store (`STUDIO_LOCAL_ASSETS=<folder>` of `<id>[.ext]` files, off by default) and the person's rbxasset
 upload ledger `~/.local/share/rbxasset/ledger.json` with the files it points
 at (FBX model uploads among them, imported in memory). All read only:
-rustudio writes nothing into either.
+studio writes nothing into either.
 
 GUI measurements (top bar inset, text widths) were taken from Studio in
 an offline Studio; Place A' own notes on its uploads (Shared/GunMeshes, GrenadeArt)
@@ -66,20 +66,20 @@ confirmed how Roblox places imported FBX meshes.
 
 ## r-engine, r-object and r-interface
 
-rustudio's parity work uses the Anime-Vanguards projects
+studio's parity work uses the Anime-Vanguards projects
 [r-engine](https://github.com/Anime-Vanguards/r-engine),
 [r-object](https://github.com/Anime-Vanguards/r-object) and
 [r-interface](https://github.com/Anime-Vanguards/r-interface) (each
 © 2026 its authors, GPL-2.0-or-later) as references for Roblox behaviour:
 r-engine's parity probes and their recorded Roblox outputs
-(`tools/parity/`) are what many of rustudio's engine behaviours are checked
+(`tools/parity/`) are what many of studio's engine behaviours are checked
 against. Some code is derived from r-engine and used here under GPL-3.0,
 with a notice at the top of each file:
 
-| rustudio file | Derived from (r-engine) |
+| studio file | Derived from (r-engine) |
 |---|---|
-| `crates/rustudio-engine/src/runtime_json.rs` (JSONEncode number writer, JSONDecode parser and typed objects) | `src/services/json.rs` |
-| `crates/rustudio-physics/src/query_shapes.rs` (wedge/corner-wedge hull and truss ray tests) | `src/world/convex.rs`, `src/world/query.rs` |
+| `crates/studio-engine/src/runtime_json.rs` (JSONEncode number writer, JSONDecode parser and typed objects) | `src/services/json.rs` |
+| `crates/studio-physics/src/query_shapes.rs` (wedge/corner-wedge hull and truss ray tests) | `src/world/convex.rs`, `src/world/query.rs` |
 
 ## Bundled third-party art
 
@@ -90,14 +90,14 @@ with a notice at the top of each file:
 ## Vendored and patched crates
 
 Under `vendor/`, each with its upstream licence file and a note of what
-rustudio changed and why:
+studio changed and why:
 
 | Crate | Licence | Change |
 |---|---|---|
 | `luau0-src` (Luau) | MIT | host hooks, incl. `lua_hostcall` (`vendor/luau0-src/PATCHES.md`) |
 | `mlua` 0.12.2 | MIT | `Lua::with_current_state` for the direct Instance bridge (`vendor/mlua/PATCHES.md`) |
 | `rbx_dom_weak` 4.2.0 (rbx-dom) | MIT | bulk child detach and end-first child removal (`vendor/rbx_dom_weak/PATCHES.md`) |
-| `rustls` 0.23.46 | Apache-2.0 / ISC / MIT | `vendor/rustls/RUSTUDIO-PATCH.md` |
+| `rustls` 0.23.46 | Apache-2.0 / ISC / MIT | `vendor/rustls/STUDIO-PATCH.md` |
 | `egui` 0.36.2 | MIT / Apache-2.0 | click selection on press (see the root `Cargo.toml`) |
 | `mlua-sys` | MIT | see the root `Cargo.toml` |
 

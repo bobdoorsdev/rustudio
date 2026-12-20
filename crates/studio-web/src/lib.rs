@@ -1,4 +1,4 @@
-//! Rustudio Web (`eframe` + `egui-wgpu` + `rustudio-core` + `rustudio-render`).
+//! Studio Web (`eframe` + `egui-wgpu` + `studio-core` + `studio-render`).
 //!
 //! Milestone 1: Live 3D Roblox place/model viewer in the browser over WebGPU
 //! (with automatic WebGL2 fallback), Explorer/Inspector panel, fly/orbit
@@ -7,7 +7,7 @@
 pub mod viewer;
 
 use egui::{Color32, RichText};
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use crate::viewer::PlaceViewer;
 
@@ -68,7 +68,7 @@ impl eframe::App for WebShellApp {
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.label(
-                        RichText::new("Rustudio Web")
+                        RichText::new("Studio Web")
                             .strong()
                             .size(14.5)
                             .color(Color32::from_rgb(235, 238, 244)),

@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use egui::Key;
 use glam::Vec3;
 use rbx_dom_weak::{InstanceBuilder, types::{Ref, Variant}};
-use rustudio_core::{doc::{self, Document}, log::{Level, LogLine, tee_log}, mech};
-use rustudio_render::{camera::Camera, render::Renderer, scene::Scene};
+use studio_core::{doc::{self, Document}, log::{Level, LogLine, tee_log}, mech};
+use studio_render::{camera::Camera, render::Renderer, scene::Scene};
 
 /// A device without a keyboard or mouse that was given one (Device Simulator).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -35,7 +35,7 @@ pub struct Game {
     pub cam: Camera,
     pub scene: Scene,
     /// Cloud asset downloads + disk cache.
-    pub assets: rustudio_core::assets::AssetStore,
+    pub assets: studio_core::assets::AssetStore,
     pub log: Vec<LogLine>,
     pub account: crate::account::Account,
     /// The running Play / Run session, if any.
@@ -62,13 +62,13 @@ pub struct Game {
     pub fixed_dt: Option<f32>,
     /// The rig picker: Some(R15 / R6) is an explicit choice that wins over
     /// the place's setting and the avatar; None (Auto) lets them decide.
-    pub play_rig: Option<rustudio_engine::rig::RigType>,
+    pub play_rig: Option<studio_engine::rig::RigType>,
     /// Play opens on the client's view, as Studio does (the self-test's
     /// older steps turn this off to watch the server).
     pub play_shows_client: bool,
     /// Allows multi-client Play (`Server & Clients`) to open separate per-client
     /// tabs/OS windows while keeping the main viewport on Server. Disabled in
-    /// single-viewport hosts (`rustudio-player` and `--no-ui`).
+    /// single-viewport hosts (`studio-player` and `--no-ui`).
     pub allow_multi_window: bool,
     pub game_cursor_hidden: bool,
     /// Client ID that hid the main OS window cursor from an in-app `Tab::PlayClient`.
@@ -126,7 +126,7 @@ pub struct Game {
     pub rotate_inc: f32,
     pub local_space: bool,
     /// ScreenGuis / SurfaceGuis / BillboardGuis: textures, fonts, hover, focus.
-    pub gui: rustudio_engine::gui::Gui,
+    pub gui: studio_engine::gui::Gui,
     /// The game holds the cursor (UserInputService.MouseBehavior while playing).
     pub game_grab: Option<crate::game_view::LookGrab>,
     /// Active right-drag camera look with the cursor grabbed.
@@ -141,23 +141,23 @@ pub struct Game {
     pub right_pan: bool,
     pub render_state: Option<egui_wgpu::RenderState>,
     pub renderer: Option<Box<Renderer>>,
-    pub(crate) automatic_quality: rustudio_render::quality::Automatic,
-    pub(crate) quality_frame_at: Option<(rustudio_core::time::Instant, bool)>,
+    pub(crate) automatic_quality: studio_render::quality::Automatic,
+    pub(crate) quality_frame_at: Option<(studio_core::time::Instant, bool)>,
     pub(crate) quality_cpu_ms: f32,
     pub quality_frame_cpu_ms: Option<f32>,
     /// The document's Highlights, kept from its change journal (viewport.rs).
-    pub highlight_index: Option<rustudio_core::doc::ClassIndex>,
+    pub highlight_index: Option<studio_core::doc::ClassIndex>,
     /// The document's ForceFields, kept from its change journal (game_view.rs).
-    pub forcefield_index: Option<rustudio_core::doc::ClassIndex>,
+    pub forcefield_index: Option<studio_core::doc::ClassIndex>,
     /// Accumulated animation clock (seconds) for ForceField visuals in Edit and Play.
     pub forcefield_clock: f32,
     /// ParticleEmitters, Beams and Trails (round 25).
-    pub effects: rustudio_render::effects::Effects,
+    pub effects: studio_render::effects::Effects,
     /// Accumulated dt for `effects` across skipped background-Server render frames.
     pub(crate) effects_accum_dt: f32,
     /// Loaded MeshPart / SpecialMesh geometry.
-    pub meshes: rustudio_core::assets::MeshCache,
-    pub textures: rustudio_core::assets::TextureCache,
+    pub meshes: studio_core::assets::MeshCache,
+    pub textures: studio_core::assets::TextureCache,
     /// Clothing-template box meshes by body part name.
     pub clothing_meshes: std::collections::HashMap<String, u32>,
     /// The parts inside drawn ViewportFrames (vf_render.rs), drawn by the
@@ -186,18 +186,18 @@ pub struct Game {
     pub terrain_tris: usize,
     /// The terrain as last drawn (document id, Terrain, voxels), so an edit
     /// re-meshes only the chunks it changed (round 21).
-    pub terrain_drawn: Option<(u64, rbx_dom_weak::types::Ref, rustudio_core::terrain::Voxels)>,
+    pub terrain_drawn: Option<(u64, rbx_dom_weak::types::Ref, studio_core::terrain::Voxels)>,
     /// Length + FNV-1a hash of the last decoded `Terrain.SmoothGrid` bytes so
     /// Edit ↔ Play switches with identical terrain skip re-decoding `Voxels`.
     pub terrain_grid_sig: Option<(usize, u64)>,
-    /// The shared grid the drawn voxels copy (`rustudio_core::terrain_store`)
+    /// The shared grid the drawn voxels copy (`studio_core::terrain_store`)
     /// and the revision they are at, when the SmoothGrid stands for one.
-    pub terrain_shared: Option<(std::sync::Arc<rustudio_core::terrain_store::Shared>, u64)>,
+    pub terrain_shared: Option<(std::sync::Arc<studio_core::terrain_store::Shared>, u64)>,
     /// Terrain shader parameters to rebuild (colours, packs arriving), and
     /// the material-pack generation they were built at.
     pub terrain_params_dirty: bool,
     pub terrain_params_gen: u64,
-    pub terrain_present: [bool; rustudio_core::terrain::MATERIAL_SLOTS],
+    pub terrain_present: [bool; studio_core::terrain::MATERIAL_SLOTS],
     /// Chunks with Grass tops (decoration candidates) and those whose blades
     /// are built.
     pub terrain_grass_chunks: std::collections::HashSet<[i32; 3]>,
@@ -207,19 +207,19 @@ pub struct Game {
     /// The water look last drawn (WaterColor, WaterTransparency, WaterReflectance).
     pub terrain_water_look: Option<([u8; 3], f32, f32)>,
     /// Terrain water's waves and clearness for the water pass (round 24).
-    pub water_waves: rustudio_render::water::WaterLook,
+    pub water_waves: studio_render::water::WaterLook,
     /// Studio's scene environment probe (env_probe.rs).
-    pub env_probe: rustudio_engine::env_probe::EnvProbe,
+    pub env_probe: studio_engine::env_probe::EnvProbe,
     /// A brush stroke's voxels, the chunks it touched and whether water may
     /// have changed: drawn next frame without decoding the grid.
-    pub terrain_brushed: Option<(rustudio_core::terrain::Voxels, Vec<[i32; 3]>, bool)>,
+    pub terrain_brushed: Option<(studio_core::terrain::Voxels, Vec<[i32; 3]>, bool)>,
     /// Coarse terrain levels (a streaming game's distant terrain), drawn
     /// beyond the voxels and never collided with; their changed chunks are
     /// meshed each frame.
-    pub terrain_lod: rustudio_core::terrain::LodTerrain,
+    pub terrain_lod: studio_core::terrain::LodTerrain,
     /// Coarse terrain chunks meshed elsewhere (the gameplay worker's Game),
     /// to hand to the renderer.
-    pub terrain_lod_meshes: Vec<rustudio_core::terrain::LodMesh>,
+    pub terrain_lod_meshes: Vec<studio_core::terrain::LodMesh>,
     /// Local lights, sky faces and the sky-visibility map.
     pub lighting: crate::game_view::LightingState,
     /// The 3D view rendered at this many pixels instead of its panel's
@@ -227,9 +227,9 @@ pub struct Game {
     /// steps that compare with a Studio capture 's view size.
     pub view_render_size: Option<[u32; 2]>,
     /// Extra 3D adornments for this frame (Team Create collaborator camera gizmos).
-    pub extra_adorn: Vec<rustudio_render::adorn::AdornDraw>,
+    pub extra_adorn: Vec<studio_render::adorn::AdornDraw>,
     /// Extra Highlight draws for this frame (Team Create collaborator selections).
-    pub extra_highlights: Vec<rustudio_render::highlight::HighlightDraw>,
+    pub extra_highlights: Vec<studio_render::highlight::HighlightDraw>,
     /// Whether Play Core UI (`CoreGui`: topbar, leaderboard, chat, backpack, …)
     /// is shown (View > Show Core UI; off by default in `--headless` runs).
     pub show_core_gui: bool,
@@ -305,33 +305,33 @@ impl Game {
             return true;
         }
         #[cfg(target_os = "android")]
-        if rustudio_core::android_ffi::is_chromeos() && !rustudio_core::rustudio_settings::mobile_ui() {
+        if studio_core::android_ffi::is_chromeos() && !studio_core::studio_settings::mobile_ui() {
             return false;
         }
         #[cfg(target_os = "ios")]
-        if rustudio_core::ios_ffi::has_hardware_keyboard() {
+        if studio_core::ios_ffi::has_hardware_keyboard() {
             return false;
         }
         self.device.is_none()
             && (cfg!(any(target_os = "android", target_os = "ios"))
                 || (cfg!(target_arch = "wasm32")
-                    && (rustudio_core::rustudio_settings::mobile_ui()
-                        || rustudio_core::rustudio_settings::touch_device())))
+                    && (studio_core::studio_settings::mobile_ui()
+                        || studio_core::studio_settings::touch_device())))
     }
 
     /// What the client is told about its device: the simulated device's own
     /// input, else real mobile touch when running on a touch screen, else
     /// Studio's desktop; a key on a phone, or a mouse or key on a console,
     /// turns its keyboard and mouse on until the next touch.
-    pub fn device_input(&self) -> rustudio_engine::runtime::ext::DeviceInput {
-        use rustudio_core::devices::{DisplaySize, InputFlags, Preferred};
+    pub fn device_input(&self) -> studio_engine::runtime::ext::DeviceInput {
+        use studio_core::devices::{DisplaySize, InputFlags, Preferred};
         let mut d = match &self.device {
             Some(v) => v.input(),
             None if self.native_touch_mode() => {
                 let w = self.viewport_rect.width().max(1.0);
                 let h = self.viewport_rect.height().max(1.0);
                 let safe = self.active_native_safe_insets(self.viewport_rect);
-                rustudio_engine::runtime::ext::DeviceInput {
+                studio_engine::runtime::ext::DeviceInput {
                     flags: InputFlags {
                         touch: true,
                         keyboard: false,
@@ -364,7 +364,7 @@ impl Game {
                 d.flags.preferred = Preferred::KeyboardAndMouse;
             }
         }
-        if rustudio_engine::mouse_lock::virtual_mouse_active() {
+        if studio_engine::mouse_lock::virtual_mouse_active() {
             d.flags.mouse = true;
         }
         // The virtual controller connects a gamepad at once; PreferredInput
@@ -399,7 +399,7 @@ impl Game {
             && self
                 .play
                 .as_ref()
-                .is_some_and(|s| s.mode == rustudio_engine::runtime::RunMode::Play)
+                .is_some_and(|s| s.mode == studio_engine::runtime::RunMode::Play)
     }
 
     /// Touch mode: Play on a simulated touch device without a mouse (phones,
@@ -409,7 +409,7 @@ impl Game {
             && self
                 .play
                 .as_ref()
-                .is_some_and(|s| s.showing == rustudio_engine::runtime::Side::Client)
+                .is_some_and(|s| s.showing == studio_engine::runtime::Side::Client)
     }
 
     /// The device screen's centre and extent in GUI coordinates (the
@@ -450,19 +450,19 @@ impl Game {
     pub fn new(render_state: Option<egui_wgpu::RenderState>) -> Self {
         let mut gpu_name: Option<String> = None;
         let renderer = render_state.as_ref().map(|rs| {
-            rustudio_render::gpu_health::watch(&rs.adapter, &rs.device);
+            studio_render::gpu_health::watch(&rs.adapter, &rs.device);
             // Weak-GPU mode and the renderer's binding set (gpu_caps.rs),
             // before automatic_quality below takes its first level.
-            let caps = rustudio_render::gpu_caps::GpuCaps::of_adapter(&rs.adapter, &rs.device);
+            let caps = studio_render::gpu_caps::GpuCaps::of_adapter(&rs.adapter, &rs.device);
             gpu_name = Some(caps.name.clone());
-            rustudio_core::rustudio_settings::set_weak_gpu(rustudio_render::gpu_caps::decide_lowend(&caps));
+            studio_core::studio_settings::set_weak_gpu(studio_render::gpu_caps::decide_lowend(&caps));
             // The driver's pipeline cache from the last run, before the
             // first pipelines are made (pipeline_cache.rs).
-            rustudio_render::pipeline_cache::init(&rs.device, &rs.adapter.get_info(), rustudio_core::assets::cache_dir());
+            studio_render::pipeline_cache::init(&rs.device, &rs.adapter.get_info(), studio_core::assets::cache_dir());
             Renderer::with_caps_boxed(&rs.device, &rs.queue, &caps)
         });
         let automatic_quality = match gpu_name.as_deref() {
-            Some(name) => rustudio_render::quality::Automatic::for_gpu(name),
+            Some(name) => studio_render::quality::Automatic::for_gpu(name),
             None => Default::default(),
         };
         Self {
@@ -526,7 +526,7 @@ impl Game {
             game_grab: None,
             look_grab: None,
             look_grab_ended: false,
-            grab_use_confined: !rustudio_engine::mouse_lock::platform_locks(),
+            grab_use_confined: !studio_engine::mouse_lock::platform_locks(),
             right_pan: false,
             render_state,
             renderer,
@@ -561,7 +561,7 @@ impl Game {
             terrain_shared: None,
             terrain_params_dirty: true,
             terrain_params_gen: u64::MAX,
-            terrain_present: [false; rustudio_core::terrain::MATERIAL_SLOTS],
+            terrain_present: [false; studio_core::terrain::MATERIAL_SLOTS],
             terrain_grass_chunks: Default::default(),
             terrain_grass_built: Default::default(),
             terrain_grass_density: -1.0,
@@ -586,8 +586,8 @@ impl Game {
 
 fn timestamp() -> String {
     // Studio's Output timestamp: HH:MM:SS.mmm in local time.
-    let ms = rustudio_core::time::SystemTime::now()
-        .duration_since(rustudio_core::time::UNIX_EPOCH)
+    let ms = studio_core::time::SystemTime::now()
+        .duration_since(studio_core::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     let secs = (ms / 1000) as i64;
@@ -603,7 +603,7 @@ impl Game {
         let text = text.into();
         if matches!(level, Level::Warn | Level::Error) {
             eprintln!("[{level:?}] {text}");
-            rustudio_core::log::mirror_play_log(level, &text);
+            studio_core::log::mirror_play_log(level, &text);
         }
         tee_log(&text);
         self.log.push(LogLine {
@@ -742,12 +742,12 @@ impl Game {
     /// Puts the avatar's clothing, face and accessories on a new character
     /// (server DataModel; they replicate like any other instances). The look
     /// is the person's session avatar; the placement is avatar's
-    /// (crates/rustudio-engine/src/avatar.rs, engine code, which cannot hold an `impl Game`).
+    /// (crates/studio-engine/src/avatar.rs, engine code, which cannot hold an `impl Game`).
     pub fn dress_character(&mut self, model: Ref) {
         let Some(look) = self.account.avatar().cloned() else {
             return;
         };
-        rustudio_engine::avatar::dress(&mut self.doc, model, &look);
+        studio_engine::avatar::dress(&mut self.doc, model, &look);
     }
 }
 
@@ -774,18 +774,18 @@ pub trait GameHost {
         None
     }
     fn document_changed(&mut self, _doc: &Document) {}
-    fn load_plugins(&mut self, _runtime: &rustudio_engine::runtime::Runtime) {}
-    fn unload_plugins(&mut self, _runtime: &rustudio_engine::runtime::Runtime) {}
+    fn load_plugins(&mut self, _runtime: &studio_engine::runtime::Runtime) {}
+    fn unload_plugins(&mut self, _runtime: &studio_engine::runtime::Runtime) {}
     fn plugin_pins(&self, _lua: &mlua::Lua) -> std::collections::HashSet<Ref> {
         Default::default()
     }
     fn keep_play_layout(
         &self,
-        _old: &HashMap<Ref, rustudio_engine::gui::GuiBox>,
-        _new: &mut HashMap<Ref, rustudio_engine::gui::GuiBox>,
+        _old: &HashMap<Ref, studio_engine::gui::GuiBox>,
+        _new: &mut HashMap<Ref, studio_engine::gui::GuiBox>,
     ) {}
     fn end_test(&mut self, value: String, log: &[LogLine]) {
-        rustudio_engine::runtime::domains::testing::report_test_run(&value, log);
+        studio_engine::runtime::domains::testing::report_test_run(&value, log);
     }
 }
 
@@ -793,12 +793,12 @@ impl GameHost for () {}
 
 impl Game {
     pub fn poll_assets(&mut self) {
-        for (err, m) in rustudio_core::studio_content::take_messages() {
+        for (err, m) in studio_core::studio_content::take_messages() {
             if err { self.error(m) } else { self.info(m) }
         }
         self.assets.set_client(self.account.shared_client());
-        // --fixed-dt: last frame's downloads land now, not whenever (crates/rustudio-core/src/sim_clock.rs).
-        if rustudio_core::sim_clock::on() {
+        // --fixed-dt: last frame's downloads land now, not whenever (crates/studio-core/src/sim_clock.rs).
+        if studio_core::sim_clock::on() {
             self.assets.wait_pending(std::time::Duration::from_secs(60));
         }
         let done = self.assets.poll();
@@ -807,37 +807,37 @@ impl Game {
         if self.textures.poll_decoded() | self.meshes.poll() {
             self.asset_gen += 1;
         }
-        if rustudio_core::load_trace::on() {
+        if studio_core::load_trace::on() {
             let (pending, loaded) = self.textures.counts();
-            rustudio_core::load_trace::assets(self.meshes.count(), pending, loaded);
+            studio_core::load_trace::assets(self.meshes.count(), pending, loaded);
         }
         // (the memory a load's decodes and downloads freed goes back to the
-        // system once it settles: crates/rustudio-core/src/heap.rs)
-        rustudio_core::heap::settle(self.textures.counts().0 > 0 || !done.is_empty());
+        // system once it settles: crates/studio-core/src/heap.rs)
+        studio_core::heap::settle(self.textures.counts().0 > 0 || !done.is_empty());
         if !done.is_empty() {
             self.meshes.retry(&done);
             self.textures.retry(&done);
             self.asset_gen += 1;
         }
         // Material texture packs load on their own threads.
-        let mat_gen = rustudio_render::matpack::generation();
+        let mat_gen = studio_render::matpack::generation();
         if mat_gen != self.material_gen {
             self.material_gen = mat_gen;
             self.asset_gen += 1;
         }
-        let wrap_gen = rustudio_render::wrap::generation();
+        let wrap_gen = studio_render::wrap::generation();
         if wrap_gen != self.wrap_gen {
             self.wrap_gen = wrap_gen;
             self.asset_gen += 1;
         }
-        let skin_gen = rustudio_render::skin::base_generation();
+        let skin_gen = studio_render::skin::base_generation();
         if skin_gen != self.skin_gen {
             self.skin_gen = skin_gen;
             self.asset_gen += 1;
         }
         // Web Studio background packs (`studio-extra`, `studio-coreui`, CDN zips)
         // stream files into the in-memory VFS after frame 1.
-        let vfs_gen = rustudio_core::studio_vfs::generation();
+        let vfs_gen = studio_core::studio_vfs::generation();
         if vfs_gen != self.vfs_gen {
             self.vfs_gen = vfs_gen;
             self.meshes.retry_local();
@@ -856,8 +856,8 @@ impl Game {
         #[allow(unused_mut)]
         let mut step = self.fixed_dt.unwrap_or_else(|| crate::run_harness::frame_grid(dt));
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(fixed) = self.fixed_dt.filter(|_| std::env::var_os("RUSTUDIO_GAME_CLOCK").is_some()) {
-            step += rustudio_engine::runtime::take_game_clock_spent(1.0 / fixed);
+        if let Some(fixed) = self.fixed_dt.filter(|_| std::env::var_os("STUDIO_GAME_CLOCK").is_some()) {
+            step += studio_engine::runtime::take_game_clock_spent(1.0 / fixed);
         }
         step
     }
@@ -871,7 +871,7 @@ pub fn set_camera_focus_position(camera: &mut rbx_dom_weak::Instance, position: 
         Some(Variant::CFrame(cf)) => *cf,
         _ => rbx_dom_weak::types::CFrame::identity(),
     };
-    focus.position = rustudio_core::math::rv3(position);
+    focus.position = studio_core::math::rv3(position);
     camera.properties.insert(key, Variant::CFrame(focus));
 }
 
@@ -884,7 +884,7 @@ impl Game {
             Some(Variant::Ref(r)) if self.doc.exists(r) => Some(r),
             _ => self.doc.find_child(ws, "Camera"),
         };
-        let Some(xf) = cam.and_then(|c| rustudio_render::scene::xform_of(&self.doc, c)) else {
+        let Some(xf) = cam.and_then(|c| studio_render::scene::xform_of(&self.doc, c)) else {
             return false;
         };
         // The origin is a valid position entered in Camera properties.
@@ -893,7 +893,7 @@ impl Game {
         }
         let look = -xf.rot.z_axis;
         let focus = cam.and_then(|c| match self.doc.prop(c, "Focus") {
-            Some(Variant::CFrame(f)) => Some(rustudio_core::math::v3(f.position)),
+            Some(Variant::CFrame(f)) => Some(studio_core::math::v3(f.position)),
             _ => None,
         });
         self.cam = Camera {
@@ -905,7 +905,7 @@ impl Game {
         self.cam.focus = focus
             .filter(|f| f.is_finite())
             .unwrap_or(xf.pos + look * 20.0);
-        if let Some(fov) = cam.and_then(|c| rustudio_core::doc::f32_of(self.doc.prop(c, "FieldOfView"))) {
+        if let Some(fov) = cam.and_then(|c| studio_core::doc::f32_of(self.doc.prop(c, "FieldOfView"))) {
             if fov.is_finite() && (1.0..=120.0).contains(&fov) {
                 self.cam.fov_deg = fov;
             }
@@ -958,7 +958,7 @@ impl Game {
             return;
         }
         let rot = glam::Mat3::from_cols(c.right(), c.up(), -c.forward());
-        let cf = rustudio_core::math::Xform { pos: c.pos, rot }.to_cframe();
+        let cf = studio_core::math::Xform { pos: c.pos, rot }.to_cframe();
         if let Some(inst) = self.doc.dom.get_by_ref_mut(cam_ref) {
             inst.properties
                 .insert(rbx_dom_weak::ustr("CFrame"), Variant::CFrame(cf));
@@ -1006,7 +1006,7 @@ impl Game {
     /// skinning slots, and geometry/collision/audio caches) when switching to
     /// another place, then returns freed heap pages to the OS.
     pub fn reset_place_caches(&mut self) {
-        rustudio_render::render_thread::wait();
+        studio_render::render_thread::wait();
         if self.play.is_none() {
             if let (Some(renderer), Some(rs)) = (self.renderer.as_mut(), self.render_state.as_ref()) {
                 renderer.reset_for_new_place(rs);
@@ -1033,7 +1033,7 @@ impl Game {
         self.terrain_shared = None;
         self.terrain_params_dirty = true;
         self.terrain_params_gen = u64::MAX;
-        self.terrain_present = [false; rustudio_core::terrain::MATERIAL_SLOTS];
+        self.terrain_present = [false; studio_core::terrain::MATERIAL_SLOTS];
         self.terrain_grass_chunks.clear();
         self.terrain_grass_built.clear();
         self.terrain_grass_density = -1.0;
@@ -1045,23 +1045,23 @@ impl Game {
         self.env_probe = Default::default();
         self.lighting.reset_for_new_place();
 
-        rustudio_core::assets::clear_mesh_triangles_cache();
-        rustudio_core::mesh_bvh::clear_cache();
-        rustudio_physics::physics::clear_caches();
-        rustudio_engine::gui::clear_measured_cache();
-        rustudio_engine::runtime::domains::media::clear_pcm_cache();
+        studio_core::assets::clear_mesh_triangles_cache();
+        studio_core::mesh_bvh::clear_cache();
+        studio_physics::physics::clear_caches();
+        studio_engine::gui::clear_measured_cache();
+        studio_engine::runtime::domains::media::clear_pcm_cache();
 
         // Compact optional GUI/WorldGui/PostFx caches for the previous place
         // and clear any transient OS memory-pressure step-down latch.
-        rustudio_render::gpu_health::clear_memory_pressure();
-        rustudio_render::gpu_health::bump_pressure_epoch();
+        studio_render::gpu_health::clear_memory_pressure();
+        studio_render::gpu_health::bump_pressure_epoch();
 
         // On memory-constrained platforms, drop raw in-memory asset byte
         // copies too (they reload fast from local disk cache / studio_vfs).
         #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
         self.assets.trim_memory();
 
-        rustudio_core::heap::trim();
+        studio_core::heap::trim();
     }
 
     /// Compact one-line subsystem memory breakdown for iOS Jetsam diagnostics.
@@ -1079,16 +1079,16 @@ impl Game {
             .map_or(0, |(_, _, v)| v.chunk_count());
         // Each 32^3 voxel chunk holds 32 KiB mat + 32 KiB occ (+ optional water).
         let voxels_mib = (voxels_chunks * 64) >> 10;
-        let tris_mib = rustudio_core::assets::mesh_triangles_bytes() >> 20;
-        let (col_q, col_n) = rustudio_physics::collision::stats();
-        let (pcm_bytes, pcm_n) = rustudio_engine::runtime::domains::media::pcm_cache_stats();
+        let tris_mib = studio_core::assets::mesh_triangles_bytes() >> 20;
+        let (col_q, col_n) = studio_physics::collision::stats();
+        let (pcm_bytes, pcm_n) = studio_engine::runtime::domains::media::pcm_cache_stats();
         let q_desc = self.quality_summary();
         let cpu_ms = self.quality_cpu_ms;
         let lights_n = self.lighting.drawn_lights;
         let fx_n = self.effects.drawn_count();
         let clouds_on = u8::from(
             self.quality_profile().is_none_or(|p| p.clouds())
-                && rustudio_render::clouds::look(&self.doc).is_some(),
+                && studio_render::clouds::look(&self.doc).is_some(),
         );
         let (lua_s, lua_c) = self
             .play
@@ -1128,16 +1128,16 @@ impl Game {
         format_quality_summary(
             self.quality_profile(),
             self.is_playing(),
-            rustudio_engine::gui::share().saved_quality,
-            rustudio_core::rustudio_settings::performance_value("detail"),
-            rustudio_core::rustudio_settings::performance_value("shadows"),
-            rustudio_core::rustudio_settings::performance_value("ssao"),
+            studio_engine::gui::share().saved_quality,
+            studio_core::studio_settings::performance_value("detail"),
+            studio_core::studio_settings::performance_value("shadows"),
+            studio_core::studio_settings::performance_value("ssao"),
         )
     }
 }
 
 fn format_quality_summary(
-    profile: Option<rustudio_render::quality::Profile>,
+    profile: Option<studio_render::quality::Profile>,
     playing: bool,
     saved_play_quality: Option<u8>,
     detail: &str,
@@ -1275,7 +1275,7 @@ pub fn build_demo_parts(doc: &mut Document) -> Ref {
                 sss,
                 InstanceBuilder::new("Script")
                     .with_name("Main")
-                    .with_property("Source", "print(\"Hello from rustudio\")\n".to_string()),
+                    .with_property("Source", "print(\"Hello from studio\")\n".to_string()),
             );
         }
         last
@@ -1325,7 +1325,7 @@ mod native_safe_inset_tests {
         let mut game = Game::new(None);
         game.doc = doc::Document::new_place();
         let camera = game.doc.ensure_current_camera().unwrap();
-        let default = rustudio_render::scene::xform_of(&game.doc, camera).unwrap();
+        let default = studio_render::scene::xform_of(&game.doc, camera).unwrap();
         assert!(game.use_saved_camera());
         assert_eq!(game.cam.pos, default.pos);
         game.cam.pos = Vec3::ZERO;
@@ -1406,7 +1406,7 @@ mod native_safe_inset_tests {
             Some(Variant::Ref(r)) => r,
             other => panic!("expected CurrentCamera ref, got {other:?}"),
         };
-        let xf = rustudio_render::scene::xform_of(&g.doc, cam_ref).expect("Camera CFrame");
+        let xf = studio_render::scene::xform_of(&g.doc, cam_ref).expect("Camera CFrame");
         assert!((xf.pos - Vec3::new(-12.0, 34.0, 56.0)).length() < 1e-3);
     }
 
@@ -1424,12 +1424,12 @@ mod native_safe_inset_tests {
         let d1 = g.device_input();
         assert!(d1.flip);
         assert!(d1.flags.keyboard && d1.flags.mouse);
-        assert_eq!(d1.flags.preferred, rustudio_core::devices::Preferred::KeyboardAndMouse);
+        assert_eq!(d1.flags.preferred, studio_core::devices::Preferred::KeyboardAndMouse);
     }
 
     #[test]
     fn quality_summary_distinguishes_auto_slider_and_manual() {
-        use rustudio_render::quality::Profile;
+        use studio_render::quality::Profile;
         assert_eq!(
             format_quality_summary(Some(Profile::at(10)), false, None, "high", "full", "on"),
             "auto(L10)"

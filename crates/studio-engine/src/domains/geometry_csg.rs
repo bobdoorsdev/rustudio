@@ -1,2 +1,2 @@
-//! Re-export of the pure BSP CSG solver from `rustudio_core::csg`.
-pub use rustudio_core::csg::*;
+//! Re-export of the pure BSP CSG solver from `studio_core::csg`.
+pub use studio_core::csg::*;

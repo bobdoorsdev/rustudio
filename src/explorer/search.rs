@@ -3,8 +3,8 @@
 //! searches per place, newest first, removing exact duplicates.
 use super::*;
 use egui::{vec2, Align2, FontId, Id, Key, Ui};
-use rustudio_core::{doc::db, rustudio_settings as settings};
-use rustudio_engine::ti;
+use studio_core::{doc::db, studio_settings as settings};
+use studio_engine::ti;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Menu {
@@ -31,7 +31,7 @@ fn history_path(_place: u64) -> Option<std::path::PathBuf> {
 fn history_path(place: u64) -> Option<std::path::PathBuf> {
     Some(
         dirs::config_dir()?
-            .join("rustudio/explorer-history")
+            .join("studio/explorer-history")
             .join(format!("{place}.json")),
     )
 }

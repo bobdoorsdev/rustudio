@@ -28,7 +28,7 @@ use std::sync::{Arc, Condvar, Mutex};
 #[cfg(target_arch = "wasm32")]
 use std::sync::{Arc, Mutex};
 use rustc_hash::{FxHashMap, FxHashSet};
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 
 /// The longest the In-Experience list lags edits (`step_experience_scan`).
 const EXPERIENCE_RESCAN: Duration = Duration::from_secs(1);
@@ -39,8 +39,8 @@ const SCAN_CLOCK_STRIDE: usize = 1024;
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{PropMap, Ustr};
-use rustudio_account::cloud::CloudPlace;
-use rustudio_core::doc::{Document, Mark, UNSAVED_SERVICES};
+use studio_account::cloud::CloudPlace;
+use studio_core::doc::{Document, Mark, UNSAVED_SERVICES};
 use serde::{Deserialize, Serialize};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -896,7 +896,7 @@ pub struct AssetManager {
     pub http: Arc<dyn Http>,
     #[cfg(target_arch = "wasm32")]
     pub http: Arc<WebHttp>,
-    pub session: Option<rustudio_account::session::Session>,
+    pub session: Option<studio_account::session::Session>,
     pub user_id: u64,
     pub user_name: String,
     pub signed_in: bool,
@@ -982,7 +982,7 @@ impl ImportModal {
             let bytes_opt: Option<&[u8]> = item.bytes.as_deref();
 
             item.missing_companions = match bytes_opt {
-                Some(b) => rustudio_core::asset_import::missing_gltf_buffers(b, base_dir, siblings),
+                Some(b) => studio_core::asset_import::missing_gltf_buffers(b, base_dir, siblings),
                 None => Vec::new(),
             };
         }
@@ -1149,9 +1149,9 @@ impl AssetManager {
         save_persist(&self.persist);
     }
 
-    pub fn set_session(&mut self, session: Option<(rustudio_account::session::Session, u64)>) {
+    pub fn set_session(&mut self, session: Option<(studio_account::session::Session, u64)>) {
         #[cfg(not(target_arch = "wasm32"))]
-        let offline = std::env::var_os("RUSTUDIO_TOOLBOX_OFFLINE").is_some();
+        let offline = std::env::var_os("STUDIO_TOOLBOX_OFFLINE").is_some();
         let new_uid = session.as_ref().map(|(_, u)| *u).unwrap_or(0);
         let new_signed = session.is_some();
         if new_uid == self.user_id && new_signed == self.signed_in {
@@ -2301,7 +2301,7 @@ fn now_iso() -> String {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn persist_path() -> Option<PathBuf> {
-    Some(dirs::config_dir()?.join("rustudio").join("asset_manager.json"))
+    Some(dirs::config_dir()?.join("studio").join("asset_manager.json"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2315,7 +2315,7 @@ fn load_persist() -> Persist {
 
 #[cfg(target_arch = "wasm32")]
 fn load_persist() -> Persist {
-    rustudio_account::store::load_str("rustudio_asset_manager")
+    studio_account::store::load_str("studio_asset_manager")
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }
@@ -2334,7 +2334,7 @@ fn save_persist(p: &Persist) {
 #[cfg(target_arch = "wasm32")]
 fn save_persist(p: &Persist) {
     if let Ok(json) = serde_json::to_string(p) {
-        rustudio_account::store::save_str("rustudio_asset_manager", &json);
+        studio_account::store::save_str("studio_asset_manager", &json);
     }
 }
 

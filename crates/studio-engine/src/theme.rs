@@ -6,7 +6,7 @@
 //! Studio Baseplate screenshot (Vinegar) — panel #191a1f, headers #202227, menu
 //! bar #121215, fields #2c2d33, active tab #33343a, dividers #353741, accent
 //! #335fff (the Play button) — and Studio's "Select Color" (0.1, 0.6, 1) /
-//! "Hover Over Color" (0.7, 0.9, 1) settings. rustudio's name and icons stay
+//! "Hover Over Color" (0.7, 0.9, 1) settings. studio's name and icons stay
 //! its own.
 
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering};
@@ -637,7 +637,7 @@ pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     s.tab.tab_body.inner_margin = egui::Margin::same(4);
     s.separator.width = f32::from_bits(SLOT_DOCK_SEPARATOR_WIDTH.load(Ordering::Relaxed));
     if cfg!(any(target_os = "ios", target_os = "android"))
-        || rustudio_core::rustudio_settings::touch_device()
+        || studio_core::studio_settings::touch_device()
     {
         // Keep the full-height touch hit strip thin (~9dp total, ~2.5dp overhang
         // per side) so it stays completely clear of Explorer's expand chevrons
@@ -741,7 +741,7 @@ mod tests {
     fn touch_device_dock_style_widens_panel_resize_handles() {
         let _g = LOCK.lock().unwrap();
         let _ui_mode =
-            rustudio_core::rustudio_settings::override_ui_mode_for_thread(None, Some(true));
+            studio_core::studio_settings::override_ui_mode_for_thread(None, Some(true));
         let style_src = egui::Style::default();
 
         let touch_dock = dock_style(&style_src);

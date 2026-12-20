@@ -2,13 +2,13 @@
 //! that slot's filtered replica. No user/player ID travels with the input.
 use super::super::sa_physics::ClientPhysics;
 use super::*;
-use rustudio_engine::input_stream::{self, ActionValue, InputFrame};
-use rustudio_engine::runtime::domains::world::controls::{self, Kind, Val};
-use rustudio_engine::runtime::{BindKind, PlayPeer};
+use studio_engine::input_stream::{self, ActionValue, InputFrame};
+use studio_engine::runtime::domains::world::controls::{self, Kind, Val};
+use studio_engine::runtime::{BindKind, PlayPeer};
 
 pub(super) type Schemas = Vec<(Ref, Vec<(String, Kind, Val)>)>;
 
-fn map_instance(value: &mut Val, refs: &rustudio_core::RefMap) {
+fn map_instance(value: &mut Val, refs: &studio_core::RefMap) {
     if let Val::Inst(r) = value {
         *r = refs.get(r).copied().unwrap_or_else(Ref::none);
     }
@@ -67,7 +67,7 @@ pub(super) fn import(rt: &Runtime, map: &RepMap, mut schemas: Schemas) {
     controls::import_schemas(&rt.lua, &schemas, &map.s2c);
 }
 
-fn to_wire(input: &mut InputFrame, refs: &rustudio_core::RefMap) {
+fn to_wire(input: &mut InputFrame, refs: &studio_core::RefMap) {
     input.actions.retain_mut(|(id, _)| {
         let Some(&wire) = refs.get(id) else { return false };
         *id = wire;
@@ -146,7 +146,7 @@ pub(super) fn step_synced(
         for frame in first..first + u64::from(count) {
             let input = if server_authority {
                 let mut inp = input_stream::collect_client(&rt.lua, frame)
-                    .map_err(|e| rustudio_engine::runtime::describe_error(&e))?;
+                    .map_err(|e| studio_engine::runtime::describe_error(&e))?;
                 if clock_synced {
                     inp.intended_frame = Some(frame);
                 }
@@ -300,7 +300,7 @@ pub(in crate::play) fn consume(game: &mut Game, server_frame: u64) -> bool {
             if let Some(mut w) = rt.world_mut() {
                 w.output.push((
                     Level::Warn,
-                    format!("Play input: {}", rustudio_engine::runtime::describe_error(&e)),
+                    format!("Play input: {}", studio_engine::runtime::describe_error(&e)),
                 ));
             }
         }
@@ -312,7 +312,7 @@ pub(in crate::play) fn consume(game: &mut Game, server_frame: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_engine::runtime::security::GAME;
+    use studio_engine::runtime::security::GAME;
 
     #[test]
     fn input_queue_keeps_accepted_edges_and_retries_rejected_steps() {
@@ -346,7 +346,7 @@ mod tests {
         let mut host = Game::new(None);
         let dt = 1.0 / 60.;
         host.fixed_dt = Some(dt);
-        rustudio_core::authority::set_server(&mut host.doc);
+        studio_core::authority::set_server(&mut host.doc);
         host.start_play_multi(0, &mut (), false, None);
         for i in 0..2 {
             assert_eq!(host.add_play_slot(&mut (), true), Some(i));
@@ -584,7 +584,7 @@ mod tests {
         let mut host = Game::new(None);
         let dt = 1.0 / 60.0;
         host.fixed_dt = Some(dt);
-        rustudio_core::authority::set_server(&mut host.doc);
+        studio_core::authority::set_server(&mut host.doc);
         host.start_play_multi(0, &mut (), false, None);
         assert_eq!(host.add_play_slot(&mut (), true), Some(0));
         host.server_front();
@@ -622,7 +622,7 @@ mod tests {
         let mut host = Game::new(None);
         let dt = 1.0 / 60.0;
         host.fixed_dt = Some(dt);
-        rustudio_core::authority::set_server(&mut host.doc);
+        studio_core::authority::set_server(&mut host.doc);
         host.start_play_multi(0, &mut (), false, None);
         let ctx = egui::Context::default();
         // Host runs 200 ticks BEFORE the guest joins (simulating CoreScripts init delay).

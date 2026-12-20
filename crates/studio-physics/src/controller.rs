@@ -7,7 +7,7 @@
 
 use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::Ref;
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 
 use crate::physics::live::SensorOut;
 
@@ -202,7 +202,7 @@ impl Default for SensorHit {
             floor_friction: 0.3,
             floor_friction_weight: 1.0,
             floor_dynamic: false,
-            floor_material: rustudio_core::mech::MATERIAL_AIR,
+            floor_material: studio_core::mech::MATERIAL_AIR,
         }
     }
 }

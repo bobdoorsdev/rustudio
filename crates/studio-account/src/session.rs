@@ -3,7 +3,7 @@
 //! accepted it; anything else is "signed out".
 //!
 //! Where the cookie comes from: the login keyring (the `keyring` crate,
-//! service `rustudio`, user `roblox-cookie`), else `~/.config/rustudio/roblox-cookie`
+//! service `studio`, user `roblox-cookie`), else `~/.config/studio/roblox-cookie`
 //! (mode 600, one line, written by hand), which is then imported into the
 //! keyring. The value lives only in memory and in those two places: it is
 //! never formatted into a message, log line, error or file. [`Cookie`]'s
@@ -34,7 +34,7 @@ pub fn set_place_context(place_id: u64) {
 
 pub const ASSET_V2_URL: &str = "https://assetdelivery.roblox.com/v2/assetId";
 
-const KEYRING_SERVICE: &str = "rustudio";
+const KEYRING_SERVICE: &str = "studio";
 const KEYRING_KEY: &str = "roblox-cookie";
 
 // Serialize rotation's compare-and-save with account switches and sign-out.
@@ -83,7 +83,7 @@ impl Cookie {
     /// invalidates them). Not reversible to the value.
     pub fn cache_key(&self) -> String {
         let mut h = Sha256::new();
-        h.update(b"rustudio-session-cache-v1\0");
+        h.update(b"studio-session-cache-v1\0");
         h.update(self.0.as_bytes());
         h.finalize().iter().map(|b| format!("{b:02x}")).collect()
     }
@@ -94,9 +94,9 @@ impl Cookie {
     }
 }
 
-/// `~/.config/rustudio/roblox-cookie`.
+/// `~/.config/studio/roblox-cookie`.
 pub fn cookie_file() -> PathBuf {
-    if let Ok(p) = std::env::var("RUSTUDIO_COOKIE_FILE") {
+    if let Ok(p) = std::env::var("STUDIO_COOKIE_FILE") {
         return PathBuf::from(p);
     }
     #[cfg(target_os = "ios")]
@@ -109,7 +109,7 @@ pub fn cookie_file() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."));
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
-    base.join("rustudio").join("roblox-cookie")
+    base.join("studio").join("roblox-cookie")
 }
 
 /// Where a loaded cookie came from.
@@ -125,11 +125,11 @@ pub enum CookieSource {
 }
 
 fn keyring_disabled() -> bool {
-    std::env::var_os("RUSTUDIO_NO_KEYRING").is_some()
+    std::env::var_os("STUDIO_NO_KEYRING").is_some()
 }
 
 /// Sessions older builds stored with `secret-tool` (attributes `service
-/// rustudio key roblox-cookie`, plus `user <id>` for saved accounts). The
+/// studio key roblox-cookie`, plus `user <id>` for saved accounts). The
 /// keyring crate looks items up by `service` and `username`, so it doesn't
 /// see them. One is read once, moved into the keyring and then removed.
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")), not(test)))]
@@ -206,7 +206,7 @@ fn backend_source(backend: crate::store::StorageBackend) -> CookieSource {
 }
 
 /// Reads a session from the keyring (entry `user` under service
-/// `rustudio`), else from where `secret-tool` kept it before.
+/// `studio`), else from where `secret-tool` kept it before.
 fn secret_lookup_with_source(user: &str, legacy_attrs: &[&str]) -> Option<(Cookie, CookieSource)> {
     if keyring_disabled() {
         return None;
@@ -234,7 +234,7 @@ fn secret_lookup(user: &str, legacy_attrs: &[&str]) -> Option<Cookie> {
 
 fn secret_store_with_source(user: &str, c: &Cookie) -> Result<CookieSource> {
     if keyring_disabled() {
-        return Err(Error::new("keyring disabled (RUSTUDIO_NO_KEYRING)"));
+        return Err(Error::new("keyring disabled (STUDIO_NO_KEYRING)"));
     }
     crate::store::save(user, c.0.as_bytes())
         .map(backend_source)
@@ -264,7 +264,7 @@ fn secret_clear(user: &str, legacy_attrs: &[&str]) {
 
 const LEGACY_COOKIE: [&str; 4] = ["service", KEYRING_SERVICE, "key", KEYRING_KEY];
 
-/// The keyring copy (service `rustudio`, user `roblox-cookie`).
+/// The keyring copy (service `studio`, user `roblox-cookie`).
 pub fn keyring_cookie() -> Option<Cookie> {
     secret_lookup(KEYRING_KEY, &LEGACY_COOKIE)
 }
@@ -346,7 +346,7 @@ fn mark_seen(file: &Path, c: &Cookie) {
 /// Marks whatever the cookie file holds now as already imported (before a
 /// switch, so the file doesn't switch back).
 pub fn mark_file_seen() {
-    if std::env::var_os("RUSTUDIO_COOKIE_FILE").is_some() {
+    if std::env::var_os("STUDIO_COOKIE_FILE").is_some() {
         return;
     }
     if let Ok(Some(f)) = file_cookie() {
@@ -394,12 +394,12 @@ fn read_cookie_file(path: &Path) -> Result<Option<Cookie>> {
 /// A cookie file that differs from the keyring copy wins once: it is the
 /// person pasting a fresh session after the old one expired.
 ///
-/// A file named by `RUSTUDIO_COOKIE_FILE` is a choice for this one run: it
+/// A file named by `STUDIO_COOKIE_FILE` is a choice for this one run: it
 /// is used as-is and never imported or marked seen. Imported, a second run
 /// with the same file lost to whatever the keyring held (the file was seen),
 /// and silently signed in as the keyring's account instead.
 pub fn load_cookie(allow_file: bool) -> Result<Option<(Cookie, CookieSource)>> {
-    if let Some(uid) = std::env::var("RUSTUDIO_ACCOUNT_ID")
+    if let Some(uid) = std::env::var("STUDIO_ACCOUNT_ID")
         .ok()
         .and_then(|s| s.trim().parse::<u64>().ok())
     {
@@ -407,7 +407,7 @@ pub fn load_cookie(allow_file: bool) -> Result<Option<(Cookie, CookieSource)>> {
             return Ok(Some(found));
         }
     }
-    load_cookie_from(allow_file, &cookie_file(), std::env::var_os("RUSTUDIO_COOKIE_FILE").is_some())
+    load_cookie_from(allow_file, &cookie_file(), std::env::var_os("STUDIO_COOKIE_FILE").is_some())
 }
 
 /// `load_cookie` with the cookie file at `file`, `explicit` when the run
@@ -461,7 +461,7 @@ impl Profile {
     }
 }
 
-/// Display cache, keyed to the cookie: `~/.cache/rustudio/session.json`
+/// Display cache, keyed to the cookie: `~/.cache/studio/session.json`
 /// holds the profile and avatar JSON of the last session and the cookie's
 /// one-way key; any other cookie misses it. It is never what decides
 /// "signed in".
@@ -483,17 +483,17 @@ pub(crate) fn unix_now_secs() -> u64 {
 }
 
 pub fn cache_path() -> PathBuf {
-    if let Ok(p) = std::env::var("RUSTUDIO_SESSION_CACHE") {
+    if let Ok(p) = std::env::var("STUDIO_SESSION_CACHE") {
         return PathBuf::from(p);
     }
-    let base = std::env::var("RUSTUDIO_CACHE_DIR")
+    let base = std::env::var("STUDIO_CACHE_DIR")
         .ok()
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             dirs::cache_dir()
                 .unwrap_or_else(|| PathBuf::from("."))
-                .join("rustudio")
+                .join("studio")
         });
     base.join("session.json")
 }
@@ -558,7 +558,7 @@ fn session_agent_with_timeout(timeout: Option<std::time::Duration>) -> ureq::Age
         .max_idle_connections_per_host(32)
         .max_idle_connections(64)
         .user_agent(concat!(
-            "Mozilla/5.0 (X11; Linux x86_64) rustudio/",
+            "Mozilla/5.0 (X11; Linux x86_64) studio/",
             env!("CARGO_PKG_VERSION")
         ))
         .build();
@@ -670,7 +670,7 @@ fn persist_rotation(new: &Cookie, old: &Cookie, user_id: u64) {
     if !saved_active {
         return;
     }
-    if std::env::var_os("RUSTUDIO_COOKIE_FILE").is_none() {
+    if std::env::var_os("STUDIO_COOKIE_FILE").is_none() {
         if let Ok(Some(f)) = file_cookie() {
             if f.0 == old.0 {
                 mark_seen(&cookie_file(), &f);
@@ -1442,14 +1442,14 @@ mod tests {
         assert!(Cookie::new(".ROBLOSECURITY=").is_none());
     }
 
-    /// A run that names its cookie file (RUSTUDIO_COOKIE_FILE) signs in as
+    /// A run that names its cookie file (STUDIO_COOKIE_FILE) signs in as
     /// that file's account, every time, and leaves the keyring's session
     /// alone. Imported, the file took over the keyring on its first run,
     /// and once seen it lost to whatever the keyring held: a later run with
     /// the same file signed in as another account.
     #[test]
     fn an_explicit_cookie_file_beats_the_keyring_and_is_not_imported() {
-        let dir = std::env::temp_dir().join(format!("rustudio-explicit-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-explicit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("second-account");
         std::fs::write(&path, "second-account-cookie\n").unwrap();
@@ -1502,7 +1502,7 @@ mod tests {
     #[test]
     fn secret_tool_session_moves_into_the_keyring() {
         legacy_put(
-            &["service", "rustudio", "key", "roblox-cookie"],
+            &["service", "studio", "key", "roblox-cookie"],
             "old-cookie-value\n",
         );
         assert_eq!(keyring_cookie().unwrap().0, "old-cookie-value");
@@ -1529,7 +1529,7 @@ mod tests {
 
     #[test]
     fn saved_accounts_have_their_own_entries() {
-        let old = ["service", "rustudio", "key", "roblox-account", "user", "42"];
+        let old = ["service", "studio", "key", "roblox-account", "user", "42"];
         legacy_put(&old, "account-42-cookie");
         assert_eq!(account_cookie(42).unwrap().0, "account-42-cookie");
         assert_eq!(
@@ -1601,7 +1601,7 @@ mod live {
 mod live_assets {
     use super::*;
 
-    /// Saves login-only assets to /tmp/rs-auth (RUSTUDIO_FETCH=id,id,…) and
+    /// Saves login-only assets to /tmp/rs-auth (STUDIO_FETCH=id,id,…) and
     /// prints the avatar JSON's top-level keys.
     #[test]
     #[ignore]
@@ -1611,7 +1611,7 @@ mod live_assets {
         };
         let s = Session::validate(c).expect("session");
         let _ = std::fs::create_dir_all("/tmp/rs-auth");
-        for id in std::env::var("RUSTUDIO_FETCH")
+        for id in std::env::var("STUDIO_FETCH")
             .unwrap_or_default()
             .split(',')
             .filter_map(|x| x.parse::<u64>().ok())

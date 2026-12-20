@@ -1,10 +1,10 @@
 //! Offline: how the server itself encodes the values of some classes in a
-//! captured join stream (RUSTUDIO_TC_STREAM_OUT format). Prints, per class,
+//! captured join stream (STUDIO_TC_STREAM_OUT format). Prints, per class,
 //! one decoded NewInstance (property = value) and the decoder's error count.
 //! Reads a file; sends nothing.
 //!
-//!   cargo run -p rustudio-net --example tc_wire_census -- STREAM.bin Motor6D Decal
-use rustudio_net::replicator::{Decoder, RepOp};
+//!   cargo run -p studio-net --example tc_wire_census -- STREAM.bin Motor6D Decal
+use studio_net::replicator::{Decoder, RepOp};
 use std::collections::HashMap;
 
 fn main() {
@@ -27,7 +27,7 @@ fn main() {
             let RepOp::NewInstance { class, props, .. } = op else { continue };
             total += 1;
             for (_, v) in &props {
-                if let rustudio_net::replicator::PropValue::CFrame { rot, .. } = v {
+                if let studio_net::replicator::PropValue::CFrame { rot, .. } = v {
                     if rot.iter().any(|f| f.abs() > 1e-4 && (f.abs() - 1.0).abs() > 1e-4) {
                         rotated += 1;
                     }

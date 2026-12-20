@@ -1,10 +1,10 @@
 schema = 1
-id = "rustudio.classic-studio-icons"
+id = "studio.classic-studio-icons"
 name = "Classic Studio Icons"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "Classic legacy Roblox Studio 16x16 Explorer class icons (ClassImages.PNG), loaded live from your local Studio installation."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

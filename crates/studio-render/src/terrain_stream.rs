@@ -11,7 +11,7 @@ use glam::Vec3;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 /// World-space edge length of one 32^3 terrain chunk in studs.
-pub const CHUNK_STUDS: f32 = rustudio_core::terrain::VOXEL * 32.0;
+pub const CHUNK_STUDS: f32 = studio_core::terrain::VOXEL * 32.0;
 
 /// Extra distance (studs) beyond the active window before a resident chunk is
 /// evicted, preventing thrashing when moving back and forth near a seam.

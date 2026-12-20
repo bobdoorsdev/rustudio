@@ -1,21 +1,21 @@
-//! Research aid: run the Team Create matchmaker for one place with rustudio's
+//! Research aid: run the Team Create matchmaker for one place with studio's
 //! keyring session and describe the join script's *shape* (keys, value types,
 //! lengths). No secret value is printed.
 //!
-//!   cargo run --release --offline -p rustudio-net --example tc_join -- UNIVERSE PLACE [OUT.json]
+//!   cargo run --release --offline -p studio-net --example tc_join -- UNIVERSE PLACE [OUT.json]
 //!
 //! With OUT.json the raw join script is written there with mode 0600 (it holds
-//! the tickets and tokens: keep it under ~/.cache/rustudio-dev/tc/keys and shred it).
-use rustudio_net::matchmaker::{LiveJoinConsent, Matchmaker, PollBudget};
+//! the tickets and tokens: keep it under ~/.cache/studio-dev/tc/keys and shred it).
+use studio_net::matchmaker::{LiveJoinConsent, Matchmaker, PollBudget};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let universe: u64 = a[0].parse().unwrap();
     let place: u64 = a[1].parse().unwrap();
-    let (cookie, _) = rustudio_account::session::load_cookie(false)
+    let (cookie, _) = studio_account::session::load_cookie(false)
         .expect("keyring")
         .expect("signed in");
-    let s = rustudio_account::Session::validate(cookie).expect("session");
+    let s = studio_account::Session::validate(cookie).expect("session");
     println!("signed in as {}", s.profile.name);
     let mm = Matchmaker::new(&s);
     let r = match mm.join(universe, place, LiveJoinConsent::user_requested_live_join(), PollBudget::default()) {

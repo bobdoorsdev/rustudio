@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use rustc_hash::FxHashSet;
-use rustudio_account::cloud::{AssetUploadRequest, CloudApi, CloudPlace, Endpoints, UploadedAsset};
-use rustudio_account::session::Session;
+use studio_account::cloud::{AssetUploadRequest, CloudApi, CloudPlace, Endpoints, UploadedAsset};
+use studio_account::session::Session;
 
 #[cfg(not(target_arch = "wasm32"))]
 const INVENTORY_CONCURRENCY: usize = 4;
@@ -505,7 +505,7 @@ pub fn extract_dom_asset_ids(dom: &rbx_dom_weak::WeakDom) -> (Vec<u64>, Vec<u64>
                 _ => None,
             };
             let Some(uri) = uri else { continue };
-            let Some(a) = rustudio_core::assets::asset_ref(uri) else { continue };
+            let Some(a) = studio_core::assets::asset_ref(uri) else { continue };
             if a.id != 0 {
                 if seen_ids.insert(a.id) {
                     ids.push(a.id);

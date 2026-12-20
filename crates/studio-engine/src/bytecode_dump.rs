@@ -1,5 +1,5 @@
 //! Luau bytecode, optimization remarks, and native CodeGen (IR / ASM)
-//! inspection for rustudio's Bytecode dock.
+//! inspection for studio's Bytecode dock.
 //!
 //! Uses Roblox Studio's compiler configuration (`Vector3.new`, `Vector3`,
 //! Roblox mutable globals) via `luau_compile_dump` in vendored `luau0-src`,
@@ -9,7 +9,7 @@ use std::ffi::{c_void, CString};
 use std::os::raw::{c_char, c_int};
 use std::ptr;
 
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 pub const DUMP_CODE: u32 = 1 << 0;
 pub const DUMP_LINES: u32 = 1 << 1;

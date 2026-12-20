@@ -290,7 +290,7 @@ impl MultipartForm {
     }
 
     pub fn build(self) -> (String, Vec<u8>) {
-        let mut boundary = "----rustudio-gen-8f3c2a".to_owned();
+        let mut boundary = "----studio-gen-8f3c2a".to_owned();
         loop {
             let b = boundary.as_bytes();
             let collides = self.parts.iter().any(|p| match p {

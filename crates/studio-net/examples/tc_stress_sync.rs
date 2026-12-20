@@ -1,19 +1,19 @@
 //! Opt-in live Team Create stress test for bulk creates, rapid property/attribute
 //! churn, reparent/delete/recreate cycles, and client-side non-creatable guards.
 //!
-//! All mutations are strictly isolated inside `ServerStorage.rustudio_stress_probe`,
+//! All mutations are strictly isolated inside `ServerStorage.studio_stress_probe`,
 //! which is cleaned up at the end unless `--keep` is passed. Only run against a
 //! scratch Team Create place you own or are authorized to test on.
 //!
 //! Usage:
-//!   cargo run --release -p rustudio-net --example tc_stress_sync -- UNIVERSE PLACE [ACCOUNT_ID] [--count N] [--keep]
+//!   cargo run --release -p studio-net --example tc_stress_sync -- UNIVERSE PLACE [ACCOUNT_ID] [--count N] [--keep]
 
-use rustudio_net::live::{LiveEvent, LiveSession};
-use rustudio_net::model::LiveModel;
-use rustudio_net::replicator::PropValue as P;
+use studio_net::live::{LiveEvent, LiveSession};
+use studio_net::model::LiveModel;
+use studio_net::replicator::PropValue as P;
 use std::time::{Duration, Instant};
 
-const PROBE_ROOT: &str = "rustudio_stress_probe";
+const PROBE_ROOT: &str = "studio_stress_probe";
 
 struct Config {
     universe: u64,
@@ -205,8 +205,8 @@ impl Live {
 struct StderrLog;
 impl log::Log for StderrLog {
     fn enabled(&self, m: &log::Metadata) -> bool {
-        m.target().starts_with("rustudio_net")
-            && (m.level() <= log::Level::Info || std::env::var("RUSTUDIO_STRESS_DEBUG").is_ok())
+        m.target().starts_with("studio_net")
+            && (m.level() <= log::Level::Info || std::env::var("STUDIO_STRESS_DEBUG").is_ok())
     }
     fn log(&self, r: &log::Record) {
         if self.enabled(r.metadata()) {

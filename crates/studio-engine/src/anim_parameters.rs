@@ -2,7 +2,7 @@
 //! cloned on a write, and encoded only when a slot changes. Keeping the
 //! latest values lets a new observer start from the current graph state.
 use mlua::Value;
-use rustudio_core::mech::{
+use studio_core::mech::{
     ATTRIBUTE_NAME_MAX, GRAPH_PARAM_ASSERT, GRAPH_PARAM_LIMIT, GRAPH_PARAM_MAX, GRAPH_PARAM_SEND_HZ,
 };
 use serde::{Deserialize, Serialize};

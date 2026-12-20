@@ -23,11 +23,11 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use rbx_dom_weak::types::{Ref, Variant};
-use rustudio_core::assets::Fetch;
-use rustudio_core::doc::{self, Document, Mark, Marks};
-use rustudio_core::math::Xform;
-use rustudio_engine::audio::{Audio, Region};
-use rustudio_engine::runtime::ext::SoundCmd;
+use studio_core::assets::Fetch;
+use studio_core::doc::{self, Document, Mark, Marks};
+use studio_core::math::Xform;
+use studio_engine::audio::{Audio, Region};
+use studio_engine::runtime::ext::SoundCmd;
 
 use crate::game::Game;
 
@@ -273,26 +273,26 @@ impl Game {
             .as_ref()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf());
-        if let Some(b) = rustudio_core::assets::generated(id) {
+        if let Some(b) = studio_core::assets::generated(id) {
             return Fetch::Ready(b);
         }
-        if let Some(b) = rustudio_core::studio_vfs::read_uri(id) {
+        if let Some(b) = studio_core::studio_vfs::read_uri(id) {
             return Fetch::Ready(b);
         }
-        if let Some(a) = rustudio_core::assets::asset_ref(id) {
+        if let Some(a) = studio_core::assets::asset_ref(id) {
             return self.assets.fetch(a);
         }
         #[cfg(target_arch = "wasm32")]
         if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
-            if rustudio_core::studio_vfs::is_bg_loading() || !rustudio_core::studio_vfs::is_loaded() {
+            if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
                 return Fetch::Pending;
             }
-            if id.starts_with("rbxasset://sounds/") && rustudio_core::studio_vfs::ensure_sounds_loading() {
+            if id.starts_with("rbxasset://sounds/") && studio_core::studio_vfs::ensure_sounds_loading() {
                 return Fetch::Pending;
             }
             return Fetch::Unavailable(format!("{id}: not in loaded web Studio bundle"));
         }
-        if let Some(path) = rustudio_core::assets::resolve(id, dir.as_deref()) {
+        if let Some(path) = studio_core::assets::resolve(id, dir.as_deref()) {
             return match std::fs::read(&path) {
                 Ok(b) => Fetch::Ready(Arc::new(b)),
                 Err(e) => Fetch::Unavailable(format!("{}: {e}", path.display())),
@@ -478,7 +478,7 @@ impl Game {
             Fetch::Ready(bytes) => {
                 let len = Audio::length(&bytes);
                 let (groups, settings) = if is_sound {
-                    rustudio_engine::audio_scene::settings(&self.doc, r, self.cam.pos, self.cam.right(), None)
+                    studio_engine::audio_scene::settings(&self.doc, r, self.cam.pos, self.cam.right(), None)
                 } else {
                     (Vec::new(), Default::default())
                 };
@@ -546,7 +546,7 @@ impl Game {
         let start = f64_prop(&self.doc, r, "TimePosition", 0.0).max(0.0);
         match self.edit_sound_bytes(&id) {
             Fetch::Ready(bytes) => {
-                let (groups, settings) = rustudio_engine::audio_scene::settings(
+                let (groups, settings) = studio_engine::audio_scene::settings(
                     &self.doc,
                     r,
                     self.cam.pos,
@@ -809,7 +809,7 @@ impl Game {
             let (vol, speed, looped, _region) = preview_params(&self.doc, r);
             let is_sound = self.doc.class_of(r).as_deref() == Some("Sound");
             let (groups, settings) = if is_sound {
-                rustudio_engine::audio_scene::settings(&self.doc, r, cam, right, None)
+                studio_engine::audio_scene::settings(&self.doc, r, cam, right, None)
             } else {
                 (Vec::new(), Default::default())
             };
@@ -856,7 +856,7 @@ mod tests {
     }
 
     fn write_test_sound(name: &str, secs: f64) -> String {
-        let dir = rustudio_core::assets::content_dir().join("sounds");
+        let dir = studio_core::assets::content_dir().join("sounds");
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join(name), wav_bytes(secs, 16000));
         format!("rbxasset://sounds/{name}")

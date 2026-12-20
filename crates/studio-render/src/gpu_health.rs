@@ -1,4 +1,4 @@
-//! Says which GPU rustudio runs on and why it lost it. A lost device (driver
+//! Says which GPU studio runs on and why it lost it. A lost device (driver
 //! reset, a Windows TDR on a long frame, out of GPU memory) used to surface
 //! as an egui-wgpu staging-buffer panic with no cause; now the reason goes to
 //! the diagnostic log and the crash report.
@@ -58,7 +58,7 @@ fn describe(info: &wgpu::AdapterInfo) -> String {
 /// Log the adapter and watch the device for loss. Call once per device.
 pub fn watch(adapter: &wgpu::Adapter, device: &wgpu::Device) {
     let gpu = describe(&adapter.get_info());
-    log::info!(target: "rustudio::gpu", "GPU: {gpu}");
+    log::info!(target: "studio::gpu", "GPU: {gpu}");
     let _ = ADAPTER.set(gpu);
     // wgpu's default for an error no error scope catches is a panic: an
     // allocation the GPU refused (a 2.4M-instance place on an RTX 4070 Ti,
@@ -79,7 +79,7 @@ pub fn watch(adapter: &wgpu::Adapter, device: &wgpu::Device) {
         };
         // Every one goes to the diagnostic log (the first 200 in full).
         if n < 200 {
-            log::error!(target: "rustudio::gpu", "{kind} on {gpu}: {error:?}");
+            log::error!(target: "studio::gpu", "{kind} on {gpu}: {error:?}");
         }
         let summary = summarize_error(&error.to_string());
         if !summary.is_empty() {
@@ -103,7 +103,7 @@ pub fn watch(adapter: &wgpu::Adapter, device: &wgpu::Device) {
         }
         let gpu = ADAPTER.get().map(String::as_str).unwrap_or("unknown GPU");
         let text = format!("GPU device lost on {gpu}: {message}");
-        log::error!(target: "rustudio::gpu", "{text}");
+        log::error!(target: "studio::gpu", "{text}");
         let _ = LOST.set(text);
     });
 }
@@ -144,13 +144,13 @@ pub fn note_memory_pressure(label: &str, detail: &str, tight: bool) {
         if first {
             let gpu = ADAPTER.get().map(String::as_str).unwrap_or("unknown GPU");
             log::warn!(
-                target: "rustudio::gpu",
+                target: "studio::gpu",
                 "tight OS memory pressure ({label}) on {gpu}: {detail}; stepping down optional GPU caches"
             );
         }
     } else {
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "transient OS memory warning ({label}): {detail}; trimming optional GPU caches without latching OOM"
         );
     }
@@ -162,7 +162,7 @@ pub fn note_memory_pressure(label: &str, detail: &str, tight: bool) {
 pub fn clear_memory_pressure() {
     if PRESSURE_SEEN.swap(false, Ordering::Relaxed) {
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "OS memory headroom recovered; clearing transient memory-pressure GPU step-down"
         );
     }
@@ -176,7 +176,7 @@ pub fn mark_oom(label: &str, detail: &str) {
     OOM_EPOCH.fetch_add(1, Ordering::Relaxed);
     let gpu = ADAPTER.get().map(String::as_str).unwrap_or("unknown GPU");
     if first {
-        log::warn!(target: "rustudio::gpu", "GPU memory tight while allocating {label} on {gpu}: {detail}");
+        log::warn!(target: "studio::gpu", "GPU memory tight while allocating {label} on {gpu}: {detail}");
         if let Ok(mut slot) = UNCAPTURED.lock() {
             if slot.is_none() {
                 *slot = Some(format!(
@@ -191,7 +191,7 @@ pub fn mark_oom(label: &str, detail: &str) {
 /// LRU eviction / resolution compaction.
 pub fn warn_gui_budget(used_bytes: usize, budget_bytes: usize) {
     log::warn!(
-        target: "rustudio::gpu",
+        target: "studio::gpu",
         "GUI/FX texture VRAM budget reached ({} / {} MiB); evicting unused textures and compacting resolution",
         used_bytes >> 20,
         budget_bytes >> 20,
@@ -202,7 +202,7 @@ pub fn warn_gui_budget(used_bytes: usize, budget_bytes: usize) {
 pub fn note_vram_reclaimed(label: &str, bytes: usize) {
     if bytes > 0 {
         log::info!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "reclaimed {} KiB of GPU memory from {label}",
             bytes >> 10,
         );

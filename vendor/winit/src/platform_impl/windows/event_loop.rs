@@ -1168,7 +1168,7 @@ unsafe fn public_window_callback_inner(
                 return;
             }
 
-            // rustudio: handle both wParam == 0 (*mut RECT) and wParam != 0
+            // studio: handle both wParam == 0 (*mut RECT) and wParam != 0
             // (&mut NCCALCSIZE_PARAMS::rgrc[0]) identically, and keep rcClient == rcWindow
             // when restored (native DWM drop shadow comes from DwmExtendFrameIntoClientArea
             // in apply_diff instead of the old top += 1; bottom += 1; hack).

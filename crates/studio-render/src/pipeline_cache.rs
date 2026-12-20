@@ -13,12 +13,12 @@
 //! device here); every pipeline descriptor passes [`current`] as its
 //! `cache`. wgpu checks the blob's header (adapter, driver version) and
 //! starts empty when it doesn't match (`fallback`), so a driver update
-//! costs one slow start, not a crash. `RUSTUDIO_NO_PIPELINE_CACHE=1`
+//! costs one slow start, not a crash. `STUDIO_NO_PIPELINE_CACHE=1`
 //! turns it off.
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use egui_wgpu::wgpu;
 
@@ -56,7 +56,7 @@ fn file_for(dir: &std::path::Path, info: &wgpu::AdapterInfo) -> Option<PathBuf> 
 /// pipeline cache for `info` (detected via a leftover `.guard` sentinel or a
 /// `.disabled` marker).
 pub fn is_disabled_for(info: &wgpu::AdapterInfo) -> bool {
-    let dir = rustudio_core::assets::cache_dir();
+    let dir = studio_core::assets::cache_dir();
     let Some(path) = file_for(&dir, info) else {
         return false;
     };
@@ -72,7 +72,7 @@ pub fn is_disabled_for(info: &wgpu::AdapterInfo) -> bool {
         let _ = std::fs::remove_file(&guard);
         let _ = std::fs::write(&disabled, b"disabled after prior crash\n");
         log::warn!(
-            target: "rustudio::gpu",
+            target: "studio::gpu",
             "pipeline cache disabled for {} after a previous driver crash",
             info.name
         );
@@ -87,7 +87,7 @@ pub fn is_disabled_for(info: &wgpu::AdapterInfo) -> bool {
 /// it: offscreen.rs `wgpu_options`), or a second time.
 pub fn init(device: &wgpu::Device, info: &wgpu::AdapterInfo, dir: PathBuf) {
     let _ = CACHE.get_or_init(|| {
-        if std::env::var_os("RUSTUDIO_NO_PIPELINE_CACHE").is_some() {
+        if std::env::var_os("STUDIO_NO_PIPELINE_CACHE").is_some() {
             return None;
         }
         if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
@@ -120,7 +120,7 @@ pub fn init(device: &wgpu::Device, info: &wgpu::AdapterInfo, dir: PathBuf) {
         // of using a blob it doesn't recognise.
         let cache = unsafe {
             device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
-                label: Some("rustudio pipeline cache"),
+                label: Some("studio pipeline cache"),
                 data: data.as_deref(),
                 fallback: true,
             })
@@ -133,7 +133,7 @@ pub fn init(device: &wgpu::Device, info: &wgpu::AdapterInfo, dir: PathBuf) {
             if primed > 0 { format!("primed with {} KB from the last run", primed / 1024) } else { "empty: the first run on this driver".to_string() },
             t0.elapsed().as_millis()
         );
-        if rustudio_core::load_trace::startup_trace() {
+        if studio_core::load_trace::startup_trace() {
             eprintln!("[startup] pipeline cache {}", if primed > 0 { format!("primed with {} KB", primed / 1024) } else { "empty (first run on this driver)".to_string() });
         }
         Some(Cache { cache, path, saved: Mutex::new((0, primed)) })

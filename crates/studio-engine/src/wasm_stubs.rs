@@ -66,7 +66,7 @@ pub mod audio {
     use wasm_bindgen::{JsCast as _, JsValue};
 
     // Re-exported here so downstream crates can reach `wasm_gamepad` via the
-    // already-public `rustudio_engine::audio` path without modifying `lib.rs`.
+    // already-public `studio_engine::audio` path without modifying `lib.rs`.
     pub use super::wasm_gamepad;
 
     static MUTED: AtomicBool = AtomicBool::new(false);
@@ -382,9 +382,9 @@ pub mod audio {
 pub mod audio_scene {
     use glam::{Mat3, Vec3};
     use rbx_dom_weak::types::{Ref, Variant};
-    use rustudio_core::doc::{self, Document};
-    use rustudio_core::math::Xform;
-    use rustudio_render::scene::{self, xform_of};
+    use studio_core::doc::{self, Document};
+    use studio_core::math::Xform;
+    use studio_render::scene::{self, xform_of};
 
     use super::audio_dsp::{rolloff, Settings};
 

@@ -391,7 +391,7 @@ pub fn display_size_for(form: Form, platform: Platform, size: [u32; 2], resoluti
 // ------------------------------------------------------------ frame art
 
 /// The six kinds of device frame Studio draws (its art is Roblox's;
-/// Rustudio draws its own from these measurements).
+/// Studio draws its own from these measurements).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FrameFamily {
     HomeButtonIphone,
@@ -743,7 +743,7 @@ pub fn validate(d: &Device, others: &[Device]) -> Result<(), String> {
 }
 
 /// Custom devices and the Standard devices hidden from the lists
-/// (`devices.json` in Rustudio's config folder).
+/// (`devices.json` in Studio's config folder).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CustomDevices {
     pub devices: Vec<Device>,
@@ -751,7 +751,7 @@ pub struct CustomDevices {
 }
 
 pub fn custom_path() -> std::path::PathBuf {
-    crate::paths::config().join("rustudio").join("devices.json")
+    crate::paths::config().join("studio").join("devices.json")
 }
 
 /// Reads `devices.json`; a broken file or entry is skipped with one log
@@ -761,7 +761,7 @@ pub fn load_custom(path: &std::path::Path) -> CustomDevices {
     let v: serde_json::Value = match serde_json::from_str(&text) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("rustudio: Device Simulator: ignoring {}: {e}", path.display());
+            eprintln!("studio: Device Simulator: ignoring {}: {e}", path.display());
             return CustomDevices::default();
         }
     };
@@ -774,7 +774,7 @@ pub fn load_custom(path: &std::path::Path) -> CustomDevices {
         }
     }
     if skipped > 0 {
-        eprintln!("rustudio: Device Simulator: skipped {skipped} bad device(s) in {}", path.display());
+        eprintln!("studio: Device Simulator: skipped {skipped} bad device(s) in {}", path.display());
     }
     out.hidden_standard = v["hidden_standard"]
         .as_array()
@@ -1065,7 +1065,7 @@ mod tests {
 
     #[test]
     fn custom_devices_round_trip_and_skip_bad_entries() {
-        let dir = std::env::temp_dir().join(format!("rustudio-devices-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-devices-{}", std::process::id()));
         let path = dir.join("devices.json");
         let a = new_device(FormButton::Mobile, &[]);
         let list = CustomDevices { devices: vec![a.clone()], hidden_standard: vec!["ps4".into()] };

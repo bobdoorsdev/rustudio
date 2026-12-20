@@ -2,15 +2,15 @@
 //! the model sees each skill's name and description in the `load_skill` tool
 //! and loads a skill's full `SKILL.md` when a task falls in its area.
 //!
-//! Skills live in `<data dir>/rustudio/skills/<name>/SKILL.md` (on Linux
-//! `~/.local/share/rustudio/skills`), in the Agent Skills layout Studio's
+//! Skills live in `<data dir>/studio/skills/<name>/SKILL.md` (on Linux
+//! `~/.local/share/studio/skills`), in the Agent Skills layout Studio's
 //! skill import reads: YAML frontmatter with `name` and `description`, then
 //! a markdown body.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use rustudio_account::assistant::ToolDefinition;
+use studio_account::assistant::ToolDefinition;
 use serde_json::json;
 
 pub const TOOL_NAME: &str = "load_skill";
@@ -26,7 +26,7 @@ pub struct Skill {
 /// The folder skills are read from.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn dir() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|d| d.join("rustudio").join("skills"))
+    dirs::data_local_dir().map(|d| d.join("studio").join("skills"))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -221,7 +221,7 @@ pub fn enabled() -> Vec<Skill> {
 pub fn open_dir() -> std::io::Result<()> {
     let Some(d) = dir() else { return Ok(()) };
     std::fs::create_dir_all(&d)?;
-    rustudio_core::platform::open_path(&d)
+    studio_core::platform::open_path(&d)
 }
 
 /// The full `SKILL.md` of the skill called `name` in `root`.
@@ -296,7 +296,7 @@ mod tests {
     use super::*;
 
     fn temp_root(tag: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("rustudio-skills-{tag}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("studio-skills-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         root
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn missing_folder_has_no_skills() {
-        assert!(list_in(Path::new("/nonexistent/rustudio-skills")).is_empty());
+        assert!(list_in(Path::new("/nonexistent/studio-skills")).is_empty());
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Notes for coding agents (and people) working on rustudio. The README covers
+Notes for coding agents (and people) working on studio. The README covers
 what the project is; this is how to find your way around and check your work.
 
 ## Build and test
@@ -10,8 +10,8 @@ cargo build --release
 cargo test --workspace
 ```
 
-The workspace is the app (`src/`) plus `crates/rustudio-account` (Roblox
-session, downloads, publishing) and `crates/rustudio-net` (Team Create /
+The workspace is the app (`src/`) plus `crates/studio-account` (Roblox
+session, downloads, publishing) and `crates/studio-net` (Team Create /
 network protocol). Crates in `vendor/` are third-party; change them only
 when there is no way around it.
 
@@ -25,7 +25,7 @@ signing. The separate `tools/ios/bundle.sh` uses macOS and Xcode.
 
 ## Seeing a change work
 
-Unit tests don't cover how things look or feel. rustudio has its own harness
+Unit tests don't cover how things look or feel. studio has its own harness
 for that, described in [docs/DEVELOPING.md](docs/DEVELOPING.md):
 
 - `--screenshot out.png` draws a scene and saves the window.
@@ -50,14 +50,14 @@ The rest of `docs/`:
   matching Studio's editor UI and materials.
 - [docs/TEAMCREATE.md](docs/TEAMCREATE.md), [docs/AUTH.md](docs/AUTH.md):
   Team Create and sign-in.
-- `checks/parity/`: per-area notes and results comparing rustudio with Studio.
+- `checks/parity/`: per-area notes and results comparing studio with Studio.
 
 ## How changes should look
 
 - The goal is to behave like Roblox Studio. When you change a behaviour or a
   number, document what it's based on (Studio's observed behaviour, the API
   dump, or a measurement) or mark it as an estimate.
-- New tuning values go in `crates/rustudio-core/src/mech.rs`, not as constants
+- New tuning values go in `crates/studio-core/src/mech.rs`, not as constants
   scattered in the code.
 - Engine API is checked against Roblox's real API (`api-dump.json`). Only add
   members Roblox actually has, and update docs/ENGINE-GAPS.md when you close

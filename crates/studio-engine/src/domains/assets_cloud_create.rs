@@ -1,15 +1,15 @@
 //! `AssetService:CreateAssetAsync` and `AssetService:CreateAssetVersionAsync`
-//! in Edit mode, backed by `rustudio_account::CloudApi::upload_asset_ex`.
+//! in Edit mode, backed by `studio_account::CloudApi::upload_asset_ex`.
 //!
 //! Outside Edit mode (Play / Run), preserves Studio's exact refusal
 //! (`CreateAssetAsync can only be used in the Edit datamodel`).
 
 use super::*;
 #[cfg(not(target_arch = "wasm32"))]
-use rustudio_account::cloud::AssetUploadRequest;
+use studio_account::cloud::AssetUploadRequest;
 #[cfg(not(target_arch = "wasm32"))]
-use rustudio_account::{AccountConfig, Client, CloudApi, Endpoints, Session};
-use rustudio_core::assets::AssetRef;
+use studio_account::{AccountConfig, Client, CloudApi, Endpoints, Session};
+use studio_core::assets::AssetRef;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
     mpsc::{self, Receiver, TryRecvError},
@@ -30,7 +30,7 @@ enum CreateOutcome {
 
 enum UploadPayload {
     Bytes(Vec<u8>),
-    ImagePng(rustudio_core::texture::Rgba),
+    ImagePng(studio_core::texture::Rgba),
 }
 
 struct UploadSpec {
@@ -58,7 +58,7 @@ fn open_cloud_api() -> Result<CloudApi, (&'static str, String)> {
     {
         return Ok(CloudApi::new(session, ep, None));
     }
-    if let Some(shared) = rustudio_core::assets::session_client() {
+    if let Some(shared) = studio_core::assets::session_client() {
         if let Ok(guard) = shared.lock() {
             if let Some(client) = guard.as_ref() {
                 return Ok(CloudApi::new(
@@ -69,7 +69,7 @@ fn open_cloud_api() -> Result<CloudApi, (&'static str, String)> {
             }
         }
     }
-    if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+    if std::env::var_os("STUDIO_NO_SESSION").is_some() {
         return Err((
             "PermissionDenied",
             "CreateAssetAsync requires a signed-in Roblox account".into(),
@@ -171,7 +171,7 @@ fn parse_request_params(
     Ok((name, description, group_id, expected_price))
 }
 
-fn encode_png(rgba: rustudio_core::texture::Rgba) -> Result<Vec<u8>, String> {
+fn encode_png(rgba: studio_core::texture::Rgba) -> Result<Vec<u8>, String> {
     let img = image::RgbaImage::from_raw(rgba.width, rgba.height, rgba.pixels)
         .ok_or_else(|| "Invalid EditableImage dimensions".to_string())?;
     let mut out = std::io::Cursor::new(Vec::new());
@@ -207,7 +207,7 @@ fn is_image_type_rejected(msg: &str) -> bool {
 }
 
 fn cache_uploaded_bytes(asset_id: u64, bytes: &[u8]) {
-    let path = rustudio_core::assets::cache_path(AssetRef {
+    let path = studio_core::assets::cache_path(AssetRef {
         id: asset_id,
         version: None,
     });
@@ -215,8 +215,8 @@ fn cache_uploaded_bytes(asset_id: u64, bytes: &[u8]) {
         let _ = std::fs::create_dir_all(parent);
     }
     if std::fs::write(&path, bytes).is_ok() {
-        rustudio_core::assets::forget_refusals();
-        rustudio_core::assets::content_track(&format!("rbxassetid://{asset_id}"), 2);
+        studio_core::assets::forget_refusals();
+        studio_core::assets::content_track(&format!("rbxassetid://{asset_id}"), 2);
     }
 }
 
@@ -523,7 +523,7 @@ M.CreateAssetVersionAsync = function(self, object, assetType, assetId, requestPa
 end
 "#,
     )
-    .set_name("=rustudio.assets_cloud.create")
+    .set_name("=studio.assets_cloud.create")
     .exec()
 }
 
@@ -531,9 +531,9 @@ end
 mod tests {
     use super::*;
     use rbx_dom_weak::InstanceBuilder;
-    use rustudio_account::mock::{MockReply, MockServer};
-    use rustudio_account::{Cookie, Profile};
-    use rustudio_core::doc::Document;
+    use studio_account::mock::{MockReply, MockServer};
+    use studio_account::{Cookie, Profile};
+    use studio_core::doc::Document;
     use std::sync::atomic::AtomicBool;
 
     static TEST_SERIAL: Mutex<()> = Mutex::new(());
@@ -569,7 +569,7 @@ mod tests {
         }
     }
 
-    fn run_lua_script(mode: RunMode, src: &str) -> Vec<(rustudio_core::log::Level, String)> {
+    fn run_lua_script(mode: RunMode, src: &str) -> Vec<(studio_core::log::Level, String)> {
         let mut d = Document::new_place();
         let parent = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
         let script = d.dom.insert(

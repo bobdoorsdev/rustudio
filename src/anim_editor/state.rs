@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use glam::Vec3;
 use rbx_dom_weak::types::Ref;
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 use serde::{Deserialize, Serialize};
 
 use crate::anim_editor::constants::{
@@ -974,7 +974,7 @@ impl Default for SettingsState {
 
 impl SettingsState {
     pub fn config_path() -> Option<PathBuf> {
-        Some(rustudio_core::paths::config().join("rustudio").join("anim_editor_settings.json"))
+        Some(studio_core::paths::config().join("studio").join("anim_editor_settings.json"))
     }
 
     pub fn load() -> Self {
@@ -1095,7 +1095,7 @@ impl RigCache {
 // Top-Level EditorState
 // ============================================================================
 
-/// Complete runtime state for Rustudio's native `AnimationClipEditor`.
+/// Complete runtime state for Studio's native `AnimationClipEditor`.
 #[derive(Debug, Clone)]
 pub struct EditorState {
     // Lifecycle & editing status

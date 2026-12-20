@@ -132,7 +132,7 @@ fn continuous_grade_does_not_increase_step_height_on_stairs() {
 
 #[test]
 fn uneven_terrain_uses_surface_triangles() {
-    let mut v = rustudio_core::terrain::Voxels::empty();
+    let mut v = studio_core::terrain::Voxels::empty();
     for x in -4..4 {
         for z in -4..4 {
             v.set([x, 0, z], 2, if x < 0 { 0.4 } else { 0.9 });

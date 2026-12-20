@@ -621,9 +621,9 @@ local function get_store(self, name, scope, ordered, options, is_global)
     if not warned_store then
         warned_store = true
         if io_save then
-            warn("DataStores in rustudio are persisted locally for offline testing")
+            warn("DataStores in studio are persisted locally for offline testing")
         else
-            warn("DataStores in rustudio keep data in memory for this play session only")
+            warn("DataStores in studio keep data in memory for this play session only")
         end
     end
     local all = (not ordered) and ((options and options.AllScopes) == true)
@@ -658,7 +658,7 @@ local function published()
     if (tonumber(game.PlaceId) or 0) == 0 then
         error("You must publish this place to the web to access DataStore.", 0)
     end
-    error("rustudio: session DataStore backend is not implemented", 0)
+    error("studio: session DataStore backend is not implemented", 0)
 end
 
 function M.GetDataStore(self, name, scope, options) published() return get_store(self, name, scope, false, options, false) end

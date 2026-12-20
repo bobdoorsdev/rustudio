@@ -11,15 +11,15 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
 use egui::RichText;
-use rustudio_account::cloud::{CloudPlace, GroupInfo, RecentPlace, VersionInfo};
-use rustudio_account::{
+use studio_account::cloud::{CloudPlace, GroupInfo, RecentPlace, VersionInfo};
+use studio_account::{
     open_mode, parse_place_ref, CloudApi, CloudOrigin, OpenMode, Endpoints, Experience, ExperienceSource, PlaceCache,
     SaveOutcome, TeamCreateStatus, VersionType,
 };
 
 use crate::app::{Editor, Level, PendingAction};
-use rustudio_core::doc::{DocKind, Document};
-use rustudio_engine::theme;
+use studio_core::doc::{DocKind, Document};
+use studio_engine::theme;
 
 type Listing = Option<Result<Vec<Experience>, String>>;
 
@@ -300,8 +300,8 @@ impl SentEdits {
 }
 
 struct LiveView {
-    session: rustudio_net::live::LiveSession,
-    model: rustudio_net::model::LiveModel,
+    session: studio_net::live::LiveSession,
+    model: studio_net::model::LiveModel,
     origin: Option<CloudOrigin>,
     place: u64,
     universe: u64,
@@ -328,7 +328,7 @@ struct LiveView {
     annotations_service: Option<u64>,
     live_scripting: crate::live_scripting::LiveScriptingState,
     /// Peer remote cursors per open script (`RemoteCursorService`).
-    remote_cursors: HashMap<rbx_types::Ref, Vec<rustudio_net::jupiter::UserCursors>>,
+    remote_cursors: HashMap<rbx_types::Ref, Vec<studio_net::jupiter::UserCursors>>,
     /// Peer script editors reported by `VersionControlService` (`script_guid -> user_ids`).
     vc_script_editors: HashMap<String, HashSet<u64>>,
     /// Script GUIDs for which we sent `VersionControlService.ScriptStartEdit`.
@@ -362,10 +362,10 @@ struct LiveView {
     /// brought a Terrain without any (`saved_terrain`).
     saved_terrain: Option<std::sync::mpsc::Receiver<SavedPlaceTerrain>>,
     terrain_lods: HashMap<[i32; 3], u8>,
-    terrain_shared: Option<std::sync::Arc<rustudio_core::terrain_store::Shared>>,
+    terrain_shared: Option<std::sync::Arc<studio_core::terrain_store::Shared>>,
     /// Last server-synced snapshot of `Terrain.SmoothGrid` voxels so local
     /// terrain edits send only the dirty 16×16×16 `0x8d` chunks.
-    terrain_synced: Option<rustudio_core::terrain::Voxels>,
+    terrain_synced: Option<studio_core::terrain::Voxels>,
     /// Last mid-stroke 20 Hz (`50 ms`) terrain brush flush timestamp.
     last_terrain_flush: Option<std::time::Instant>,
 }
@@ -431,7 +431,7 @@ pub struct CloudUi {
     /// Play pressed while the opened place was still loading: it starts once
     /// the place (and so its PlaceId / GameId) is in, as Studio only lets Play
     /// run on a loaded DataModel.
-    play_when_loaded: Option<rustudio_engine::runtime::RunMode>,
+    play_when_loaded: Option<studio_engine::runtime::RunMode>,
     /// The live session that ended while its document stays open.
     ended_live: Option<live_status::EndedLive>,
     /// Automatic reconnect state after a transient Team Create disconnect
@@ -533,8 +533,8 @@ mod mcp_hooks;
 pub(crate) mod live_status;
 pub(crate) use mcp_hooks::DraftState;
 
-fn live_source_text(value: &rustudio_net::replicator::PropValue) -> Option<String> {
-    use rustudio_net::replicator::PropValue as P;
+fn live_source_text(value: &studio_net::replicator::PropValue) -> Option<String> {
+    use studio_net::replicator::PropValue as P;
     match value {
         P::String(text) => Some(text.clone()),
         P::SharedString(bytes)
@@ -579,7 +579,7 @@ impl LiveView {
 fn tc_warning_marker_path() -> std::path::PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("rustudio")
+        .join("studio")
         .join("tc-warning-accepted")
 }
 
@@ -604,7 +604,7 @@ fn disconnect_reason(error: &str) -> String {
         Some(0x101) => "handshake hash rejected by Roblox (DisconnectBadhash — a newer Studio protocol build may be required)",
         Some(0x102) => "unsupported version",
         Some(0x103) => "protocol mismatch",
-        Some(0x104) => "the server could not read an edit rustudio sent (Error while receiving data)",
+        Some(0x104) => "the server could not read an edit studio sent (Error while receiving data)",
         Some(0x105) => "Error while streaming data",
         Some(0x106) => "Error while sending data",
         Some(0x109) => "Error processing ticket",
@@ -795,7 +795,7 @@ impl CloudUi {
             live_banner_dismissed: false,
             open_hint: None,
             tc_confirm: None,
-            tc_risk_accepted: std::env::var_os("RUSTUDIO_TC_SKIP_WARNING").is_some()
+            tc_risk_accepted: std::env::var_os("STUDIO_TC_SKIP_WARNING").is_some()
                 || tc_warning_persisted(),
             tc_dont_show_again: false,
             toasts: crate::publish_toast::PublishToasts::default(),
@@ -808,7 +808,7 @@ impl CloudUi {
 
     /// The API for a job: the session's (a downloader copy, so the account
     /// lock isn't held), or the self-test's mock.
-    pub(crate) fn factory(&self, client: Option<rustudio_core::assets::SharedClient>) -> ApiFactory {
+    pub(crate) fn factory(&self, client: Option<studio_core::assets::SharedClient>) -> ApiFactory {
         if let Some(f) = &self.api_override {
             return f.clone();
         }
@@ -852,7 +852,7 @@ impl CloudUi {
     }
 
     /// Fills the open tab's list (and Recent's icons).
-    pub fn refresh(&mut self, client: Option<rustudio_core::assets::SharedClient>, tab: PickerTab) {
+    pub fn refresh(&mut self, client: Option<studio_core::assets::SharedClient>, tab: PickerTab) {
         let api = self.factory(client);
         match tab {
             PickerTab::Recent => {
@@ -871,7 +871,7 @@ impl CloudUi {
         }
     }
 
-    fn load_group(&mut self, client: Option<rustudio_core::assets::SharedClient>, group: u64) {
+    fn load_group(&mut self, client: Option<studio_core::assets::SharedClient>, group: u64) {
         let api = self.factory(client);
         self.reset_list(api, ExperienceSource::Group(group));
     }
@@ -893,7 +893,7 @@ impl CloudUi {
         });
     }
 
-    fn load_places(&mut self, client: Option<rustudio_core::assets::SharedClient>, universe: u64) {
+    fn load_places(&mut self, client: Option<studio_core::assets::SharedClient>, universe: u64) {
         self.places.insert(universe, Ok(Vec::new()));
         self.spawn(self.factory(client), move |a, tx| {
             let r = a.ok_or_else(Self::signed_out).and_then(|a| a.places(universe).map_err(|e| e.0));
@@ -901,7 +901,7 @@ impl CloudUi {
         });
     }
 
-    fn load_versions(&mut self, client: Option<rustudio_core::assets::SharedClient>, place: u64) {
+    fn load_versions(&mut self, client: Option<studio_core::assets::SharedClient>, place: u64) {
         self.versions.insert(place, Ok(Vec::new()));
         self.spawn(self.factory(client), move |a, tx| {
             let r = a.ok_or_else(Self::signed_out).and_then(|a| a.versions(place).map_err(|e| e.0));
@@ -924,7 +924,7 @@ impl CloudUi {
         self.open_cancelled = self.opening;
     }
 
-    pub fn request_experience_icons(&mut self, client: Option<rustudio_core::assets::SharedClient>, ids: Vec<u64>) {
+    pub fn request_experience_icons(&mut self, client: Option<studio_core::assets::SharedClient>, ids: Vec<u64>) {
         self.request_icons(self.factory(client), ids);
     }
 
@@ -957,7 +957,7 @@ impl CloudUi {
     /// `version`) downloads; the cached copy when Roblox can't be asked.
     pub fn start_open(
         &mut self,
-        client: Option<rustudio_core::assets::SharedClient>,
+        client: Option<studio_core::assets::SharedClient>,
         place: u64,
         version: Option<u64>,
         as_copy: bool,
@@ -1018,7 +1018,7 @@ impl CloudUi {
                             experience: h.name.clone(),
                             root_place_id: place,
                             creator_id: 0,
-                            creator_type: rustudio_account::CreatorKind::User,
+                            creator_type: studio_account::CreatorKind::User,
                             creator_name: String::new(),
                             team_create: h.team_create,
                             local_copy: false,
@@ -1096,7 +1096,7 @@ impl CloudUi {
     /// Published), serializing the submitted snapshot on the save worker.
     fn start_save(
         &mut self,
-        client: Option<rustudio_core::assets::SharedClient>,
+        client: Option<studio_core::assets::SharedClient>,
         doc: &Document,
         mut job: SaveJob,
         overwrite: bool,
@@ -1114,8 +1114,8 @@ impl CloudUi {
                 let result = (|| {
                 let mut api = api.ok_or_else(|| "Sign in to save or publish places to Roblox".to_owned())?;
                 api.session = api.session.with_timeout(std::time::Duration::from_secs(20));
-                rustudio_core::local_assets::validate_snapshot(&snapshot)?;
-                for warning in rustudio_core::local_assets::publish_warnings(&snapshot) {
+                studio_core::local_assets::validate_snapshot(&snapshot)?;
+                for warning in studio_core::local_assets::publish_warnings(&snapshot) {
                     let _ = tx.send(Msg::Log(Level::Warn, warning.message));
                 }
                 // Studio compresses uploaded place chunks with zstd
@@ -1135,7 +1135,7 @@ impl CloudUi {
                 if origin.universe_id != job.universe || origin.place_id != job.place {
                     return Err("The selected place belongs to a different destination".into());
                 }
-                let bytes = rustudio_core::texture_pack::publish::encode_cloud_place(snapshot, &api, &origin)?;
+                let bytes = studio_core::texture_pack::publish::encode_cloud_place(snapshot, &api, &origin)?;
                 let outcome = if linked {
                     api.save_place(&origin, &bytes, false, job.vt, overwrite).map_err(|err| err.0)?
                 } else {
@@ -1393,7 +1393,7 @@ impl Editor {
         hint: Option<crate::start_page::CloudOpenHint>,
     ) {
         self.cloud.open_hint = hint;
-        rustudio_account::session::set_place_context(place);
+        studio_account::session::set_place_context(place);
         self.request(PendingAction::OpenCloud(place, version, as_copy));
     }
 
@@ -1408,7 +1408,7 @@ impl Editor {
             universe,
             place,
             false,
-            rustudio_core::rustudio_settings::team_create_read_only(),
+            studio_core::studio_settings::team_create_read_only(),
         );
     }
 
@@ -1424,7 +1424,7 @@ impl Editor {
     }
 
     fn open_team_create_inner(&mut self, universe: u64, place: u64, auto_reconnect: bool, read_only: bool) {
-        rustudio_account::session::set_place_context(place);
+        studio_account::session::set_place_context(place);
         if !auto_reconnect {
             self.cloud.live_reconnect = None;
             if self.cloud.join.is_none() {
@@ -1433,7 +1433,7 @@ impl Editor {
                 self.cloud.join = Some(j);
             }
         }
-        match rustudio_net::live::LiveSession::connect_for_editor(universe, place) {
+        match studio_net::live::LiveSession::connect_for_editor(universe, place) {
             Ok(session) => {
                 session.set_read_only(read_only);
                 self.cloud.open_error = None;
@@ -1447,7 +1447,7 @@ impl Editor {
                     self.game.doc.id
                 };
                 self.cloud.live = Some(LiveView {
-                    session, model: rustudio_net::model::LiveModel::new(),
+                    session, model: studio_net::model::LiveModel::new(),
                     origin: self.cloud.live_origin.take(), place, universe, read_only, document_id: None, requested_document_id: requested_doc_id,
                     owner_user: None, own_player: None, publish_service: None, save_pending: None, sync_failed: false, backlogged: false, initial_model_used: false, drafts: crate::live_drafts::DraftStore::for_place(place), script_service: None, version_control_service: None, remote_cursor_service: None, collaborators_service: None, annotations_service: None, live_scripting: crate::live_scripting::LiveScriptingState::new(), remote_cursors: HashMap::new(), vc_script_editors: HashMap::new(), vc_editing_scripts: HashSet::new(), last_collab_status: None, last_remote_cursor_sent: HashMap::new(), deleted_drafts: HashMap::new(),
                     last_presence: None, last_camera: None, labels: HashMap::new(), deleted: HashMap::new(), sent: SentEdits::default(), unsynced: Vec::new(), unsynced_keys: HashSet::new(), collaborators: HashSet::new(), players: HashMap::new(), selections: HashMap::new(), last_selection: None, last_activity: std::time::Instant::now(), last_active: None, saved_terrain: None, terrain_lods: HashMap::new(), terrain_shared: None, terrain_synced: None, last_terrain_flush: None,
@@ -1599,7 +1599,7 @@ impl Editor {
     }
     /// Play asked for while [`Self::place_loading`]: held until the place is in.
     /// True when it was held.
-    pub fn defer_play_until_loaded(&mut self, mode: rustudio_engine::runtime::RunMode)->bool {
+    pub fn defer_play_until_loaded(&mut self, mode: studio_engine::runtime::RunMode)->bool {
         if !self.place_loading() { return false; }
         if self.cloud.play_when_loaded.replace(mode).is_none() {
             self.info("Play starts once the place has finished loading".to_string());
@@ -1839,8 +1839,8 @@ impl Editor {
         };
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::{Color3, Variant, Vector3};
-        use rustudio_net::model::typed_value;
-        use rustudio_net::replicator::PropValue;
+        use studio_net::model::typed_value;
+        use studio_net::replicator::PropValue;
 
         let missing_ids = self.part_comments.take_missing_user_ids();
         if !missing_ids.is_empty() {
@@ -2182,7 +2182,7 @@ impl Editor {
     /// Returns `(peer_name, peer_color_rgb)` if an active remote collaborator
     /// currently has `reference` selected (used by Explorer row highlights).
     pub fn live_peer_selecting(&self, reference: rbx_types::Ref) -> Option<(String, [f32; 3])> {
-        if let Ok(spec) = std::env::var("RUSTUDIO_DEBUG_COLLABORATORS") {
+        if let Ok(spec) = std::env::var("STUDIO_DEBUG_COLLABORATORS") {
             if !spec.trim().is_empty() {
                 if let Some(inst) = self.game.doc.dom.get_by_ref(reference) {
                     for raw in spec.split(';') {
@@ -2240,8 +2240,8 @@ impl Editor {
     pub fn live_script_remote_cursors(
         &self,
         reference: rbx_types::Ref,
-    ) -> Vec<(String, [f32; 3], Vec<rustudio_net::jupiter::CursorSpan>)> {
-        if let Ok(spec) = std::env::var("RUSTUDIO_DEBUG_REMOTE_CURSORS") {
+    ) -> Vec<(String, [f32; 3], Vec<studio_net::jupiter::CursorSpan>)> {
+        if let Ok(spec) = std::env::var("STUDIO_DEBUG_REMOTE_CURSORS") {
             if !spec.trim().is_empty() {
                 let mut debug_out = Vec::new();
                 for raw in spec.split(';') {
@@ -2261,7 +2261,7 @@ impl Editor {
                         debug_out.push((
                             p[0].to_string(),
                             [r, g, b],
-                            vec![rustudio_net::jupiter::CursorSpan {
+                            vec![studio_net::jupiter::CursorSpan {
                                 anchor_line: al,
                                 anchor_col: ac,
                                 pos_line: pl,
@@ -2319,7 +2319,7 @@ impl Editor {
         let (Some(svc), Some(user_id)) = (live.collaborators_service, live.owner_user) else {
             return;
         };
-        let args = rustudio_net::scripts::collaborator_status_request(user_id as i64, status);
+        let args = studio_net::scripts::collaborator_status_request(user_id as i64, status);
         if live
             .session
             .send_event(
@@ -2342,7 +2342,7 @@ impl Editor {
                         service,
                         "LiveScriptingService".into(),
                         "LiveEditingClientConfiguration".into(),
-                        vec![rustudio_net::scripts::client_configuration()],
+                        vec![studio_net::scripts::client_configuration()],
                     )
                     .map_err(|e| e.to_string())?;
                 live.live_scripting.configuration_sent = true;
@@ -2387,7 +2387,7 @@ impl Editor {
         };
         if !collab_editing {
             if let Some(service) = live.script_service {
-                let now = rustudio_core::time::Instant::now();
+                let now = studio_core::time::Instant::now();
                 let confirmed_base = live.drafts.source(server_id).map(str::to_string);
                 if let Some(plan) = live.live_scripting.ensure_tab_opened(
                     reference,
@@ -2403,7 +2403,7 @@ impl Editor {
                                 service,
                                 "LiveScriptingService".into(),
                                 "BeginEdit".into(),
-                                rustudio_net::scripts::begin_edit(
+                                studio_net::scripts::begin_edit(
                                     i64::from(plan.session_id),
                                     &plan.script_guid,
                                 ),
@@ -2420,7 +2420,7 @@ impl Editor {
                                 rcs,
                                 "RemoteCursorService".into(),
                                 "RequestAllRemoteCursorPositionForScript".into(),
-                                rustudio_net::scripts::remote_cursor_request_all(&plan.script_guid),
+                                studio_net::scripts::remote_cursor_request_all(&plan.script_guid),
                             );
                         }
                     }
@@ -2438,7 +2438,7 @@ impl Editor {
                         service,
                         "LiveScriptingService".into(),
                         "EndEdit".into(),
-                        rustudio_net::scripts::end_edit(i64::from(sid)),
+                        studio_net::scripts::end_edit(i64::from(sid)),
                     );
                 }
             }
@@ -2448,7 +2448,7 @@ impl Editor {
                         vc,
                         "VersionControlService".into(),
                         "ScriptStartEdit".into(),
-                        rustudio_net::scripts::version_control_start_edit(&guid),
+                        studio_net::scripts::version_control_start_edit(&guid),
                     );
                 }
             }
@@ -2485,12 +2485,12 @@ impl Editor {
             if let (Some(rcs), Some((script_guid, ts))) =
                 (live.remote_cursor_service, close.clear_cursor)
             {
-                let clear_payload = rustudio_net::jupiter::encode_remote_cursor(&[], ts);
+                let clear_payload = studio_net::jupiter::encode_remote_cursor(&[], ts);
                 let _ = live.session.send_event(
                     rcs,
                     "RemoteCursorService".into(),
                     "UpdateClientRemoteCursorPosition".into(),
-                    rustudio_net::scripts::remote_cursor_update(&script_guid, clear_payload),
+                    studio_net::scripts::remote_cursor_update(&script_guid, clear_payload),
                 );
             }
             if let (Some(service), Some(sid)) = (live.script_service, close.send_end_edit) {
@@ -2498,7 +2498,7 @@ impl Editor {
                     service,
                     "LiveScriptingService".into(),
                     "EndEdit".into(),
-                    rustudio_net::scripts::end_edit(i64::from(sid)),
+                    studio_net::scripts::end_edit(i64::from(sid)),
                 );
             }
             if let (Some(service), Some(server_id), Some((script_guid, pending_text))) = (
@@ -2519,10 +2519,10 @@ impl Editor {
                     &pending_text,
                     base.as_deref(),
                     true,
-                    rustudio_core::time::Instant::now(),
+                    studio_core::time::Instant::now(),
                 ) {
                     if Self::ensure_live_scripting_config_sent(live).is_ok() {
-                        let args = rustudio_net::scripts::replace(request, &guid, &base, &text);
+                        let args = studio_net::scripts::replace(request, &guid, &base, &text);
                         if live
                             .session
                             .send_event(
@@ -2548,7 +2548,7 @@ impl Editor {
                         vc,
                         "VersionControlService".into(),
                         "ScriptStopEdit".into(),
-                        rustudio_net::scripts::version_control_stop_edit(&g),
+                        studio_net::scripts::version_control_stop_edit(&g),
                     );
                 }
             }
@@ -2607,8 +2607,8 @@ impl Editor {
             }
         }
         let ts = client.timestamps();
-        let payload = rustudio_net::jupiter::encode_remote_cursor(
-            &[rustudio_net::jupiter::CursorSpan {
+        let payload = studio_net::jupiter::encode_remote_cursor(
+            &[studio_net::jupiter::CursorSpan {
                 anchor_line,
                 anchor_col,
                 pos_line,
@@ -2622,7 +2622,7 @@ impl Editor {
                 rcs,
                 "RemoteCursorService".into(),
                 "UpdateClientRemoteCursorPosition".into(),
-                rustudio_net::scripts::remote_cursor_update(&guid, payload),
+                studio_net::scripts::remote_cursor_update(&guid, payload),
             )
             .is_ok()
         {
@@ -2681,7 +2681,7 @@ impl Editor {
                     .source(server_id)
                     .ok_or("The server source is unavailable")?
                     .to_string();
-                let args = rustudio_net::scripts::replace(request, &guid, &base, &text);
+                let args = studio_net::scripts::replace(request, &guid, &base, &text);
                 live.session
                     .send_event(
                         service,
@@ -2695,7 +2695,7 @@ impl Editor {
                     server_id,
                     base,
                     text,
-                    rustudio_core::time::Instant::now(),
+                    studio_core::time::Instant::now(),
                 );
                 Ok(true)
             } else {
@@ -2704,7 +2704,7 @@ impl Editor {
                         server_id,
                         inst.class.to_string(),
                         "Source".into(),
-                        rustudio_net::replicator::PropValue::String(text),
+                        studio_net::replicator::PropValue::String(text),
                     )
                     .map_err(|e| e.to_string())?;
                 live.drafts.submitted(server_id);
@@ -3030,10 +3030,10 @@ impl Editor {
                 .map(|s| s.snapshot().0)
                 .unwrap_or_else(|| match self.game.doc.prop(terrain_ref, "SmoothGrid") {
                     Some(rbx_types::Variant::BinaryString(b)) => {
-                        rustudio_core::terrain::Voxels::decode(b.as_ref())
-                            .unwrap_or_else(|_| rustudio_core::terrain::Voxels::empty())
+                        studio_core::terrain::Voxels::decode(b.as_ref())
+                            .unwrap_or_else(|_| studio_core::terrain::Voxels::empty())
                     }
-                    _ => rustudio_core::terrain::Voxels::empty(),
+                    _ => studio_core::terrain::Voxels::empty(),
                 })
         });
         let chunks = crate::live_sync::diff_terrain_chunks_in_box(before, after, lo, hi);
@@ -3074,20 +3074,20 @@ impl Editor {
     fn flush_live_marks(&mut self, live: &mut LiveView) {
         if live.read_only {
             self.terrain_ed.live_dirty_box = None;
-            let _ = self.game.doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+            let _ = self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
             return;
         }
         self.flush_live_terrain_brush(live);
-        match self.game.doc.marks_for(rustudio_core::doc::Reader::TeamCreate) {
-            rustudio_core::doc::Marks::Some(marks) if !marks.is_empty() => {
+        match self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate) {
+            studio_core::doc::Marks::Some(marks) if !marks.is_empty() => {
                 self.send_live_edits(live, &marks);
             }
-            rustudio_core::doc::Marks::Some(_) => {
+            studio_core::doc::Marks::Some(_) => {
                 let window = live.unconfirmed_window();
                 live.sent.prune(std::time::Instant::now(), window);
             }
             // The journal overflowed: which edits were made is unknown.
-            rustudio_core::doc::Marks::All => {
+            studio_core::doc::Marks::All => {
                 live.sync_failed = true;
                 live.record_unsynced(UnsyncedEdit {
                     reference: None,
@@ -3100,7 +3100,7 @@ impl Editor {
     }
 
     /// Sends one frame's journal marks, planned by [`crate::live_sync`].
-    fn send_live_edits(&mut self, live: &mut LiveView, marks: &[rustudio_core::doc::Mark]) {
+    fn send_live_edits(&mut self, live: &mut LiveView, marks: &[studio_core::doc::Mark]) {
         use crate::live_sync::LiveOp;
         let collab_editing = self.live_collab_editing_enabled();
         crate::live_sync::renew_shared_script_guids(&mut self.game.doc, &live.model, marks);
@@ -3187,7 +3187,7 @@ impl Editor {
                                         vc,
                                         "VersionControlService".into(),
                                         "ScriptStartEdit".into(),
-                                        rustudio_net::scripts::version_control_start_edit(&guid),
+                                        studio_net::scripts::version_control_start_edit(&guid),
                                     );
                                 }
                             }
@@ -3209,7 +3209,7 @@ impl Editor {
                         (i.class.to_string(), guid)
                     });
                     let confirmed_base = live.drafts.source(id).map(str::to_string);
-                    let now = rustudio_core::time::Instant::now();
+                    let now = studio_core::time::Instant::now();
                     match live.live_scripting.plan_local_source_edit(
                         reference,
                         id,
@@ -3225,7 +3225,7 @@ impl Editor {
                             op_json,
                         } => {
                             if let Some(service) = live.script_service {
-                                let args = rustudio_net::scripts::send_operation(
+                                let args = studio_net::scripts::send_operation(
                                     i64::from(session_id),
                                     op_json,
                                 );
@@ -3252,7 +3252,7 @@ impl Editor {
                         } => {
                             if let Some(service) = live.script_service {
                                 match Self::ensure_live_scripting_config_sent(live).and_then(|()| {
-                                    let args = rustudio_net::scripts::replace(request, &guid, &base, &text);
+                                    let args = studio_net::scripts::replace(request, &guid, &base, &text);
                                     live.session
                                         .send_event(
                                             service,
@@ -3280,7 +3280,7 @@ impl Editor {
                                     id,
                                     class,
                                     "Source".into(),
-                                    rustudio_net::replicator::PropValue::String(text.clone()),
+                                    studio_net::replicator::PropValue::String(text.clone()),
                                 ) {
                                     self.warn(format!("Live Scripting: source property update failed: {error}"));
                                 } else {
@@ -3307,9 +3307,9 @@ impl Editor {
                     let path = crate::live_sync::path(&self.game.doc, reference);
                     let after = match self.game.doc.prop(reference, "SmoothGrid") {
                         Some(rbx_types::Variant::BinaryString(bytes)) => {
-                            rustudio_core::terrain::Voxels::decode(bytes.as_ref())
+                            studio_core::terrain::Voxels::decode(bytes.as_ref())
                         }
-                        None => Ok(rustudio_core::terrain::Voxels::empty()),
+                        None => Ok(studio_core::terrain::Voxels::empty()),
                         _ => Err("SmoothGrid is not a BinaryString".into()),
                     };
                     let after = match after {
@@ -3327,7 +3327,7 @@ impl Editor {
                         .terrain_synced
                         .clone()
                         .or_else(|| live.terrain_shared.as_ref().map(|s| s.snapshot().0))
-                        .unwrap_or_else(rustudio_core::terrain::Voxels::empty);
+                        .unwrap_or_else(studio_core::terrain::Voxels::empty);
                     let chunks = diff_terrain_chunks(&before, &after);
                     if chunks.is_empty() {
                         live.terrain_synced = Some(after);
@@ -3371,14 +3371,14 @@ impl Editor {
         live.sent.prune(std::time::Instant::now(), window);
     }
 
-    /// Instances the server sent under one referent: rustudio can't name
+    /// Instances the server sent under one referent: studio can't name
     /// either, so it won't edit or delete them (a delete by that referent
     /// could remove the other one).
     fn report_live_conflicts(&mut self, live: &mut LiveView) {
         for (id, first, second) in live.model.take_conflicts() {
             let (a, b) = (crate::live_sync::path(&self.game.doc, first), crate::live_sync::path(&self.game.doc, second));
             log::warn!("Team Create (place={}): referent {id:#x} is used by both {a} and {b}", live.place);
-            self.error(format!("Team Create: the server holds two instances under one referent ({a} and {b}); rustudio will not edit or delete either. Change them in Roblox Studio"));
+            self.error(format!("Team Create: the server holds two instances under one referent ({a} and {b}); studio will not edit or delete either. Change them in Roblox Studio"));
         }
     }
 
@@ -3409,7 +3409,7 @@ impl Editor {
     }
 
     fn poll_live_team_create(&mut self, ctx: &egui::Context) {
-        use rustudio_net::live::LiveEvent;
+        use studio_net::live::LiveEvent;
         let Some(mut live) = self.cloud.live.take() else {
             self.poll_live_reconnect(ctx);
             return;
@@ -3476,7 +3476,7 @@ impl Editor {
                 for op in repairs {
                     if let crate::live_sync::LiveOp::Property { reference, id, class, name, value } = op {
                         let bytes = match &value {
-                            rustudio_net::replicator::PropValue::SharedString(b) => Some(b.clone()),
+                            studio_net::replicator::PropValue::SharedString(b) => Some(b.clone()),
                             _ => None,
                         };
                         match live.session.send_property(id, class, name, value) {
@@ -3511,7 +3511,7 @@ impl Editor {
                 if let Err(error) = self.check_beta_publish(save.vt) {
                     self.fail_live_save(&mut live, error);
                 } else if let Some(service) = live.publish_service {
-                    use rustudio_net::replicator::PropValue as P;
+                    use studio_net::replicator::PropValue as P;
                     let options=P::Dictionary(vec![("publish".into(),P::Bool(save.vt==VersionType::Published)),("upload_to_edge".into(),P::Bool(false))]);
                     match live.session.send_event(service,"TeamCreatePublishService".into(),"TeamCreatePlaceUploadRequest".into(),vec![options]) {
                         Ok(()) => save.sent=Some(std::time::Instant::now()),
@@ -3530,7 +3530,7 @@ impl Editor {
         // update only that instead of rebuilding everything (a full rebuild
         // per batch reset every particle and hitched ~twice a second, when a
         // collaborator's camera presence arrived).
-        let mut live_marks: Vec<rustudio_core::doc::Mark> = Vec::new();
+        let mut live_marks: Vec<studio_core::doc::Mark> = Vec::new();
         let mut live_rebuild = false;
         let mut terrain_packets = Vec::new();
         let was_dirty = self.game.doc.dirty();
@@ -3547,32 +3547,32 @@ impl Editor {
                         if let Some(inst) = self.game.doc.dom.get_by_ref_mut(terrain) {
                             if need_voxels {
                                 if let Some(grid) = saved.smooth_grid {
-                                    if let Ok(voxels) = rustudio_core::terrain::Voxels::decode(&grid) {
+                                    if let Ok(voxels) = studio_core::terrain::Voxels::decode(&grid) {
                                         live.terrain_synced = Some(voxels);
                                     }
                                     inst.properties.insert("SmoothGrid".into(), rbx_types::Variant::BinaryString(grid.into()));
-                                    live_marks.push(rustudio_core::doc::Mark::Prop(terrain, "SmoothGrid".into()));
+                                    live_marks.push(studio_core::doc::Mark::Prop(terrain, "SmoothGrid".into()));
                                     loaded_voxels = true;
                                 }
                             }
                             if !inst.properties.contains_key(&rbx_dom_weak::ustr("MaterialColors")) {
                                 if let Some(colors) = saved.material_colors {
                                     inst.properties.insert("MaterialColors".into(), rbx_types::Variant::BinaryString(colors.into()));
-                                    live_marks.push(rustudio_core::doc::Mark::Prop(terrain, "MaterialColors".into()));
+                                    live_marks.push(studio_core::doc::Mark::Prop(terrain, "MaterialColors".into()));
                                     loaded_style = true;
                                 }
                             }
                             if !inst.properties.contains_key(&rbx_dom_weak::ustr("GrassLength")) {
                                 if let Some(gl) = saved.grass_length {
                                     inst.properties.insert("GrassLength".into(), rbx_types::Variant::Float32(gl));
-                                    live_marks.push(rustudio_core::doc::Mark::Prop(terrain, "GrassLength".into()));
+                                    live_marks.push(studio_core::doc::Mark::Prop(terrain, "GrassLength".into()));
                                     loaded_style = true;
                                 }
                             }
                             if !inst.properties.contains_key(&rbx_dom_weak::ustr("Decoration")) {
                                 if let Some(dec) = saved.decoration {
                                     inst.properties.insert("Decoration".into(), rbx_types::Variant::Bool(dec));
-                                    live_marks.push(rustudio_core::doc::Mark::Prop(terrain, "Decoration".into()));
+                                    live_marks.push(studio_core::doc::Mark::Prop(terrain, "Decoration".into()));
                                     loaded_style = true;
                                 }
                             }
@@ -3587,7 +3587,7 @@ impl Editor {
                                 || inst.properties.contains_key(&rbx_dom_weak::ustr("Use2022MaterialsXml"));
                             if !has_2022 {
                                 inst.properties.insert("Use2022MaterialsXml".into(), rbx_types::Variant::Bool(use_2022));
-                                live_marks.push(rustudio_core::doc::Mark::Prop(ms, "Use2022MaterialsXml".into()));
+                                live_marks.push(studio_core::doc::Mark::Prop(ms, "Use2022MaterialsXml".into()));
                                 loaded_style = true;
                             }
                         }
@@ -3664,11 +3664,11 @@ impl Editor {
                         std::mem::swap(live.model.dom_mut(), &mut self.game.doc.dom);
                     }
                     for op in ops {
-                        if let rustudio_net::replicator::RepOp::Terrain { id, chunks } = op {
+                        if let studio_net::replicator::RepOp::Terrain { id, chunks } = op {
                             terrain_packets.push((id, chunks));
                             continue;
                         }
-                        if let rustudio_net::replicator::RepOp::NewInstance { id, .. } | rustudio_net::replicator::RepOp::ChangeProperty { id, .. } | rustudio_net::replicator::RepOp::ChangeAttribute { id, .. } | rustudio_net::replicator::RepOp::Reparent { id, .. } = &op {
+                        if let studio_net::replicator::RepOp::NewInstance { id, .. } | studio_net::replicator::RepOp::ChangeProperty { id, .. } | studio_net::replicator::RepOp::ChangeAttribute { id, .. } | studio_net::replicator::RepOp::Reparent { id, .. } = &op {
                             if let Some((reference, path, label)) = live.deleted.remove(id) {
                                 let message = format!("{label}: the server still has it (it sent a change to it after the delete); delete it again or in Roblox Studio");
                                 log::warn!("Team Create (place={}): {message} ({id:#x})", live.place);
@@ -3677,9 +3677,9 @@ impl Editor {
                                 live.record_unsynced(UnsyncedEdit { reference: Some(reference), path: Some(path), message });
                             }
                         }
-                        if let rustudio_net::replicator::RepOp::Event {id,name,args} = &op {
+                        if let studio_net::replicator::RepOp::Event {id,name,args} = &op {
                             if Some(*id)==live.script_service && name=="LiveScriptingService.SendAtomicUpdateResponse" {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 let parsed = match args.as_slice() {
                                     [P::Int(request) | P::Int64(request), P::Enum(status), ..] => Some((*request, *status)),
                                     [P::Int(request) | P::Int64(request), P::Int(status) | P::Int64(status), ..] => Some((*request, *status as u32)),
@@ -3694,7 +3694,7 @@ impl Editor {
                                             Some(rbx_types::Variant::String(g)) if !g.is_empty() => Some(g.clone()),
                                             _ => None,
                                         });
-                                    let now = rustudio_core::time::Instant::now();
+                                    let now = studio_core::time::Instant::now();
                                     if let Some(outcome) = live.live_scripting.on_atomic_update_response(
                                         request,
                                         status,
@@ -3710,7 +3710,7 @@ impl Editor {
                                                     self.info("Script draft committed by the Team Create server");
                                                 }
                                                 if let (Some(service), Some(fu)) = (live.script_service, follow_up) {
-                                                    let args = rustudio_net::scripts::replace(fu.request, &fu.guid, &fu.base, &fu.text);
+                                                    let args = studio_net::scripts::replace(fu.request, &fu.guid, &fu.base, &fu.text);
                                                     if let Err(error) = live.session.send_event(
                                                         service,
                                                         "LiveScriptingService".into(),
@@ -3740,13 +3740,13 @@ impl Editor {
                                                         );
                                                     }
                                                     self.apply_live_script_text(ctx, r, &merged_text, &cursor_atoms);
-                                                    live_marks.push(rustudio_core::doc::Mark::Prop(
+                                                    live_marks.push(studio_core::doc::Mark::Prop(
                                                         r,
                                                         rbx_dom_weak::ustr("Source"),
                                                     ));
                                                 }
                                                 if let Some(service) = live.script_service {
-                                                    let args = rustudio_net::scripts::replace(
+                                                    let args = studio_net::scripts::replace(
                                                         retry_req,
                                                         &retry_guid,
                                                         &new_server_base,
@@ -3796,7 +3796,7 @@ impl Editor {
                                 }
                             }
                             if Some(*id) == live.script_service && name == "LiveScriptingService.OpenedWithSource" {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 let parsed = match (args.first(), args.get(1).and_then(live_source_text)) {
                                     (Some(P::Int(sid) | P::Int64(sid)), Some(source)) => Some((*sid as i32, source)),
                                     _ => None,
@@ -3807,7 +3807,7 @@ impl Editor {
                                         let mut synced_text = action.server_source.clone();
                                         if let Some(pending_op) = action.opened.pending_op {
                                             if let Some(service) = live.script_service {
-                                                let op_args = rustudio_net::scripts::send_operation(
+                                                let op_args = studio_net::scripts::send_operation(
                                                     i64::from(action.session_id),
                                                     pending_op.to_json(),
                                                 );
@@ -3821,7 +3821,7 @@ impl Editor {
                                                     live.live_scripting.on_ot_send_failed(
                                                         script_ref,
                                                         &action.opened.text,
-                                                        rustudio_core::time::Instant::now(),
+                                                        studio_core::time::Instant::now(),
                                                     );
                                                 } else {
                                                     synced_text = action.opened.text.clone();
@@ -3853,7 +3853,7 @@ impl Editor {
                                                 &action.opened.text,
                                                 &action.opened.cursor_atoms,
                                             );
-                                            live_marks.push(rustudio_core::doc::Mark::Prop(
+                                            live_marks.push(studio_core::doc::Mark::Prop(
                                                 script_ref,
                                                 rbx_dom_weak::ustr("Source"),
                                             ));
@@ -3862,13 +3862,13 @@ impl Editor {
                                 }
                             }
                             if Some(*id) == live.script_service && name == "LiveScriptingService.SendOperation" {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 let parsed = match (args.first(), args.get(1).and_then(live_source_text)) {
                                     (Some(P::Int(sid) | P::Int64(sid)), Some(op_json)) => Some((*sid as i32, op_json)),
                                     _ => None,
                                 };
                                 if let Some((sid, op_json)) = parsed {
-                                    match rustudio_net::jupiter::JupiterOp::from_json(&op_json) {
+                                    match studio_net::jupiter::JupiterOp::from_json(&op_json) {
                                         Ok(remote_op) => {
                                             if let Some(action) = live.live_scripting.on_remote_operation(sid, &remote_op) {
                                                 let script_ref = action.script_ref;
@@ -3888,7 +3888,7 @@ impl Editor {
                                                         &action.new_text,
                                                         &action.transformed_atoms,
                                                     );
-                                                    live_marks.push(rustudio_core::doc::Mark::Prop(
+                                                    live_marks.push(studio_core::doc::Mark::Prop(
                                                         script_ref,
                                                         rbx_dom_weak::ustr("Source"),
                                                     ));
@@ -3905,7 +3905,7 @@ impl Editor {
                                 && (name == "LiveScriptingService.KickFromEdit"
                                     || name == "LiveScriptingService.FailedToOpen")
                             {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 let sid_opt = match args.first() {
                                     Some(P::Int(sid) | P::Int64(sid)) => Some(*sid as i32),
                                     _ => None,
@@ -3920,7 +3920,7 @@ impl Editor {
                                         sid,
                                         &msg,
                                         current_local.as_deref(),
-                                        rustudio_core::time::Instant::now(),
+                                        studio_core::time::Instant::now(),
                                     ) {
                                         crate::live_scripting::KickOutcome::Stale => {
                                             log::debug!("Live Scripting: ignored stale {name} for session {sid}: {msg}");
@@ -3945,7 +3945,7 @@ impl Editor {
                                 }
                             }
                             if Some(*id) == live.script_service && name == "LiveScriptingService.BroadcastMessage" {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 if let Some(P::String(msg)) = args.first() {
                                     match args.get(1) {
                                         Some(P::Enum(1)) => self.warn(format!("Team Create: {msg}")),
@@ -3958,7 +3958,7 @@ impl Editor {
                                 && (name == "RemoteCursorService.BroadcastRemoteCursorPositions"
                                     || name == "RemoteCursorService.BroadcastRemoteCursorPositionsWithConnectionId")
                             {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 let (target_ref, json_opt): (Option<rbx_types::Ref>, Option<&str>) = match args.as_slice() {
                                     [P::String(guid), P::String(json)] => {
                                         let r = live
@@ -3984,7 +3984,7 @@ impl Editor {
                                     _ => (None, None),
                                 };
                                 if let (Some(script_ref), Some(json)) = (target_ref, json_opt) {
-                                    let incoming = rustudio_net::jupiter::decode_remote_cursors(json);
+                                    let incoming = studio_net::jupiter::decode_remote_cursors(json);
                                     log::debug!(
                                         "Team Create remote cursors ({name}): {} peer(s) for {script_ref:?}",
                                         incoming.len()
@@ -4002,7 +4002,7 @@ impl Editor {
                                 && (name == "VersionControlService.ScriptEditorAdded"
                                     || name == "VersionControlService.ScriptEditorRemoved")
                             {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 if let Some(P::String(guid)) = args.first() {
                                     let editor_uid = match args.get(1) {
                                         Some(P::Int(u) | P::Int64(u)) if *u > 0 => Some(*u as u64),
@@ -4023,12 +4023,12 @@ impl Editor {
                             }
 
                             if name=="Player.CloudEditSelectionChanged" {
-                                if let Some(rustudio_net::replicator::PropValue::Array(values))=args.first() {
-                                    live.selections.insert(*id,values.iter().filter_map(|v| if let rustudio_net::replicator::PropValue::Ref(Some(id))=v {Some(*id)} else {None}).take(512).collect());
+                                if let Some(studio_net::replicator::PropValue::Array(values))=args.first() {
+                                    live.selections.insert(*id,values.iter().filter_map(|v| if let studio_net::replicator::PropValue::Ref(Some(id))=v {Some(*id)} else {None}).take(512).collect());
                                 }
                             }
                             if Some(*id)==live.publish_service && name=="TeamCreatePublishService.TeamCreatePlaceUploadResponse" {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 if !matches!(args.first(), Some(P::Bool(true))) {
                                     self.fail_live_save(&mut live, "The Team Create server could not save the place");
                                 } else if let Some(save) = live.save_pending.take() {
@@ -4088,7 +4088,7 @@ impl Editor {
                                 }
                             }
                             if Some(*id)==live.publish_service && name=="TeamCreatePublishService.TeamCreateErrorStatus" {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 match args.first() {
                                     Some(P::Enum(1))=>self.warn("The Team Create place is approaching the save size limit"),
                                     Some(P::Enum(0 | 2)) => self.fail_live_save(&mut live, "The Team Create server reported a save error"),
@@ -4099,7 +4099,7 @@ impl Editor {
                                 name.as_str(),
                                 "WorkspaceAnnotation.RequestCompleted" | "Annotation.RequestCompleted"
                             ) {
-                                use rustudio_net::replicator::PropValue as P;
+                                use studio_net::replicator::PropValue as P;
                                 match args.get(2) {
                                     Some(P::Enum(4)) => {
                                         self.warn("Comment was moderated by Roblox.");
@@ -4111,10 +4111,10 @@ impl Editor {
                                 }
                             }
                         }
-                        if let rustudio_net::replicator::RepOp::ChangeProperty { id, name, value } = &op {
+                        if let studio_net::replicator::RepOp::ChangeProperty { id, name, value } = &op {
                             if name == "UserId" {
-                                if let rustudio_net::replicator::PropValue::Int(u)
-                                | rustudio_net::replicator::PropValue::Int64(u) = value
+                                if let studio_net::replicator::PropValue::Int(u)
+                                | studio_net::replicator::PropValue::Int64(u) = value
                                 {
                                     let is_player = live
                                         .model
@@ -4138,15 +4138,15 @@ impl Editor {
                                 }
                             }
                         }
-                        if let rustudio_net::replicator::RepOp::NewInstance { id, class, props, .. } = &op {
+                        if let studio_net::replicator::RepOp::NewInstance { id, class, props, .. } = &op {
                             if class == "Player" {
                                 let user = props
                                     .iter()
                                     .find_map(|(k, v)| {
                                         if k == "UserId" {
                                             match v {
-                                                rustudio_net::replicator::PropValue::Int(user)
-                                                | rustudio_net::replicator::PropValue::Int64(user)
+                                                studio_net::replicator::PropValue::Int(user)
+                                                | studio_net::replicator::PropValue::Int64(user)
                                                     if *user > 0 =>
                                                 {
                                                     Some(*user as u64)
@@ -4172,7 +4172,7 @@ impl Editor {
                             }
                         }
                         let source_id = match &op {
-                            rustudio_net::replicator::RepOp::NewInstance { id, class, props, .. } => {
+                            studio_net::replicator::RepOp::NewInstance { id, class, props, .. } => {
                                 let source = props
                                     .iter()
                                     .find_map(|(k, v)| (k == "Source").then(|| live_source_text(v)).flatten());
@@ -4183,7 +4183,7 @@ impl Editor {
                                 if source.is_some() || is_script {
                                     let guid = props.iter().find_map(|(k, v)| {
                                         if k == "ScriptGuid" {
-                                            if let rustudio_net::replicator::PropValue::String(g) = v {
+                                            if let studio_net::replicator::PropValue::String(g) = v {
                                                 Some(g.as_str())
                                             } else {
                                                 None
@@ -4200,7 +4200,7 @@ impl Editor {
                                     None
                                 }
                             }
-                            rustudio_net::replicator::RepOp::ChangeProperty {id,name,value} if name=="Source" => {
+                            studio_net::replicator::RepOp::ChangeProperty {id,name,value} if name=="Source" => {
                                 if let Some(source) = live_source_text(value) {
                                     let r = live.model.reference(*id);
                                     if live.live_scripting.on_server_source_property(*id, r, &source) {
@@ -4211,8 +4211,8 @@ impl Editor {
                             }
                             _=>None,
                         };
-                        let collaborator = match &op { rustudio_net::replicator::RepOp::NewInstance {id, class, ..} if class=="Collaborator" => Some(*id), _ => None };
-                        use rustudio_net::replicator::RepOp as Op;
+                        let collaborator = match &op { studio_net::replicator::RepOp::NewInstance {id, class, ..} if class=="Collaborator" => Some(*id), _ => None };
+                        use studio_net::replicator::RepOp as Op;
                         let touched = match &op {
                             Op::NewInstance { id, .. } | Op::Reparent { id, .. } => Some((*id, None)),
                             Op::ChangeProperty { id, name, .. } => Some((*id, Some(name.clone()))),
@@ -4246,16 +4246,16 @@ impl Editor {
                         // Unions whose geometry just arrived on the 0xa5 channel.
                         for r in live.model.take_resolved() {
                             if !joining {
-                                live_marks.push(rustudio_core::doc::Mark::Prop(r, rbx_dom_weak::ustr("SolidMeshHolder")));
+                                live_marks.push(studio_core::doc::Mark::Prop(r, rbx_dom_weak::ustr("SolidMeshHolder")));
                             }
                         }
                         // References sent before the instances they name, filled in now.
                         for (r, name) in live.model.take_resolved_refs() {
                             if !joining {
-                                live_marks.push(rustudio_core::doc::Mark::Prop(r, name));
+                                live_marks.push(studio_core::doc::Mark::Prop(r, name));
                             }
                         }
-                        // The time of day as the server sends it (2026-11-05: rustudio
+                        // The time of day as the server sends it (2026-11-05: studio
                         // joined Place B at ~02:xx while the place saves 14:00).
                         if let Some((id, Some(prop))) = &touched {
                             if prop == "TimeOfDay" || prop == "ClockTime" {
@@ -4270,8 +4270,8 @@ impl Editor {
                             if let Some((id, prop)) = touched {
                                 match live.model.reference(id).filter(|r| live.model.dom_mut().get_by_ref(*r).is_some()) {
                                     Some(r) => live_marks.push(match prop {
-                                        Some(name) => rustudio_core::doc::Mark::Prop(r, rbx_dom_weak::ustr(&name)),
-                                        None => rustudio_core::doc::Mark::Tree(r),
+                                        Some(name) => studio_core::doc::Mark::Prop(r, rbx_dom_weak::ustr(&name)),
+                                        None => studio_core::doc::Mark::Tree(r),
                                     }),
                                     // A NewInstance parked until its parent arrives
                                     // touches nothing yet; a pending drain later
@@ -4383,7 +4383,7 @@ impl Editor {
                             self.cloud.live_reconnected_at = Some((self.game.doc.id, std::time::Instant::now()));
                             ctx.request_repaint();
                         }
-                        self.game.doc.marks_for(rustudio_core::doc::Reader::TeamCreate);
+                        self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
                         if live.initial_model_used {
                             let mut draft_warnings = Vec::new();
                             for inst in self.game.doc.dom.descendants() {
@@ -4423,7 +4423,7 @@ impl Editor {
                                 vc,
                                 "VersionControlService".into(),
                                 "RequestAllEditorsSignal".into(),
-                                rustudio_net::scripts::version_control_request_editors(),
+                                studio_net::scripts::version_control_request_editors(),
                             );
                         }
                         if let Some(ann_svc) = live.annotations_service {
@@ -4431,7 +4431,7 @@ impl Editor {
                                 ann_svc,
                                 "AnnotationsService".into(),
                                 "ServerLoadAnnotations".into(),
-                                vec![rustudio_net::replicator::PropValue::Bool(false)],
+                                vec![studio_net::replicator::PropValue::Bool(false)],
                             );
                         }
                         Self::send_collab_status(&mut live, 1);
@@ -4442,7 +4442,7 @@ impl Editor {
                         } else {
                             self.info(format!("Joined live Team Create place {}{ro_suffix}: {} instances", live.place, live.model.instance_count()));
                         }
-                        rustudio_core::platform::log_memory("after Team Create join");
+                        studio_core::platform::log_memory("after Team Create join");
                         if (live.terrain_lods.is_empty() && terrain_packets.is_empty()
                             && live_terrain_without_voxels(&self.game.doc).is_some())
                             || live_missing_terrain_style(&self.game.doc)
@@ -4605,7 +4605,7 @@ impl Editor {
                             live.terrain_synced = Some(shared.snapshot().0);
                         }
                         if let Some(r) = reference.filter(|_| live.document_id.is_some()) {
-                            live_marks.push(rustudio_core::doc::Mark::Prop(r, "SmoothGrid".into()));
+                            live_marks.push(studio_core::doc::Mark::Prop(r, "SmoothGrid".into()));
                             changed = true;
                         }
                     }
@@ -4616,13 +4616,13 @@ impl Editor {
             Self::sync_live_peers_from_dom(&self.game.doc.dom, &mut live);
             if live.document_id.is_some() { self.report_live_conflicts(&mut live); }
             let place_rev_before = self.game.doc.place_revision;
-            if live_rebuild || live_marks.len() > rustudio_core::mech::JOURNAL_READER_LAG / 2 {
+            if live_rebuild || live_marks.len() > studio_core::mech::JOURNAL_READER_LAG / 2 {
                 self.game.doc.mark_all();
             } else {
                 for m in live_marks {
                     match m {
-                        rustudio_core::doc::Mark::Prop(r, name) => self.game.doc.mark_prop(r, name),
-                        rustudio_core::doc::Mark::Tree(r) => self.game.doc.mark_tree(r),
+                        studio_core::doc::Mark::Prop(r, name) => self.game.doc.mark_prop(r, name),
+                        studio_core::doc::Mark::Tree(r) => self.game.doc.mark_tree(r),
                     }
                 }
             }
@@ -4630,7 +4630,7 @@ impl Editor {
             // intact so deltas flushed in the same frame as a disconnect never
             // falsely pause auto-reconnect or trip the leave-without-edits prompt.
             self.game.doc.place_revision = place_rev_before;
-            self.game.doc.marks_for(rustudio_core::doc::Reader::TeamCreate); // Do not echo server changes.
+            self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate); // Do not echo server changes.
             if !was_dirty { self.game.doc.mark_saved_at(self.game.doc.place_revision); }
         }
         if ctx.input(|i| !i.raw.events.is_empty()) {live.last_activity=std::time::Instant::now();}
@@ -4643,18 +4643,18 @@ impl Editor {
             if live.last_camera != Some(camera) {
                 if let Some(id) = live.own_player {
                     let right = self.game.cam.right(); let up = self.game.cam.up(); let back = -self.game.cam.forward();
-                    let value = rustudio_net::replicator::PropValue::CFrame { pos: self.game.cam.pos.to_array(),
+                    let value = studio_net::replicator::PropValue::CFrame { pos: self.game.cam.pos.to_array(),
                         rot: [right.x, up.x, back.x, right.y, up.y, back.y, right.z, up.z, back.z] };
                     if live.session.send_property(id, "Player".into(), "CloudEditCameraCoordinateFrame".into(), value).is_ok() { live.last_camera = Some(camera); }
                 }
             }
             if let Some(player)=live.own_player {
                 if self.marquee.is_none() && live.last_selection.as_ref()!=Some(&self.game.doc.selection) {
-                    let refs=self.game.doc.selection.iter().filter_map(|r|live.model.server_id(*r)).take(512).map(|id|rustudio_net::replicator::PropValue::Ref(Some(id))).collect();
-                    if live.session.send_event(player,"Player".into(),"CloudEditSelectionChanged".into(),vec![rustudio_net::replicator::PropValue::Array(refs)]).is_ok() {live.last_selection=Some(self.game.doc.selection.clone());}
+                    let refs=self.game.doc.selection.iter().filter_map(|r|live.model.server_id(*r)).take(512).map(|id|studio_net::replicator::PropValue::Ref(Some(id))).collect();
+                    if live.session.send_event(player,"Player".into(),"CloudEditSelectionChanged".into(),vec![studio_net::replicator::PropValue::Array(refs)]).is_ok() {live.last_selection=Some(self.game.doc.selection.clone());}
                 }
                 let active=live.last_activity.elapsed()<std::time::Duration::from_secs(300);
-                if live.last_active!=Some(active) && live.session.send_property(player,"Player".into(),"CloudEditPlayerActive".into(),rustudio_net::replicator::PropValue::Bool(active)).is_ok() {live.last_active=Some(active);}
+                if live.last_active!=Some(active) && live.session.send_property(player,"Player".into(),"CloudEditPlayerActive".into(),studio_net::replicator::PropValue::Bool(active)).is_ok() {live.last_active=Some(active);}
                 live.last_presence = Some(std::time::Instant::now());
             }
         }
@@ -4663,7 +4663,7 @@ impl Editor {
         }
         for timed in live
             .live_scripting
-            .prune_timed_out_commits(rustudio_core::time::Duration::from_secs(60))
+            .prune_timed_out_commits(studio_core::time::Duration::from_secs(60))
         {
             if let Some(srv) = timed.deferred_server_source {
                 live.drafts.receive(timed.server_id, srv);
@@ -4683,7 +4683,7 @@ impl Editor {
             }
         } else {
             self.fail_live_save(&mut live, "Team Create disconnected before confirming the save; check Version History before retrying");
-            rustudio_core::terrain_store::materialize(&mut self.game.doc.dom);
+            studio_core::terrain_store::materialize(&mut self.game.doc.dom);
         }
     }
 
@@ -4873,13 +4873,13 @@ impl Editor {
     }
 
     fn collect_live_collaborators(&mut self, live: &LiveView) {
-        let mut entries: Vec<(f32, rustudio_core::math::Xform, [f32; 3], String)> = Vec::new();
+        let mut entries: Vec<(f32, studio_core::math::Xform, [f32; 3], String)> = Vec::new();
         let mut seen_users: std::collections::HashSet<u64> = std::collections::HashSet::new();
         let mut seen_players: std::collections::HashSet<u64> = std::collections::HashSet::new();
         let push_selection_highlight =
             |doc: &Document,
-             scene: &rustudio_render::scene::Scene,
-             extra_highlights: &mut Vec<rustudio_render::highlight::HighlightDraw>,
+             scene: &studio_render::scene::Scene,
+             extra_highlights: &mut Vec<studio_render::highlight::HighlightDraw>,
              selection: &[u64],
              color: [f32; 3]| {
                 let mut items = Vec::new();
@@ -4902,7 +4902,7 @@ impl Editor {
                     }
                 }
                 if !items.is_empty() {
-                    extra_highlights.push(rustudio_render::highlight::HighlightDraw {
+                    extra_highlights.push(studio_render::highlight::HighlightDraw {
                         items,
                         fill: [color[0], color[1], color[2], 0.25],
                         outline: [color[0], color[1], color[2], 1.0],
@@ -5003,7 +5003,7 @@ impl Editor {
                         .and_then(Self::cframe_from_variant)
                 });
             let Some(frame) = cframe else { continue; };
-            let xf = rustudio_core::math::Xform::from_cframe(&frame);
+            let xf = studio_core::math::Xform::from_cframe(&frame);
             let name = player_inst
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| collab_name.to_string());
@@ -5049,7 +5049,7 @@ impl Editor {
             else {
                 continue;
             };
-            let xf = rustudio_core::math::Xform::from_cframe(&frame);
+            let xf = studio_core::math::Xform::from_cframe(&frame);
             let dist_sq = (xf.pos - self.game.cam.pos).length_squared();
             entries.push((dist_sq, xf, color, player_inst.name.clone()));
         }
@@ -5057,21 +5057,21 @@ impl Editor {
         // Far-to-near for translucent gizmos.
         entries.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, xf, color, name) in entries {
-            self.game.extra_adorn.extend(rustudio_render::adorn::collaborator_camera_draws(xf, color));
+            self.game.extra_adorn.extend(studio_render::adorn::collaborator_camera_draws(xf, color));
             self.cloud.collaborator_labels.push((xf.pos, name));
         }
     }
 
-    /// Test/visual-check hook: `RUSTUDIO_DEBUG_COLLABORATORS` injects fake
+    /// Test/visual-check hook: `STUDIO_DEBUG_COLLABORATORS` injects fake
     /// collaborators without a live Team Create session.
     /// Format (semicolon-separated entries):
     /// `name,x,y,z,yaw_deg,pitch_deg,r,g,b[,idle[,select_part_name]]`
     fn collect_debug_collaborators(&mut self) {
-        let Ok(spec) = std::env::var("RUSTUDIO_DEBUG_COLLABORATORS") else { return; };
+        let Ok(spec) = std::env::var("STUDIO_DEBUG_COLLABORATORS") else { return; };
         if spec.trim().is_empty() {
             return;
         }
-        let mut entries: Vec<(f32, rustudio_core::math::Xform, [f32; 3], String)> = Vec::new();
+        let mut entries: Vec<(f32, studio_core::math::Xform, [f32; 3], String)> = Vec::new();
         for raw in spec.split(';') {
             let parts: Vec<&str> = raw.split(',').map(str::trim).collect();
             if parts.len() < 9 {
@@ -5116,7 +5116,7 @@ impl Editor {
                         })
                         .collect();
                     if !items.is_empty() {
-                        self.game.extra_highlights.push(rustudio_render::highlight::HighlightDraw {
+                        self.game.extra_highlights.push(studio_render::highlight::HighlightDraw {
                             items,
                             fill: [color[0], color[1], color[2], 0.25],
                             outline: [color[0], color[1], color[2], 1.0],
@@ -5128,13 +5128,13 @@ impl Editor {
                 }
             }
             let rot = glam::Mat3::from_euler(glam::EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0);
-            let xf = rustudio_core::math::Xform { pos: glam::Vec3::new(x, y, z), rot };
+            let xf = studio_core::math::Xform { pos: glam::Vec3::new(x, y, z), rot };
             let dist_sq = (xf.pos - self.game.cam.pos).length_squared();
             entries.push((dist_sq, xf, color, name));
         }
         entries.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, xf, color, name) in entries {
-            self.game.extra_adorn.extend(rustudio_render::adorn::collaborator_camera_draws(xf, color));
+            self.game.extra_adorn.extend(studio_render::adorn::collaborator_camera_draws(xf, color));
             self.cloud.collaborator_labels.push((xf.pos, name));
         }
     }
@@ -5428,7 +5428,7 @@ impl Editor {
     pub(crate) fn begin_team_create_join(&mut self, o: CloudOrigin) {
         self.begin_team_create_join_with_mode(
             o,
-            rustudio_core::rustudio_settings::team_create_read_only(),
+            studio_core::studio_settings::team_create_read_only(),
         );
     }
 
@@ -5472,7 +5472,7 @@ impl Editor {
                 );
                 ui.add_space(6.0);
                 ui.label(
-                    "Joining a live Team Create session from Rustudio uses an unofficial implementation \
+                    "Joining a live Team Create session from Studio uses an unofficial implementation \
                      of Roblox's live replication protocol. Using it may risk account moderation or \
                      unexpected sync issues compared to opening a local copy.",
                 );
@@ -5747,7 +5747,7 @@ impl Editor {
             .as_ref()
             .filter(|e| e.place == place && (e.universe == 0 || e.universe == universe))
             .map(|e| e.read_only)
-            .unwrap_or_else(rustudio_core::rustudio_settings::team_create_read_only);
+            .unwrap_or_else(studio_core::studio_settings::team_create_read_only);
         if self.cloud.live_origin.is_none() {
             self.cloud.live_origin = self
                 .game
@@ -5860,7 +5860,7 @@ impl Editor {
             ui.label(RichText::new("Not saved to Roblox").strong());
             ui.label(&e);
             ui.horizontal(|ui| {
-                if e == rustudio_core::local_assets::LOCAL_SAVE_WARNING && ui.button("Open Local Assets").clicked() {
+                if e == studio_core::local_assets::LOCAL_SAVE_WARNING && ui.button("Open Local Assets").clicked() {
                     self.open_local_assets();
                     close = true;
                 }
@@ -6061,7 +6061,7 @@ impl Editor {
                 egui::pos2(rr.min.x + 16.0, rr.center().y),
                 egui::Vec2::splat(13.5),
             );
-            rustudio_engine::ti::paint(p, ir, "refresh", fg);
+            studio_engine::ti::paint(p, ir, "refresh", fg);
             p.text(
                 egui::pos2(ir.max.x + 5.0, rr.center().y),
                 egui::Align2::LEFT_CENTER,
@@ -6098,7 +6098,7 @@ impl Editor {
                 .show(&mut body_ui, |ui| {
                     ui.horizontal(|ui| {
                         let (ir, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
-                        rustudio_engine::ti::paint(ui.painter(), ir, "alert-triangle", theme::warn());
+                        studio_engine::ti::paint(ui.painter(), ir, "alert-triangle", theme::warn());
                         ui.label(
                             RichText::new(format!(
                                 "{status_short}: only places cached on this computer can open."
@@ -6264,7 +6264,7 @@ impl Editor {
                 .show(&mut body_ui, |ui| {
                     ui.horizontal(|ui| {
                         let (ir, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
-                        rustudio_engine::ti::paint(ui.painter(), ir, "history", theme::accent());
+                        studio_engine::ti::paint(ui.painter(), ir, "history", theme::accent());
                         ui.add(
                             egui::Label::new(
                                 RichText::new(format!("Versions of {name}"))
@@ -6289,7 +6289,7 @@ impl Editor {
                                 ui.painter().rect_filled(xr, 4.0, theme::hover_bg());
                                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                             }
-                            rustudio_engine::ti::paint(
+                            studio_engine::ti::paint(
                                 ui.painter(),
                                 xr.shrink(4.0),
                                 "x",
@@ -6401,7 +6401,7 @@ impl Editor {
         );
         footer_ui.horizontal(|ui| {
             let (ir, _) = ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
-            rustudio_engine::ti::paint(ui.painter(), ir, "link", theme::text_dim());
+            studio_engine::ti::paint(ui.painter(), ir, "link", theme::text_dim());
             ui.label(RichText::new("Place ID or URL").size(12.5).color(theme::text_dim()));
             let open_btn_w = 78.0;
             let input_w = (ui.available_width() - open_btn_w - 10.0).max(120.0);
@@ -6575,7 +6575,7 @@ fn picker_tab_pill(ui: &mut egui::Ui, icon: &str, label: &str, selected: bool) -
         egui::pos2(r.min.x + pad_x + icon_sz * 0.5, r.center().y),
         egui::Vec2::splat(icon_sz),
     );
-    rustudio_engine::ti::paint(p, ir, icon, fg);
+    studio_engine::ti::paint(p, ir, icon, fg);
     p.text(
         egui::pos2(ir.max.x + gap, r.center().y),
         egui::Align2::LEFT_CENTER,
@@ -6595,7 +6595,7 @@ fn picker_empty_state(ui: &mut egui::Ui, icon: &str, title: &str, subtitle: &str
         let (cr_rect, _) = ui.allocate_exact_size(egui::vec2(48.0, 48.0), egui::Sense::hover());
         let bg = theme::accent().gamma_multiply(if theme::is_dark() { 0.16 } else { 0.11 });
         ui.painter().circle_filled(cr_rect.center(), 24.0, bg);
-        rustudio_engine::ti::paint(
+        studio_engine::ti::paint(
             ui.painter(),
             egui::Rect::from_center_size(cr_rect.center(), egui::Vec2::splat(22.0)),
             icon,
@@ -6787,7 +6787,7 @@ fn experience_list(
 
         let subtitle = format!(
             "by {}{}  ·  universe {}{}{}",
-            if e.creator_type == rustudio_account::CreatorKind::User { "@" } else { "" },
+            if e.creator_type == studio_account::CreatorKind::User { "@" } else { "" },
             e.creator_name,
             e.id,
             if e.updated.is_empty() { String::new() } else { format!("  ·  updated {}", date(&e.updated)) },
@@ -6938,7 +6938,7 @@ fn recent_list(ui: &mut egui::Ui, c: &CloudUi, todo: &mut Vec<PickerDo>) {
                 ui.painter().rect_filled(xr, 5.0, theme::error().gamma_multiply(0.16));
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
-            rustudio_engine::ti::paint(
+            studio_engine::ti::paint(
                 ui.painter(),
                 xr.shrink(5.5),
                 "x",
@@ -6970,11 +6970,11 @@ fn recent_list(ui: &mut egui::Ui, c: &CloudUi, todo: &mut Vec<PickerDo>) {
 fn write_live_terrain(
     inst: &mut rbx_dom_weak::Instance,
     lods: &mut HashMap<[i32; 3], u8>,
-    shared: &mut Option<std::sync::Arc<rustudio_core::terrain_store::Shared>>,
-    chunks: impl IntoIterator<Item = rustudio_net::replicator::TerrainChunk>,
+    shared: &mut Option<std::sync::Arc<studio_core::terrain_store::Shared>>,
+    chunks: impl IntoIterator<Item = studio_net::replicator::TerrainChunk>,
 ) -> usize {
-    use rustudio_core::terrain::Voxels;
-    use rustudio_core::terrain_store::{stand_in_of, Shared};
+    use studio_core::terrain::Voxels;
+    use studio_core::terrain_store::{stand_in_of, Shared};
 
     let property = rbx_dom_weak::ustr("SmoothGrid");
     let had_lods = !lods.is_empty();
@@ -7023,11 +7023,11 @@ fn write_live_terrain(
 /// is at least as fine as the last applied LOD for that origin.
 fn collect_live_terrain_boxes(
     lods: &mut HashMap<[i32; 3], u8>,
-    chunks: impl IntoIterator<Item = rustudio_net::replicator::TerrainChunk>,
+    chunks: impl IntoIterator<Item = studio_net::replicator::TerrainChunk>,
     out: &mut Vec<([i32; 3], [i32; 3], (u8, u8, u16))>,
 ) -> usize {
-    use rustudio_core::terrain::{material_name, WATER};
-    use rustudio_net::replicator::TerrainRun;
+    use studio_core::terrain::{material_name, WATER};
+    use studio_net::replicator::TerrainRun;
 
     let mut applied = 0;
     for mut chunk in chunks {
@@ -7125,10 +7125,10 @@ fn collect_live_terrain_boxes(
 /// with SmoothGrid RLE runs in X-fastest, Z, Y order; all-Air chunks emit an
 /// empty `runs` vector (`is_empty = 1`) to clear prior voxels on the server.
 fn diff_terrain_chunks(
-    before: &rustudio_core::terrain::Voxels,
-    after: &rustudio_core::terrain::Voxels,
-) -> Vec<rustudio_net::replicator::TerrainChunk> {
-    use rustudio_net::replicator::{TerrainChunk, TerrainRun};
+    before: &studio_core::terrain::Voxels,
+    after: &studio_core::terrain::Voxels,
+) -> Vec<studio_net::replicator::TerrainChunk> {
+    use studio_net::replicator::{TerrainChunk, TerrainRun};
     use std::collections::BTreeSet;
 
     let mut keys: BTreeSet<[i32; 3]> = BTreeSet::new();
@@ -7234,7 +7234,7 @@ fn live_terrain_without_voxels(doc: &Document) -> Option<rbx_types::Ref> {
 /// True when the live Team Create DOM is missing Terrain/MaterialService
 /// styling properties that are stored in the place file (MaterialColors,
 /// GrassLength, Decoration, or MaterialService.Use2022Materials*).
-fn live_missing_terrain_style(doc: &rustudio_core::doc::Document) -> bool {
+fn live_missing_terrain_style(doc: &studio_core::doc::Document) -> bool {
     let missing_terrain = doc
         .workspace()
         .and_then(|ws| doc.find_child(ws, "Terrain"))
@@ -7277,7 +7277,7 @@ impl SavedPlaceTerrain {
 
 /// Fetches the place's latest saved version on a worker and hands back its
 /// Terrain voxels and material/grass styling properties.
-fn saved_terrain(client: rustudio_core::assets::SharedClient, place: u64) -> Option<std::sync::mpsc::Receiver<SavedPlaceTerrain>> {
+fn saved_terrain(client: studio_core::assets::SharedClient, place: u64) -> Option<std::sync::mpsc::Receiver<SavedPlaceTerrain>> {
     let session = client.lock().ok()?.as_ref()?.session.downloader();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
@@ -7287,7 +7287,7 @@ fn saved_terrain(client: rustudio_core::assets::SharedClient, place: u64) -> Opt
             let raw_kib = bytes.len() >> 10;
             let saved = saved_place_terrain_of_place(&bytes);
             drop(bytes);
-            rustudio_core::platform::log_memory(&format!(
+            studio_core::platform::log_memory(&format!(
                 "after saved_terrain (place={place}, rbxl={raw_kib} KiB)"
             ));
             if let Some(saved) = saved {
@@ -7306,7 +7306,7 @@ pub(crate) fn saved_place_terrain_of_place(bytes: &[u8]) -> Option<SavedPlaceTer
         // and their 5 terrain/material properties before invoking `rbx_binary`,
         // avoiding a +1.7 GB duplicate WeakDom allocation on 300k-instance
         // Team Create places (e.g. heavy ReplicatedStorage/ServerStorage).
-        let filtered = rustudio_core::terrain_mat::filter_rbxl_for_terrain(bytes)?;
+        let filtered = studio_core::terrain_mat::filter_rbxl_for_terrain(bytes)?;
         rbx_binary::from_reader(filtered.as_slice()).ok()?
     } else {
         rbx_xml::from_reader_default(bytes).ok()?
@@ -7326,7 +7326,7 @@ pub(crate) fn saved_place_terrain_of_place(bytes: &[u8]) -> Option<SavedPlaceTer
             out.material_colors = terrain
                 .properties
                 .get(&rbx_dom_weak::ustr("MaterialColors"))
-                .and_then(rustudio_core::terrain_mat::material_colors_bytes);
+                .and_then(studio_core::terrain_mat::material_colors_bytes);
             out.grass_length = terrain
                 .properties
                 .get(&rbx_dom_weak::ustr("GrassLength"))
@@ -7380,8 +7380,8 @@ mod saved_terrain_tests {
 
     #[test]
     fn captured_live_terrain_update_replaces_loaded_voxels() {
-        use rustudio_core::terrain::{material_index, Voxels};
-        use rustudio_net::replicator::{Decoder, RepOp};
+        use studio_core::terrain::{material_index, Voxels};
+        use studio_net::replicator::{Decoder, RepOp};
 
         // Same box before and after the unsaved edit in a scratch        // place. The two packets arrive after initial instances.
         let before = [
@@ -7443,8 +7443,8 @@ mod saved_terrain_tests {
     #[test]
     fn write_live_terrain_replaces_fallback_and_handles_lod_runs_and_boxes() {
         use rbx_dom_weak::{InstanceBuilder, WeakDom};
-        use rustudio_core::terrain::{material_index, Voxels, WATER};
-        use rustudio_net::replicator::{TerrainChunk, TerrainRun};
+        use studio_core::terrain::{material_index, Voxels, WATER};
+        use studio_net::replicator::{TerrainChunk, TerrainRun};
 
         let rock = material_index("Rock").unwrap();
         let mut fallback = Voxels::empty();
@@ -7509,8 +7509,8 @@ mod saved_terrain_tests {
 
     #[test]
     fn smooth_grid_comes_from_the_saved_place() {
-        let mut v = rustudio_core::terrain::Voxels::empty();
-        let grass = rustudio_core::terrain::material_index("Grass").unwrap();
+        let mut v = studio_core::terrain::Voxels::empty();
+        let grass = studio_core::terrain::material_index("Grass").unwrap();
         v.fill([0.0, 0.0, 0.0], [16.0, 8.0, 16.0], grass, |_| 1.0);
         let grid = v.encode();
         assert_eq!(super::smooth_grid_of_place(&place(Some(grid.clone()))), Some(grid));
@@ -7547,7 +7547,7 @@ mod saved_terrain_tests {
 
     #[test]
     fn studio_publish_and_save_output_lines() {
-        use rustudio_account::VersionType as VT;
+        use studio_account::VersionType as VT;
         assert_eq!(
             super::format_cloud_save_message(VT::Published, "Lobby", "MyGame", false, None),
             "Published new changes in \"Lobby\" to Roblox."
@@ -7600,8 +7600,8 @@ mod saved_terrain_tests {
 
     #[test]
     fn diff_terrain_chunks_round_trips_through_wire_and_apply() {
-        use rustudio_core::terrain::Voxels;
-        use rustudio_net::replicator::{Decoder, RepOp};
+        use studio_core::terrain::Voxels;
+        use studio_net::replicator::{Decoder, RepOp};
 
         let mut before = Voxels::empty();
         before.set([5, 2, 7], 2, 1.0); // Grass in (0,0,0) chunk
@@ -7611,7 +7611,7 @@ mod saved_terrain_tests {
 
         let chunks = super::diff_terrain_chunks(&before, &after);
         assert_eq!(chunks.len(), 2, "only the 2 modified 16^3 chunks should be emitted");
-        let frame = rustudio_net::writer::terrain(0x2f86, true, &chunks).unwrap();
+        let frame = studio_net::writer::terrain(0x2f86, true, &chunks).unwrap();
 
         let mut dec = Decoder::new();
         dec.terrain_streaming = true;

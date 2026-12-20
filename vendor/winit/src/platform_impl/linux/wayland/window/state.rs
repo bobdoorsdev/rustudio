@@ -141,7 +141,7 @@ pub struct WindowState {
     /// The state of the frame callback.
     frame_callback_state: FrameCallbackState,
 
-    /// rustudio: frame callbacks requested and not yet done, and how many
+    /// studio: frame callbacks requested and not yet done, and how many
     /// may be: redraws are held while that many are out (1 upstream; 0 means
     /// unthrottled probe mode while the compositor keeps answering callbacks).
     frame_callbacks_in_flight: u8,
@@ -311,7 +311,7 @@ impl WindowState {
         }
     }
 
-    /// rustudio: how many frame callbacks may be in flight before redraws are
+    /// studio: how many frame callbacks may be in flight before redraws are
     /// held. With 2, a frame can begin before the compositor has shown the one
     /// before it. With 0, redraws are not throttled to vblank while the
     /// compositor keeps answering callbacks (pauses once a probe callback goes

@@ -69,7 +69,7 @@ fn pixel_probe_push(
 }
 //#endif
 
-// rustudio viewport shader: sky, parts, lines, shadows and the final image.
+// studio viewport shader: sky, parts, lines, shadows and the final image.
 //
 // Lighting follows Roblox Studio's own shaders and measurements (see
 // ): colours are linearised by squaring (gamma 2.0),
@@ -1221,7 +1221,7 @@ fn brdf_ab(rough: f32, nv: f32) -> vec2<f32> {
 }
 
 /// The prefiltered environment a part reflects along `r` at roughness
-/// `rough` (mip roughness x 5 of Studio's cube; rustudio's cubes have more
+/// `rough` (mip roughness x 5 of Studio's cube; studio's cubes have more
 /// mips, so their top levels are skipped): indoors the indoor cube, outdoors
 /// the sky tinted by SkyGradientBottom..Top by the ray's height, blended by
 /// the skylight (HQ part FS).
@@ -2036,7 +2036,7 @@ const SPEC_SPECIAL_KINDS: bool = true;
 const SPEC_DEBUG_VIEWS: bool = true;
 
 fn part_shade(in: PartOut) -> vec4<f32> {
-    // RUSTUDIO_PROBE_FLAT: the raster alone (overdraw, depth, MSAA), with no
+    // STUDIO_PROBE_FLAT: the raster alone (overdraw, depth, MSAA), with no
     // shading: a measurement switch, not a quality level.
     if (g.perf.y > 0.5) {
         let flat_c = vec3<f32>(0.02, 0.03, 0.02);
@@ -2598,7 +2598,7 @@ fn part_shade(in: PartOut) -> vec4<f32> {
         let local = local_pbr(in_world, select(n, geo_n, spec_pred(16u, g.sun_color.w > 0.5)), v, rough, f0, kd, sS);
         light += local.diffuse;
         sun_spec += local.specular;
-        // RUSTUDIO_SHADE_DEBUG light / local / sun / ambient: that light alone, no albedo.
+        // STUDIO_SHADE_DEBUG light / local / sun / ambient: that light alone, no albedo.
         if (SPEC_DEBUG_VIEWS && g.sky_rot.z > 4.5) {
             let dm = g.sky_rot.z;
             var dl = light;
@@ -2682,7 +2682,7 @@ fn part_shade(in: PartOut) -> vec4<f32> {
         let emask = textureSampleGrad(emissive_tex, tex_sampler, in_uv, udx, udy).r;
         c += t.rgb * emask * pd.emissive;
     }
-    // Debug views (RUSTUDIO_SHADE_DEBUG): world normal, or surface colour.
+    // Debug views (STUDIO_SHADE_DEBUG): world normal, or surface colour.
     if (!SPEC_DEBUG_VIEWS) {
     } else if (g.sky_rot.z > 0.5 && g.sky_rot.z < 1.5) {
         c = sq(n * 0.5 + vec3<f32>(0.5));
@@ -3341,7 +3341,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     if (TERRAIN_CAPTURE_ID) {
         return vec4<f32>(1.0, 0.0, 0.0, 1.0);
     }
-    // RUSTUDIO_PROBE_FLAT (see part_shade).
+    // STUDIO_PROBE_FLAT (see part_shade).
     if (g.perf.z > 0.5) { return vec4<f32>(0.02, 0.03, 0.02, 1.0); }
     let n0 = normalize(in_normal);
     // Keep derivatives in uniform control flow before the single-sample branch.
@@ -3505,7 +3505,7 @@ fn terrain_shade(in: TerrainOut) -> vec4<f32> {
     pixel_probe_push(in.clip, 4.0, pp_t_flags, 1.0, base, rough, n, (f0.r + f0.g + f0.b) / 3.0, g.ambient.rgb, sv, g.outdoor.rgb * sv * sky_gain(), lg.y, sky_diffuse * (1.0 - metal), shadow, terrain_env_spec, pp_t_fog, sun_diffuse * (1.0 - metal), terrain_sun_spec, terrain_local.diffuse, terrain_local_spec, c);
 //#endif
     if (g.sky_rot.z > 3.5) {
-        // RUSTUDIO_SHADE_DEBUG=skylight: the sky a point sees.
+        // STUDIO_SHADE_DEBUG=skylight: the sky a point sees.
         c = vec3<f32>(sv);
     }
     return vec4<f32>(c, 1.0);

@@ -79,10 +79,10 @@ fn attachment_parent(doc: &Document, a: Ref) -> Option<(Ref, Tq)> {
     let mut r = a;
     let mut offset = TQ_ID;
     while let Some(i) = doc.dom.get_by_ref(r) {
-        if i.class == "Bone" || rustudio_core::doc::is_a(&i.class, "BasePart") {
+        if i.class == "Bone" || studio_core::doc::is_a(&i.class, "BasePart") {
             return Some((r, offset));
         }
-        offset = comp(tq_of(&rustudio_core::attachment::local(doc, r, false)), offset);
+        offset = comp(tq_of(&studio_core::attachment::local(doc, r, false)), offset);
         r = i.parent();
     }
     None
@@ -96,7 +96,7 @@ fn edge(doc: &Document, i: &rbx_dom_weak::Instance) -> Option<(Ref, Ref, Tq, Tq)
             Some((
                 parent,
                 r,
-                comp(offset, tq_of(&rustudio_core::attachment::local(doc, r, false))),
+                comp(offset, tq_of(&studio_core::attachment::local(doc, r, false))),
                 TQ_ID,
             ))
         }
@@ -110,7 +110,7 @@ fn edge(doc: &Document, i: &rbx_dom_weak::Instance) -> Option<(Ref, Ref, Tq, Tq)
             Some((p0, p1, c0, c1))
         }
         "Motor6D" => {
-            let (p0, p1, c0, c1) = rustudio_core::body::joint_frames_for(doc, i)?;
+            let (p0, p1, c0, c1) = studio_core::body::joint_frames_for(doc, i)?;
             Some((p0, p1, tq_of(&c0), tq_of(&c1)))
         }
         _ => None,
@@ -713,9 +713,9 @@ assert(math.abs(z - 0.3) < 1e-4, z)
     // The template is shipped with Studio. Run this extra check against
     // a local installation, without copying it into the repository.
     #[test]
-    #[ignore = "set RUSTUDIO_R15PLUS_TEST_RIG to CurveAnimTemplateRigR15Plus.rbxm"]
+    #[ignore = "set STUDIO_R15PLUS_TEST_RIG to CurveAnimTemplateRigR15Plus.rbxm"]
     fn studio_template_r15plus() {
-        let data = std::fs::read(std::env::var_os("RUSTUDIO_R15PLUS_TEST_RIG").unwrap()).unwrap();
+        let data = std::fs::read(std::env::var_os("STUDIO_R15PLUS_TEST_RIG").unwrap()).unwrap();
         let d = model(&data);
         let find = |name: &str| d.dom.descendants().find(|i| i.name == name).unwrap().referent();
         let tgt = build_character_rig(&d, find("Roxie"), find("HumanoidRootPart"));

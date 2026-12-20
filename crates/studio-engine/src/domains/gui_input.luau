@@ -1,4 +1,4 @@
--- rustudio engine domain gui_input (src/domains/gui_input.rs): GUI objects,
+-- studio engine domain gui_input (src/domains/gui_input.rs): GUI objects,
 -- input services, the input action system, styles, haptics / VR / gamepad,
 -- proximity prompts. Studio's behaviour measured in an offline Studio
 -- (checks/parity/gui_input.md). Loaded once per runtime after the library.
@@ -5859,7 +5859,7 @@ function M.focus_now()
 end
 
 -- A GuiButton's MouseButton1Down (down) or MouseButton1Up, fired by Play's
--- GUI events (crates/rustudio-player/src/play_game.rs): its UIButton bindings.
+-- GUI events (crates/studio-player/src/play_game.rs): its UIButton bindings.
 function M.ui_button(btn, down)
     if not G.is_client() then return end
     local ok, err = pcall(ui_button_input, btn, down)

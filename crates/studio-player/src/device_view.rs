@@ -3,9 +3,9 @@
 //! device's own points.
 
 use egui::{emath::TSTransform, pos2, vec2, Pos2, Rect};
-use rustudio_core::devices::{logical_size, Device, Insets, Orientation};
-use rustudio_core::mech;
-use rustudio_engine::runtime::ext::DeviceInput;
+use studio_core::devices::{logical_size, Device, Insets, Orientation};
+use studio_core::mech;
+use studio_engine::runtime::ext::DeviceInput;
 
 /// The Display scaling menu's modes.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -139,7 +139,7 @@ impl DeviceView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_core::devices::preset;
+    use studio_core::devices::preset;
 
     fn iphone(panel: Rect, o: Orientation) -> DeviceView {
         DeviceView::layout(panel, preset("iphone_14").unwrap(), o, Scaling::FitToWindow, Insets::default(), 96.0, 1.0)

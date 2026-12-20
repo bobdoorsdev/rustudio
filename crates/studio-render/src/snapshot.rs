@@ -7,7 +7,7 @@ use rbx_dom_weak::{
     AHashMap, Instance, PropMap, Ustr,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
-use rustudio_core::doc::{Document, Mark, Marks, Reader};
+use studio_core::doc::{Document, Mark, Marks, Reader};
 
 use crate::{camera::Camera, effects::SnapshotRequests};
 
@@ -128,7 +128,7 @@ impl SnapshotSource {
         camera: &Camera,
         server: Option<ServerEffects<'_>>,
     ) -> RenderSnapshot {
-        let _scope = rustudio_core::bench::scope("render_snapshot_capture");
+        let _scope = studio_core::bench::scope("render_snapshot_capture");
         let marks = displayed.marks_for(Reader::RenderSnapshot);
         let prior_id = self.document_id.replace(displayed.id);
         let body = match (marks, displayed.dom.take_departures()) {
@@ -205,7 +205,7 @@ impl RenderSnapshot {
         doc: &mut Document,
         camera: &mut Camera,
     ) -> Result<Option<(Document, Option<rustc_hash::FxHashMap<Ref, Ref>>)>, MissingSnapshot> {
-        let _scope = rustudio_core::bench::scope("render_snapshot_apply");
+        let _scope = studio_core::bench::scope("render_snapshot_apply");
         let replaced = match self.body {
             Body::Replace { mirror, rekey } => {
                 let old = std::mem::replace(doc, *mirror);
@@ -377,7 +377,7 @@ impl Delta {
 mod tests {
     use glam::{Mat3, Vec3};
     use rbx_dom_weak::{types::Content, ustr, InstanceBuilder};
-    use rustudio_core::math::Xform;
+    use studio_core::math::Xform;
 
     use super::*;
     use crate::scene::Scene;

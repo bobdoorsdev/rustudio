@@ -1,29 +1,29 @@
 //! Bundled built-in addons embedded directly into the binary (Desktop & Web).
 
-pub const DEFAULT_UI_THEME_ID: &str = "rustudio.studio-dark";
-pub const STUDIO_LIGHT_THEME_ID: &str = "rustudio.studio-light";
-pub const HIGH_CONTRAST_THEME_ID: &str = "rustudio.high-contrast";
-pub const RETRO_2013_ADDON_ID: &str = "rustudio.retro-2013";
-pub const CATPPUCCIN_MOCHA_ADDON_ID: &str = "rustudio.catppuccin-mocha";
-pub const ONE_DARK_ADDON_ID: &str = "rustudio.one-dark";
-pub const ROSE_PINE_ADDON_ID: &str = "rustudio.rose-pine";
-pub const ROSE_VAMPIRE_ADDON_ID: &str = "rustudio.rose-vampire";
-pub const MONOKAI_ADDON_ID: &str = "rustudio.monokai";
-pub const LUAU_SNIPPETS_ADDON_ID: &str = "rustudio.luau-snippets";
-pub const VSCODE_KEYMAP_ADDON_ID: &str = "rustudio.vscode-keymap";
-pub const ENHANCED_FORCEFIELD_ADDON_ID: &str = "rustudio.enhanced-forcefield";
-pub const MODERN_COLOR_PICKER_ADDON_ID: &str = "rustudio.modern-color-picker";
-pub const STUDIO_ICONS_ADDON_ID: &str = "rustudio.studio-icons";
-pub const CLASSIC_STUDIO_ICONS_ADDON_ID: &str = "rustudio.classic-studio-icons";
-pub const VIM_MODE_ADDON_ID: &str = "rustudio.vim-mode";
+pub const DEFAULT_UI_THEME_ID: &str = "studio.studio-dark";
+pub const STUDIO_LIGHT_THEME_ID: &str = "studio.studio-light";
+pub const HIGH_CONTRAST_THEME_ID: &str = "studio.high-contrast";
+pub const RETRO_2013_ADDON_ID: &str = "studio.retro-2013";
+pub const CATPPUCCIN_MOCHA_ADDON_ID: &str = "studio.catppuccin-mocha";
+pub const ONE_DARK_ADDON_ID: &str = "studio.one-dark";
+pub const ROSE_PINE_ADDON_ID: &str = "studio.rose-pine";
+pub const ROSE_VAMPIRE_ADDON_ID: &str = "studio.rose-vampire";
+pub const MONOKAI_ADDON_ID: &str = "studio.monokai";
+pub const LUAU_SNIPPETS_ADDON_ID: &str = "studio.luau-snippets";
+pub const VSCODE_KEYMAP_ADDON_ID: &str = "studio.vscode-keymap";
+pub const ENHANCED_FORCEFIELD_ADDON_ID: &str = "studio.enhanced-forcefield";
+pub const MODERN_COLOR_PICKER_ADDON_ID: &str = "studio.modern-color-picker";
+pub const STUDIO_ICONS_ADDON_ID: &str = "studio.studio-icons";
+pub const CLASSIC_STUDIO_ICONS_ADDON_ID: &str = "studio.classic-studio-icons";
+pub const VIM_MODE_ADDON_ID: &str = "studio.vim-mode";
 
 const MODERN_COLOR_PICKER_MANIFEST: &str = r#"schema = 1
-id = "rustudio.modern-color-picker"
+id = "studio.modern-color-picker"
 name = "Modern Color Picker"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "Replaces the classic Select Color dialog with a sleek, theme-aware color picker featuring a smooth 2D Saturation/Value picker, Hue rainbow slider, Before/After swatch comparison, Hex and RGB/HSV scrubbing, and saved color swatches."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes.visuals]
@@ -186,13 +186,13 @@ pub const BUILTIN_ADDONS: &[BuiltinAddon] = &[
     BuiltinAddon {
         manifest_toml: include_str!("../builtins/enhanced-forcefield/addon.toml"),
         files: &[],
-        // Opt-in by default so base RusTudio stays WYSIWYG with Roblox Studio's ForceField.
+        // Opt-in by default so base Studio stays WYSIWYG with Roblox Studio's ForceField.
         default_enabled: false,
     },
     BuiltinAddon {
         manifest_toml: MODERN_COLOR_PICKER_MANIFEST,
         files: &[],
-        // Opt-in by default so base RusTudio keeps the classic Studio Select Color dialog.
+        // Opt-in by default so base Studio keeps the classic Studio Select Color dialog.
         default_enabled: false,
     },
     BuiltinAddon {
@@ -630,10 +630,10 @@ mod tests {
         let addon = reg
             .find_addon(ENHANCED_FORCEFIELD_ADDON_ID)
             .expect("built-in Enhanced ForceField addon must be registered");
-        assert_eq!(addon.manifest.id, "rustudio.enhanced-forcefield");
+        assert_eq!(addon.manifest.id, "studio.enhanced-forcefield");
         assert_eq!(addon.manifest.name, "Enhanced ForceField");
         assert_eq!(addon.manifest.version, "1.0.0");
-        assert_eq!(addon.manifest.author, "RusTudio");
+        assert_eq!(addon.manifest.author, "Studio");
         assert!(!addon.default_enabled, "Enhanced ForceField must be disabled by default");
         assert!(addon.manifest.contributes.has_any());
         assert_eq!(
@@ -654,10 +654,10 @@ mod tests {
         let addon = reg
             .find_addon(MODERN_COLOR_PICKER_ADDON_ID)
             .expect("built-in Modern Color Picker addon must be registered");
-        assert_eq!(addon.manifest.id, "rustudio.modern-color-picker");
+        assert_eq!(addon.manifest.id, "studio.modern-color-picker");
         assert_eq!(addon.manifest.name, "Modern Color Picker");
         assert_eq!(addon.manifest.version, "1.0.0");
-        assert_eq!(addon.manifest.author, "RusTudio");
+        assert_eq!(addon.manifest.author, "Studio");
         assert!(
             !addon.default_enabled,
             "Modern Color Picker must be disabled by default"

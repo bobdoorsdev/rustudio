@@ -203,7 +203,7 @@ pub fn wire_name_for<'a>(class: &str, name: &'a str) -> &'a str {
         ("CharacterMesh", "MeshId") => return "MeshId",
         _ => {}
     }
-    if let Some(twin) = rustudio_core::doc::content_twin(name) {
+    if let Some(twin) = studio_core::doc::content_twin(name) {
         return twin;
     }
     wire_name(name)
@@ -638,7 +638,7 @@ fn new_object(
     received: Option<&SharedReceived>,
     references: bool,
 ) -> Result<(Vec<u8>, Skipped), String> {
-    if !rustudio_core::doc::is_creatable_class(class) {
+    if !studio_core::doc::is_creatable_class(class) {
         return Err(format!(
             "Class {class} is not creatable and cannot be sent as a replicated instance"
         ));
@@ -676,7 +676,7 @@ fn new_object(
     // Each group goes in ascending schema index, as the server's own
     // NewObject items do. The CloudEdit server drops the session ("Error
     // while receiving data", 0x104) on a property whose index is below or
-    // equal to the one before it: rustudio sent Name first, so a
+    // equal to the one before it: studio sent Name first, so a
     // SurfaceAppearance with AlphaMode / EmissiveStrength / ColorMapContent
     // (all below Name) and a LocalScript with Disabled / RunContext reset
     // Place A's session (verified live on a test place, 2026-11-20: Name alone
@@ -1236,7 +1236,7 @@ mod tests {
     }
     #[test]
     fn binary_attributes_survive_wire_and_become_editable_attributes() {
-        let attributes=rbx_types::Attributes::new().with("RustudioSyncProbe",true).with("non_ascii",rbx_types::BinaryString::from("🦊".as_bytes())).with("value",123.456f64);
+        let attributes=rbx_types::Attributes::new().with("StudioSyncProbe",true).with("non_ascii",rbx_types::BinaryString::from("🦊".as_bytes())).with("value",123.456f64);
         let mut bytes=Vec::new();attributes.to_writer(&mut bytes).unwrap();
         assert!(String::from_utf8(bytes.clone()).is_err());
         let schema=Schema {classes:vec![SchemaClass {name:"ModuleScript".into(),props:vec![SchemaProp {name:"AttributesReplicate".into(),ty:2}],events:vec![]}],global_props:vec![(0,0)],..Default::default()};
@@ -1253,7 +1253,7 @@ mod tests {
     #[test]
     fn source_hash_matches_studio_and_inline_record_is_consumed() {
         let schema=Schema {classes:vec![SchemaClass {name:"ModuleScript".into(),props:vec![SchemaProp{name:"Source".into(),ty:6}],events:vec![]}],global_props:vec![(0,0)],..Default::default()};
-        let source="-- rustudio synchronization probe\nreturn 2\n";
+        let source="-- studio synchronization probe\nreturn 2\n";
         let frame=property(&schema,(5u64<<32)|7,"ModuleScript","Source",&PropValue::String(source.into())).unwrap();
         let hash=[0x69,0xac,0xbd,0x1f,0x4b,0x55,0x3f,0xe1,0xe1,0x33,0x24,0xeb,0xcd,0x80,0x88,0xbf];
         assert_eq!(&frame[10..26],&hash);

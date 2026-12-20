@@ -11,7 +11,7 @@
 //! and their kernel tables), shaders_vulkan_desktop.pack, and a running
 //! Studio's Globals / matrices / blur constants.
 
-use rustudio_core::mech;
+use studio_core::mech;
 use egui_wgpu::wgpu;
 use glam::{DVec3, Mat4, Vec3, Vec4};
 
@@ -388,7 +388,7 @@ impl SunShadows {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            if rustudio_core::rustudio_settings::mobile_ui() {
+            if studio_core::studio_settings::mobile_ui() {
                 // 1/16th VRAM (800x512 + 512x512 = ~5 MB instead of ~86 MB) on mobile WebGL2.
                 scale = scale.max(4);
             } else {
@@ -434,7 +434,7 @@ impl SunShadows {
                     continue;
                 }
             } else if let Some(err) = val_err {
-                log::warn!(target: "rustudio::gpu", "sun shadow atlas allocation failed (scale={scale}): {err}");
+                log::warn!(target: "studio::gpu", "sun shadow atlas allocation failed (scale={scale}): {err}");
                 if can_shrink {
                     scale = scale.saturating_mul(2);
                     continue;

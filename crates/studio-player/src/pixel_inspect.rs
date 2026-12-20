@@ -9,12 +9,12 @@ use std::collections::HashSet;
 use egui::{Color32, CornerRadius, FontId, Pos2, Rect, Stroke, StrokeKind, Vec2};
 use glam::Vec3;
 use rbx_dom_weak::types::{Ref, Variant};
-use rustudio_core::doc::Document;
-use rustudio_core::math::{Ray, Xform};
-use rustudio_core::profiler::pixel_inspect::{self, GuiLayerHit, WorldHit};
-use rustudio_render::pixel_probe::CaptureMeta;
-use rustudio_render::render::{LightRaw, TexMode};
-use rustudio_render::scene::{Scene, ScenePart};
+use studio_core::doc::Document;
+use studio_core::math::{Ray, Xform};
+use studio_core::profiler::pixel_inspect::{self, GuiLayerHit, WorldHit};
+use studio_render::pixel_probe::CaptureMeta;
+use studio_render::render::{LightRaw, TexMode};
+use studio_render::scene::{Scene, ScenePart};
 
 use crate::game::Game;
 
@@ -135,7 +135,7 @@ impl Game {
         hover_pos: Option<Pos2>,
     ) {
         let armed = pixel_inspect::armed();
-        let accent = rustudio_engine::theme::select();
+        let accent = studio_engine::theme::select();
         let pill_bg = Color32::from_rgba_unmultiplied(15, 18, 25, 232);
         let pill_border = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 150);
 
@@ -175,7 +175,7 @@ impl Game {
                 Pos2::new(pill_r.left() + 12.0 + icon_w * 0.5, pill_r.center().y),
                 Vec2::splat(14.0),
             );
-            rustudio_engine::ti::paint(painter, icon_r, "color-picker", accent);
+            studio_engine::ti::paint(painter, icon_r, "color-picker", accent);
 
             let tx_x = pill_r.left() + 12.0 + icon_w + 7.0;
             painter.galley(
@@ -280,7 +280,7 @@ impl Game {
 pub fn multi_hit_world(
     doc: &Document,
     scene: &Scene,
-    terrain: Option<(Ref, &rustudio_core::terrain::Voxels)>,
+    terrain: Option<(Ref, &studio_core::terrain::Voxels)>,
     ray: &Ray,
 ) -> Vec<WorldHit> {
     let mut hits: Vec<WorldHit> = Vec::new();
@@ -482,7 +482,7 @@ fn ray_scene_part_exact(doc: &Document, ray: &Ray, sp: &ScenePart) -> Option<(f3
                 .mesh_asset
                 .as_ref()
                 .filter(|a| !a.id.is_empty())
-                .and_then(|a| rustudio_core::mesh_bvh::for_mesh(&a.id))
+                .and_then(|a| studio_core::mesh_bvh::for_mesh(&a.id))
             {
                 let inv = gxf.rot.transpose();
                 let size = sp.size.max(Vec3::splat(1e-4));
@@ -495,9 +495,9 @@ fn ray_scene_part_exact(doc: &Document, ray: &Ray, sp: &ScenePart) -> Option<(f3
             }
             return enter_obb_normal(ray, &gxf, sp.size);
         }
-        let kind = rustudio_physics::query_shapes::kind_of(doc, sp.r, cls);
-        if kind != rustudio_physics::query_shapes::BOX {
-            return rustudio_physics::query_shapes::ray_part(
+        let kind = studio_physics::query_shapes::kind_of(doc, sp.r, cls);
+        if kind != studio_physics::query_shapes::BOX {
+            return studio_physics::query_shapes::ray_part(
                 &sp.xf,
                 sp.size,
                 kind,
@@ -554,7 +554,7 @@ fn enter_obb_normal(ray: &Ray, xf: &Xform, size: Vec3) -> Option<(f32, Vec3)> {
 fn collect_terrain_hits(
     doc: &Document,
     terrain_ref: Ref,
-    v: &rustudio_core::terrain::Voxels,
+    v: &studio_core::terrain::Voxels,
     ray: &Ray,
     out: &mut Vec<WorldHit>,
 ) {
@@ -563,7 +563,7 @@ fn collect_terrain_hits(
         return;
     }
     let Some((vlo, vhi)) = v.bounds() else { return };
-    let vox = rustudio_core::terrain::VOXEL;
+    let vox = studio_core::terrain::VOXEL;
     let pad = vox * 2.0;
     let lo = Vec3::new(vlo[0] as f32, vlo[1] as f32, vlo[2] as f32) * vox - Vec3::splat(pad);
     let hi = Vec3::new((vhi[0] + 1) as f32, (vhi[1] + 1) as f32, (vhi[2] + 1) as f32) * vox + Vec3::splat(pad);
@@ -614,7 +614,7 @@ fn collect_terrain_hits(
                     if !seen.insert(key) || !v.chunk_near(key) {
                         continue;
                     }
-                    let verts = rustudio_core::terrain::chunk_triangles(v, key, &|_| false);
+                    let verts = studio_core::terrain::chunk_triangles(v, key, &|_| false);
                     for tri in verts.chunks_exact(3) {
                         let p0 = Vec3::from(tri[0].pos);
                         let p1 = Vec3::from(tri[1].pos);

@@ -123,7 +123,7 @@ pub fn decode_with_orig_size(bytes: &[u8], mobile_max_dim: u32) -> Result<(Rgba,
     };
     let orig = [img.width, img.height];
     #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
-    let img = if crate::rustudio_settings::mobile_ui() && mobile_max_dim > 0 {
+    let img = if crate::studio_settings::mobile_ui() && mobile_max_dim > 0 {
         downsample_max(img, mobile_max_dim)
     } else {
         img
@@ -913,7 +913,7 @@ pub fn decode_async(bytes: std::sync::Arc<Vec<u8>>, done: std::sync::mpsc::Sende
         });
         if should_start {
             wasm_bindgen_futures::spawn_local(async {
-                let mobile = crate::rustudio_settings::mobile_ui();
+                let mobile = crate::studio_settings::mobile_ui();
                 let budget_ms: u128 = if mobile { 4 } else { 5 };
                 let yield_ms: u32 = if mobile { 16 } else { 16 };
                 let mut batch_start = crate::time::Instant::now();
@@ -921,7 +921,7 @@ pub fn decode_async(bytes: std::sync::Arc<Vec<u8>>, done: std::sync::mpsc::Sende
                 loop {
                     let limit = if mobile { 4 * 1024 * 1024 } else { WAITING_LIMIT };
                     if WAITING_BYTES.load(std::sync::atomic::Ordering::Relaxed) > limit {
-                        rustudio_account::web::web_http::sleep_ms(32).await;
+                        studio_account::web::web_http::sleep_ms(32).await;
                         batch_start = crate::time::Instant::now();
                         batch_count = 0;
                         continue;
@@ -942,7 +942,7 @@ pub fn decode_async(bytes: std::sync::Arc<Vec<u8>>, done: std::sync::mpsc::Sende
                     // Time-budget decodes (~4-6ms per slice) so small icons/decals
                     // decode quickly while large textures still yield cleanly each frame.
                     if large || batch_count >= 8 || batch_start.elapsed().as_millis() >= budget_ms {
-                        rustudio_account::web::web_http::sleep_ms(yield_ms).await;
+                        studio_account::web::web_http::sleep_ms(yield_ms).await;
                         batch_start = crate::time::Instant::now();
                         batch_count = 0;
                     }

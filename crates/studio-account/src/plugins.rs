@@ -534,7 +534,7 @@ pub fn purchase_body(asset_id: u64) -> Value {
 }
 
 /// Takes a free plugin into the account's inventory (Toolbox "Get"); a
-/// plugin with a price is refused here (rustudio sends no paid purchase).
+/// plugin with a price is refused here (studio sends no paid purchase).
 pub fn acquire_free(s: &Session, asset_id: u64) -> std::result::Result<Acquired, Failure> {
     let d = item_details(s, &[asset_id])?;
     let Some(item) = d.get(&asset_id) else { return Err(Failure::NotFound) };
@@ -663,7 +663,7 @@ mod tests {
 
     #[test]
     fn publish_url_and_purchase_body() {
-        let r = PublishRequest { overwrite: None, name: "rustudio publish test".into(), description: "a & b".into(), group_id: None };
+        let r = PublishRequest { overwrite: None, name: "studio publish test".into(), description: "a & b".into(), group_id: None };
         assert_eq!(r.target(), ("POST", USER_AUTH_ASSETS_URL.to_string()));
         let j = r.request_json(7);
         assert_eq!(j["assetType"], "Plugin");

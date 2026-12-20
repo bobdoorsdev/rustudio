@@ -1,5 +1,5 @@
-//! Stubs: every member a game script may reach (crates/rustudio-core/src/api_stubs.rs, generated
-//! by tools/gen_stubs.py from api-dump.json) exists even before rustudio
+//! Stubs: every member a game script may reach (crates/studio-core/src/api_stubs.rs, generated
+//! by tools/gen_stubs.py from api-dump.json) exists even before studio
 //! implements it, so no game dies on "is not a valid member" or indexing nil.
 //! The runtime consults this only after its own lookups fail, so real
 //! implementations always win:
@@ -17,8 +17,8 @@
 use std::collections::HashMap;
 
 use super::*;
-use rustudio_core::api::Kind;
-use rustudio_core::api_stubs::{Stub, STUBS};
+use studio_core::api::Kind;
+use studio_core::api_stubs::{Stub, STUBS};
 
 /// Callbacks with real behaviour (BindableFunction / RemoteFunction / TextChatService).
 pub const REAL_CALLBACKS: &[&str] = &[
@@ -133,7 +133,7 @@ pub fn lookup(class: &str, member: &str) -> Option<&'static Stub> {
         return Some(s);
     }
     let stubs = BY_MEMBER.get(member)?;
-    let api = rustudio_core::api::get();
+    let api = studio_core::api::get();
     let mut cur = Some(class);
     while let Some(c) = cur {
         if let Some(s) = stubs.iter().rev().find(|s| s.class == c) {
@@ -150,7 +150,7 @@ pub fn typed_default(class: &str, member: &str) -> bool {
     lookup(class, member).is_some_and(|s| !matches!(s.default, "" | "nil"))
 }
 
-/// The typed default of a property rustudio does store (known to the
+/// The typed default of a property studio does store (known to the
 /// reflection database, which has no default for it): not a stub use.
 pub fn default_value(lua: &Lua, r: Ref, class: &str, member: &str) -> mlua::Result<Option<Value>> {
     match lookup(class, member).filter(|s| s.kind == Kind::Property) {
@@ -222,7 +222,7 @@ fn value(lua: &Lua, r: Ref, s: &Stub) -> mlua::Result<Value> {
                     v => v,
                 });
             }
-            // A constructor rustudio lacks gives nil (remembered as such).
+            // A constructor studio lacks gives nil (remembered as such).
             let v = lua
                 .load(format!("return {expr}"))
                 .set_name("stub-default")
@@ -248,7 +248,7 @@ fn warn_stub_once(lua: &Lua, s: &'static Stub) {
         if let Ok(mut w) = world(lua) {
             w.output.push((
                 Level::Warn,
-                format!("rustudio: {}.{} is a stub (it does nothing here)", s.class, s.member),
+                format!("studio: {}.{} is a stub (it does nothing here)", s.class, s.member),
             ));
         }
     }
@@ -302,7 +302,7 @@ pub fn index(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option<V
         // Privileged API-dump methods (Plugin / RobloxScript / LocalUser) are not in
         // STUBS (which only includes Security=None), so when security::index_hook has
         // already permitted the caller's identity, expose a self-checking stub method.
-        if let Some((owner, m)) = rustudio_core::api::get().and_then(|a| a.lookup(class, key)) {
+        if let Some((owner, m)) = studio_core::api::get().and_then(|a| a.lookup(class, key)) {
             if m.kind == Kind::Function {
                 let fkey = format!("{owner}.{key}");
                 let fns: Table = match lua.named_registry_value::<Table>("rs_stub_fns") {
@@ -438,7 +438,7 @@ pub fn unimplemented_call(
         });
     }
     crate::lua_bridge::gap(lua, "call-unimplemented", class, name);
-    Err(rt_err(format!("{name} is not implemented in rustudio yet")))
+    Err(rt_err(format!("{name} is not implemented in studio yet")))
 }
 
 fn is_null_cast(lua: &Lua, v: &Value) -> bool {
@@ -802,7 +802,7 @@ pub fn prevalidate_method_args(
     member: &str,
     args: &MultiValue,
 ) -> mlua::Result<Option<MultiValue>> {
-    let Some(api) = rustudio_core::api::get() else {
+    let Some(api) = studio_core::api::get() else {
         return Ok(None);
     };
     let Some((owner_class, m)) = api.lookup(class, member) else {
@@ -1040,7 +1040,7 @@ pub fn validate_method_args(
             }
         }
     }
-    let Some(api) = rustudio_core::api::get() else {
+    let Some(api) = studio_core::api::get() else {
         return Ok(None);
     };
     let Some((owner_class, m)) = api.lookup(class, member) else {

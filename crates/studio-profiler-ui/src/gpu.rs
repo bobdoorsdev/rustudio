@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use egui::{Align, Align2, CursorIcon, Layout, Pos2, Rect, Sense, Ui, Vec2};
-use rustudio_core::profiler::{analysis, pixel_inspect, Capture, Cat, FrameKind};
+use studio_core::profiler::{analysis, pixel_inspect, Capture, Cat, FrameKind};
 
 use crate::theme::*;
 use crate::{display_name, ProfilerWindow, Sel};

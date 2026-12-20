@@ -9,7 +9,7 @@
 //! security, and call the descriptor's getter. Nothing is looked up by
 //! string and nothing is allocated on that path.
 //!
-//! rustudio's members are answered by a chain of handlers (the engine
+//! studio's members are answered by a chain of handlers (the engine
 //! domains in src/domains, runtime_ext, then the generic reflected
 //! property read) that each test the class and key. A `Route` records, per
 //! (class, member), which of them can answer at all (their code names the
@@ -49,7 +49,7 @@ static ATOMS: LazyLock<Atoms> = LazyLock::new(|| {
             names.push(p.to_string());
         }
     }
-    if let Some(api) = rustudio_core::api::get() {
+    if let Some(api) = studio_core::api::get() {
         for (name, c) in &api.classes {
             names.push(name.clone());
             names.extend(c.members.keys().cloned());
@@ -205,8 +205,8 @@ fn compute(class: rbx_dom_weak::Ustr, key: &str) -> Route {
     // Every class is an Instance: one the reflection database and the API
     // dump don't list (a place from a newer Studio, an internal class) still
     // has IsA, FindFirstChild, … [Roblox docs: Instance].
-    let known = rustudio_core::doc::db().classes.contains_key(class.as_str())
-        || rustudio_core::api::get().is_some_and(|a| a.classes.contains_key(class.as_str()))
+    let known = studio_core::doc::db().classes.contains_key(class.as_str())
+        || studio_core::api::get().is_some_and(|a| a.classes.contains_key(class.as_str()))
         || class.as_str() == "FeatureMatchingService";
     let hidden = prop_hidden_from_scripts(class.as_str(), key);
     let class = if known { class } else { ustr("Instance") };
@@ -588,7 +588,7 @@ thread_local! {
 /// LInst / LObj metatables and a registry slot for handing results back.
 /// None (the full path only) when the userdata layout didn't match.
 pub(super) fn fast_index_fn(lua: &Lua) -> Option<(crate::cmeta::Fast, [Value; 4])> {
-    if std::env::var_os("RUSTUDIO_NO_FAST_INDEX").is_some() {
+    if std::env::var_os("STUDIO_NO_FAST_INDEX").is_some() {
         return None;
     }
     let [a, b] = probe_layout(lua)?;
@@ -947,7 +947,7 @@ unsafe fn fast_index(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> std
     use mlua::ffi;
     unsafe {
         let Some((r, class)) = self_ref_class(l, 7) else { return -1 };
-        if rustudio_core::bench::call_probes_on() || security::is_sandboxed_state(l) {
+        if studio_core::bench::call_probes_on() || security::is_sandboxed_state(l) {
             return -1;
         }
         let key: &str = if atom >= 0 {
@@ -975,14 +975,14 @@ unsafe fn fast_index(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> std
             && !check_routes
             && traversal_routes(class).class_name
         {
-            if rustudio_core::telemetry::on() {
-                rustudio_core::telemetry::touch(class.as_str(), key);
+            if studio_core::telemetry::on() {
+                studio_core::telemetry::touch(class.as_str(), key);
             }
             let s = class.as_str();
             ffi::lua_pushlstring(l, s.as_ptr() as *const _, s.len());
             return 1;
         }
-        if !class.is_empty() && !check_routes && !rustudio_core::telemetry::on() {
+        if !class.is_empty() && !check_routes && !studio_core::telemetry::on() {
             let rt = route(class, key, atom);
             if matches!(rt.disp, Disp::Event) && rt.domains == 0 && !rt.ext && !rt.restricted && !security::is_restricted_event(key) {
                 let alive = Lua::rs_fast_app_ref::<SLOT_WORLD, World, _>(l, |w| w.d().dom.get_by_ref(r).is_some())
@@ -1135,7 +1135,7 @@ unsafe fn fast_index(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> std
                         return Err(e);
                     }
                 }
-                let (v, quiet) = rustudio_core::bench::api_timed("index", key, || index_entry_fast(lua, r, key, atom));
+                let (v, quiet) = studio_core::bench::api_timed("index", key, || index_entry_fast(lua, r, key, atom));
                 if !quiet {
                     signal_timing::flush_immediate(lua);
                 }
@@ -1296,7 +1296,7 @@ unsafe fn fast_newindex(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> 
     use mlua::ffi;
     unsafe {
         let Some((r, class)) = self_ref_class(l, 7) else { return -1 };
-        if rustudio_core::bench::call_probes_on() || security::is_sandboxed_state(l) {
+        if studio_core::bench::call_probes_on() || security::is_sandboxed_state(l) {
             return -1;
         }
         let Some(&key) = ATOMS.names.get(atom as usize) else { return -1 };
@@ -1307,7 +1307,7 @@ unsafe fn fast_newindex(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> 
         }
         let check_routes = domains::route_check_on();
         // Direct zero-lock quiet write path (no with_current_state, no catch_unwind, no mlua::Value)
-        if !check_routes && !rustudio_core::telemetry::on() && !class.is_empty() {
+        if !check_routes && !studio_core::telemetry::on() && !class.is_empty() {
             if key == "Name" && ffi::lua_type(l, 3) == ffi::LUA_TSTRING {
                 let mut len = 0usize;
                 let p = ffi::lua_tolstring(l, 3, &mut len);
@@ -1353,7 +1353,7 @@ unsafe fn fast_newindex(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> 
                         if let Some(inst_mut) = w.dm().dom.get_by_ref_mut(r) {
                             inst_mut.name.clear();
                             inst_mut.name.push_str(text);
-                            w.dm().mark_prop(r, rustudio_core::ukey!("Name"));
+                            w.dm().mark_prop(r, studio_core::ukey!("Name"));
                             return true;
                         }
                         false
@@ -1589,7 +1589,7 @@ unsafe fn fast_newindex(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> 
             if matches!(key, "Parent" | "Brightness") && !check_routes {
                 let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let ty = ffi::lua_type(l, 3);
-                    rustudio_core::bench::api_timed("newindex", key, || match (key, ty) {
+                    studio_core::bench::api_timed("newindex", key, || match (key, ty) {
                         ("Parent", ffi::LUA_TNIL) => parent_write(lua, r, key, atom, Ref::none()),
                         ("Parent", ffi::LUA_TUSERDATA) => parent_write(lua, r, key, atom, arg_ref(l, 3, 7)?),
                         ("Brightness", ffi::LUA_TNUMBER) => brightness_write(lua, r, atom, ffi::lua_tonumber(l, 3) as f32),
@@ -1619,7 +1619,7 @@ unsafe fn fast_newindex(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> 
             if !check_routes {
                 if let Some(val) = fast_val_at(l, 3).filter(|_| key != "Name") {
                     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        rustudio_core::bench::api_timed("newindex", key, || typed_write(lua, r, key, atom, val))
+                        studio_core::bench::api_timed("newindex", key, || typed_write(lua, r, key, atom, val))
                     }));
                     match res {
                         Ok(None) => {}
@@ -1644,7 +1644,7 @@ unsafe fn fast_newindex(l: *mut mlua::ffi::lua_State, atom: std::ffi::c_int) -> 
             }
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let value = stack_value(lua, l, 3, slot)?;
-                let v = rustudio_core::bench::api_timed("newindex", key, || newindex_entry(lua, r, key, value, atom));
+                let v = studio_core::bench::api_timed("newindex", key, || newindex_entry(lua, r, key, value, atom));
                 signal_timing::flush_immediate(lua);
                 v
             }));
@@ -1731,7 +1731,7 @@ unsafe fn fast_namecall(
             return -1;
         }
         let Some((r, inline_class)) = self_ref_class(l, 4) else { return -1 };
-        if rustudio_core::bench::call_probes_on() || security::is_sandboxed_state(l) {
+        if studio_core::bench::call_probes_on() || security::is_sandboxed_state(l) {
             return -1;
         }
         let Some(&name) = ATOMS.names.get(atom as usize) else { return -1 };
@@ -1745,15 +1745,15 @@ unsafe fn fast_namecall(
                 ffi::lua_tostringatom(l, 2, &mut base_atom);
                 if let Some(&base) = ATOMS.names.get(base_atom as usize) {
                     if traversal_routes(inline_class).is_a {
-                        if rustudio_core::telemetry::on() {
-                            rustudio_core::telemetry::touch(inline_class.as_str(), name);
+                        if studio_core::telemetry::on() {
+                            studio_core::telemetry::touch(inline_class.as_str(), name);
                         }
                         let value = is_a(inline_class, base, base_atom);
                         ffi::lua_pushboolean(l, value as _);
                         return 1;
                     }
                 }
-            } else if !rustudio_core::telemetry::on() {
+            } else if !studio_core::telemetry::on() {
                 match (name, n) {
                     ("FindFirstChild", 2) | ("FindFirstChild", 3)
                         if ffi::lua_type(l, 2) == ffi::LUA_TSTRING
@@ -1934,9 +1934,9 @@ unsafe fn fast_namecall(
                                         let desc = prop_desc(cls, prop);
                                         let is_prop = desc.is_some()
                                             || matches!(prop, "Name" | "Parent" | "ClassName")
-                                            || rustudio_core::api::get()
+                                            || studio_core::api::get()
                                                 .and_then(|a| a.lookup(cls, prop))
-                                                .is_some_and(|(_, m)| m.kind == rustudio_core::api::Kind::Property);
+                                                .is_some_and(|(_, m)| m.kind == studio_core::api::Kind::Property);
                                         if !is_prop {
                                             return None;
                                         }
@@ -2059,7 +2059,7 @@ unsafe fn fast_namecall(
                                             {
                                                 return false;
                                             }
-                                            let key = rustudio_core::ukey!("Attributes");
+                                            let key = studio_core::ukey!("Attributes");
                                             let Some(inst) = w.dm().dom.get_by_ref_mut(r) else { return false };
                                             let changed = match attr_val {
                                                 None => match inst.properties.get(&key) {
@@ -2112,7 +2112,7 @@ unsafe fn fast_namecall(
                             && !domains::world::part::bodies_kept() =>
                     {
                         let rt = route(inline_class, name, atom);
-                        let creatable = rustudio_core::api::get()
+                        let creatable = studio_core::api::get()
                             .and_then(|a| a.classes.get(inline_class.as_str()))
                             .is_none_or(|c| c.creatable);
                         if creatable
@@ -2130,8 +2130,8 @@ unsafe fn fast_namecall(
                                 {
                                     return None;
                                 }
-                                let arch_key = rustudio_core::ukey!("Archivable");
-                                let attrs_key = rustudio_core::ukey!("Attributes");
+                                let arch_key = studio_core::ukey!("Archivable");
+                                let attrs_key = studio_core::ukey!("Attributes");
                                 {
                                     let inst = w.d().dom.get_by_ref(r)?;
                                     if !inst.children().is_empty() {
@@ -2483,9 +2483,9 @@ unsafe fn fast_namecall(
                                         }
                                         let pivot = model_pivot(w, r);
                                         let delta = cf_mul(&target, &cf_inv(&pivot));
-                                        let k_cf = rustudio_core::ukey!("CFrame");
-                                        let k_pp = rustudio_core::ukey!("PrimaryPart");
-                                        let k_wp = rustudio_core::ukey!("WorldPivotData");
+                                        let k_cf = studio_core::ukey!("CFrame");
+                                        let k_pp = studio_core::ukey!("PrimaryPart");
+                                        let k_wp = studio_core::ukey!("WorldPivotData");
                                         let primary_info = match w.d().prop_key(r, k_pp) {
                                             Some(Variant::Ref(pp))
                                                 if pp.is_some() && matches!(w.d().prop_key(pp, k_cf), Some(Variant::CFrame(_))) =>
@@ -2512,11 +2512,11 @@ unsafe fn fast_namecall(
                                                 },
                                             };
                                             let moved = if let Some((_, off)) = primary_info.filter(|(pp, _)| *pp == p) {
-                                                rustudio_core::math::cf32::stored_part(
+                                                studio_core::math::cf32::stored_part(
                                                     off.map_or(target, |o| cf_mul(&target, &cf_inv(&o))),
                                                 )
                                             } else {
-                                                rustudio_core::math::cf32::stored_part(cf_mul(&delta, &cur_cf))
+                                                studio_core::math::cf32::stored_part(cf_mul(&delta, &cur_cf))
                                             };
                                             if let Some(inst) = doc.dom.get_by_ref_mut(p) {
                                                 inst.properties.insert(k_cf, Variant::CFrame(moved.to_cframe()));
@@ -2581,8 +2581,8 @@ unsafe fn fast_namecall(
                                         buf.reserve(np);
                                         let mut iter: std::ffi::c_int = 0;
                                         let top = ffi::lua_gettop(l);
-                                        let k_part = rustudio_core::ukey!("Part");
-                                        let k_terrain = rustudio_core::ukey!("Terrain");
+                                        let k_part = studio_core::ukey!("Part");
+                                        let k_terrain = studio_core::ukey!("Terrain");
                                         for k in 1..=np {
                                             iter = ffi::lua_rawiter(l, 3, iter);
                                             if iter < 0 {
@@ -2658,7 +2658,7 @@ unsafe fn fast_namecall(
                                                 if needs_carry {
                                                     return false;
                                                 }
-                                                let k_cf = rustudio_core::ukey!("CFrame");
+                                                let k_cf = studio_core::ukey!("CFrame");
                                                 let identity_cf = rbx_dom_weak::types::CFrame::identity();
                                                 let record_rep = w.side == Side::Server && w.has_peer;
                                                 let has_peer_poses = w.play_peer.is_some();
@@ -2670,7 +2670,7 @@ unsafe fn fast_namecall(
                                                     moved.clear();
                                                     for &(r, raw_cf) in buf.iter() {
                                                         let stored_xf =
-                                                            rustudio_core::math::cf32::stored_part(raw_cf);
+                                                            studio_core::math::cf32::stored_part(raw_cf);
                                                         let stored_cf = stored_xf.to_cframe();
                                                         let parent = {
                                                             let Some(inst) = w.dm().dom.get_by_ref_mut(r) else {
@@ -2758,14 +2758,14 @@ unsafe fn fast_namecall(
                 ffi::lua_tostringatom(l, 2, &mut base_atom);
                 if let Some(&base) = ATOMS.names.get(base_atom as usize) {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        rustudio_core::bench::api_timed("call", name, || {
+                        studio_core::bench::api_timed("call", name, || {
                             let lua = Lua::get_or_init_from_ptr(l);
                             let w = lua.app_data_ref::<World>()?;
                             let class = w.d().class_of(r)?;
                             if !traversal_routes(class).is_a {
                                 return None;
                             }
-                            rustudio_core::telemetry::touch(class.as_str(), name);
+                            studio_core::telemetry::touch(class.as_str(), name);
                             Some(is_a(class, base, base_atom))
                         })
                     }));
@@ -2788,8 +2788,8 @@ unsafe fn fast_namecall(
                     if !traversal_routes(instance.class).get_children {
                         return None;
                     }
-                    if rustudio_core::telemetry::on() {
-                        rustudio_core::telemetry::touch(instance.class.as_str(), name);
+                    if studio_core::telemetry::on() {
+                        studio_core::telemetry::touch(instance.class.as_str(), name);
                     }
                     let kids = instance.children();
                     Some(if kids.is_empty() {
@@ -2911,7 +2911,7 @@ unsafe fn fast_namecall(
                     };
                 }
                 let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    rustudio_core::bench::api_timed("call", name, || native_call(lua, r, name, atom, &nargs[..(n - 1) as usize]))
+                    studio_core::bench::api_timed("call", name, || native_call(lua, r, name, atom, &nargs[..(n - 1) as usize]))
                 }));
                 match res {
                     Ok(None) => {}
@@ -2991,7 +2991,7 @@ pub(super) fn fast_namecall_fn(lua: &Lua) -> Option<(crate::cmeta::FastCall, [Va
 mod fast_traversal_tests {
     use super::*;
     use rbx_dom_weak::InstanceBuilder;
-    use rustudio_core::{doc::Document, log::Level};
+    use studio_core::{doc::Document, log::Level};
 
     #[test]
     fn large_descendant_reads_keep_identity_order_and_access_checks() {

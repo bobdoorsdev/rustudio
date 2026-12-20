@@ -1,6 +1,6 @@
 //! Shared GPU mipmap generator (render-pass `textureLoad` polyphase box filter).
 //!
-//! Used by both `egui-wgpu` (native GUI / 3D FX mipmaps) and `rustudio-render`
+//! Used by both `egui-wgpu` (native GUI / 3D FX mipmaps) and `studio-render`
 //! (3D part textures, SurfaceAppearance maps, emissive masks, and MaterialArrays).
 //! Using `textureLoad` with exact polyphase weights handles non-power-of-two
 //! (NPOT) dimensions without dropping odd edge texels, works on every wgpu
@@ -353,11 +353,11 @@ pub struct MipGenerator {
 impl MipGenerator {
     pub fn new(device: &wgpu::Device) -> Self {
         let shader_2d = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("rustudio gpu mipgen"),
+            label: Some("studio gpu mipgen"),
             source: wgpu::ShaderSource::Wgsl(MIPGEN_2D_WGSL.into()),
         });
         let bgl_2d = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("rustudio gpu mipgen"),
+            label: Some("studio gpu mipgen"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -370,17 +370,17 @@ impl MipGenerator {
             }],
         });
         let layout_2d = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("rustudio gpu mipgen"),
+            label: Some("studio gpu mipgen"),
             bind_group_layouts: &[Some(&bgl_2d)],
             immediate_size: 0,
         });
 
         let shader_array = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("rustudio gpu mipgen array"),
+            label: Some("studio gpu mipgen array"),
             source: wgpu::ShaderSource::Wgsl(MIPGEN_ARRAY_WGSL.into()),
         });
         let bgl_array = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("rustudio gpu mipgen array"),
+            label: Some("studio gpu mipgen array"),
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
@@ -405,7 +405,7 @@ impl MipGenerator {
             ],
         });
         let layout_array = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("rustudio gpu mipgen array"),
+            label: Some("studio gpu mipgen array"),
             bind_group_layouts: &[Some(&bgl_array)],
             immediate_size: 0,
         });
@@ -435,7 +435,7 @@ impl MipGenerator {
         let new_cap = (layer + 1).next_power_of_two().max(64);
         let stride = self.uniform_stride as usize;
         let buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("rustudio gpu mipgen array layers"),
+            label: Some("studio gpu mipgen array layers"),
             size: u64::from(new_cap) * u64::from(self.uniform_stride),
             usage: wgpu::BufferUsages::UNIFORM,
             mapped_at_creation: true,
@@ -476,9 +476,9 @@ impl MipGenerator {
             &self.layout_2d
         };
         let label = if is_array {
-            "rustudio gpu mipgen array"
+            "studio gpu mipgen array"
         } else {
-            "rustudio gpu mipgen"
+            "studio gpu mipgen"
         };
         self.pipelines.entry(key).or_insert_with(|| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -612,7 +612,7 @@ impl MipGenerator {
             let bg = if is_array {
                 let buf = layer_buf.expect("array layer uniform buffer ensured");
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("rustudio gpu mipgen array"),
+                    label: Some("studio gpu mipgen array"),
                     layout: bgl,
                     entries: &[
                         wgpu::BindGroupEntry {
@@ -631,7 +631,7 @@ impl MipGenerator {
                 })
             } else {
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("rustudio gpu mipgen"),
+                    label: Some("studio gpu mipgen"),
                     layout: bgl,
                     entries: &[wgpu::BindGroupEntry {
                         binding: 0,
@@ -641,7 +641,7 @@ impl MipGenerator {
             };
 
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("rustudio gpu mipgen"),
+                label: Some("studio gpu mipgen"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &dst_view,
                     resolve_target: None,

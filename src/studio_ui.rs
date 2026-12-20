@@ -3,8 +3,8 @@
 //! Help with Studio's items, order and shortcuts), the top row (run type,
 //! Play / Pause / Stop on the left, the ribbon tabs in the middle, the
 //! account at the right) and the ribbon tabs (Home, Model, Avatar, UI,
-//! Script, Plugins). What rustudio can't do yet is shown disabled, never
-//! left out or faked. Names and icons are rustudio's own (Tabler, crates/rustudio-engine/src/ti.rs).
+//! Script, Plugins). What studio can't do yet is shown disabled, never
+//! left out or faked. Names and icons are studio's own (Tabler, crates/studio-engine/src/ti.rs).
 //!
 //! This file: the state and the menus' contents; studio_actions.rs: what
 //! each item does; studio_ribbon.rs: the top row and the ribbon.
@@ -114,13 +114,13 @@ impl PlayClientOpenMode {
         }
         #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
         {
-            !rustudio_core::rustudio_settings::mobile_ui()
-                && !rustudio_core::rustudio_settings::touch_device()
+            !studio_core::studio_settings::mobile_ui()
+                && !studio_core::studio_settings::touch_device()
         }
     }
 
     pub fn effective(self, embedded_backend: bool) -> Self {
-        if std::env::var_os("RUSTUDIO_IN_APP_CLIENTS").is_some() {
+        if std::env::var_os("STUDIO_IN_APP_CLIENTS").is_some() {
             return PlayClientOpenMode::Docked;
         }
         if self == PlayClientOpenMode::OsWindow
@@ -183,7 +183,7 @@ pub struct UiState {
     pub desktop_zoom: f32,
     /// Saved UI scale for Mobile UI mode (independent from `desktop_zoom`).
     pub mobile_zoom: f32,
-    /// Last observed `rustudio_settings::mobile_ui()` value so `zoom` swaps
+    /// Last observed `studio_settings::mobile_ui()` value so `zoom` swaps
     /// automatically between `mobile_zoom` and `desktop_zoom` on mode switch.
     pub last_mobile_ui_mode: bool,
     pub show_gui: bool,
@@ -239,11 +239,11 @@ pub fn default_ui_zoom_for_sw_dp(sw_dp: f32) -> f32 {
 fn default_ui_zoom() -> f32 {
     #[cfg(target_os = "android")]
     {
-        return default_ui_zoom_for_sw_dp(rustudio_core::android_ffi::smallest_screen_width_dp());
+        return default_ui_zoom_for_sw_dp(studio_core::android_ffi::smallest_screen_width_dp());
     }
     #[cfg(target_os = "ios")]
     {
-        if !rustudio_core::ios_ffi::is_ipad() {
+        if !studio_core::ios_ffi::is_ipad() {
             return 0.85;
         }
     }
@@ -279,14 +279,14 @@ impl Default for UiState {
             zoom: default_ui_zoom(),
             desktop_zoom: default_ui_zoom(),
             mobile_zoom: default_ui_zoom(),
-            last_mobile_ui_mode: rustudio_core::rustudio_settings::mobile_ui(),
+            last_mobile_ui_mode: studio_core::studio_settings::mobile_ui(),
             show_gui: true,
             show_core_gui: true,
             show_core_gui_saved: None,
             show_view_selector: true,
             show_status_bar: true,
             layout_dirty: false,
-            grid_size: rustudio_core::mech::GRID_SPACING,
+            grid_size: studio_core::mech::GRID_SPACING,
             about: false,
             debug_report: Default::default(),
             check_updates_requested: false,
@@ -338,8 +338,8 @@ impl UiState {
 }
 
 fn recent_file() -> PathBuf {
-    let base = rustudio_core::paths::config();
-    base.join("rustudio").join("recent.txt")
+    let base = studio_core::paths::config();
+    base.join("studio").join("recent.txt")
 }
 
 fn load_recent() -> Vec<PathBuf> {
@@ -353,10 +353,10 @@ fn load_recent() -> Vec<PathBuf> {
 }
 
 /// Remembers an opened file or folder for File > Recent (newest first).
-/// Test runs (RUSTUDIO_NO_RECENT; the harness sets it) don't.
+/// Test runs (STUDIO_NO_RECENT; the harness sets it) don't.
 /// Returns the displaced entry so its cached preview can be discarded.
 pub fn remember_recent(ui: &mut UiState, p: &std::path::Path) -> Option<PathBuf> {
-    if std::env::var_os("RUSTUDIO_NO_RECENT").is_some() {
+    if std::env::var_os("STUDIO_NO_RECENT").is_some() {
         return None;
     }
     let p = p.to_path_buf();
@@ -369,7 +369,7 @@ pub fn remember_recent(ui: &mut UiState, p: &std::path::Path) -> Option<PathBuf>
 
 /// Writes File > Recent (the Start Page's Remove from Recent too).
 pub fn save_recent(ui: &UiState) {
-    if std::env::var_os("RUSTUDIO_NO_RECENT").is_some() {
+    if std::env::var_os("STUDIO_NO_RECENT").is_some() {
         return;
     }
     let f = recent_file();
@@ -426,8 +426,8 @@ pub const FILE: &[M] = &[
     S,
     I("Open Auto Saves", "", "auto_saves"),
     S,
-    I("About rustudio", "", "about"),
-    I("Restart rustudio", "", "restart"),
+    I("About studio", "", "about"),
+    I("Restart studio", "", "restart"),
     S,
     I("Exit", "", "exit"),
 ];

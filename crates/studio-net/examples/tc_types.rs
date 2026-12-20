@@ -1,7 +1,7 @@
 //! Lists schema properties and event args of given wire value types in a
-//! recorded Team Create stream (RUSTUDIO_TC_STREAM_OUT).
-//!   cargo run -p rustudio-net --example tc_types -- STREAM.bin 0x28 [0x27 ...]
-use rustudio_net::replicator::{split_stream, Decoder};
+//! recorded Team Create stream (STUDIO_TC_STREAM_OUT).
+//!   cargo run -p studio-net --example tc_types -- STREAM.bin 0x28 [0x27 ...]
+use studio_net::replicator::{split_stream, Decoder};
 
 fn main() {
     let mut args = std::env::args().skip(1);

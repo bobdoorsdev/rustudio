@@ -7,11 +7,11 @@
 
 use std::time::{Duration, Instant};
 
-use rustudio_engine::runtime::Side;
-use rustudio_player::game::Game;
+use studio_engine::runtime::Side;
+use studio_player::game::Game;
 
-fn origin(place_id: u64, universe_id: u64) -> rustudio_account::CloudOrigin {
-    rustudio_account::CloudOrigin { place_id, universe_id, ..Default::default() }
+fn origin(place_id: u64, universe_id: u64) -> studio_account::CloudOrigin {
+    studio_account::CloudOrigin { place_id, universe_id, ..Default::default() }
 }
 
 /// A server TeleportAsync to the open place ends the session and starts

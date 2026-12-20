@@ -63,11 +63,11 @@ pub fn set_test_args(lua: &Lua, args: &str) -> mlua::Result<()> {
     lua.set_named_registry_value("rs_test_args", args)
 }
 
-/// After an EndTest stop: with RUSTUDIO_TEST_RESULT=FILE (a headless test
+/// After an EndTest stop: with STUDIO_TEST_RESULT=FILE (a headless test
 /// run driven by an agent), writes {"value": EndTest's value, "output":
 /// [[level, text]…]} there and exits.
-pub fn report_test_run(value: &str, log: &[rustudio_core::log::LogLine]) {
-    let Some(path) = std::env::var_os("RUSTUDIO_TEST_RESULT") else {
+pub fn report_test_run(value: &str, log: &[studio_core::log::LogLine]) {
+    let Some(path) = std::env::var_os("STUDIO_TEST_RESULT") else {
         return;
     };
     let value: serde_json::Value =
@@ -531,11 +531,11 @@ fn studio_test_service(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> O
     let side = world(lua).map(|w| w.side).unwrap_or(Side::Server);
     let r = match name {
         // A test run's arguments (ExecutePlayModeAsync / ExecuteRunModeAsync
-        // in Studio; RUSTUDIO_TEST_ARGS, JSON, for a headless rustudio run);
+        // in Studio; STUDIO_TEST_ARGS, JSON, for a headless studio run);
         // nil in a plain Play, as Studio's.
         "GetTestArgs" => (|| {
             let args = lua.named_registry_value::<Option<String>>("rs_test_args")?
-                .or_else(|| std::env::var("RUSTUDIO_TEST_ARGS").ok());
+                .or_else(|| std::env::var("STUDIO_TEST_ARGS").ok());
             match args {
                 Some(s) if !s.trim().is_empty() => json_fn(lua, "decode")?
                     .call::<Value>(s)
@@ -556,7 +556,7 @@ fn studio_test_service(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> O
                 })()
             }
         }
-        // Only in a server + clients test session, which rustudio doesn't run.
+        // Only in a server + clients test session, which studio doesn't run.
         "AddPlayers" => Err(rt_err(
             "AddPlayers: can only be called from the server DataModel of a running Studio test session",
         )),

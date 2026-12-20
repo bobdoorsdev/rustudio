@@ -1,11 +1,11 @@
 //! Roblox Studio's built-in content, downloaded on demand.
 //!
-//! rustudio ships no Roblox files. When this machine has no Studio install
-//! (no `RUSTUDIO_STUDIO_DIR`, no `~/.local/share/rustudio/content` link),
-//! rustudio downloads the parts of Studio it reads from Roblox's own
+//! studio ships no Roblox files. When this machine has no Studio install
+//! (no `STUDIO_STUDIO_DIR`, no `~/.local/share/studio/content` link),
+//! studio downloads the parts of Studio it reads from Roblox's own
 //! deployment CDN (`setup.rbxcdn.com`), the same packages the Studio
 //! installer and Linux launchers such as Vinegar fetch, and unpacks them in
-//! Studio's folder layout under `~/.local/share/rustudio/studio`:
+//! Studio's folder layout under `~/.local/share/studio/studio`:
 //!
 //! - `content/{avatar,fonts,sky,sounds,textures,models,configs}`: default
 //!   characters, fonts, sky, sounds and `rbxasset://` textures,
@@ -15,9 +15,9 @@
 //! - `ReflectionMetadata.xml`, taken alone out of `RobloxStudio.zip` with
 //!   HTTP range requests (about 30 KB instead of the 120 MB package).
 //!
-//! About 60 MB to download. `rustudio --install-studio-content` does it in
+//! About 60 MB to download. `studio --install-studio-content` does it in
 //! the terminal; a normal launch does it in the background the first time
-//! (`RUSTUDIO_NO_STUDIO_FETCH=1` turns that off).
+//! (`STUDIO_NO_STUDIO_FETCH=1` turns that off).
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::{Read, Seek, SeekFrom};
@@ -51,18 +51,18 @@ const SINGLE_FILES: &[(&str, &str)] = &[("RobloxStudio.zip", "ReflectionMetadata
 
 const VERSION_URL: &str = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64";
 const CDN: &str = "https://setup.rbxcdn.com";
-const MARKER: &str = ".rustudio-studio-version";
+const MARKER: &str = ".studio-studio-version";
 // Bump when the installed content layout changes, even within one CDN version.
 const CONTENT_REVISION: &str = "legacy-textures-1";
 
 /// Where the downloaded content lives.
 pub fn install_dir() -> PathBuf {
-    if let Ok(p) = std::env::var("RUSTUDIO_STUDIO_DOWNLOAD_DIR") {
+    if let Ok(p) = std::env::var("STUDIO_STUDIO_DOWNLOAD_DIR") {
         if !p.is_empty() {
             return PathBuf::from(p);
         }
     }
-    crate::paths::data().join("rustudio/studio")
+    crate::paths::data().join("studio/studio")
 }
 
 /// The downloaded Studio root, when a complete download is there.
@@ -98,11 +98,11 @@ const BG_INSTALL_RETRY_COOLDOWN: std::time::Duration = std::time::Duration::from
 #[cfg(not(target_arch = "wasm32"))]
 pub fn spawn_background_install_if_missing() {
     fetch_classic_oof_once();
-    if std::env::var_os("RUSTUDIO_NO_STUDIO_FETCH").is_some() {
+    if std::env::var_os("STUDIO_NO_STUDIO_FETCH").is_some() {
         return;
     }
     if let Some(root) = crate::default_scripts::studio_dir() {
-        // Upgrade older rustudio downloads without replacing the rest of their content.
+        // Upgrade older studio downloads without replacing the rest of their content.
         let need_vs = !has_view_selector(&root);
         let need_lp = !has_lua_package_assets(&root);
         let need_ui = !has_studio_ui_textures(&root);
@@ -160,11 +160,11 @@ pub fn spawn_background_install_if_missing() {
         post(false, "No Roblox Studio install found: downloading Studio's built-in content (default character, player scripts, fonts, textures, sounds; about 60 MB) from Roblox's CDN…".into());
         match install(&|_| {}) {
             Ok(v) => post(false, format!(
-                "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart rustudio to use Studio's fonts everywhere.",
+                "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart studio to use Studio's fonts everywhere.",
                 install_dir().display()
             )),
             Err(e) => post(true, format!(
-                "Couldn't download Studio's built-in content: {e}. Will retry automatically on resume or Play, or run `rustudio --install-studio-content`."
+                "Couldn't download Studio's built-in content: {e}. Will retry automatically on resume or Play, or run `studio --install-studio-content`."
             )),
         }
         BG_INSTALL_IN_FLIGHT.store(false, Ordering::Release);
@@ -187,9 +187,9 @@ fn agent() -> ureq::Agent {
         .timeout_per_read(Some(Duration::from_secs(60)))
         .timeout_per_write(Some(Duration::from_secs(30)))
         .timeout_recv_body(Some(Duration::from_secs(1800)))
-        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("studio/", env!("CARGO_PKG_VERSION")))
         .build();
-    rustudio_account::http::agent_with_config(config)
+    studio_account::http::agent_with_config(config)
 }
 
 /// Removes a temporary file when dropped so partial or extracted zips never linger.
@@ -459,10 +459,10 @@ fn content_length(agent: &ureq::Agent, url: &str) -> Result<u64, String> {
 /// classic death sound `uuhhh.mp3` ("Oof"); later Studios play a replacement.
 const CLASSIC_OOF_PKG: &str = "version-58ed123c874e44c1-content-sounds.zip";
 
-/// Where rustudio keeps the classic Oof it fetched from Roblox's CDN (its own
+/// Where studio keeps the classic Oof it fetched from Roblox's CDN (its own
 /// data folder: never inside a Studio install, never in the repo).
 pub fn classic_oof() -> PathBuf {
-    crate::paths::data().join("rustudio/classic-sounds/uuhhh.mp3")
+    crate::paths::data().join("studio/classic-sounds/uuhhh.mp3")
 }
 
 /// Fetch the classic Oof in the background, once, unless it is already here.
@@ -472,9 +472,9 @@ pub fn fetch_classic_oof_once() {}
 #[cfg(not(target_arch = "wasm32"))]
 pub fn fetch_classic_oof_once() {
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    // (RUSTUDIO_NO_STUDIO_FETCH or the rustudio option turns it off)
+    // (STUDIO_NO_STUDIO_FETCH or the studio option turns it off)
     if cfg!(test)
-        || !crate::rustudio_settings::classic_death_sound_fetch()
+        || !crate::studio_settings::classic_death_sound_fetch()
         || classic_oof().is_file()
         || STARTED.swap(true, std::sync::atomic::Ordering::AcqRel)
     {

@@ -41,8 +41,8 @@ impl fmt::Display for NetError {
 
 impl std::error::Error for NetError {}
 
-impl From<rustudio_account::Error> for NetError {
-    fn from(e: rustudio_account::Error) -> Self {
+impl From<studio_account::Error> for NetError {
+    fn from(e: studio_account::Error) -> Self {
         NetError::Other(e.0)
     }
 }

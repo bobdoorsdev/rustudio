@@ -25,7 +25,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 
 use mlua::ffi;
 
@@ -142,17 +142,17 @@ pub fn sample_hz() -> u32 {
     SAMPLE_HZ.load(Relaxed)
 }
 
-/// RUSTUDIO_SCRIPT_PROFILE=1|live|exact|<hz>: start at launch (headless
+/// STUDIO_SCRIPT_PROFILE=1|live|exact|<hz>: start at launch (headless
 /// captures, benches: `--bench` adds a "scripts" summary to its report and
-/// RUSTUDIO_SCRIPT_PROFILE_OUT=PATH writes PATH.json + PATH.folded). Reads
-/// the env once. With RUSTUDIO_BENCH_INSTR=1, script and callback
+/// STUDIO_SCRIPT_PROFILE_OUT=PATH writes PATH.json + PATH.folded). Reads
+/// the env once. With STUDIO_BENCH_INSTR=1, script and callback
 /// rows also count self work (instructions on Linux, cycles on Windows).
 pub fn init_from_env() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let Some(v) = std::env::var_os("RUSTUDIO_SCRIPT_PROFILE") else { return };
+        let Some(v) = std::env::var_os("STUDIO_SCRIPT_PROFILE") else { return };
         let v = v.to_string_lossy().to_string();
-        PROFILE_WORK.store(std::env::var_os("RUSTUDIO_BENCH_INSTR").is_some(), Relaxed);
+        PROFILE_WORK.store(std::env::var_os("STUDIO_BENCH_INSTR").is_some(), Relaxed);
         match v.as_str() {
             "" | "0" => {}
             "live" => set_live(true),
@@ -447,7 +447,7 @@ pub(crate) fn attach(lua: &mlua::Lua, callbacks: *mut ffi::lua_Callbacks) {
     static EXT: std::sync::Once = std::sync::Once::new();
     // Saved captures (.rsprof / Chrome trace) carry the script profile.
     EXT.call_once(|| {
-        rustudio_core::profiler::register_extension("scripts", || {
+        studio_core::profiler::register_extension("scripts", || {
             // Drop the state guard before snapshot() takes the same lock.
             let has_scripts = !state().scripts.is_empty();
             has_scripts.then(|| snapshot().to_json())
@@ -585,10 +585,10 @@ pub fn source_is_native(src: &str) -> bool {
     false
 }
 
-/// "@Workspace.Script" → "Workspace.Script"; "=rustudio.x" → "[engine] x".
+/// "@Workspace.Script" → "Workspace.Script"; "=studio.x" → "[engine] x".
 fn chunk_display(src: &[u8]) -> (String, bool) {
     let s = String::from_utf8_lossy(src);
-    if let Some(rest) = s.strip_prefix("=rustudio.") {
+    if let Some(rest) = s.strip_prefix("=studio.") {
         return (format!("[engine] {rest}"), true);
     }
     (s.trim_start_matches(['@', '=']).to_string(), false)
@@ -722,14 +722,14 @@ fn begin_resume_slow(lua: &mlua::Lua, th: &mlua::Thread) -> Option<ResumeTimer> 
     }
     let exact_prev = exact_on.then(|| exact::enter(th.to_pointer() as usize, kind, script));
     let work = PROFILE_WORK.load(Relaxed).then(|| {
-        (rustudio_core::bench::instructions(), CHILD_WORK.replace(0))
+        (studio_core::bench::instructions(), CHILD_WORK.replace(0))
     });
     Some(ResumeTimer { work, slot, kind, script, entry, prev_current, outer_child, t0: Instant::now(), marks, exact_prev, th: th.to_pointer() as usize, span })
 }
 
 pub(crate) fn end_resume(t: ResumeTimer, finished: bool) {
     let self_work = t.work.map_or(0, |(start, outer)| {
-        let work = rustudio_core::bench::instructions().saturating_sub(start);
+        let work = studio_core::bench::instructions().saturating_sub(start);
         work.saturating_sub(CHILD_WORK.replace(outer + work))
     });
     let ns = t.t0.elapsed().as_nanos() as u64;
@@ -995,7 +995,7 @@ mod sampler {
                 // display string.
                 let raw = std::str::from_utf8(src).unwrap_or("");
                 match s.names.index.get(raw).copied() {
-                    Some(n) => (n, raw.starts_with("=rustudio.")),
+                    Some(n) => (n, raw.starts_with("=studio.")),
                     None => {
                         let (disp, engine) = chunk_display(src);
                         let d = s.names.get(&disp);
@@ -1028,7 +1028,7 @@ mod sampler {
 
 // ------------------------------------------------------------------ exact
 
-/// Exact mode: Luau's single-step interpreter calls `rustudio_callhook` on
+/// Exact mode: Luau's single-step interpreter calls `studio_callhook` on
 /// every Lua function entry / return and around every C call (vendored
 /// lvmexecute.cpp). Each OS thread keeps its own shadow stacks (one per
 /// lua_State) and call tree; touched nodes are flushed into the shared
@@ -1419,11 +1419,11 @@ pub(crate) mod exact {
 
 // ------------------------------------------------------------------ timeline
 
-/// Scripts on the frame profiler's timeline (`rustudio_core::profiler`):
+/// Scripts on the frame profiler's timeline (`studio_core::profiler`):
 /// each resumption is a `Cat::Script` scope named by its script path, and
 /// debug.profilebegin markers nest inside it.
 pub(crate) mod timeline {
-    use rustudio_core::profiler::{self as p, Cat, Guard, Label};
+    use studio_core::profiler::{self as p, Cat, Guard, Label};
     use std::cell::RefCell;
 
     #[inline]
@@ -2013,12 +2013,12 @@ impl Snapshot {
 }
 
 /// The bench report's "scripts" entry (None when nothing was profiled);
-/// writes RUSTUDIO_SCRIPT_PROFILE_OUT when set.
+/// writes STUDIO_SCRIPT_PROFILE_OUT when set.
 pub fn bench_report() -> Option<serde_json::Value> {
     if FLAGS.load(Relaxed) == 0 {
         return None;
     }
-    if let Some(out) = std::env::var_os("RUSTUDIO_SCRIPT_PROFILE_OUT") {
+    if let Some(out) = std::env::var_os("STUDIO_SCRIPT_PROFILE_OUT") {
         if let Err(e) = write_capture(std::path::Path::new(&out)) {
             eprintln!("script profile: can't write {}: {e}", out.to_string_lossy());
         }

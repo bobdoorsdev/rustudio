@@ -1,11 +1,11 @@
 //! The profiler window, shared by the editor (View > MicroProfiler) and the
-//! standalone player (Ctrl+F6). It reads `rustudio_core::profiler`
+//! standalone player (Ctrl+F6). It reads `studio_core::profiler`
 //! captures, live or opened from a file, and follows the approved mockup:
 //! a title bar with the tabs and capture controls, a stats bar, the frame
 //! strip, the tab, and the category legend.
 //!
 //! Tabs are modules; `scripts` is the Luau script profiler's tab, fed by
-//! `rustudio_engine::script_profiler` (the script lane's).
+//! `studio_engine::script_profiler` (the script lane's).
 
 pub mod prefs;
 pub mod scripts;
@@ -21,10 +21,10 @@ mod table;
 mod timeline;
 
 use std::collections::HashMap;
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use egui::{Align, Align2, Layout, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
-use rustudio_core::profiler::{self, analysis, Capture, Cat, FrameKind, FrameRec};
+use studio_core::profiler::{self, analysis, Capture, Cat, FrameKind, FrameRec};
 
 use prefs::{Prefs, TabId};
 use theme::*;
@@ -33,7 +33,7 @@ use theme::*;
 /// time range, and the user's look settings.
 pub struct TabCtx<'a> {
     /// The capture on screen (live snapshot or an opened file).
-    pub capture: &'a rustudio_core::profiler::Capture,
+    pub capture: &'a studio_core::profiler::Capture,
     /// The selected range in capture nanoseconds (a frame, a dragged range),
     /// or None for "everything in the capture".
     pub range_ns: Option<(u64, u64)>,
@@ -57,7 +57,7 @@ pub struct Style {
 impl Default for Style {
     fn default() -> Self {
         Style {
-            cat_rgb: rustudio_core::profiler::Cat::ALL.iter().map(|c| c.default_rgb()).collect(),
+            cat_rgb: studio_core::profiler::Cat::ALL.iter().map(|c| c.default_rgb()).collect(),
             compact: false,
             instr_mode: false,
         }
@@ -65,7 +65,7 @@ impl Default for Style {
 }
 
 impl Style {
-    pub fn cat_color(&self, cat: rustudio_core::profiler::Cat) -> egui::Color32 {
+    pub fn cat_color(&self, cat: studio_core::profiler::Cat) -> egui::Color32 {
         let rgb = self.cat_rgb.get(cat as usize).copied().unwrap_or_else(|| cat.default_rgb());
         egui::Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
     }
@@ -983,7 +983,7 @@ pub(crate) fn script_location(name: &str) -> Option<(String, Option<u32>)> {
 
 /// 1352 → "1 352" (the mockup's frame numbers).
 pub(crate) fn spaced(v: u64) -> String {
-    rustudio_core::profiler::capture::group_thousands(v as i64).replace(',', " ")
+    studio_core::profiler::capture::group_thousands(v as i64).replace(',', " ")
 }
 
 /// A duration (ns) as the window shows it: "5.50 ms", "812 µs".

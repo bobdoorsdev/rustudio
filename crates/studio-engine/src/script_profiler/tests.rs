@@ -1,8 +1,8 @@
 use super::*;
 use crate::runtime::{RunMode, Runtime, World};
-use rustudio_core::log::Level;
+use studio_core::log::Level;
 use rbx_dom_weak::InstanceBuilder;
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 
 /// Aborts the test process if a run takes over 90 s (a hang must never
 /// hold a shared build lock); disarmed when dropped.
@@ -222,8 +222,8 @@ print("NDONE")
             snap.tree.iter().filter(|n| n.script.contains("ProfNative")).collect::<Vec<_>>()
         )
     });
-    // Native code needs codegen support on this CPU (and no RUSTUDIO_NO_NATIVE).
-    if std::env::var_os("RUSTUDIO_NO_NATIVE").is_none() {
+    // Native code needs codegen support on this CPU (and no STUDIO_NO_NATIVE).
+    if std::env::var_os("STUDIO_NO_NATIVE").is_none() {
         assert!(f.native, "{f:?}");
     }
 }
@@ -297,7 +297,7 @@ print("XDONE", ok)
 
 #[test]
 fn resumes_and_markers_are_script_spans_on_the_timeline() {
-    use rustudio_core::profiler as p;
+    use studio_core::profiler as p;
     p::enable();
     let out = run(
         "ProfTimeline",

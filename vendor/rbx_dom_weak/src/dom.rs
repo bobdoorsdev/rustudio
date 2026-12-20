@@ -596,7 +596,7 @@ impl WeakDom {
         root_referent
     }
 
-    /// rustudio: fast leaf insertion for `Instance.new(class)` with pre-interned `class`
+    /// studio: fast leaf insertion for `Instance.new(class)` with pre-interned `class`
     /// and empty properties/children — avoids `InstanceBuilder`, `UstrMap`→`PropMap`
     /// conversion, `UniqueId` checks, and per-call ChaCha12 RNG (`Ref::new()`).
     #[inline]
@@ -630,7 +630,7 @@ impl WeakDom {
         referent
     }
 
-    /// rustudio: fast leaf clone for a 0-child instance with no non-null `Ref`
+    /// studio: fast leaf clone for a 0-child instance with no non-null `Ref`
     /// properties. Clones `PropMap` directly (preserving COW template sharing)
     /// and skips `CloneContext`, `InstanceBuilder`, `VecDeque`, and `Ref`
     /// rewriting. Returns `None` if `referent` is missing, has children, or
@@ -704,7 +704,7 @@ impl WeakDom {
         }
     }
 
-    /// rustudio: detaches every child of `referent` at once (each child's
+    /// studio: detaches every child of `referent` at once (each child's
     /// parent becomes none) and returns them in their order. O(children),
     /// where removing them one by one with `transfer_within` scans the
     /// parent's child list for each (quadratic for a 20k-part model).
@@ -712,7 +712,7 @@ impl WeakDom {
         self.detach_children_prefix(referent, usize::MAX)
     }
 
-    /// rustudio: detaches up to `count` leading children, preserving the
+    /// studio: detaches up to `count` leading children, preserving the
     /// order of the remaining children.
     pub fn detach_children_prefix(&mut self, referent: Ref, count: usize) -> Vec<Ref> {
         self.note_departure(referent, usize::MAX);
@@ -750,7 +750,7 @@ impl WeakDom {
         }
     }
 
-    /// rustudio: detaches the whole subtree under `referent` (not
+    /// studio: detaches the whole subtree under `referent` (not
     /// `referent` itself): every descendant ends with no parent and no
     /// children. Returns them in pre-order (each parent before its
     /// children, siblings in order) with each one's former parent.
@@ -1692,7 +1692,7 @@ fn refresh_child_indices(instances: &mut RefMap<Instance>, parent_ref: Ref) {
     }
 }
 
-/// rustudio: removes `referent` from `parent_ref`'s child list matching Roblox's
+/// studio: removes `referent` from `parent_ref`'s child list matching Roblox's
 /// container behavior: when the parent has more than 20 children, swap-remove
 /// puts the last child into the removed slot; at 20 or fewer children,
 /// shift-remove preserves order. Uses `hint` (`Instance::child_index`) for O(1)

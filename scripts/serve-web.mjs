@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fast static web server for Rustudio Web (`dist/`).
+ * Fast static web server for Studio Web (`dist/`).
  * Serves pre-compressed `.br` (Brotli) / `.gz` (Gzip) assets with proper
  * `Content-Encoding`, `Vary: Accept-Encoding`, MIME types, and immutable
  * caching on content-hashed WASM/JS/asset files.
@@ -47,11 +47,11 @@ function resolveDebugReportsDir() {
     .map((s) => s.trim())
     .find(Boolean);
   if (stateDir) {
-    return path.basename(stateDir) === "rustudio-debug-reports"
+    return path.basename(stateDir) === "studio-debug-reports"
       ? path.resolve(stateDir)
       : path.join(path.resolve(stateDir), "debug-reports");
   }
-  const vpsStateDir = "/var/lib/rustudio-web";
+  const vpsStateDir = "/var/lib/studio-web";
   try {
     fs.accessSync(vpsStateDir, fs.constants.W_OK);
     return path.join(vpsStateDir, "debug-reports");
@@ -95,10 +95,10 @@ function debugReportAllow(ip) {
 
 function isManualDebugReportRequest(req) {
   const ua = String(req.headers["user-agent"] || "").trim();
-  // Manual Help > Send Debug Report (Desktop, iOS, Android) uses `rustudio/<ver>`,
-  // whereas mobile auto-telemetry uses `rustudio-ios/<ver>` / `rustudio-android/<ver>`
+  // Manual Help > Send Debug Report (Desktop, iOS, Android) uses `studio/<ver>`,
+  // whereas mobile auto-telemetry uses `studio-ios/<ver>` / `studio-android/<ver>`
   // and web auto-logging uses a browser User-Agent.
-  return /^rustudio\/\d/i.test(ua);
+  return /^studio\/\d/i.test(ua);
 }
 
 function sanitizeReportId(raw) {
@@ -482,7 +482,7 @@ function escapeHtmlAttr(value) {
 function requestPublicOrigin(req) {
   const configured = process.env.PUBLIC_ORIGIN || process.env.MCP_PUBLIC_ORIGIN;
   if (configured) return String(configured).replace(/\/+$/, "");
-  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "web.rustudio.org")
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "web.studio.org")
     .split(",")[0]
     .trim();
   const protoHeader = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
@@ -543,15 +543,15 @@ function buildAndroidEmbedMeta(req, urlPath, manifest, fallbackApkStat) {
   const rawNotes = typeof manifest?.notes === "string" ? manifest.notes.replace(/\s+/g, " ").trim() : "";
   const notes = rawNotes.length > 180 ? `${rawNotes.slice(0, 179).trimEnd()}…` : rawNotes;
 
-  const title = "Rustudio — Official APK Download";
+  const title = "Studio — Official APK Download";
   const description = notes
-    ? `Direct download for the official signed Rustudio Android APK.\n\nLatest: ${notes}`
-    : "Direct download for the official signed Rustudio Android APK — native Roblox Studio built in Rust for Android.";
+    ? `Direct download for the official signed Studio Android APK.\n\nLatest: ${notes}`
+    : "Direct download for the official signed Studio Android APK — native Roblox Studio built in Rust for Android.";
 
   const canonicalUrl = `${origin}${urlPath === "/android" || urlPath === "/android/" ? "/android/latest.apk" : urlPath}`;
   const oembedUrl = `${origin}/android/oembed.json`;
 
-  let imageUrl = `${origin}/rustudio-512.png`;
+  let imageUrl = `${origin}/studio-512.png`;
   let imageWidth = 512;
   let imageHeight = 512;
   let twitterCard = "summary";
@@ -594,7 +594,7 @@ function sendAndroidEmbedHtml(req, res, urlPath, manifest, fallbackApkStat = nul
   <meta name="theme-color" content="#26BDFD" />
   <meta name="description" content="${escapeHtmlAttr(m.description)}" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Rustudio" />
+  <meta property="og:site_name" content="Studio" />
   <meta property="og:title" content="${escapeHtmlAttr(m.title)}" />
   <meta property="og:description" content="${escapeHtmlAttr(m.description)}" />
   <meta property="og:url" content="${escapeHtmlAttr(m.canonicalUrl)}" />
@@ -631,7 +631,7 @@ function sendAndroidOembedJson(req, res, manifest) {
     JSON.stringify({
       version: "1.0",
       type: "link",
-      provider_name: "Rustudio",
+      provider_name: "Studio",
       provider_url: m.origin,
       author_name: m.authorName,
       author_url: `${m.origin}/android/latest.apk`,
@@ -647,8 +647,8 @@ function sendAndroidOembedJson(req, res, manifest) {
 }
 
 const GH_RELEASES_URL =
-  process.env.RUSTUDIO_RELEASES_API ||
-  "https://api.github.com/repos/rustudio-org/rustudio/releases?per_page=10";
+  process.env.STUDIO_RELEASES_API ||
+  "https://api.github.com/repos/studio-org/studio/releases?per_page=10";
 const GH_CACHE_TTL_MS = 5 * 60 * 1000;
 let ghReleasesCache = { fetchedAt: 0, releases: [], inflight: null };
 
@@ -675,7 +675,7 @@ async function fetchSha256Sums(url) {
   if (!url) return map;
   try {
     const resp = await fetch(url, {
-      headers: { "User-Agent": "rustudio-web/1.0" },
+      headers: { "User-Agent": "studio-web/1.0" },
       signal: AbortSignal.timeout(3500),
     });
     if (!resp.ok) return map;
@@ -695,7 +695,7 @@ async function refreshGithubReleases() {
       const resp = await fetch(GH_RELEASES_URL, {
         headers: {
           Accept: "application/vnd.github+json",
-          "User-Agent": "rustudio-web/1.0",
+          "User-Agent": "studio-web/1.0",
         },
         signal: AbortSignal.timeout(4000),
       });
@@ -733,7 +733,7 @@ async function refreshGithubReleases() {
           label: tag || `v${version}`,
           prerelease: Boolean(rel.prerelease),
           published_at: rel.published_at || "",
-          html_url: rel.html_url || "https://github.com/rustudio-org/rustudio/releases",
+          html_url: rel.html_url || "https://github.com/studio-org/studio/releases",
           notes: summarizeReleaseNotes(rel.body),
           android,
           ios,
@@ -789,7 +789,7 @@ async function buildMobileCatalog() {
       for (const [abi, entry] of Object.entries(manifest.apks)) {
         if (entry && typeof entry.url === "string" && entry.url.trim()) {
           localApks[abi] = {
-            name: entry.name || `rustudio-${ver}-${abi}.apk`,
+            name: entry.name || `studio-${ver}-${abi}.apk`,
             url: entry.url.trim(),
             size: Number(entry.size) || 0,
             sha256: typeof entry.sha256 === "string" ? entry.sha256 : "",
@@ -810,7 +810,7 @@ async function buildMobileCatalog() {
         version_code: manifest.version_code || null,
         prerelease: false,
         published_at: manifest.published_at || "",
-        html_url: "https://github.com/rustudio-org/rustudio/releases",
+        html_url: "https://github.com/studio-org/studio/releases",
         notes: typeof manifest.notes === "string" ? manifest.notes : "",
         android: localApks,
         ios: null,
@@ -847,11 +847,11 @@ async function sendMobilePage(req, res) {
   const catalog = await buildMobileCatalog();
   const latest = catalog.releases[0];
   const verLabel = latest?.label || "Latest";
-  const title = `Rustudio Mobile — ${verLabel} Downloads (Android & iOS)`;
+  const title = `Studio Mobile — ${verLabel} Downloads (Android & iOS)`;
   const description =
-    "Download official signed Rustudio builds for Android (64-bit, 32-bit, x86_64) and iOS / iPadOS (.ipa).";
+    "Download official signed Studio builds for Android (64-bit, 32-bit, x86_64) and iOS / iPadOS (.ipa).";
 
-  let ogImage = `${origin}/rustudio-512.png`;
+  let ogImage = `${origin}/studio-512.png`;
   let ogWidth = "512";
   let ogHeight = "512";
   let twitterCard = "summary";
@@ -889,7 +889,7 @@ async function sendMobilePage(req, res) {
 }
 
 // Self-hosted installs keep the single-process default. On the VPS only
-// rustudio-mcp owns the WebSockets and the persistent OAuth state.
+// studio-mcp owns the WebSockets and the persistent OAuth state.
 const mcpRelay = process.env.MCP_EMBEDDED === "0"
   ? null
   : (await import("./mcp-relay.mjs")).createMcpRelay({ publicOrigin: process.env.MCP_PUBLIC_ORIGIN });
@@ -1221,7 +1221,7 @@ for (const host of HOSTS) {
     if ((req.url || "").split("?")[0] !== "/__tc_udp") socket.destroy();
   });
   srv.listen(PORT, host, () => {
-    console.log(`[rustudio-web] serving ${DIST} on http://${host}:${PORT} (br/gzip + immutable cache + /__tc_udp${mcpRelay ? " + /__mcp" : ""} + /__rbx_ws relay${DEBUG_REPORTS_DIR ? ` + /__debug_report -> ${DEBUG_REPORTS_DIR}` : ""})`);
+    console.log(`[studio-web] serving ${DIST} on http://${host}:${PORT} (br/gzip + immutable cache + /__tc_udp${mcpRelay ? " + /__mcp" : ""} + /__rbx_ws relay${DEBUG_REPORTS_DIR ? ` + /__debug_report -> ${DEBUG_REPORTS_DIR}` : ""})`);
   });
   servers.push(srv);
 }
@@ -1230,11 +1230,11 @@ let shuttingDown = false;
 function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`[rustudio-web] received ${signal}, shutting down...`);
+  console.log(`[studio-web] received ${signal}, shutting down...`);
   try {
     mcpRelay?.close();
   } catch (err) {
-    console.error("[rustudio-web] mcpRelay.close failed:", err);
+    console.error("[studio-web] mcpRelay.close failed:", err);
   }
   let remaining = servers.length;
   if (remaining === 0) process.exit(0);

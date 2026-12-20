@@ -26,7 +26,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         world(lua)?.output.push((Level::Error,msg));Ok(())
     })?)?;
     ctx.set("reserve_begin",lua.create_function(|lua,place:i64| {
-        http::background(lua,move |session,_scope| rustudio_account::web_social::reserve_server(&session,place).map_err(|e|e.to_string()))
+        http::background(lua,move |session,_scope| studio_account::web_social::reserve_server(&session,place).map_err(|e|e.to_string()))
     })?)?;
     // The experience a place belongs to, with the login session.
     ctx.set("universe_begin",lua.create_function(|lua,place:u64| {
@@ -60,7 +60,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     })?)?;
     let module: Table = lua
         .load(SOURCE)
-        .set_name("=rustudio.web_social.teleport")
+        .set_name("=studio.web_social.teleport")
         .call(ctx)?;
     let target: Table = lua.globals().get("__rs_lua_methods")?;
     for pair in module
@@ -293,7 +293,7 @@ data.x=9;assert(options.data.x==7)
     }
 
     fn server_with_player(game_id: i64) -> mlua::Result<(Runtime, Ref)> {
-        let mut d=rustudio_core::doc::Document::new_place();
+        let mut d=studio_core::doc::Document::new_place();
         d.ensure_services();
         let root=d.dom.root_ref();
         if let Some(i)=d.dom.get_by_ref_mut(root) {

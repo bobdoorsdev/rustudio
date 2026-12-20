@@ -59,7 +59,7 @@ impl WaterClock {
 }
 
 fn wave_params(size: f32, travel: f64) -> (f32, f32, f64) {
-    use rustudio_core::mech;
+    use studio_core::mech;
     let wavelength = (size.max(0.0).sqrt() * mech::WATER_WAVELENGTH_SCALE).max(mech::WATER_MIN_WAVELENGTH);
     let k = std::f32::consts::TAU / wavelength;
     let phase = (travel as f32 * k) % std::f32::consts::TAU;
@@ -180,7 +180,7 @@ impl WaterPass {
             min_filter: wgpu::FilterMode::Linear,
             // Mipmapped: far ripples average out instead of shimmering.
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            anisotropy_clamp: rustudio_core::mech::TEXTURE_ANISOTROPY,
+            anisotropy_clamp: studio_core::mech::TEXTURE_ANISOTROPY,
             ..Default::default()
         });
         WaterPass {
@@ -248,7 +248,7 @@ impl WaterPass {
         if self.layers >= FRAMES {
             return false;
         }
-        if rustudio_core::assets::read_local_bytes("rbxasset://textures/water/normal_01.dds", None).is_none() {
+        if studio_core::assets::read_local_bytes("rbxasset://textures/water/normal_01.dds", None).is_none() {
             return false;
         }
         let (normals, layers) = load_normals(device, queue);
@@ -295,7 +295,7 @@ impl WaterPass {
         WaterRaw {
             wave: [k, phase, look.wave_size.max(0.0), t.fract() as f32],
             frames: [a as f32, b as f32, scale, 1.0 - clear],
-            view: [size[0] as f32, size[1] as f32, rustudio_core::mech::WATER_WAVE_FADE, rustudio_core::mech::NEAR],
+            view: [size[0] as f32, size[1] as f32, studio_core::mech::WATER_WAVE_FADE, studio_core::mech::NEAR],
         }
     }
 }
@@ -332,8 +332,8 @@ fn load_normals(device: &wgpu::Device, queue: &wgpu::Queue) -> (wgpu::TextureVie
     let mut layers = 0;
     for i in 1..=FRAMES {
         let id = format!("rbxasset://textures/water/normal_{i:02}.dds");
-        let Some(levels) = rustudio_core::assets::read_local_bytes(&id, None)
-            .and_then(|b| rustudio_core::texture::decode_dds_mips(&b).ok())
+        let Some(levels) = studio_core::assets::read_local_bytes(&id, None)
+            .and_then(|b| studio_core::texture::decode_dds_mips(&b).ok())
             .filter(|levels| levels.first().is_some_and(|img| img.width == SIZE && img.height == SIZE))
         else {
             break;

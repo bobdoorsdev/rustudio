@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, RichText, Stroke};
@@ -21,10 +21,10 @@ mod indent;
 mod pairs;
 pub mod snippets;
 pub mod web_dom;
-use rustudio_engine::runtime;
-use rustudio_engine::theme;
+use studio_engine::runtime;
+use studio_engine::theme;
 
-/// Frame-keyed temp flag in `egui::Context::data` set whenever Rustudio renders
+/// Frame-keyed temp flag in `egui::Context::data` set whenever Studio renders
 /// its own script-editor bottom toolbar above the soft keyboard (so iOS/iPadOS
 /// hides its native `inputAccessoryView` / `inputAssistantItem`).
 pub(crate) const SCRIPT_CUSTOM_ACCESSORY_FRAME_KEY: &str = "script_custom_accessory_frame";
@@ -1094,7 +1094,7 @@ struct ResolvedTokenStyle {
 }
 
 impl ResolvedTokenStyle {
-    fn from_addon(s: rustudio_addons::TokenStyle) -> Self {
+    fn from_addon(s: studio_addons::TokenStyle) -> Self {
         Self {
             color: crate::addons::rgba_to_color32(s.color),
             italic: s.italic,
@@ -1164,7 +1164,7 @@ impl ResolvedScriptTheme {
         }
     }
 
-    pub fn from_addon(st: &rustudio_addons::ScriptTheme) -> Self {
+    pub fn from_addon(st: &studio_addons::ScriptTheme) -> Self {
         let c = crate::addons::rgba_to_color32;
         let t = &st.tokens;
         let ch = &st.chrome;
@@ -1746,7 +1746,7 @@ pub struct ScriptBuf {
     /// autocomplete items (label, text) for the text they were made for.
     plugin_diags: Vec<(i64, String)>,
     plugin_checked: Option<String>,
-    /// Phase 2B programmable addon diagnostics & line decorations (`rustudio.editor.on_change`).
+    /// Phase 2B programmable addon diagnostics & line decorations (`studio.editor.on_change`).
     addon_diags: Vec<crate::addons::host::AddonScriptDiag>,
     addon_decorations: Vec<crate::addons::host::AddonLineDecoration>,
     addon_checked: Option<(String, u64)>,
@@ -1932,8 +1932,8 @@ impl Editor {
     /// Executes a clipboard / selection / local-undo action on script `r`.
     /// Returns `true` if handled on the script editor.
     pub fn exec_script_edit_action(&mut self, ctx: &egui::Context, r: Ref, action: &str) -> bool {
-        let touch = rustudio_core::rustudio_settings::touch_device()
-            || rustudio_core::rustudio_settings::mobile_ui();
+        let touch = studio_core::studio_settings::touch_device()
+            || studio_core::studio_settings::mobile_ui();
         match action {
             "copy" => {
                 if let Some(txt) = self.script_mobile_action(ctx, r, ScriptMobileAction::Copy) {
@@ -2471,7 +2471,7 @@ impl Editor {
         ctx: &egui::Context,
         script_ref: Ref,
         new_text: &str,
-        cursor_atoms: &[rustudio_net::jupiter::Atom],
+        cursor_atoms: &[studio_net::jupiter::Atom],
     ) {
         let mut text_changed = false;
         if let Some(buf) = self.scripts.bufs.get_mut(&script_ref) {
@@ -2492,12 +2492,12 @@ impl Editor {
         if let Some(mut st) = egui::TextEdit::load_state(ctx, ed_id) {
             if let Some(cr) = st.cursor.char_range() {
                 let max_ch = new_text.chars().count();
-                let p = rustudio_net::jupiter::transform_char_offset(
+                let p = studio_net::jupiter::transform_char_offset(
                     cr.primary.index.0,
                     cursor_atoms,
                 )
                 .min(max_ch);
-                let s = rustudio_net::jupiter::transform_char_offset(
+                let s = studio_net::jupiter::transform_char_offset(
                     cr.secondary.index.0,
                     cursor_atoms,
                 )
@@ -2627,7 +2627,7 @@ impl Editor {
         // Undo/redo or a script change elsewhere: follow the document, transforming
         // the caret/selection across the diff so remote updates never scramble typing.
         if ((!focused && !dom_focused) || follow_live_source) && buf.text != source {
-            let atoms = rustudio_net::jupiter::diff_to_atoms(&buf.text, &source);
+            let atoms = studio_net::jupiter::diff_to_atoms(&buf.text, &source);
             buf.text = source.clone();
             buf.checked = None;
             buf.autocomplete.dismiss();
@@ -2637,9 +2637,9 @@ impl Editor {
             if let Some(mut st) = egui::TextEdit::load_state(ui.ctx(), editor_id) {
                 if let Some(cr) = st.cursor.char_range() {
                     let max_ch = buf.text.chars().count();
-                    let p = rustudio_net::jupiter::transform_char_offset(cr.primary.index.0, &atoms)
+                    let p = studio_net::jupiter::transform_char_offset(cr.primary.index.0, &atoms)
                         .min(max_ch);
-                    let s = rustudio_net::jupiter::transform_char_offset(cr.secondary.index.0, &atoms)
+                    let s = studio_net::jupiter::transform_char_offset(cr.secondary.index.0, &atoms)
                         .min(max_ch);
                     st.cursor.set_char_range(Some(egui::text::CCursorRange::two(
                         egui::text::CCursor::new(s),
@@ -2765,7 +2765,7 @@ impl Editor {
                 b.plugin_diags = diags;
             }
         }
-        // Programmable RusTudio addons' `rustudio.editor.on_change` diagnostics & decorations.
+        // Programmable Studio addons' `studio.editor.on_change` diagnostics & decorations.
         let script_id = format!("{r:?}");
         let (script_name, script_class) = self
             .game
@@ -2817,7 +2817,7 @@ impl Editor {
         let has_addon_hover_handlers = self.ui.addon_host.has_script_hover_handlers();
         let has_addon_completion_handlers = self.ui.addon_host.has_script_completion_handlers();
 
-        // Phase 2B: `rustudio.editor.on_key` modal keymap / editing hook (runs ahead of
+        // Phase 2B: `studio.editor.on_key` modal keymap / editing hook (runs ahead of
         // edit_ops, auto-indent, and TextEdit when the script editor has focus and
         // autocomplete is not open).
         let mut addon_key_changed = false;
@@ -3274,10 +3274,10 @@ impl Editor {
         };
 
         // ----------------------------------------- Code Canvas + Overview Ruler + Bottom Problems Drawer + Status Footer
-        let mobile = cfg!(target_os = "android") || rustudio_core::rustudio_settings::mobile_ui();
-        let touch_editor = mobile || rustudio_core::rustudio_settings::touch_device();
+        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+        let touch_editor = mobile || studio_core::studio_settings::touch_device();
         let touch_scroll_mode = touch_editor && !self.mobile_ui.script_touch_select;
-        let desktop_touch_chrome = touch_editor && !rustudio_core::rustudio_settings::mobile_ui();
+        let desktop_touch_chrome = touch_editor && !studio_core::studio_settings::mobile_ui();
         let zoom = ui.ctx().zoom_factor().max(0.5);
         let ime_h_raw = crate::android_bridge::ime_height_dp(ui.ctx().pixels_per_point());
         let ime_h = crate::android_bridge::scale_ime_height_for_zoom(ime_h_raw, zoom);
@@ -3496,7 +3496,7 @@ impl Editor {
                     let caret_line = Some(buf.last_cursor.0);
                     let ppp_bits = ui.ctx().pixels_per_point().to_bits();
                     let atlas_gen = ui.ctx().fonts(|f| f.font_atlas_generation());
-                    let font_pack_rev = rustudio_engine::ti::font_pack_rev();
+                    let font_pack_rev = studio_engine::ti::font_pack_rev();
                     let gutter_key = {
                         use std::hash::{Hash, Hasher};
                         let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -3549,7 +3549,7 @@ impl Editor {
                         &buf.diff_lines,
                         &script_theme.decor,
                     );
-                    // Paint addon gutter markers (`rustudio.editor.on_change` decorations).
+                    // Paint addon gutter markers (`studio.editor.on_change` decorations).
                     for dec in &buf.addon_decorations {
                         if let Some(col) = dec.gutter_color {
                             if dec.line >= 1 && dec.line <= lines {
@@ -3795,11 +3795,11 @@ impl Editor {
                         });
                         let sel_handles = ui.ctx().data(|d| {
                             let f = d
-                                .get_temp::<u64>(egui::Id::new("rustudio_touch_sel_handles_frame"))
+                                .get_temp::<u64>(egui::Id::new("studio_touch_sel_handles_frame"))
                                 .unwrap_or(0);
                             if frame_nr.saturating_sub(f) <= 2 {
                                 d.get_temp::<Vec<egui::Rect>>(egui::Id::new(
-                                    "rustudio_touch_sel_handles",
+                                    "studio_touch_sel_handles",
                                 ))
                             } else {
                                 None
@@ -3899,9 +3899,9 @@ impl Editor {
                             d.insert_temp(egui::Id::new(SCRIPT_IME_SUPPRESSED_FRAME_KEY), frame_nr);
                             if touch_editor && self.mobile_ui.script_touch_select {
                                 let snap_key = egui::Id::new(
-                                    egui::widgets::text_edit::RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
+                                    egui::widgets::text_edit::STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY,
                                 );
-                                if let Some(mut snap) = d.get_temp::<egui::widgets::text_edit::RustudioFocusedTextSnapshot>(snap_key) {
+                                if let Some(mut snap) = d.get_temp::<egui::widgets::text_edit::StudioFocusedTextSnapshot>(snap_key) {
                                     if snap.frame == frame_nr && snap.widget_id == editor_id {
                                         snap.keep_selection_responder = true;
                                         d.insert_temp(snap_key, snap);
@@ -4127,7 +4127,7 @@ impl Editor {
                         clicked_color_swatch = swatch_hit.clicked;
                     }
 
-                    // Paint addon inline end-of-line ghost decorations (`rustudio.editor.on_change`).
+                    // Paint addon inline end-of-line ghost decorations (`studio.editor.on_change`).
                     if !buf.addon_decorations.is_empty() {
                         let painter = ui.painter();
                         let ghost_font = FontId::monospace((font.size - 1.0).max(9.5));
@@ -4420,7 +4420,7 @@ impl Editor {
                             ui.spacing_mut().item_spacing.x = 3.0;
                             if error_count == 0 && warning_count == 0 {
                                 let ok_color = Color32::from_rgb(110, 200, 130);
-                                ui.label(rustudio_engine::ti::text("check", 12.0).color(ok_color));
+                                ui.label(studio_engine::ti::text("check", 12.0).color(ok_color));
                                 ui.label(RichText::new("0").size(11.5).color(ok_color));
                             } else {
                                 if error_count > 0 {
@@ -4670,8 +4670,8 @@ impl Editor {
             }
             if !ios_overlays.is_empty() {
                 ui.ctx().data_mut(|d| {
-                    let f_key = egui::Id::new("rustudio_ios_text_overlay_rects_frame");
-                    let r_key = egui::Id::new("rustudio_ios_text_overlay_rects");
+                    let f_key = egui::Id::new("studio_ios_text_overlay_rects_frame");
+                    let r_key = egui::Id::new("studio_ios_text_overlay_rects");
                     let mut list = if d.get_temp::<u64>(f_key) == Some(frame_nr) {
                         d.get_temp::<Vec<egui::Rect>>(r_key).unwrap_or_default()
                     } else {
@@ -5188,7 +5188,7 @@ impl Editor {
             }
         }
 
-        // Paint addon-provided hover card (`rustudio.editor.on_hover`) when no built-in hover matched.
+        // Paint addon-provided hover card (`studio.editor.on_hover`) when no built-in hover matched.
         if hover_card_data.is_none() {
             if let Some((pos, byte_idx, ln, col, word)) = addon_hover_query {
                 if let Some(txt) = self.scripts.bufs.get(&r).map(|b| b.text.clone()) {
@@ -5313,7 +5313,7 @@ impl Editor {
             }
         }
 
-        // Collect addon-contributed completions (`rustudio.editor.on_complete`) when refreshing.
+        // Collect addon-contributed completions (`studio.editor.on_complete`) when refreshing.
         let mut addon_completions = Vec::new();
         if has_addon_completion_handlers && (manual_trigger || changed) {
             if let (Some(at), Some(txt)) =
@@ -6285,7 +6285,7 @@ mod tests {
 
     #[test]
     fn script_theme_applies_token_bold_italic_underline_and_colors() {
-        let mut st = rustudio_addons::ScriptTheme::base_light();
+        let mut st = studio_addons::ScriptTheme::base_light();
         st.tokens.keyword.bold = true;
         st.tokens.comment.italic = true;
         st.tokens.comment.underline = true;
@@ -6323,7 +6323,7 @@ mod tests {
         assert_eq!(swatches.len(), 2);
         let starts: Vec<usize> = swatches.iter().map(|s| s.range.start).collect();
         let slot_w = color_swatches::swatch_slot_width(11.0);
-        let resolved = ResolvedScriptTheme::from_addon(&rustudio_addons::ScriptTheme::base_dark());
+        let resolved = ResolvedScriptTheme::from_addon(&studio_addons::ScriptTheme::base_dark());
 
         let job = highlight_with_theme_and_swatches(
             src,
@@ -6482,7 +6482,7 @@ mod tests {
 
     #[test]
     fn large_script_retains_viewport_highlighting_and_multiline_comment_state() {
-        let st = ResolvedScriptTheme::from_addon(&rustudio_addons::ScriptTheme::base_dark());
+        let st = ResolvedScriptTheme::from_addon(&studio_addons::ScriptTheme::base_dark());
         let kw_color = st.style_for(Tok::Keyword).color;
         let cmt_color = st.style_for(Tok::Comment).color;
 
@@ -6558,7 +6558,7 @@ mod tests {
 
     #[test]
     fn long_data_line_stays_plain_without_killing_surrounding_highlighting() {
-        let st = ResolvedScriptTheme::from_addon(&rustudio_addons::ScriptTheme::base_dark());
+        let st = ResolvedScriptTheme::from_addon(&studio_addons::ScriptTheme::base_dark());
         let kw_color = st.style_for(Tok::Keyword).color;
         let plain_color = st.style_for(Tok::Plain).color;
 
@@ -6625,13 +6625,13 @@ mod tests {
     #[test]
     fn vim_mode_consumes_insert_command_before_text_edit() {
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx, None, None, None, crate::app::Harness::test_empty(), false,
         );
-        let registry = rustudio_addons::AddonRegistry::discover(
-            &rustudio_addons::DiscoveryConfig::builtins_only(),
+        let registry = studio_addons::AddonRegistry::discover(
+            &studio_addons::DiscoveryConfig::builtins_only(),
         );
-        let vim = registry.find_addon(rustudio_addons::VIM_MODE_ADDON_ID).unwrap();
+        let vim = registry.find_addon(studio_addons::VIM_MODE_ADDON_ID).unwrap();
         let (caps, _) = vim.manifest.permissions.parse_capabilities();
         app.ed.ui.addon_host.activate_addon_direct(vim, caps).unwrap();
         let doc = &mut app.ed.game.doc;
@@ -6640,7 +6640,7 @@ mod tests {
             ws,
             rbx_dom_weak::InstanceBuilder::new("Script").with_property("Source", ""),
         );
-        let frame = |app: &mut crate::app::RustudioApp, events| {
+        let frame = |app: &mut crate::app::StudioApp, events| {
             let input = egui::RawInput { events, ..Default::default() };
             let mut output = ctx.run_ui(input, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| app.ed.script_tab_ui(ui, script));
@@ -6682,7 +6682,7 @@ mod tests {
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
-        let mut app = crate::app::RustudioApp::new_in(&ctx, None, None, None, harness, false);
+        let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let doc = &mut app.ed.game.doc;
         let script = doc.insert(doc.workspace().unwrap(),
             rbx_dom_weak::InstanceBuilder::new("Script").with_property("Source", ""));
@@ -6718,7 +6718,7 @@ mod tests {
     #[test]
     fn font_atlas_rebuild_invalidates_cached_script_galleys() {
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -6739,7 +6739,7 @@ mod tests {
                 .with_property("Source", "local x = 1\nprint(x)\n"),
         );
 
-        let draw_frame = |app: &mut crate::app::RustudioApp| {
+        let draw_frame = |app: &mut crate::app::StudioApp| {
             let mut full = ctx.run_ui(egui::RawInput::default(), |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
                     app.ed.script_tab_ui(ui, script);
@@ -6960,7 +6960,7 @@ mod tests {
     #[test]
     fn disabling_script_touch_select_preserves_selection_and_focus() {
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -7049,7 +7049,7 @@ mod tests {
     #[test]
     fn apply_live_script_text_shifts_caret_without_scrambling_subsequent_typing() {
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -7092,7 +7092,7 @@ mod tests {
         // Remote collaborator inserts a header line at offset 0.
         let header = "-- remote peer edit\n";
         let merged = format!("{header}{initial}");
-        let atoms = vec![rustudio_net::jupiter::Atom::insert(0, header)];
+        let atoms = vec![studio_net::jupiter::Atom::insert(0, header)];
         app.ed.apply_live_script_text(&ctx, script, &merged, &atoms);
 
         assert_eq!(app.ed.scripts.bufs.get(&script).unwrap().text, merged);

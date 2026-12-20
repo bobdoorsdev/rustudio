@@ -11,7 +11,7 @@
 //! (the harness writes no picture, only the log and frame times).
 //!
 //! Frames are paced at 60 Hz (a display's vsync, which a windowed test run
-//! gets from gamescope), or at `RUSTUDIO_HEADLESS_HZ`, except under --bench
+//! gets from gamescope), or at `STUDIO_HEADLESS_HZ`, except under --bench
 //! without it, which measures unpaced.
 //!
 //! `--device-scale S` draws at a device pixel scale, as a Roblox client on a
@@ -39,7 +39,7 @@ pub fn parse_device_scale(v: &str) -> Option<f32> {
     v.parse::<f32>().ok().filter(|s| s.is_finite() && *s > 0.0 && *s <= 8.0)
 }
 
-/// The wgpu device as eframe would make it (rustudio's limits and
+/// The wgpu device as eframe would make it (studio's limits and
 /// features: main.rs), without a surface.
 fn render_state(config: &egui_wgpu::WgpuConfiguration) -> Result<egui_wgpu::RenderState, String> {
     pollster::block_on(async {
@@ -149,9 +149,9 @@ pub fn run<A: eframe::App>(
     let frame = rs.as_ref().map(|rs| target(rs, size));
     let mut app = make(&ctx, rs.clone());
     let start = Instant::now();
-    let sim_start = rustudio_core::sim_clock::now();
-    // RUSTUDIO_HEADLESS_HZ: another display rate (a 144 Hz monitor's vsync).
-    let hz = std::env::var("RUSTUDIO_HEADLESS_HZ")
+    let sim_start = studio_core::sim_clock::now();
+    // STUDIO_HEADLESS_HZ: another display rate (a 144 Hz monitor's vsync).
+    let hz = std::env::var("STUDIO_HEADLESS_HZ")
         .ok()
         .and_then(|v| v.parse::<f64>().ok())
         .filter(|hz| hz.is_finite() && *hz > 1e-6)
@@ -160,15 +160,15 @@ pub fn run<A: eframe::App>(
     let mut next = Instant::now();
     let mut events: Vec<egui::Event> = vec![egui::Event::WindowFocused(true)];
     loop {
-        let egui_time = if rustudio_core::sim_clock::on() {
-            rustudio_core::sim_clock::since(sim_start).as_secs_f64()
+        let egui_time = if studio_core::sim_clock::on() {
+            studio_core::sim_clock::since(sim_start).as_secs_f64()
         } else {
             start.elapsed().as_secs_f64()
         };
         let mut raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, points)),
             time: Some(egui_time),
-            predicted_dt: rustudio_core::sim_clock::dt().unwrap_or_else(|| period.as_secs_f32()),
+            predicted_dt: studio_core::sim_clock::dt().unwrap_or_else(|| period.as_secs_f32()),
             max_texture_side: font_limit,
             focused: true,
             events: std::mem::take(&mut events),
@@ -219,8 +219,8 @@ pub fn run<A: eframe::App>(
             let screen = egui_wgpu::ScreenDescriptor { size_in_pixels: size, pixels_per_point: ppp };
             // (egui shows the viewport texture the frame drew: its commands
             // are submitted first)
-            rustudio_render::render_thread::wait();
-            let encode = rustudio_core::bench::scope("offscreen_egui_encode");
+            studio_render::render_thread::wait();
+            let encode = studio_core::bench::scope("offscreen_egui_encode");
             let mut renderer = rs.renderer.write();
             for (id, deltas) in &textures_delta.set {
                 for delta in deltas {
@@ -248,8 +248,8 @@ pub fn run<A: eframe::App>(
             let commands = enc.finish();
             drop(encode);
             {
-                let _submit = rustudio_core::bench::scope("offscreen_egui_submit");
-                rustudio_render::gpu_timing::submit_finished(&rs.device, &rs.queue, "gpu: egui (offscreen)", extra.into_iter().chain([commands]));
+                let _submit = studio_core::bench::scope("offscreen_egui_submit");
+                studio_render::gpu_timing::submit_finished(&rs.device, &rs.queue, "gpu: egui (offscreen)", extra.into_iter().chain([commands]));
             }
             for id in &textures_delta.free {
                 renderer.free_texture(id);
@@ -268,7 +268,7 @@ pub fn run<A: eframe::App>(
                 // Wall time waiting for this submission, including driver
                 // callbacks and queue contention. GPU timestamps measure a
                 // different interval and must not be added to this one.
-                let _wait = rustudio_core::bench::scope("offscreen_gpu_wait");
+                let _wait = studio_core::bench::scope("offscreen_gpu_wait");
                 let _ = rs.device.poll(wgpu::PollType::wait_indefinitely());
             }
         } else {
@@ -288,8 +288,8 @@ pub fn run<A: eframe::App>(
         }
         if opts.paced {
             // RunService:setThrottleFramerateEnabled(true): at most APP_THROTTLE_FPS.
-            let step = if rustudio_engine::runtime::THROTTLE_FRAMERATE.load(std::sync::atomic::Ordering::Relaxed) {
-                period.max(Duration::from_secs_f32(1.0 / rustudio_core::mech::APP_THROTTLE_FPS))
+            let step = if studio_engine::runtime::THROTTLE_FRAMERATE.load(std::sync::atomic::Ordering::Relaxed) {
+                period.max(Duration::from_secs_f32(1.0 / studio_core::mech::APP_THROTTLE_FPS))
             } else {
                 period
             };
@@ -305,10 +305,10 @@ pub fn run<A: eframe::App>(
     }
 }
 
-/// The interactive window presents in mailbox mode (Settings > rustudio >
-/// Performance > Presentation, `RUSTUDIO_PERF_PRESENT=fifo` forces Fifo).
+/// The interactive window presents in mailbox mode (Settings > studio >
+/// Performance > Presentation, `STUDIO_PERF_PRESENT=fifo` forces Fifo).
 pub fn interactive_mailbox() -> bool {
-    rustudio_core::rustudio_settings::performance_value("present") != "fifo"
+    studio_core::studio_settings::performance_value("present") != "fifo"
 }
 
 pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
@@ -349,13 +349,13 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
             // driver before WARP, its only DX12 adapter. The vendored
             // egui-wgpu tries the next one when a device can't be made.
             setup.native_adapter_selector = Some(std::sync::Arc::new(|adapters, surface| {
-                let ranked = rustudio_render::gpu_caps::rank_adapters(adapters, surface);
+                let ranked = studio_render::gpu_caps::rank_adapters(adapters, surface);
                 #[cfg(target_os = "android")]
                 if egui_wgpu::wgpu::Backends::from_env().is_none() {
                     let mut skipped: Option<(String, &'static str)> = None;
                     for adapter in ranked {
                         let info = adapter.get_info();
-                        if let Some(reason) = rustudio_render::gpu_caps::android_vulkan_blocklist_reason(&info) {
+                        if let Some(reason) = studio_render::gpu_caps::android_vulkan_blocklist_reason(&info) {
                             skipped.get_or_insert((info.name, reason));
                             continue;
                         }
@@ -379,19 +379,19 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
                 // Only what the adapter offers (gpu_caps.rs): unchanged on a
                 // capable GPU; OpenGL's 16 texture units, WARP's limits and
                 // the like get the renderer's reduced binding set.
-                d.required_limits = rustudio_render::gpu_caps::required_limits(&adapter.limits());
+                d.required_limits = studio_render::gpu_caps::required_limits(&adapter.limits());
                 // Studio HBAO writes its full-resolution R8 visibility UAV.
                 d.required_features |= adapter.features() & egui_wgpu::wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
                 // Hardware per-fragment depth clamping for sun shadow cascades
                 // (prevents giant parts like Baseplate from clipping out of cascade 0).
                 d.required_features |= adapter.features() & egui_wgpu::wgpu::Features::DEPTH_CLIP_CONTROL;
-                // RUSTUDIO_GPU_TIMING: timestamp queries (gpu_timing.rs).
-                d.required_features |= rustudio_render::gpu_timing::features(adapter.features());
+                // STUDIO_GPU_TIMING: timestamp queries (gpu_timing.rs).
+                d.required_features |= studio_render::gpu_timing::features(adapter.features());
                 // The driver's pipeline cache, kept between runs (Vulkan;
                 // pipeline_cache.rs): a second start skips the shader compiles
                 // of its first. Skipped on PowerVR / low-limit Android Vulkan
                 // drivers whose pipeline-cache IO crashes on launch.
-                if !rustudio_render::gpu_caps::skip_pipeline_cache(&adapter.get_info(), &adapter.limits()) {
+                if !studio_render::gpu_caps::skip_pipeline_cache(&adapter.get_info(), &adapter.limits()) {
                     d.required_features |= adapter.features() & egui_wgpu::wgpu::Features::PIPELINE_CACHE;
                 }
                 // GPU memory in blocks sized for memory use (8-64 MB), not
@@ -400,8 +400,8 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
                 // with them and 1.79-1.81 GB with these, with the same frame
                 // instructions, GPU time and texture load time (RX 9070,
                 // Vulkan; Windows RTX 3070: 1.83-2.09 -> 1.58-1.61 GB).
-                // RUSTUDIO_GPU_MEMORY=performance: wgpu's default blocks.
-                if std::env::var("RUSTUDIO_GPU_MEMORY").ok().as_deref() != Some("performance") {
+                // STUDIO_GPU_MEMORY=performance: wgpu's default blocks.
+                if std::env::var("STUDIO_GPU_MEMORY").ok().as_deref() != Some("performance") {
                     d.memory_hints = egui_wgpu::wgpu::MemoryHints::MemoryUsage;
                 }
                 d
@@ -411,7 +411,7 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
         surface: egui_wgpu::SurfaceConfig {
             // No vsync when measuring or driven for captures: a shot waits
             // for a few frames after each camera move.
-            present_mode: if bench_mode || std::env::var_os("RUSTUDIO_CONTROL").is_some() {
+            present_mode: if bench_mode || std::env::var_os("STUDIO_CONTROL").is_some() {
                 egui_wgpu::wgpu::PresentMode::AutoNoVsync
             } else if interactive_mailbox() {
                 // Studio presents without waiting for the refresh (its

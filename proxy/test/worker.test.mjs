@@ -3,18 +3,18 @@ import test from "node:test";
 import { handleRequest } from "../src/worker.js";
 
 const ENV = {
-  ALLOWED_ORIGINS: "https://web.rustudio.org,https://rustudio.org",
+  ALLOWED_ORIGINS: "https://web.studio.org,https://studio.org",
 };
 
 test("healthcheck returns 200 ok", async () => {
-  const res = await handleRequest(new Request("https://web.rustudio.org/__rbx_health"), ENV);
+  const res = await handleRequest(new Request("https://web.studio.org/__rbx_health"), ENV);
   assert.equal(res.status, 200);
   assert.equal(await res.text(), "ok\n");
 });
 
 test("rejects disallowed target hosts", async () => {
   const res = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/evil.example.com/secret"),
+    new Request("https://web.studio.org/__rbx/evil.example.com/secret"),
     ENV
   );
   assert.equal(res.status, 403);
@@ -23,7 +23,7 @@ test("rejects disallowed target hosts", async () => {
 test("rejects bare apex or spoofed roblox hostnames", async () => {
   for (const bad of ["roblox.com", "notroblox.com", "roblox.com.evil.org"]) {
     const res = await handleRequest(
-      new Request(`https://web.rustudio.org/__rbx/${bad}/test`),
+      new Request(`https://web.studio.org/__rbx/${bad}/test`),
       ENV
     );
     assert.equal(res.status, 403, `expected 403 for ${bad}`);
@@ -32,7 +32,7 @@ test("rejects bare apex or spoofed roblox hostnames", async () => {
 
 test("rejects untrusted browser Origin", async () => {
   const res = await handleRequest(
-    new Request("https://proxy.rustudio.org/__rbx/users.roblox.com/v1/users/1", {
+    new Request("https://proxy.studio.org/__rbx/users.roblox.com/v1/users/1", {
       headers: { Origin: "https://evil.example" },
     }),
     ENV
@@ -42,14 +42,14 @@ test("rejects untrusted browser Origin", async () => {
 
 test("allows CORS preflight for allowed origin", async () => {
   const res = await handleRequest(
-    new Request("https://proxy.rustudio.org/__rbx/users.roblox.com/v1/users/1", {
+    new Request("https://proxy.studio.org/__rbx/users.roblox.com/v1/users/1", {
       method: "OPTIONS",
-      headers: { Origin: "https://web.rustudio.org" },
+      headers: { Origin: "https://web.studio.org" },
     }),
     ENV
   );
   assert.equal(res.status, 204);
-  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://web.rustudio.org");
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "https://web.studio.org");
   assert.match(res.headers.get("Access-Control-Expose-Headers") || "", /x-rbx-set-cookie/);
 });
 
@@ -70,11 +70,11 @@ test("forwards cookie, csrf, query string, and extracts .ROBLOSECURITY", async (
   };
 
   const req = new Request(
-    "https://web.rustudio.org/__rbx/auth.roblox.com/v2/login?foo=bar",
+    "https://web.studio.org/__rbx/auth.roblox.com/v2/login?foo=bar",
     {
       method: "POST",
       headers: {
-        Origin: "https://web.rustudio.org",
+        Origin: "https://web.studio.org",
         "Content-Type": "application/json",
         "x-csrf-token": "old-csrf",
         "x-rbx-cookie": "  existing-cookie  ",
@@ -110,7 +110,7 @@ test("enables edge caching only for unauthenticated GETs to rbxcdn.com", async (
     });
   };
 
-  const req = new Request("https://web.rustudio.org/__rbx/c0.rbxcdn.com/abcdef123456");
+  const req = new Request("https://web.studio.org/__rbx/c0.rbxcdn.com/abcdef123456");
   const res = await handleRequest(req, ENV, mockFetch);
 
   assert.equal(res.status, 200);
@@ -129,7 +129,7 @@ test("caches public read-only Roblox API GETs but never authenticated ones", asy
   };
 
   const pubRes = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/develop.roblox.com/v1/gametemplates"),
+    new Request("https://web.studio.org/__rbx/develop.roblox.com/v1/gametemplates"),
     ENV,
     mockFetch
   );
@@ -138,7 +138,7 @@ test("caches public read-only Roblox API GETs but never authenticated ones", asy
   assert.equal(pubRes.headers.get("Cache-Control"), "public, max-age=3600");
 
   const authRes = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/develop.roblox.com/v1/gametemplates", {
+    new Request("https://web.studio.org/__rbx/develop.roblox.com/v1/gametemplates", {
       headers: { "x-rbx-cookie": "secret" },
     }),
     ENV,
@@ -149,7 +149,7 @@ test("caches public read-only Roblox API GETs but never authenticated ones", asy
   assert.equal(authRes.headers.get("Cache-Control"), "no-store");
 
   const cdRes = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/contentdelivery.roblox.com/v1/content/abc?sig=1"),
+    new Request("https://web.studio.org/__rbx/contentdelivery.roblox.com/v1/content/abc?sig=1"),
     ENV,
     mockFetch
   );
@@ -158,7 +158,7 @@ test("caches public read-only Roblox API GETs but never authenticated ones", asy
   assert.equal(cdRes.headers.get("Cache-Control"), "public, max-age=86400");
 
   const adPubRes = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/assetdelivery.roblox.com/v2/assetId/1818"),
+    new Request("https://web.studio.org/__rbx/assetdelivery.roblox.com/v2/assetId/1818"),
     ENV,
     mockFetch
   );
@@ -167,7 +167,7 @@ test("caches public read-only Roblox API GETs but never authenticated ones", asy
   assert.equal(adPubRes.headers.get("Cache-Control"), "public, max-age=300");
 
   const adAuthRes = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/assetdelivery.roblox.com/v2/assetId/1818", {
+    new Request("https://web.studio.org/__rbx/assetdelivery.roblox.com/v2/assetId/1818", {
       headers: { "x-rbx-cookie": "secret" },
     }),
     ENV,
@@ -193,11 +193,11 @@ test("forwards Studio UA and DataStore / Team Create headers", async () => {
   };
 
   const req = new Request(
-    "https://web.rustudio.org/__rbx/gamepersistence.roblox.com/v2/persistence/1/datastores",
+    "https://web.studio.org/__rbx/gamepersistence.roblox.com/v2/persistence/1/datastores",
     {
       method: "POST",
       headers: {
-        Origin: "https://web.rustudio.org",
+        Origin: "https://web.studio.org",
         "x-rbx-cookie": "cookie-123",
         "roblox-place-id": "12345",
         "roblox-universe-id": "67890",
@@ -222,13 +222,13 @@ test("passes auth-token-service, auth.roblox.com, and authenticated requests thr
     seen.push({ isRequest: arg instanceof Request, url: arg instanceof Request ? arg.url : arg, init });
     return new Response("origin-ok", { status: 200 });
   };
-  const env = { ...ENV, PASSTHROUGH_AUTH_HOST: "web.rustudio.org" };
+  const env = { ...ENV, PASSTHROUGH_AUTH_HOST: "web.studio.org" };
 
   // Quick Login create -> passed through directly as original Request
   await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/apis.roblox.com/auth-token-service/v1/login/create", {
+    new Request("https://web.studio.org/__rbx/apis.roblox.com/auth-token-service/v1/login/create", {
       method: "POST",
-      headers: { Origin: "https://web.rustudio.org" },
+      headers: { Origin: "https://web.studio.org" },
       body: "{}",
     }),
     env,
@@ -236,15 +236,15 @@ test("passes auth-token-service, auth.roblox.com, and authenticated requests thr
   );
   // Authenticated API call -> passed through to origin
   await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/users.roblox.com/v1/users/authenticated", {
-      headers: { Origin: "https://web.rustudio.org", "x-rbx-cookie": "secret" },
+    new Request("https://web.studio.org/__rbx/users.roblox.com/v1/users/authenticated", {
+      headers: { Origin: "https://web.studio.org", "x-rbx-cookie": "secret" },
     }),
     env,
     mockFetch
   );
   // Unauthenticated CDN asset -> still handled by Worker with edge caching
   await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/c0.rbxcdn.com/abcdef"),
+    new Request("https://web.studio.org/__rbx/c0.rbxcdn.com/abcdef"),
     env,
     mockFetch
   );
@@ -258,16 +258,16 @@ test("passes auth-token-service, auth.roblox.com, and authenticated requests thr
 
 test("rbx_ws rejects non-realtime hosts and missing Upgrade header", async () => {
   const badHost = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx_ws/apis.roblox.com/userhub", {
-      headers: { Origin: "https://web.rustudio.org", Upgrade: "websocket" },
+    new Request("https://web.studio.org/__rbx_ws/apis.roblox.com/userhub", {
+      headers: { Origin: "https://web.studio.org", Upgrade: "websocket" },
     }),
     ENV
   );
   assert.equal(badHost.status, 403);
 
   const noUpgrade = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx_ws/realtime-signalr.roblox.com/userhub", {
-      headers: { Origin: "https://web.rustudio.org" },
+    new Request("https://web.studio.org/__rbx_ws/realtime-signalr.roblox.com/userhub", {
+      headers: { Origin: "https://web.studio.org" },
     }),
     ENV
   );
@@ -275,15 +275,15 @@ test("rbx_ws rejects non-realtime hosts and missing Upgrade header", async () =>
 });
 
 test("rbx_ws passes realtime upgrade through when PASSTHROUGH_AUTH_HOST matches", async () => {
-  const env = { ...ENV, PASSTHROUGH_AUTH_HOST: "web.rustudio.org" };
+  const env = { ...ENV, PASSTHROUGH_AUTH_HOST: "web.studio.org" };
   let forwarded = false;
   const mockFetch = async (input) => {
     forwarded = input instanceof Request;
     return new Response("ok", { status: 200 });
   };
   await handleRequest(
-    new Request("https://web.rustudio.org/__rbx_ws/realtime-signalr.roblox.com/userhub?id=abc", {
-      headers: { Origin: "https://web.rustudio.org", Upgrade: "websocket" },
+    new Request("https://web.studio.org/__rbx_ws/realtime-signalr.roblox.com/userhub?id=abc", {
+      headers: { Origin: "https://web.studio.org", Upgrade: "websocket" },
     }),
     env,
     mockFetch
@@ -303,11 +303,11 @@ test("buffers JSON POST bodies into ArrayBuffer before forwarding upstream", asy
 
   const payload = JSON.stringify({ threadId: "t1", messages: [{ role: "user", content: [] }] });
   const req = new Request(
-    "https://web.rustudio.org/__rbx/apis.roblox.com/studio-assistant/v1/conversation",
+    "https://web.studio.org/__rbx/apis.roblox.com/studio-assistant/v1/conversation",
     {
       method: "POST",
       headers: {
-        Origin: "https://web.rustudio.org",
+        Origin: "https://web.studio.org",
         "Content-Type": "application/json",
         "x-rbx-cookie": "tok",
         "x-csrf-token": "csrf1",
@@ -330,9 +330,9 @@ test("allows unauthenticated presigned S3 GETs (stripping cookies) and rejects u
 
   const ok = await handleRequest(
     new Request(
-      "https://web.rustudio.org/__rbx/roblox-gen.s3.us-east-1.amazonaws.com/out.luau?X-Amz-Signature=deadbeef",
+      "https://web.studio.org/__rbx/roblox-gen.s3.us-east-1.amazonaws.com/out.luau?X-Amz-Signature=deadbeef",
       {
-        headers: { Origin: "https://web.rustudio.org", "x-rbx-cookie": "should-never-leak" },
+        headers: { Origin: "https://web.studio.org", "x-rbx-cookie": "should-never-leak" },
       }
     ),
     ENV,
@@ -342,8 +342,8 @@ test("allows unauthenticated presigned S3 GETs (stripping cookies) and rejects u
   assert.equal(seenCookie, null);
 
   const unsigned = await handleRequest(
-    new Request("https://web.rustudio.org/__rbx/roblox-gen.s3.us-east-1.amazonaws.com/out.luau", {
-      headers: { Origin: "https://web.rustudio.org" },
+    new Request("https://web.studio.org/__rbx/roblox-gen.s3.us-east-1.amazonaws.com/out.luau", {
+      headers: { Origin: "https://web.studio.org" },
     }),
     ENV,
     mockFetch
@@ -352,10 +352,10 @@ test("allows unauthenticated presigned S3 GETs (stripping cookies) and rejects u
 
   const postS3 = await handleRequest(
     new Request(
-      "https://web.rustudio.org/__rbx/roblox-gen.s3.us-east-1.amazonaws.com/out.luau?X-Amz-Signature=deadbeef",
+      "https://web.studio.org/__rbx/roblox-gen.s3.us-east-1.amazonaws.com/out.luau?X-Amz-Signature=deadbeef",
       {
         method: "POST",
-        headers: { Origin: "https://web.rustudio.org" },
+        headers: { Origin: "https://web.studio.org" },
         body: "nope",
       }
     ),

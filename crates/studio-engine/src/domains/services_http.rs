@@ -76,7 +76,7 @@ pub fn studio_headers(mut h: Vec<(String, String)>, place_id: i64) -> Vec<(Strin
     }
     h.push(("Roblox-Id".into(), place_id.to_string()));
     let r = |n: usize| -> String {
-        let mut x = rustudio_core::time::SystemTime::now().duration_since(rustudio_core::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0) as u64
+        let mut x = studio_core::time::SystemTime::now().duration_since(studio_core::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0) as u64
             ^ NEXT.load(Ordering::Relaxed).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         (0..n)
             .map(|i| {
@@ -104,10 +104,10 @@ pub fn start(req: Request) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
     std::thread::Builder::new()
-        .name("rustudio-http".into())
+        .name("studio-http".into())
         .spawn(move || {
             let r = {
-                let _p = rustudio_core::profiler::scope("http_request", rustudio_core::profiler::Cat::Network);
+                let _p = studio_core::profiler::scope("http_request", studio_core::profiler::Cat::Network);
                 run(req)
             };
             done().lock().unwrap().insert(id, r);
@@ -250,10 +250,10 @@ pub fn start_internal(req: Request) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
     std::thread::Builder::new()
-        .name("rustudio-http-internal".into())
+        .name("studio-http-internal".into())
         .spawn(move || {
             let r = {
-                let _p = rustudio_core::profiler::scope("http_internal", rustudio_core::profiler::Cat::Network);
+                let _p = studio_core::profiler::scope("http_internal", studio_core::profiler::Cat::Network);
                 run_internal(req)
             };
             done().lock().unwrap().insert(id, r);
@@ -268,13 +268,13 @@ async fn run_wasm(req: Request, internal: bool) -> Result<Response, String> {
     let is_rbx = is_roblox_domain(&req.url);
     if is_rbx {
         let cookie = if internal {
-            rustudio_core::assets::session_client()
+            studio_core::assets::session_client()
                 .and_then(|c| {
                     c.lock()
                         .ok()
                         .and_then(|g| g.as_ref().map(|cl| cl.session.downloader().cookie_value()))
                 })
-                .or_else(rustudio_account::session::load_active_cookie)
+                .or_else(studio_account::session::load_active_cookie)
         } else {
             None
         };
@@ -291,7 +291,7 @@ async fn run_wasm(req: Request, internal: bool) -> Result<Response, String> {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
-        let mut resp = rustudio_account::web::web_http::rbx_fetch_with_headers(
+        let mut resp = studio_account::web::web_http::rbx_fetch_with_headers(
             &req.method,
             &req.url,
             cookie.as_deref(),
@@ -304,7 +304,7 @@ async fn run_wasm(req: Request, internal: bool) -> Result<Response, String> {
         .map_err(|e| format!("HttpError: ConnectFail ({e})"))?;
         if internal && resp.status == 403 {
             if let Some(tok) = resp.csrf.as_deref() {
-                resp = rustudio_account::web::web_http::rbx_fetch_with_headers(
+                resp = studio_account::web::web_http::rbx_fetch_with_headers(
                     &req.method,
                     &req.url,
                     cookie.as_deref(),
@@ -387,12 +387,12 @@ fn status_phrase(status: u16) -> &'static str {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn run_internal(req: Request) -> Result<Response, String> {
-    let dbg = std::env::var_os("RUSTUDIO_HTTP_DEBUG").is_some();
+    let dbg = std::env::var_os("STUDIO_HTTP_DEBUG").is_some();
     let method = req.method.clone();
     let url = req.url.clone();
     let res = if is_roblox_domain(&req.url) {
-        let _ = rustudio_core::assets::wait_for_session(Duration::from_secs(10));
-        let session = rustudio_core::assets::session_client()
+        let _ = studio_core::assets::wait_for_session(Duration::from_secs(10));
+        let session = studio_core::assets::session_client()
             .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|c| c.session.downloader())));
         if let Some(s) = session {
             let (status, status_message, headers, body) = s

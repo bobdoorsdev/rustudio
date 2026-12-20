@@ -12,11 +12,11 @@ use egui::{
     Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, Pos2, Rect, RichText, Sense,
     Stroke, StrokeKind, Vec2,
 };
-use rustudio_addons::{
+use studio_addons::{
     AddonSource, Appearance, Rgba, STUDIO_SETTINGS_SCRIPT_THEME_ID, ScriptTheme, TokenStyle,
     UiTheme, contrast_ratio,
 };
-use rustudio_engine::{theme, ti};
+use studio_engine::{theme, ti};
 
 use super::rgba_to_color32;
 

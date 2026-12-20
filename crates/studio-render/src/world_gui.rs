@@ -72,7 +72,7 @@ pub struct FxVertex {
     pub color: [u8; 4],
     pub uv: [f32; 2],
     pub look: FxLook,
-    /// RUSTUDIO_FX_LIGHT_CHECK: the CPU's light (SceneLight), compared.
+    /// STUDIO_FX_LIGHT_CHECK: the CPU's light (SceneLight), compared.
     pub check: [f32; 3],
     /// The glass in front (first, count in FxFrame::glass_idx).
     pub glass: [u32; 2],
@@ -157,7 +157,7 @@ pub struct FxDraw {
 pub struct FxFrame {
     /// Reverse-Z view-projection the effects were laid out for.
     pub vp: [[f32; 4]; 4],
-    /// Camera position; w 1 = RUSTUDIO_FX_LIGHT_CHECK.
+    /// Camera position; w 1 = STUDIO_FX_LIGHT_CHECK.
     pub cam: [f32; 4],
     /// The camera's right (FaceCamera's fallback side).
     pub right: [f32; 4],
@@ -813,7 +813,7 @@ fn fx_look(look: vec4<f32>, lit: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(look.x) + lit * look.y;
 }
 
-// RUSTUDIO_FX_LIGHT_CHECK: the CPU's light against the GPU's.
+// STUDIO_FX_LIGHT_CHECK: the CPU's light against the GPU's.
 fn fx_checked(o: ptr<function, VOut>, gpu: vec3<f32>, cpu: vec3<f32>) {
     if (tone.cam.w > 0.5 && any(abs(gpu - cpu) > vec3<f32>(2e-3) + abs(cpu) * 2e-3)) {
         (*o).color = vec4<f32>(1.0, 0.0, 1.0, 1.0);
@@ -1781,13 +1781,13 @@ fn fx_constants() -> String {
     let w = egui::epaint::WHITE_UV;
     format!(
         "const FX_VOXEL: f32 = {:?};\nconst FX_GRID_BORDER: f32 = {:?};\nconst FX_LOCAL_REACH: f32 = {:?};\nconst FX_LOCAL_SLOPE: f32 = {:?};\nconst FX_LIGHT_INTENSITY: f32 = {:?};\nconst FX_LIGHT_CAP: f32 = {:?};\nconst FX_LIGHT_TOWARD_CAMERA: f32 = {:?};\nconst FX_WHITE_UV = vec2<f32>({:?}, {:?});\n",
-        rustudio_core::terrain::VOXEL,
-        rustudio_core::mech::LIGHTGRID_BORDER,
-        rustudio_core::mech::FX_LOCAL_REACH,
-        rustudio_core::mech::FX_LOCAL_SLOPE,
-        rustudio_core::mech::LIGHT_INTENSITY,
-        rustudio_core::mech::FX_LIGHT_CAP,
-        rustudio_core::mech::FX_LIGHT_TOWARD_CAMERA,
+        studio_core::terrain::VOXEL,
+        studio_core::mech::LIGHTGRID_BORDER,
+        studio_core::mech::FX_LOCAL_REACH,
+        studio_core::mech::FX_LOCAL_SLOPE,
+        studio_core::mech::LIGHT_INTENSITY,
+        studio_core::mech::FX_LIGHT_CAP,
+        studio_core::mech::FX_LIGHT_TOWARD_CAMERA,
         w.x,
         w.y,
     )
@@ -2129,10 +2129,10 @@ impl WorldGuiPass {
             source: wgpu::ShaderSource::Wgsl(
                 format!(
                     "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}{source}",
-                    rustudio_core::mech::EVSM_POS_EXP,
-                    rustudio_core::mech::EVSM_NEG_EXP,
-                    rustudio_core::mech::EVSM_SHADOW_BIAS,
-                    rustudio_core::mech::EVSM_BLEED_CUT,
+                    studio_core::mech::EVSM_POS_EXP,
+                    studio_core::mech::EVSM_NEG_EXP,
+                    studio_core::mech::EVSM_SHADOW_BIAS,
+                    studio_core::mech::EVSM_BLEED_CUT,
                     fx_constants(),
                 )
                 .into(),
@@ -2672,8 +2672,8 @@ impl WorldGuiPass {
             }
         }
         let levels = 32 - size.width.max(size.height).max(1).leading_zeros();
-        let _scope = rustudio_core::bench::scope(if reuse.is_some() { "gui_mip_update" } else { "gui_mip_new" });
-        if reuse.is_none() && std::env::var_os("RUSTUDIO_ATLAS_TRACE").is_some() {
+        let _scope = studio_core::bench::scope(if reuse.is_some() { "gui_mip_update" } else { "gui_mip_new" });
+        if reuse.is_none() && std::env::var_os("STUDIO_ATLAS_TRACE").is_some() {
             eprintln!("[mips] new {}x{} ({} levels) for {:?}", size.width, size.height, levels, revision);
         }
         let mipped = if let Some((copy, _)) = &reuse {
@@ -2748,7 +2748,7 @@ impl WorldGuiPass {
         let t = tone_curve.unwrap_or([0.0; 5]);
         let exp_scale = 0.25 * exposure.max(1e-4);
         let u: [f32; 16] = [
-            t[0], t[1], t[2], t[3], t[4], if tone_curve.is_some() { 1.0 } else { 0.0 }, rustudio_core::mech::NEAR, rustudio_core::mech::FX_LIGHT_CLAMP,
+            t[0], t[1], t[2], t[3], t[4], if tone_curve.is_some() { 1.0 } else { 0.0 }, studio_core::mech::NEAR, studio_core::mech::FX_LIGHT_CLAMP,
             fog[0], fog[1], fog[2], fog[3], fog_rgb[0], fog_rgb[1], fog_rgb[2], exp_scale,
         ];
         let mut u = u.to_vec();
@@ -2788,7 +2788,7 @@ impl WorldGuiPass {
             self.gui_lighting.ambient[0],
             self.gui_lighting.ambient[1],
             self.gui_lighting.ambient[2],
-            rustudio_core::mech::GUI_LIGHT_CAP,
+            studio_core::mech::GUI_LIGHT_CAP,
         ]);
         u.extend([
             self.gui_lighting.sky_ambient[0],
@@ -2814,7 +2814,7 @@ impl WorldGuiPass {
             self.gui_lighting.sun_dir[2],
             0.0,
         ]);
-        let texture_groups = rustudio_core::bench::scope("fx_texture_groups");
+        let texture_groups = studio_core::bench::scope("fx_texture_groups");
         // A bind group per egui texture (and sampler).
         self.frame += 1;
         self.sync_oom_pressure();
@@ -2893,7 +2893,7 @@ impl WorldGuiPass {
             if mipped
                 && revision == TextureRevision::Static
                 && !this.mips.contains_key(&tex)
-                && !rustudio_core::sim_clock::on()
+                && !studio_core::sim_clock::on()
                 && !crate::gpu_caps::single_context_backend(device)
                 && !crate::gpu_health::oom_seen()
                 && (this.mips_making.contains_key(&tex)
@@ -3193,13 +3193,13 @@ impl WorldGuiPass {
         let part_bytes: &[u8] = bytemuck::cast_slice(&f.particles[..part_count]);
         let slot = usize::from(fx_any);
         {
-            let _scope = rustudio_core::bench::scope("fx_tone_write");
+            let _scope = studio_core::bench::scope("fx_tone_write");
             let data = bytemuck::cast_slice(&u);
             if !fx_any || changed(&mut prev.uniforms, data, 4096) {
                 stage(&mut self.staging, queue, direct_queue, &self.tone_buf[slot], encoder, data);
             }
         }
-        let glass_upload = rustudio_core::bench::scope("fx_glass_upload");
+        let glass_upload = studio_core::bench::scope("fx_glass_upload");
         // (storage bindings can't be empty)
         if fx_any && changed(&mut prev.glass, glass_bytes, 4096) {
             stage(&mut self.staging, queue, direct_queue, g0, encoder, glass_bytes);
@@ -3212,7 +3212,7 @@ impl WorldGuiPass {
         let views = [depth, &self.sun_atlas, &self.sun_grid, &self.local_grid, surface];
         let buffers = [&self.lights, g0, g1, &self.places];
         let depth_bg = {
-            let _bind = rustudio_core::bench::scope("fx_depth_binding");
+            let _bind = studio_core::bench::scope("fx_depth_binding");
             if self.depth_binding[slot].as_ref().is_none_or(|cached| {
                 !cached.views.iter().eq(views) || !cached.buffers.iter().eq(buffers)
             }) {
@@ -3240,10 +3240,10 @@ impl WorldGuiPass {
             }
             self.depth_binding[slot].as_ref().expect("depth bindings initialized").group.clone()
         };
-        let _buffers = rustudio_core::bench::scope("fx_draw_buffer_upload");
+        let _buffers = studio_core::bench::scope("fx_draw_buffer_upload");
         let [b0, b1, b2, b3, b4] = &self.bufs;
         if !self.scratch_indices.is_empty() {
-            let _upload = rustudio_core::bench::scope("gui_world_mesh_upload");
+            let _upload = studio_core::bench::scope("gui_world_mesh_upload");
             fill_existing(&mut self.staging, queue, direct_queue, encoder, b0, vert_bytes);
             fill_existing(&mut self.staging, queue, direct_queue, encoder, b1, idx_bytes);
         }
@@ -3257,8 +3257,8 @@ impl WorldGuiPass {
             fill_existing(&mut self.staging, queue, direct_queue, encoder, b4, part_bytes);
         }
         if !self.surface.pending.is_empty() {
-            let _upload = rustudio_core::bench::scope("gui_surface_upload");
-            rustudio_core::bench::add("count: gui_surface_new_verts", self.surface.pending.len() as f64, 1);
+            let _upload = studio_core::bench::scope("gui_surface_upload");
+            studio_core::bench::add("count: gui_surface_new_verts", self.surface.pending.len() as f64, 1);
             let data: &[u8] = bytemuck::cast_slice(&self.surface.pending);
             if let (Some(buf), Some(size)) = (&self.surface.buf, wgpu::BufferSize::new(data.len() as u64)) {
                 let at = (self.surface.write_at * std::mem::size_of::<SurfaceVertex>()) as u64;
@@ -3357,7 +3357,7 @@ impl WorldGuiPass {
                 }
                 _ => (end - start) / 3,
             };
-            rustudio_core::bench::perf::draw(rustudio_core::bench::perf::UI3D, 1, tris as u64);
+            studio_core::bench::perf::draw(studio_core::bench::perf::UI3D, 1, tris as u64);
             match kind {
                 Kind::Particles | Kind::Sparkles | Kind::CurveAdd | Kind::CurveCrazy | Kind::CurveModulate => {
                     pass.draw(0..6, *start..*end)
@@ -3381,7 +3381,7 @@ impl WorldGuiPass {
         fog_rgb: [f32; 3],
         exposure: f32,
     ) -> Option<Upload> {
-        let _b = rustudio_core::bench::scope("fx_upload");
+        let _b = studio_core::bench::scope("fx_upload");
         self.upload(rs, enc, depth, &[], Some(frame), refractive_depth, parts, base, None, fog, fog_rgb, exposure)
     }
 
@@ -3473,11 +3473,11 @@ impl WorldGuiPass {
         let _ = size;
         self.sync_oom_pressure();
         let up = {
-            let _b = rustudio_core::bench::scope("fx_upload");
+            let _b = studio_core::bench::scope("fx_upload");
             self.upload(rs, enc, depth, batches, None, None, &[], 0, tone_curve, fog, fog_rgb, exposure)
         };
         let Some(up) = up else { return };
-        let _b = rustudio_core::bench::scope("fx_encode");
+        let _b = studio_core::bench::scope("fx_encode");
         // The main scene target (`hdr`) is already Studio's R10G10B10A2_UNORM
         // sqrt-encoded buffer, so world GUIs and effects blend directly into it
         // with zero intermediate texture VRAM or encode/decode passes.
@@ -3716,10 +3716,10 @@ mod tests {
         let base = super::SHADER.replace("texture_depth_multisampled_2d", "texture_depth_2d");
         let src = format!(
             "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}{base}",
-            rustudio_core::mech::EVSM_POS_EXP,
-            rustudio_core::mech::EVSM_NEG_EXP,
-            rustudio_core::mech::EVSM_SHADOW_BIAS,
-            rustudio_core::mech::EVSM_BLEED_CUT,
+            studio_core::mech::EVSM_POS_EXP,
+            studio_core::mech::EVSM_NEG_EXP,
+            studio_core::mech::EVSM_SHADOW_BIAS,
+            studio_core::mech::EVSM_BLEED_CUT,
             super::fx_constants(),
         );
         let module = wgpu::naga::front::wgsl::parse_str(&src)
@@ -3774,10 +3774,10 @@ mod tests {
             );
         let src = format!(
             "const EVSM_POS_EXP: f32 = {:?};\nconst EVSM_NEG_EXP: f32 = {:?};\nconst EVSM_SHADOW_BIAS: f32 = {:?};\nconst EVSM_BLEED_CUT: f32 = {:?};\n{}{base}",
-            rustudio_core::mech::EVSM_POS_EXP,
-            rustudio_core::mech::EVSM_NEG_EXP,
-            rustudio_core::mech::EVSM_SHADOW_BIAS,
-            rustudio_core::mech::EVSM_BLEED_CUT,
+            studio_core::mech::EVSM_POS_EXP,
+            studio_core::mech::EVSM_NEG_EXP,
+            studio_core::mech::EVSM_SHADOW_BIAS,
+            studio_core::mech::EVSM_BLEED_CUT,
             super::fx_constants(),
         );
         let module = wgpu::naga::front::wgsl::parse_str(&src)
@@ -3794,7 +3794,7 @@ mod tests {
     /// Default) use the exact same display-referred tone curve with no extra `sqrt`.
     #[test]
     fn world_gui_tone_curve_is_the_main_views() {
-        let [a, b, c, d, e] = rustudio_core::mech::TONE_CURVE_DEFAULT;
+        let [a, b, c, d, e] = studio_core::mech::TONE_CURVE_DEFAULT;
         let postfx = include_str!("postfx.wgsl");
         let main = &postfx[postfx.find("// Studio Default tonemapper").unwrap()..];
         let main = &main[..main.find('}').unwrap()];

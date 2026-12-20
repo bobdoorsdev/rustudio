@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload Rustudio Web static assets (dist/ and/or studio-packs/) to Cloudflare R2.
+"""Upload Studio Web static assets (dist/ and/or studio-packs/) to Cloudflare R2.
 
 Authentication uses CLOUDFLARE_API_TOKEN (or CLOUDFLARE_R2_TOKEN) if set,
 otherwise reads/refreshes Wrangler's local OAuth token from
@@ -20,7 +20,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-DEFAULT_BUCKET = "rustudio-web-static"
+DEFAULT_BUCKET = "studio-web-static"
 WRANGLER_CLIENT_ID = "54d11594-84e4-41aa-b438-e81b8fa78ee7"
 
 MIME = {
@@ -214,7 +214,7 @@ def collect_files(dist_dir: Path | None, packs_dir: Path | None) -> list[tuple[s
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Upload Rustudio Web static assets to Cloudflare R2")
+    ap = argparse.ArgumentParser(description="Upload Studio Web static assets to Cloudflare R2")
     ap.add_argument("--dist", type=Path, help="Path to dist/ directory")
     ap.add_argument("--packs", type=Path, help="Path to studio-packs/ directory")
     ap.add_argument("--bucket", default=os.environ.get("R2_BUCKET", DEFAULT_BUCKET))

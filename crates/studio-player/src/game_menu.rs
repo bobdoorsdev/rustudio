@@ -207,10 +207,10 @@ impl Game {
             return;
         }
         let _ = self.run_luau_as(
-            rustudio_engine::runtime::Side::Client,
+            studio_engine::runtime::Side::Client,
             r#"local hub = require(game:GetService("CoreGui").RobloxGui.Modules.Settings.SettingsHub)
 hub:ToggleVisibility()"#,
-            rustudio_engine::runtime::security::CORE,
+            studio_engine::runtime::security::CORE,
         );
     }
 
@@ -223,7 +223,7 @@ hub:ToggleVisibility()"#,
         }
         // Esc closes the inspect menu first (its back arrow does too).
         {
-            let mut sh = rustudio_engine::gui::share();
+            let mut sh = studio_engine::gui::share();
             if sh.inspect.is_some() {
                 sh.inspect = None;
                 sh.inspect_closed = true;
@@ -298,7 +298,7 @@ hub:ToggleVisibility()"#,
     /// the right; then a 100 px row per item, 16 px apart (placeholder rows
     /// while loading). Buying is not wired: it never spends Robux here.
     pub(crate) fn inspect_menu(&mut self, ui: &mut egui::Ui, rect: Rect) {
-        let Some(view) = rustudio_engine::gui::share().inspect.clone() else { return };
+        let Some(view) = studio_engine::gui::share().inspect.clone() else { return };
         let ctx = ui.ctx().clone();
         let painter = ui.painter_at(rect);
         let panel = Rect::from_min_max(
@@ -313,7 +313,7 @@ hub:ToggleVisibility()"#,
         let back = Rect::from_center_size(a, Vec2::splat(32.0));
         let resp = ui.interact(back, ui.id().with("inspect_back"), Sense::click());
         if resp.clicked() {
-            let mut sh = rustudio_engine::gui::share();
+            let mut sh = studio_engine::gui::share();
             sh.inspect = None;
             sh.inspect_closed = true;
             return;
@@ -327,7 +327,7 @@ hub:ToggleVisibility()"#,
         let max_scroll = (content_h - panel.height()).max(0.0);
         let scroll = (view.scroll - wheel).clamp(0.0, max_scroll);
         if scroll != view.scroll {
-            if let Some(v) = rustudio_engine::gui::share().inspect.as_mut() {
+            if let Some(v) = studio_engine::gui::share().inspect.as_mut() {
                 v.scroll = scroll;
             }
         }
@@ -512,7 +512,7 @@ hub:ToggleVisibility()"#,
             g.menu.page = p;
         }
         if keep && (asked.sensitivity.is_some() || asked.volume.is_some() || asked.inverted.is_some()) {
-            rustudio_core::game_settings::update(|saved| {
+            studio_core::game_settings::update(|saved| {
                 if let Some(x) = asked.sensitivity {
                     saved.sensitivity = Some(step_to_sensitivity(x));
                 }
@@ -545,7 +545,7 @@ hub:ToggleVisibility()"#,
             ));
         }
         if let Some(v) = asked.volume {
-            let changed = v != (rustudio_engine::audio::master_volume() * 10.0 + 0.5).floor() as u32;
+            let changed = v != (studio_engine::audio::master_volume() * 10.0 + 0.5).floor() as u32;
             g.menu.volume = Some(v);
             let f = v as f32 / 10.0;
             g.menu.lua.push(format!(
@@ -553,13 +553,13 @@ hub:ToggleVisibility()"#,
             ));
             match g.audio.as_mut() {
                 Some(a) => a.set_master(f),
-                None => rustudio_engine::audio::set_master_global(f),
+                None => studio_engine::audio::set_master_global(f),
             }
             // GameSettings.lua: each ValueChanged plays VolumeChangeSound
             // (rbxasset://sounds/uuhhh.mp3) from the start at Volume = level / 10.
             if changed {
-                if let Some(b) = rustudio_core::assets::read_local_bytes("rbxasset://sounds/uuhhh.mp3", None) {
-                    let a = g.audio.get_or_insert_with(rustudio_engine::audio::Audio::new);
+                if let Some(b) = studio_core::assets::read_local_bytes("rbxasset://sounds/uuhhh.mp3", None) {
+                    let a = g.audio.get_or_insert_with(studio_engine::audio::Audio::new);
                     let _ = a.play(u64::MAX, b, f, 1.0, false, 0.0, Default::default());
                 }
             }
@@ -693,7 +693,7 @@ hub:ToggleVisibility()"#,
             if stacked {
                 let total_h = icon_s + 2.0 + galley.size().y;
                 let y0 = r.center().y - total_h * 0.5;
-                rustudio_engine::ti::paint(
+                studio_engine::ti::paint(
                     &tp,
                     Rect::from_min_size(Pos2::new(r.center().x - icon_s * 0.5, y0), Vec2::splat(icon_s)),
                     icon,
@@ -707,7 +707,7 @@ hub:ToggleVisibility()"#,
             } else {
                 let total = icon_s + gap + galley.size().x;
                 let x0 = (r.center().x - total / 2.0).max(r.min.x + 4.0);
-                rustudio_engine::ti::paint(
+                studio_engine::ti::paint(
                     &tp,
                     Rect::from_min_size(Pos2::new(x0, r.center().y - icon_s / 2.0), Vec2::splat(icon_s)),
                     icon,
@@ -753,7 +753,7 @@ hub:ToggleVisibility()"#,
         let total = 3.0 * bw + 2.0 * gap;
         let mut x = bottom.center().x - total / 2.0;
         let y = bottom.center().y - bh / 2.0;
-        let show_hints = bw >= 170.0 && !rustudio_core::rustudio_settings::touch_device();
+        let show_hints = bw >= 170.0 && !studio_core::studio_settings::touch_device();
         // (addBottomBarButtonOld's text is Size24 under a Button-font
         // UITextSizeConstraint: 22 × 0.794.)
         let px = if bw < 140.0 { 14.0 } else { 22.0 * NOMINAL };
@@ -846,7 +846,7 @@ hub:ToggleVisibility()"#,
             MenuPage::Settings => self.menu_settings(ui, &p, view, top, interactive, asked),
             MenuPage::Captures => {
                 let c = Pos2::new(view.center().x, top.y + 120.0);
-                rustudio_engine::ti::paint(&p, Rect::from_center_size(c, Vec2::splat(48.0)), "photo", white(0.5));
+                studio_engine::ti::paint(&p, Rect::from_center_size(c, Vec2::splat(48.0)), "photo", white(0.5));
                 p.text(
                     c + Vec2::new(0.0, 48.0),
                     egui::Align2::CENTER_CENTER,
@@ -1041,7 +1041,7 @@ hub:ToggleVisibility()"#,
             .or_else(|| self.active_client_view()?.settings)
             .unwrap_or(MenuSettings {
                 sensitivity: 0.52,
-                volume: rustudio_engine::audio::master_volume() as f64,
+                volume: studio_engine::audio::master_volume() as f64,
                 inverted: false,
             });
         let settings = match self.play.as_ref().and_then(|s| s.game.menu.shown) {
@@ -1267,7 +1267,7 @@ hub:ToggleVisibility()"#,
                 white(if dim { 0.5 } else { 1.0 }),
             );
             if n < 3 {
-                rustudio_engine::ti::paint(
+                studio_engine::ti::paint(
                     p,
                     Rect::from_center_size(Pos2::new(d.max.x - 20.0, d.center().y), Vec2::splat(18.0)),
                     "chevron-down",
@@ -1294,7 +1294,7 @@ hub:ToggleVisibility()"#,
         rects: &mut HashMap<&'static str, Rect>,
     ) -> f32 {
         let w = view.width().max(1.0);
-        if rustudio_core::rustudio_settings::touch_device() {
+        if studio_core::studio_settings::touch_device() {
             return self.menu_help_touch(ctx, p, view, top, w, rects);
         }
         let groups: [(&str, &[(&str, &str)]); 5] = [
@@ -1462,7 +1462,7 @@ hub:ToggleVisibility()"#,
                     Vec2::splat(38.0),
                 );
                 cp.rect_filled(badge, CornerRadius::same(8), SLATE);
-                rustudio_engine::ti::paint(
+                studio_engine::ti::paint(
                     &cp,
                     Rect::from_center_size(badge.center(), Vec2::splat(22.0)),
                     icon,
@@ -1513,9 +1513,9 @@ mod tests {
 
     #[test]
     fn help_tab_touch_layout_stays_within_bounds_and_scrolls_cleanly() {
-        let _touch = rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(true), Some(true));
+        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
         let ctx = egui::Context::default();
-        ctx.set_fonts(rustudio_engine::ti::build_font_definitions(&Default::default()));
+        ctx.set_fonts(studio_engine::ti::build_font_definitions(&Default::default()));
         let mut game = Game::new(None);
         open_menu_on_help(&mut game);
 
@@ -1604,9 +1604,9 @@ mod tests {
 
     #[test]
     fn help_tab_keyboard_layout_fits_narrow_and_wide_viewports() {
-        let _desktop = rustudio_core::rustudio_settings::override_ui_mode_for_thread(Some(false), Some(false));
+        let _desktop = studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
         let ctx = egui::Context::default();
-        ctx.set_fonts(rustudio_engine::ti::build_font_definitions(&Default::default()));
+        ctx.set_fonts(studio_engine::ti::build_font_definitions(&Default::default()));
         let mut game = Game::new(None);
         open_menu_on_help(&mut game);
 

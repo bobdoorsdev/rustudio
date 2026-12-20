@@ -1,4 +1,4 @@
-//! RUSTUDIO_GPU_TIMING=1: GPU time per pass group, from timestamp queries.
+//! STUDIO_GPU_TIMING=1: GPU time per pass group, from timestamp queries.
 //!
 //! `begin(device, encoder)` writes a timestamp; each `mark(encoder, label)`
 //! writes another and books the GPU time since the previous one to `label`.
@@ -34,7 +34,7 @@ const RESOLVE_AFTER: u64 = 3;
 
 fn benchmark_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_GPU_TIMING").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_GPU_TIMING").is_some())
 }
 
 static AUTOMATIC: AtomicBool = AtomicBool::new(false);
@@ -45,13 +45,13 @@ pub fn set_automatic(enabled: bool) {
 
 /// Whether GPU spans are timed now (`end_frame` does nothing otherwise).
 pub fn on() -> bool {
-    benchmark_enabled() || AUTOMATIC.load(Ordering::Relaxed) || rustudio_core::profiler::gpu_wanted()
+    benchmark_enabled() || AUTOMATIC.load(Ordering::Relaxed) || studio_core::profiler::gpu_wanted()
 }
 
 /// Every labelled span is timed (the bench or the profiler wants them), not
 /// only the scene span automatic quality reads.
 fn detailed() -> bool {
-    benchmark_enabled() || rustudio_core::profiler::gpu_wanted()
+    benchmark_enabled() || studio_core::profiler::gpu_wanted()
 }
 
 /// Keep timestamp queries available if Automatic is selected after startup.
@@ -104,11 +104,11 @@ static UNSUPPORTED: OnceLock<()> = OnceLock::new();
 fn init(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<State> {
     let need = wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     if !device.features().contains(need) {
-        UNSUPPORTED.get_or_init(|| eprintln!("RUSTUDIO_GPU_TIMING: the adapter has no timestamp queries inside encoders"));
+        UNSUPPORTED.get_or_init(|| eprintln!("STUDIO_GPU_TIMING: the adapter has no timestamp queries inside encoders"));
         return None;
     }
     // The bench (core) asks for the timings through this callback.
-    rustudio_core::bench::set_gpu_timing(take);
+    studio_core::bench::set_gpu_timing(take);
     let bytes = MAX_QUERIES as u64 * 8;
     let late_resolve = device.adapter_info().backend == wgpu::Backend::Gl;
     // (late, the slots waiting to be resolved add to the ring)
@@ -247,7 +247,7 @@ pub fn end_frame(device: &wgpu::Device, queue: &wgpu::Queue) {
     if !on() {
         return;
     }
-    let _scope = rustudio_core::bench::scope("gpu_timing_end_frame");
+    let _scope = studio_core::bench::scope("gpu_timing_end_frame");
     let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let Some(st) = g.as_mut() else { return };
     let frame = st.frame;
@@ -255,7 +255,7 @@ pub fn end_frame(device: &wgpu::Device, queue: &wgpu::Queue) {
     if let Some(cur) = st.cur {
         let slot = &mut st.slots[cur];
         if slot.used > 0 && (!slot.spans.is_empty() || !slot.scene_spans.is_empty()) {
-            slot.cpu_ns = rustudio_core::profiler::now_ns();
+            slot.cpu_ns = studio_core::profiler::now_ns();
             slot.recorded_at = frame;
             slot.state.store(RECORDED, Ordering::Release);
         } else {
@@ -295,7 +295,7 @@ pub fn end_frame(device: &wgpu::Device, queue: &wgpu::Queue) {
         }
         if let Ok(data) = slot.read.slice(..slot.used as u64 * 8).get_mapped_range() {
             let ts: Vec<u64> = data.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap_or([0; 8]))).collect();
-            if rustudio_core::profiler::active() {
+            if studio_core::profiler::active() {
                 profile_slot(slot, &ts, period);
             }
             let mut total = 0.0;
@@ -337,7 +337,7 @@ pub fn end_frame(device: &wgpu::Device, queue: &wgpu::Queue) {
 /// clocks aren't related: the frame's first timestamp is placed at the time
 /// its work was submitted, the rest keep their offsets from it.
 fn profile_slot(slot: &Slot, ts: &[u64], period: f64) {
-    use rustudio_core::profiler::{frame_at, lane_span, Cat, FrameKind};
+    use studio_core::profiler::{frame_at, lane_span, Cat, FrameKind};
     let Some(base) = slot.spans.iter().map(|(a, _, _)| ts[*a as usize]).min() else { return };
     let at = |t: u64| slot.cpu_ns + (t.wrapping_sub(base) as f64 * period) as u64;
     frame_at(FrameKind::Gpu, slot.cpu_ns);

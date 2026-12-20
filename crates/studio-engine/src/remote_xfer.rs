@@ -21,8 +21,8 @@ use std::collections::{HashMap, HashSet};
 use glam::{Vec2, Vec3};
 use mlua::{AnyUserData, Lua, Value};
 use rbx_dom_weak::types::{BrickColor, Content, ContentType, Font, Ref};
-use rustudio_core::log::Level;
-use rustudio_core::math::Xform;
+use studio_core::log::Level;
+use studio_core::math::Xform;
 
 use crate::ltypes::*;
 use crate::runtime::domains::geometry::nav::LPathWaypoint;
@@ -1123,7 +1123,7 @@ mod tests {
     use super::*;
     use crate::runtime::{RunMode, Runtime, Side, World};
     use rbx_dom_weak::InstanceBuilder;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     fn make_rt(side: Side) -> Runtime {
         let mut d = Document::new_place();

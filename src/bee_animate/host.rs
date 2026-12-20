@@ -1,5 +1,5 @@
 //! Modular [`NativePlugin`] host adapter for **Clip Editor Plus** built directly on top
-//! of Rustudio's stock [`AnimationEditorPlugin`].
+//! of Studio's stock [`AnimationEditorPlugin`].
 //!
 //! All core Studio UI, 3D gizmos, local/world transforms, snapping, IK, FACS,
 //! AnimSaves, Publish, FBX/RBXM, and auto-recovery come directly from
@@ -9,8 +9,8 @@ use std::any::Any;
 use std::path::PathBuf;
 
 use egui::{Ui, UiBuilder, Vec2};
-use rustudio_core::doc::Document;
-use rustudio_render::render::LineVertex;
+use studio_core::doc::Document;
+use studio_render::render::LineVertex;
 
 use crate::anim_editor::host::AnimationEditorPlugin;
 use crate::anim_editor::ops as ace_ops;
@@ -29,7 +29,7 @@ use crate::plugin_host::native::{
 };
 
 /// Stable plugin id under [`crate::plugin_host::PluginHost`].
-pub const PLUGIN_ID: &str = "rustudio_BeeAnimate";
+pub const PLUGIN_ID: &str = "studio_BeeAnimate";
 /// Shell capability / ribbon action id owned by Clip Editor Plus.
 pub const CAPABILITY: &str = "bee_animate";
 
@@ -174,7 +174,7 @@ impl BeeAnimatePlugin {
             match ctx.doc.class_of(effect.target).as_deref() {
                 Some("Sound") if effect.count == 0 => sounds.push(effect.target),
                 Some("ParticleEmitter") if effect.count > 0 => {
-                    rustudio_render::effects::emit(
+                    studio_render::effects::emit(
                         ctx.doc.id,
                         effect.target,
                         effect.count.min(1000),
@@ -192,7 +192,7 @@ impl BeeAnimatePlugin {
         }
     }
 
-    fn restore_view(&mut self, c: &mut rustudio_render::camera::Camera) {
+    fn restore_view(&mut self, c: &mut studio_render::camera::Camera) {
         if let Some(before) = self.project.camera_before.take() {
             before.apply(c)
         }
@@ -200,7 +200,7 @@ impl BeeAnimatePlugin {
     pub(crate) fn suspend(
         &mut self,
         doc: &mut Document,
-        cam: &mut rustudio_render::camera::Camera,
+        cam: &mut studio_render::camera::Camera,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         self.snapshot(doc, true);
@@ -226,7 +226,7 @@ impl BeeAnimatePlugin {
     pub fn step_all(
         &mut self,
         doc: &mut Document,
-        cam: Option<&mut rustudio_render::camera::Camera>,
+        cam: Option<&mut studio_render::camera::Camera>,
     ) {
         self.inner.step_rig(doc);
         let t = self.inner.state.playback.playhead;
@@ -377,8 +377,8 @@ impl NativePlugin for BeeAnimatePlugin {
             self.sync_modules(ctx, false);
             #[cfg(not(target_arch = "wasm32"))]
             self.snapshot(ctx.doc, false);
-            let now = rustudio_core::time::SystemTime::now()
-                .duration_since(rustudio_core::time::UNIX_EPOCH)
+            let now = studio_core::time::SystemTime::now()
+                .duration_since(studio_core::time::UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_secs_f64();
             for a in &mut self.project.actors {

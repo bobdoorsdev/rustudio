@@ -1,8 +1,8 @@
 //! Shared data types and global request/result mailbox for the Pixel Path
 //! Inspector (profiler UI, viewport/player, renderer, and MCP).
 //!
-//! Kept in `rustudio-core` so `rustudio-render`, `rustudio-engine`,
-//! `rustudio-profiler-ui`, `rustudio-player`, and the Studio app share the
+//! Kept in `studio-core` so `studio-render`, `studio-engine`,
+//! `studio-profiler-ui`, `studio-player`, and the Studio app share the
 //! exact same schema without introducing crate dependency cycles.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

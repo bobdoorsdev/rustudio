@@ -1,4 +1,4 @@
-//! Engine API domain: avatar. See crates/rustudio-engine/src/domains/mod.rs for the hook contract.
+//! Engine API domain: avatar. See crates/studio-engine/src/domains/mod.rs for the hook contract.
 #![allow(unused_imports, unused_variables)]
 
 use mlua::{Lua, MultiValue, Value};
@@ -254,14 +254,14 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     })?;
     let rules_fn: mlua::Function = lua
         .load(include_str!("avatar_rules.luau"))
-        .set_name("=rustudio.avatar.rules")
+        .set_name("=studio.avatar.rules")
         .call(())?;
     let warnf = lua.create_function(|lua, msg: String| {
-        world(lua)?.output.push((rustudio_core::log::Level::Warn, msg));
+        world(lua)?.output.push((studio_core::log::Level::Warn, msg));
         Ok(())
     })?;
     lua.load(include_str!("avatar_aes.luau"))
-        .set_name("=rustudio.avatar")
+        .set_name("=studio.avatar")
         .call::<()>((web_fn, poll_fn, httperr, uid, is_client, fire, create, rules_fn, warnf))?;
     let fire = lua.create_function(|lua, args: MultiValue| {
         let mut it = args.into_iter();
@@ -281,7 +281,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         Ok(match web::poll_asset(job as u64) {
             None => MultiValue::from_iter([Value::Boolean(false)]),
             Some(Err(e)) => MultiValue::from_iter([Value::Nil, Value::String(lua.create_string(&e)?)]),
-            Some(Ok(bytes)) => match rustudio_core::doc::Document::decode(&bytes) {
+            Some(Ok(bytes)) => match studio_core::doc::Document::decode(&bytes) {
                 Err(e) => MultiValue::from_iter([Value::Nil, Value::String(lua.create_string(&e)?)]),
                 Ok(mut tmp) => {
                     let model = {
@@ -321,9 +321,9 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         }
         // (FFlagHumanoidApplyDescriptionErrorMessage, off in the player's
         // compiled-in defaults; Roblox's served client flags decide first)
-        let newer = rustudio_core::client_flags::current()
+        let newer = studio_core::client_flags::current()
             .and_then(|f| f.flag("HumanoidApplyDescriptionErrorMessage", 0))
-            .unwrap_or_else(|| rustudio_core::engine_flags::engine_variable("HumanoidApplyDescriptionErrorMessage") == Some("true"));
+            .unwrap_or_else(|| studio_core::engine_flags::engine_variable("HumanoidApplyDescriptionErrorMessage") == Some("true"));
         Ok(Some(if newer {
             "Humanoid::ApplyDescription() on a server-created Humanoid can only be called on the server"
         } else {
@@ -339,7 +339,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     })?;
     let refresh: mlua::Function = lua
         .load(include_str!("avatar_apply.luau"))
-        .set_name("=rustudio.avatar.apply")
+        .set_name("=studio.avatar.apply")
         .call((
             server_made,
             fire,
@@ -349,8 +349,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             wrap_bind,
             spawn_effect_played,
             spawn_effects_enabled,
-            rustudio_core::mech::SPAWN_EFFECT_LIFETIME_S,
-            rustudio_core::mech::SPAWN_EFFECT_DESTROY_DELAY_S,
+            studio_core::mech::SPAWN_EFFECT_LIFETIME_S,
+            studio_core::mech::SPAWN_EFFECT_DESTROY_DELAY_S,
             wrap_prepare,
             wrap_cage,
             wrap_target,
@@ -387,7 +387,7 @@ pub fn step(lua: &Lua, _dt: f64) -> mlua::Result<()> {
 mod tests {
     use crate::runtime::{RunMode, Runtime, World};
     use rbx_dom_weak::InstanceBuilder;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     /// OutfitChanged fires once per apply on each body part a removed Shirt /
     /// Pants covered, and on nothing when an apply leaves the clothing alone.

@@ -1,6 +1,6 @@
 [package]
-name = "rustudio-web"
-description = "Browser entry point for Rustudio (WASM + WebGPU/WebGL2 + eframe/egui)"
+name = "studio-web"
+description = "Browser entry point for Studio (WASM + WebGPU/WebGL2 + eframe/egui)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,9 +13,9 @@ glam = { version = "0.30", features = ["bytemuck"] }
 log = "0.4"
 rbx_dom_weak = "4"
 rfd = "0.15"
-rustudio-core = { path = "../studio-core" }
-rustudio-render = { path = "../studio-render" }
-rustudio = { path = "../..", default-features = false, features = ["web-editor"] }
+studio-core = { path = "../studio-core" }
+studio-render = { path = "../studio-render" }
+studio = { path = "../..", default-features = false, features = ["web-editor"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 eframe = { version = "0.36", default-features = false, features = ["wgpu", "wayland", "x11", "default_fonts", "links"] }

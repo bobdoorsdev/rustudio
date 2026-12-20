@@ -17,7 +17,7 @@
 //! popped window holds its own `DockState`, so several tabs can share one
 //! (tab menu > Move to window) and be split / rearranged inside it; a tab
 //! dragged out of a dock (egui_dock's floating window) becomes a popped
-//! window too. Each window has a stable app id, `rustudio-panel-<key>`
+//! window too. Each window has a stable app id, `studio-panel-<key>`
 //! (Wayland app_id / X11 WM_CLASS), so a window manager rule can pin it to
 //! a monitor where the window can't place itself (Wayland).
 
@@ -62,7 +62,7 @@ pub enum Near {
 /// One panel's row: where it opens.
 #[derive(Debug, Clone, Copy)]
 pub struct Placement {
-    /// `Tab::key` (also the popped window's app id: `rustudio-panel-<key>`).
+    /// `Tab::key` (also the popped window's app id: `studio-panel-<key>`).
     pub key: &'static str,
     pub title: &'static str,
     pub spot: Spot,
@@ -70,7 +70,7 @@ pub struct Placement {
     pub near: &'static [Near],
     /// Share of the window a new side group takes (Left / Right / Bottom).
     pub size: f32,
-    /// Studio opens it floating rather than docked: rustudio opens it as a
+    /// Studio opens it floating rather than docked: studio opens it as a
     /// popped-out window.
     pub floats: bool,
 }
@@ -89,7 +89,7 @@ use Spot::{Bottom, BottomFull, Center, Left, Right};
 /// Studio's default dock spots, from app/STUDIO-PANELS.md. A panel with no
 /// `near` match joins a group already on its side (bottom tools tab
 /// together with Output, left tools with the Toolbox, …), else splits a
-/// new one off. Rows for panels rustudio doesn't have yet are here so they
+/// new one off. Rows for panels studio doesn't have yet are here so they
 /// open in the right place when they're added.
 pub const PLACEMENTS: &[Placement] = &[
     // Documents: the centre group.
@@ -556,7 +556,7 @@ fn subtree_keys(tree: &egui_dock::Tree<Tab>, at: NodeIndex) -> Vec<String> {
 
 /// A panel window: one or more tabs out of the main window.
 pub struct Popped {
-    /// `output`, `output-2`, …: the app id is `rustudio-panel-<key>`.
+    /// `output`, `output-2`, …: the app id is `studio-panel-<key>`.
     pub key: String,
     pub dock: DockState<Tab>,
     /// Inner size and outer position in logical pixels, as last seen
@@ -605,10 +605,10 @@ impl Popped {
         self.open_pos
     }
     pub fn viewport_id(&self) -> egui::ViewportId {
-        egui::ViewportId::from_hash_of(("rustudio-panel", &self.key))
+        egui::ViewportId::from_hash_of(("studio-panel", &self.key))
     }
     pub fn app_id(&self) -> String {
-        format!("rustudio-panel-{}", self.key)
+        format!("studio-panel-{}", self.key)
     }
     /// The window title: the panel it was opened for.
     pub fn title(&self) -> String {
@@ -616,13 +616,13 @@ impl Popped {
             return t.clone();
         }
         if let Some(t) = crate::addons::panel_title_for_tab_key(&self.key) {
-            return format!("{t} — rustudio");
+            return format!("{t} — studio");
         }
         if let Some(t) = crate::plugin_host::widgets_ui::window_title(&self.key) {
             return t;
         }
         let base = self.key.split('-').next().unwrap_or(&self.key);
-        format!("{} — rustudio", placement(base).title)
+        format!("{} — studio", placement(base).title)
     }
     pub fn builder(&self) -> egui::ViewportBuilder {
         let mut b = egui::ViewportBuilder::default()
@@ -685,7 +685,7 @@ fn sane_size(s: [f32; 2]) -> [f32; 2] {
 }
 
 /// A move between the main window and the panel windows (the tab
-/// buttons and menus ask; RustudioApp does it at the end of the frame).
+/// buttons and menus ask; StudioApp does it at the end of the frame).
 #[derive(Debug, Clone, PartialEq)]
 pub enum DockMove {
     /// Into a new window of its own.
@@ -697,7 +697,7 @@ pub enum DockMove {
     /// Every panel window's tabs back into the main window.
     DockAll,
     /// Into a floating window inside the main window (the tab's pop-out
-    /// button, a rustudio choice: Studio floats it as its own OS window).
+    /// button, a studio choice: Studio floats it as its own OS window).
     Float(Tab),
     /// A floating window's tab back into the main dock.
     Unfloat(Tab),
@@ -1231,7 +1231,7 @@ impl Panels {
                     }
                 }
             }
-            // (RustudioApp floats and unfloats with the tab's on-screen rect.)
+            // (StudioApp floats and unfloats with the tab's on-screen rect.)
             DockMove::Float(_) | DockMove::Unfloat(_) => {}
             DockMove::MoveTo(tab, key) => {
                 let Some(dest) = self.popped.iter().position(|w| w.key == key) else { return };
@@ -1475,7 +1475,7 @@ mod tests {
         assert!(dock.find_tab(&Tab::Output).is_none());
         assert_eq!(p.popped.len(), 1);
         assert_eq!(p.popped[0].key, "output");
-        assert_eq!(p.popped[0].app_id(), "rustudio-panel-output");
+        assert_eq!(p.popped[0].app_id(), "studio-panel-output");
         assert_eq!(p.popped[0].pos, Some([1920.0, 40.0]));
         // The 3D view stays.
         p.apply(&mut dock, DockMove::PopOut(Tab::Viewport), [500.0, 300.0], None);
@@ -1523,7 +1523,7 @@ mod tests {
         p.pop_out(Tab::Script(rbx_dom_weak::types::Ref::new()), [400.0, 300.0], None);
         assert_eq!(p.popped[0].key, "script");
         assert_eq!(p.popped[1].key, "script-2");
-        assert_eq!(p.popped[1].title(), "Script — rustudio");
+        assert_eq!(p.popped[1].title(), "Script — studio");
     }
 }
 

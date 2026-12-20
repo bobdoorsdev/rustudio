@@ -7,12 +7,12 @@ use glam::{Mat3, Vec3, Vec4};
 use rbx_dom_weak::types::{BrickColor, Ref, Variant};
 use rbx_dom_weak::{Instance, Ustr};
 
-use rustudio_core::doc::{self, DocKind, Document};
-use rustudio_core::math::Xform;
-use rustudio_core::mech;
+use studio_core::doc::{self, DocKind, Document};
+use studio_core::math::Xform;
+use studio_core::mech;
 use crate::render::{LineVertex, MeshKind, PartDraw};
 
-pub use rustudio_core::doc::{content_string, enum_u32, use_2022_materials};
+pub use studio_core::doc::{content_string, enum_u32, use_2022_materials};
 
 /// A CharacterMesh's scale on a limb of `size`: the part's Size over the
 /// standard R6 limb (`standard`), per axis.
@@ -21,7 +21,7 @@ pub fn character_mesh_scale(size: Vec3, standard: Vec3) -> Vec3 {
 }
 
 // Unions are solved in core (`mesh::union_mesh`): physics collides them.
-pub use rustudio_core::mesh::{union_mesh, MeshAsset};
+pub use studio_core::mesh::{union_mesh, MeshAsset};
 
 /// A part in the scene, with the ref it came from.
 #[derive(Debug, Clone)]
@@ -44,7 +44,7 @@ pub struct ScenePart {
     pub clothing: Option<(String, Option<String>, Option<String>)>,
     /// An R15 body MeshPart under that clothing: its character's atlas
     /// colours (assets::r15_composite).
-    pub r15_look: Option<rustudio_core::assets::R15Look>,
+    pub r15_look: Option<studio_core::assets::R15Look>,
     /// Locked parts can't be clicked in the viewport.
     pub locked: bool,
     /// A MaterialVariant replaces the material's own texture pack.
@@ -107,7 +107,7 @@ pub struct DecalDesc {
 /// offline Studio reads the pack instead of ColorMap, can't fetch it
 /// ("Failed to fetch TexturePack in …") and draws the part's plain Color
 /// (round 26: Place B Newer's sky domes, orange and pale in Studio, clouds in
-/// rustudio). With packs on rustudio keeps the ColorMap, the online look.
+/// studio). With packs on studio keeps the ColorMap, the online look.
 fn sa_unloaded(doc: &Document, sa: Ref) -> bool {
     !crate::matpack::enabled()
         && (content_string(doc.prop(sa, "TexturePack")).is_some()
@@ -130,7 +130,7 @@ fn sa_pack_id(doc: &Document, sa: Ref) -> Option<u64> {
     }
     let uri = content_string(doc.prop(sa, "TexturePack"))
         .or_else(|| content_string(doc.prop(sa, "TexturePackContent")))?;
-    rustudio_core::assets::asset_ref(&uri)
+    studio_core::assets::asset_ref(&uri)
         .filter(|asset| asset.id != 0 && asset.version.is_none())
         .map(|asset| asset.id)
 }
@@ -282,7 +282,7 @@ fn character_clothing(
     Option<(String, Option<String>, Option<String>)>,
     Option<String>,
 ) {
-    if rustudio_core::assets::clothing_role(&inst.name).is_none() {
+    if studio_core::assets::clothing_role(&inst.name).is_none() {
         return (None, None);
     }
     let Some(model) = doc.dom.get_by_ref(inst.parent()) else {
@@ -317,8 +317,8 @@ fn character_clothing(
 ///: each cell's colour from the first part of its group that
 /// is a MeshPart with a TextureID, else the group's first
 /// part present; the Shirt / Pants Color3.
-fn r15_look(doc: &Document, inst: &Instance) -> Option<rustudio_core::assets::R15Look> {
-    if inst.class != "MeshPart" || rustudio_core::assets::r15_cell(&inst.name).is_none() {
+fn r15_look(doc: &Document, inst: &Instance) -> Option<studio_core::assets::R15Look> {
+    if inst.class != "MeshPart" || studio_core::assets::r15_cell(&inst.name).is_none() {
         return None;
     }
     let model = doc.dom.get_by_ref(inst.parent())?;
@@ -329,7 +329,7 @@ fn r15_look(doc: &Document, inst: &Instance) -> Option<rustudio_core::assets::R1
     };
     let colour = |r: Ref| color_of(doc.prop(r, "Color")).or_else(|| color_of(doc.prop(r, "BrickColor")));
     let mut cell_colors = [[0u8; 3]; 5];
-    for (k, group) in rustudio_core::assets::R15_CELL_GROUPS.iter().enumerate() {
+    for (k, group) in studio_core::assets::R15_CELL_GROUPS.iter().enumerate() {
         let parts: Vec<Ref> = group.iter().filter_map(|n| child(n)).collect();
         let textured = parts.iter().copied().find(|p| {
             doc.class_of(*p).is_some_and(|c| c == "MeshPart")
@@ -352,7 +352,7 @@ fn r15_look(doc: &Document, inst: &Instance) -> Option<rustudio_core::assets::R1
             })
             .unwrap_or([1.0, 1.0, 1.0])
     };
-    Some(rustudio_core::assets::R15Look { cell_colors, shirt_color: cloth("Shirt"), pants_color: cloth("Pants") })
+    Some(studio_core::assets::R15Look { cell_colors, shirt_color: cloth("Shirt"), pants_color: cloth("Pants") })
 }
 
 /// Precomputed snapshot of `MaterialService` for a scene rebuild / diff pass,
@@ -388,7 +388,7 @@ impl MaterialServiceCache {
                     if overrides.contains_key(&base) {
                         continue;
                     }
-                    if let Some(mat_name) = rustudio_core::doc::enum_item_name("Material", base) {
+                    if let Some(mat_name) = studio_core::doc::enum_item_name("Material", base) {
                         let key = rbx_dom_weak::ustr(&format!("{mat_name}Name"));
                         if let Some(Variant::String(s)) = ms_inst.properties.get(&key) {
                             if !s.is_empty() {
@@ -444,7 +444,7 @@ fn material_variant_pack_from_ref(doc: &Document, v: Ref) -> Option<(u64, f32)> 
             .or_else(|| content_string(doc.prop(v, &format!("{key}Content"))))?;
         uri.strip_prefix("rbxassetid://").unwrap_or(&uri).trim().parse::<u64>().ok()
     };
-    let pack = rustudio_core::texture_pack::Pack {
+    let pack = studio_core::texture_pack::Pack {
         color: Some(id("ColorMap")?),
         normal: id("NormalMap"),
         roughness: id("RoughnessMap"),
@@ -452,7 +452,7 @@ fn material_variant_pack_from_ref(doc: &Document, v: Ref) -> Option<(u64, f32)> 
         tiling: 1.0,
         ..Default::default()
     };
-    Some((rustudio_core::texture_pack::register_terrain_variant(pack), variant_studs(doc, v)))
+    Some((studio_core::texture_pack::register_terrain_variant(pack), variant_studs(doc, v)))
 }
 
 fn material_variant_pack(doc: &Document, part: Ref, material: u32) -> Option<(u64, f32)> {
@@ -462,7 +462,7 @@ fn material_variant_pack(doc: &Document, part: Ref, material: u32) -> Option<(u6
 
 fn material_variant_ref(doc: &Document, part: Ref, material: u32) -> Option<Ref> {
     let ms = doc.find_child(doc.dom.root_ref(), "MaterialService")?;
-    let mat_name = rustudio_core::doc::enum_item_name("Material", material)?;
+    let mat_name = studio_core::doc::enum_item_name("Material", material)?;
     let name = match doc.prop(part, "MaterialVariant") {
         Some(Variant::String(s)) if !s.is_empty() => s,
         _ => match doc.prop(ms, &format!("{mat_name}Name")) {
@@ -1097,7 +1097,7 @@ fn color_of(v: Option<Variant>) -> Option<[u8; 3]> {
 }
 
 // The property readers are core's (`doc`): physics reads them too.
-pub use rustudio_core::doc::{f32_of, vec3_of, xform_of};
+pub use studio_core::doc::{f32_of, vec3_of, xform_of};
 
 impl Scene {
     pub fn is_part_class(&mut self, class: Ustr) -> bool {
@@ -1352,7 +1352,7 @@ impl Scene {
             || bvh.dynamic.len() > (self.parts.len() / 2).max(8192)
             || bvh.removed_since_build > (self.parts.len() / 2).max(4096);
         if full_rebuild {
-            let _scope = rustudio_core::bench::scope("scene_bvh_rebuild");
+            let _scope = studio_core::bench::scope("scene_bvh_rebuild");
             bvh.rebuild(&self.parts);
         } else if bvh.dynamic_dirty {
             bvh.refresh_dynamic();
@@ -1948,7 +1948,7 @@ impl Scene {
             true
         };
 
-        let cframe_key = rustudio_core::ukey!("CFrame");
+        let cframe_key = studio_core::ukey!("CFrame");
         for (mut sp, old_bound) in old_parts.into_iter().zip(old_bounds) {
             let old_r = sp.r;
             let Some(&new_r) = old_to_new.get(&old_r) else {
@@ -2076,7 +2076,7 @@ impl Scene {
             || !self.changes.removed.is_empty()
             || !self.changes.reposed.is_empty();
         let moved_any = !self.changes.moved.is_empty();
-        if std::env::var_os("RUSTUDIO_ITEMS_DIAG").is_some() {
+        if std::env::var_os("STUDIO_ITEMS_DIAG").is_some() {
             eprintln!(
                 "REKEY old={} new={} surviving={} changed={} moved={} reposed={}",
                 old_part_count,
@@ -2305,7 +2305,7 @@ fn affects_parent_draw(class: &str) -> bool {
         // it depends on, an added / removed subtree, a new rig.
         let mut why = [0u64; 4];
         let mut rigged = RiggedModels::default();
-        let marks_scope = rustudio_core::bench::scope("ss_marks");
+        let marks_scope = studio_core::bench::scope("ss_marks");
         for m in marks {
             match *m {
                 doc::Mark::Prop(r, name)
@@ -2346,7 +2346,7 @@ fn affects_parent_draw(class: &str) -> bool {
                     // 14 skinned body parts each frame; with a streamed region
                     // arriving its limbs were drawn up to 1.25 studs off their
                     // CFrames, none after].
-                    if inert_prop(ns) || (ns == "Transform" && doc.class_of(r).is_some_and(|c| rustudio_core::body::is_rigid_joint(&c))) {
+                    if inert_prop(ns) || (ns == "Transform" && doc.class_of(r).is_some_and(|c| studio_core::body::is_rigid_joint(&c))) {
                         continue;
                     }
                     if let Some(&idx) = self.index.get(&r) {
@@ -2436,7 +2436,7 @@ fn affects_parent_draw(class: &str) -> bool {
                                     let affected = doc.dom.get_by_ref(c).is_some_and(|ch| match sibling_kind {
                                         1 => is_humanoid_affected_part(doc, ch),
                                         2 => ch.class == "Part" && is_r6_limb_name(&ch.name),
-                                        _ => rustudio_core::assets::clothing_role(&ch.name).is_some(),
+                                        _ => studio_core::assets::clothing_role(&ch.name).is_some(),
                                     });
                                     if affected {
                                         full.insert(c);
@@ -2467,11 +2467,11 @@ fn affects_parent_draw(class: &str) -> bool {
         if !deferred.is_empty() {
             full.extend(deferred.drain(..));
         }
-        let _draws_scope = rustudio_core::bench::scope("ss_part_draw");
-        rustudio_core::bench::add("ss_full_count", 0.0, full.len() as u64);
+        let _draws_scope = studio_core::bench::scope("ss_part_draw");
+        studio_core::bench::add("ss_full_count", 0.0, full.len() as u64);
         for (name, n) in ["count: ss_reread_own", "count: ss_reread_dep", "count: ss_reread_tree", "count: ss_reread_rig"].into_iter().zip(why) {
             if n > 0 {
-                rustudio_core::bench::add(name, n as f64, 1);
+                studio_core::bench::add(name, n as f64, 1);
             }
         }
         let ms_cache = (!full.is_empty() || !restyled.is_empty()).then(|| MaterialServiceCache::build(doc));
@@ -2480,8 +2480,8 @@ fn affects_parent_draw(class: &str) -> bool {
         // Time-budget huge realtime bursts of newly arriving parts so a single
         // streaming wave cannot push Main past a VSync deadline. Existing part
         // updates/removals and deterministic fixed-dt runs never defer.
-        let budget_active = !rustudio_core::sim_clock::on() && full.len() > 256;
-        let draw_t0 = budget_active.then(rustudio_core::time::Instant::now);
+        let budget_active = !studio_core::sim_clock::on() && full.len() > 256;
+        let draw_t0 = budget_active.then(studio_core::time::Instant::now);
         let mut budget_hit = false;
         let mut built_new = 0usize;
         for r in full.iter().copied() {
@@ -2619,7 +2619,7 @@ fn affects_parent_draw(class: &str) -> bool {
     /// avatars about).
     fn rig_relevant(&self, doc: &Document, x: Ref, rigged: &mut RiggedModels) -> bool {
         let Some(inst) = doc.instance_any(x) else { return false };
-        if !rustudio_core::body::is_rigid_joint(inst.class.as_str()) {
+        if !studio_core::body::is_rigid_joint(inst.class.as_str()) {
             return true;
         }
         let skinned = rigged.skinned.get_or_insert_with(|| {
@@ -2855,7 +2855,7 @@ fn is_r6_limb_name(name: &str) -> bool {
 
 #[inline]
 fn is_humanoid_affected_part(doc: &Document, inst: &Instance) -> bool {
-    rustudio_core::assets::clothing_role(&inst.name).is_some()
+    studio_core::assets::clothing_role(&inst.name).is_some()
         || inst.name == "Head"
         || (inst.class == "MeshPart"
             && inst
@@ -2960,7 +2960,7 @@ fn part_draw_with_ctx(
     // checks (and reuse `parent_has_humanoid` from `Scene::rebuild` when
     // available) so plain Parts in large 10k-part Folders never go O(N^2).
     let mut deps = Vec::new();
-    let has_clothing_role = rustudio_core::assets::clothing_role(&inst.name).is_some();
+    let has_clothing_role = studio_core::assets::clothing_role(&inst.name).is_some();
     let is_head_name = inst.name == "Head";
     let has_face_controls = class == "MeshPart"
         && inst
@@ -3117,7 +3117,7 @@ fn part_draw_with_ctx(
         // GeometryService unions keep the main part's CFrame: their geometry
         // sits off-centre in the Size box (mesh_bvh::union_offset).
         if let Some(a) = &mesh_asset {
-            draw_offset = rustudio_core::mesh_bvh::union_offset_for_initial(&a.id, crate::skin::initial_size_of(doc, r), true) * size;
+            draw_offset = studio_core::mesh_bvh::union_offset_for_initial(&a.id, crate::skin::initial_size_of(doc, r), true) * size;
         }
     }
     // GeometryService's MeshParts (fragments) and EditableMesh MeshParts keep
@@ -3125,10 +3125,10 @@ fn part_draw_with_ctx(
     if class == "MeshPart" {
         if let Some(a) = &mesh_asset {
             let initial = crate::skin::initial_size_of(doc, r);
-            if rustudio_core::editable_source::is_raw_local_mesh(&a.id) {
-                if let Some((lo, hi)) = rustudio_core::editable_source::live_bounds(&a.id).or_else(|| {
-                    rustudio_core::assets::generated(&a.id)
-                        .and_then(|b| rustudio_core::mesh::parse(&b).ok())
+            if studio_core::editable_source::is_raw_local_mesh(&a.id) {
+                if let Some((lo, hi)) = studio_core::editable_source::live_bounds(&a.id).or_else(|| {
+                    studio_core::assets::generated(&a.id)
+                        .and_then(|b| studio_core::mesh::parse(&b).ok())
                         .map(|m| (m.min, m.max))
                 }) {
                     let center = (lo + hi) * 0.5;
@@ -3136,7 +3136,7 @@ fn part_draw_with_ctx(
                     draw_offset = center * (size / denom);
                 }
             } else {
-                draw_offset = rustudio_core::mesh_bvh::union_offset_for_initial(&a.id, initial, false) * size;
+                draw_offset = studio_core::mesh_bvh::union_offset_for_initial(&a.id, initial, false) * size;
             }
         }
     }
@@ -3177,7 +3177,7 @@ fn part_draw_with_ctx(
     }
     if class == "TrussPart" {
         mesh_asset = Some(MeshAsset {
-            id: format!("rustudio-truss:{:08x}:{:08x}:{:08x}:{}", size.x.to_bits(), size.y.to_bits(), size.z.to_bits(), enum_u32(doc.prop(r, "Style").or_else(|| doc.prop(r, "style"))).unwrap_or(0)),
+            id: format!("studio-truss:{:08x}:{:08x}:{:08x}:{}", size.x.to_bits(), size.y.to_bits(), size.z.to_bits(), enum_u32(doc.prop(r, "Style").or_else(|| doc.prop(r, "style"))).unwrap_or(0)),
             fit_to_part: true,
             scale: Vec3::ONE,
             offset: Vec3::ZERO,
@@ -3394,7 +3394,7 @@ fn part_draw_with_ctx(
             _ => 0.0,
         }
     };
-    if rustudio_core::assets::clothing_role(&inst.name).is_some() {
+    if studio_core::assets::clothing_role(&inst.name).is_some() {
         if let Some(model) = doc.dom.get_by_ref(inst.parent()) {
             deps.extend(model.children().iter().copied().filter(|c| {
                 doc.class_of(*c)
@@ -3403,7 +3403,7 @@ fn part_draw_with_ctx(
             // The R15 atlas takes its cell colours from the other body parts.
             if r15_look.is_some() {
                 deps.extend(model.children().iter().copied().filter(|c| {
-                    *c != r && doc.dom.get_by_ref(*c).is_some_and(|i| rustudio_core::assets::r15_cell(&i.name).is_some())
+                    *c != r && doc.dom.get_by_ref(*c).is_some_and(|i| studio_core::assets::r15_cell(&i.name).is_some())
                 }));
             }
         }
@@ -3888,7 +3888,7 @@ mod tint_tests {
 
     /// A CharacterMesh scales with its limb over the standard R6 size and
     /// sits by its own origin (Studio 0.747: the Boy
-    /// package on a game's 1.46× rig fills the limbs; rustudio drew it at 1×).
+    /// package on a game's 1.46× rig fills the limbs; studio drew it at 1×).
     #[test]
     fn character_mesh_scales_with_its_limb() {
         let size = |x: f32, y: f32, z: f32| rbx_dom_weak::types::Vector3::new(x, y, z);
@@ -4000,9 +4000,9 @@ fn studio_avatar_mesh(rel: &str) -> Option<String> {
     g.get_or_insert_with(Default::default)
         .entry(rel.to_string())
         .or_insert_with(|| {
-            let bytes = rustudio_core::assets::read_studio_file(&format!("content/avatar/{rel}"))?.as_ref().clone();
-            let id = format!("rbxtemp://rustudio/avatar/{rel}");
-            rustudio_core::assets::register_generated(&id, bytes);
+            let bytes = studio_core::assets::read_studio_file(&format!("content/avatar/{rel}"))?.as_ref().clone();
+            let id = format!("rbxtemp://studio/avatar/{rel}");
+            studio_core::assets::register_generated(&id, bytes);
             Some(id)
         })
         .clone()
@@ -4172,7 +4172,7 @@ mod tests {
     fn an_animated_joint_reposes_skinned_body_parts_without_rereading_them() {
         use crate::skin::{cache_base, Base};
         use rbx_dom_weak::types::{CFrame, Matrix3, Vector3};
-        use rustudio_core::mesh::{Skin, SkinBone};
+        use studio_core::mesh::{Skin, SkinBone};
         let mut doc = Document::new_place();
         let ws = doc.default_parent();
         let at = |y: f32| Variant::CFrame(CFrame::new(Vector3::new(0.0, y, 0.0), Matrix3::identity()));
@@ -4350,7 +4350,7 @@ mod tests {
     #[test]
     fn raycast_candidates_matches_linear_scan_across_random_boxes() {
         use rbx_dom_weak::types::{CFrame, Matrix3, Vector3};
-        use rustudio_core::math::Ray;
+        use studio_core::math::Ray;
 
         let mut seed = 0x1234_5678_9abc_def0u64;
         let mut next_u32 = || {
@@ -4457,7 +4457,7 @@ mod tests {
     #[test]
     fn raycast_candidates_invalidates_after_insert_move_remove_and_rebuild() {
         use rbx_dom_weak::types::{CFrame, Matrix3, Vector3};
-        use rustudio_core::math::Ray;
+        use studio_core::math::Ray;
 
         let cf_at = |x: f32, y: f32, z: f32| {
             Variant::CFrame(CFrame::new(Vector3::new(x, y, z), Matrix3::identity()))
@@ -4609,7 +4609,7 @@ mod tests {
     #[test]
     fn incremental_bvh_avoids_rebuild_and_matches_linear_scan_under_moves_inserts_and_removes() {
         use rbx_dom_weak::types::{CFrame, Color3, Matrix3, Vector3};
-        use rustudio_core::math::Ray;
+        use studio_core::math::Ray;
 
         let mut seed = 0xfeed_face_cafe_babeu64;
         let mut next_u32 = || {
@@ -4782,7 +4782,7 @@ mod tests {
     #[test]
     fn bvh_incremental_growth_avoids_full_rebuild_and_matches_brute_force() {
         use rbx_dom_weak::types::Vector3;
-        use rustudio_core::math::Ray;
+        use studio_core::math::Ray;
         let mut doc = Document::empty();
         let ws = doc.insert(doc.dom.root_ref(), InstanceBuilder::new("Workspace"));
         let make_cf = |p: Vec3| Variant::CFrame(Xform { pos: p, rot: glam::Mat3::IDENTITY }.to_cframe());

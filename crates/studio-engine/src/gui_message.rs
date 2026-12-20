@@ -14,9 +14,9 @@
 use egui::{Color32, Pos2, Rect};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use rustudio_core::assets::AssetStore;
-use rustudio_core::doc::{self, Document};
-use rustudio_core::mech;
+use studio_core::assets::AssetStore;
+use studio_core::doc::{self, Document};
+use studio_core::mech;
 
 use super::Gui;
 
@@ -76,7 +76,7 @@ impl Gui {
     /// Draws the shown Messages and Hints over `rect` (the 3D view), before
     /// the game's GUIs. Call once a frame while the view's GUIs show.
     pub(super) fn draw_messages(&mut self, ctx: &egui::Context, painter: &egui::Painter, store: &mut AssetStore, d: &Document, rect: Rect) {
-        let _p = rustudio_core::bench::scope("gui_messages");
+        let _p = studio_core::bench::scope("gui_messages");
         if self.messages.list.is_empty() || !rect.is_positive() {
             return;
         }

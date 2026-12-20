@@ -1,10 +1,10 @@
 schema = 1
-id = "rustudio.rose-pine"
+id = "studio.rose-pine"
 name = "Rosé Pine"
 version = "1.0.0"
-author = "RusTudio"
+author = "Studio"
 description = "Muted dark UI and Luau syntax theme built on the Rosé Pine palette."
-min_rustudio = "0.8.0"
+min_studio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

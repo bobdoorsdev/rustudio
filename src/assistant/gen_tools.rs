@@ -15,12 +15,12 @@ use rbx_dom_weak::types::{
     Vector3 as RbxVec3,
 };
 use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
-use rustudio_account::assistant::ToolDefinition;
-use rustudio_account::generation::{
+use studio_account::assistant::ToolDefinition;
+use studio_account::generation::{
     GenerationContext, ImageInput, MaterialGenOutput, ModelGenOutput, PrimitiveDependency,
     PrimitiveGenOutput, SuggestedSize, TextureGenOutput,
 };
-use rustudio_core::doc::{self, Document};
+use studio_core::doc::{self, Document};
 use serde_json::{json, Value as J};
 
 use crate::app::Editor;
@@ -623,7 +623,7 @@ pub fn extract_target_mesh_for_texture(
         }
     }
 
-    // Export selection to GLB bytes using Rustudio's built-in glTF/GLB exporter.
+    // Export selection to GLB bytes using Studio's built-in glTF/GLB exporter.
     let glb_bytes = crate::mesh_export::export_selection_glb_bytes(
         &ed.game.doc,
         &[target_ref],
@@ -1217,7 +1217,7 @@ pub fn insert_generated_procedural_model(
     }
 
     let (pm_ref, _gen_ref) =
-        rustudio_engine::runtime::domains::world::procedural_model::insert_procedural_model_tree(
+        studio_engine::runtime::domains::world::procedural_model::insert_procedural_model_tree(
             &mut ed.game.doc,
             ws,
             &built.object_name,
@@ -1241,13 +1241,13 @@ pub fn insert_generated_procedural_model(
     if ed.game.play.is_none() {
         let doc_id = ed.game.doc.id;
         match ed.plugins.with_edit_vm(&mut ed.game.doc, |rt| {
-            rustudio_engine::runtime::domains::world::procedural_model::evaluate_in_runtime(
+            studio_engine::runtime::domains::world::procedural_model::evaluate_in_runtime(
                 rt, pm_ref,
             )
         }) {
             Ok(Ok(_)) => {
                 gen_err =
-                    rustudio_engine::runtime::domains::world::procedural_model::generation_error(
+                    studio_engine::runtime::domains::world::procedural_model::generation_error(
                         doc_id, pm_ref,
                     );
                 ed.game
@@ -1310,11 +1310,11 @@ pub fn insert_generated_mesh(
     let mut dom = if let Some(rbxm) = out.rbxm_bytes.as_deref() {
         Document::decode(rbxm).map_err(|e| format!("Failed to decode generated RBXM: {e}"))?
     } else if let Some(glb) = out.glb_bytes.as_deref() {
-        rustudio_core::asset_import::import_local_bytes(
+        studio_core::asset_import::import_local_bytes(
             "generated_mesh.glb",
             glb,
             None,
-            rustudio_core::asset_import::TargetKind::Workspace,
+            studio_core::asset_import::TargetKind::Workspace,
         )
         .map_err(|e| format!("Failed to import generated GLB: {e}"))?
     } else {
@@ -2020,7 +2020,7 @@ pub fn poll_edit_procedural_models(ed: &mut Editor, ctx: &egui::Context) {
             continue;
         }
         let _ = ed.plugins.with_edit_vm(&mut ed.game.doc, |rt| {
-            rustudio_engine::runtime::domains::world::procedural_model::evaluate_in_runtime(
+            studio_engine::runtime::domains::world::procedural_model::evaluate_in_runtime(
                 rt, pm_ref,
             )
         });

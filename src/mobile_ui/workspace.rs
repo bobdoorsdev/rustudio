@@ -2,7 +2,7 @@
 //! Slot assignments are independent of the HUD preset and phone orientation.
 use super::{glass_border, glass_ink, glass_surface, icon_pill, Editor, MobileDrawer as Tool};
 use egui::{pos2, vec2, Align2, Context, FontId, Id, Pos2, Rect, Sense, Ui, Vec2};
-use rustudio_engine::{theme, ti};
+use studio_engine::{theme, ti};
 
 const SIDE_STRIP: f32 = 30.0;
 const SIDE_GAP: f32 = 5.0;

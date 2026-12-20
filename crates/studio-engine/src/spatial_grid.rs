@@ -16,8 +16,8 @@ use glam::Vec3;
 use mlua::Lua;
 use rbx_dom_weak::types::{Ref, Variant};
 use rustc_hash::{FxHashMap, FxHashSet};
-use rustudio_core::doc::{self, Document};
-use rustudio_core::math::Xform;
+use studio_core::doc::{self, Document};
+use studio_core::math::Xform;
 
 use crate::runtime::domains::world::part as world_part;
 
@@ -609,8 +609,8 @@ fn is_off(d: &Document, r: Ref) -> bool {
 }
 
 fn part_filed_box(d: &Document, r: Ref) -> Option<(Vec3, Vec3)> {
-    let xf: Xform = rustudio_render::scene::xform_of(d, r)?;
-    let size = rustudio_render::scene::vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::ONE);
+    let xf: Xform = studio_render::scene::xform_of(d, r)?;
+    let size = studio_render::scene::vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::ONE);
     let own = size.abs() * 0.5 + Vec3::splat(MARGIN);
     let m = xf.rot;
     let half = m.x_axis.abs() * own.x + m.y_axis.abs() * own.y + m.z_axis.abs() * own.z;
@@ -714,8 +714,8 @@ pub fn active_rigid_link(d: &Document, joint: Ref) -> Option<(Ref, Ref, Ref)> {
 fn root_key(d: &Document, r: Ref, serials: &FxHashMap<Ref, u64>) -> (bool, bool, i32, f32, u64) {
     let anc = is_anchored(d, r);
     let non_massless = !matches!(d.prop(r, "Massless"), Some(Variant::Bool(true)));
-    let rp = rustudio_render::scene::f32_of(d.prop(r, "RootPriority")).unwrap_or(0.0) as i32;
-    let weight = rustudio_physics::physics::root_weight(d, r);
+    let rp = studio_render::scene::f32_of(d.prop(r, "RootPriority")).unwrap_or(0.0) as i32;
+    let weight = studio_physics::physics::root_weight(d, r);
     let ser = serials.get(&r).copied().unwrap_or(0);
     (anc, non_massless, rp, weight, ser)
 }

@@ -35,8 +35,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use glam::{Vec2, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use rustudio_core::doc::Document;
-use rustudio_core::math::Xform;
+use studio_core::doc::Document;
+use studio_core::math::Xform;
 use crate::scene::{content_string, f32_of, vec3_of, xform_of};
 
 /// A garment piece drawn with one body part, in that part's space.
@@ -186,8 +186,8 @@ pub fn draws_garment(doc: &Document, model: Ref, part: Ref) -> bool {
         return false;
     }
     m.children().iter().any(|c| {
-        doc.class_of(*c).is_some_and(|k| rustudio_core::doc::is_a(&k, "Accoutrement"))
-            && rustudio_core::default_scripts::child_named(doc, *c, "Handle")
+        doc.class_of(*c).is_some_and(|k| studio_core::doc::is_a(&k, "Accoutrement"))
+            && studio_core::default_scripts::child_named(doc, *c, "Handle")
                 .is_some_and(|h| is_layered_handle(doc, h) && attached_part(doc, h) == Some(part))
     })
 }
@@ -287,7 +287,7 @@ pub fn fitted(doc: &Document, model: Ref) -> Lookup {
                 });
             }
         } else if class == "Accessory" {
-            let Some(h) = rustudio_core::default_scripts::child_named(doc, *c, "Handle") else {
+            let Some(h) = studio_core::default_scripts::child_named(doc, *c, "Handle") else {
                 continue;
             };
             if !is_layered_handle(doc, h) {
@@ -332,10 +332,10 @@ pub fn fitted(doc: &Document, model: Ref) -> Lookup {
                 // 0.5 and 1 (set through the description, or on the WrapLayer
                 // and refitted; checks/mesh-deform/AUDIT.md (d)).
                 puffiness: f32_of(doc.prop(w, "Puffiness"))
-                    .unwrap_or(rustudio_core::mech::WRAP_PUFFINESS_DEFAULT)
+                    .unwrap_or(studio_core::mech::WRAP_PUFFINESS_DEFAULT)
                     .clamp(
-                        rustudio_core::mech::WRAP_PUFFINESS_MIN,
-                        rustudio_core::mech::WRAP_PUFFINESS_MAX,
+                        studio_core::mech::WRAP_PUFFINESS_MIN,
+                        studio_core::mech::WRAP_PUFFINESS_MAX,
                     ),
             });
         }
@@ -400,9 +400,9 @@ pub fn fitted(doc: &Document, model: Ref) -> Lookup {
         ids.sort();
         ids.dedup();
         for id in &ids {
-            let _ = rustudio_core::assets::prefetch_content_async(id).await;
+            let _ = studio_core::assets::prefetch_content_async(id).await;
         }
-        rustudio_core::studio_vfs::sleep_ms(0).await;
+        studio_core::studio_vfs::sleep_ms(0).await;
         let st = match fit(&job) {
             Ok(f) => State::Ready(Arc::new(f)),
             Err(e) => State::Failed(e),
@@ -416,13 +416,13 @@ pub fn fitted(doc: &Document, model: Ref) -> Lookup {
     Lookup::Pending
 }
 
-fn mesh(id: &str) -> Result<rustudio_core::mesh::MeshData, String> {
-    let b = rustudio_core::assets::content_blocking(id)?;
-    rustudio_core::mesh::parse(&b).map_err(|e| format!("{id}: {e}"))
+fn mesh(id: &str) -> Result<studio_core::mesh::MeshData, String> {
+    let b = studio_core::assets::content_blocking(id)?;
+    studio_core::mesh::parse(&b).map_err(|e| format!("{id}: {e}"))
 }
 
 /// A cage's distinct vertices (position, uv), welded from the triangle list.
-fn cage_points(m: &rustudio_core::mesh::MeshData) -> Vec<(Vec3, Vec2)> {
+fn cage_points(m: &studio_core::mesh::MeshData) -> Vec<(Vec3, Vec2)> {
     let mut seen = HashMap::new();
     let mut out = Vec::new();
     for (p, uv) in m.positions.iter().zip(&m.uvs) {
@@ -447,7 +447,7 @@ fn place(xf: &Xform, origin: &Xform, fit: Vec3, p: Vec3) -> Vec3 {
     xf.apply(origin.apply(p * fit))
 }
 
-fn fit_scale(size: Vec3, initial_size: Option<Vec3>, m: &rustudio_core::mesh::MeshData) -> Vec3 {
+fn fit_scale(size: Vec3, initial_size: Option<Vec3>, m: &studio_core::mesh::MeshData) -> Vec3 {
     let base = initial_size.unwrap_or_else(|| m.max - m.min);
     size / base.max(Vec3::splat(1e-4))
 }
@@ -625,7 +625,7 @@ fn fit(job: &Job) -> Result<Fitted, String> {
                 .collect();
             let nu = uniq.len();
             uniq.extend(covered_outer.iter().map(|(_, p)| *p));
-            rustudio_core::cage_rbf::fit_points(&c_rest, &c_goal, &uniq).map(|q| {
+            studio_core::cage_rbf::fit_points(&c_rest, &c_goal, &uniq).map(|q| {
                 let corners: Vec<Vec3> = corner_ix.iter().map(|i| q[*i]).collect();
                 (corners, q[nu..].to_vec())
             })
@@ -765,13 +765,13 @@ fn fit(job: &Job) -> Result<Fitted, String> {
             let extent = (hi - lo).max(Vec3::splat(1e-4));
             // Bones: the body parts used, at their place in the owner's space.
             let used: Vec<usize> = (0..parts.len()).filter(|i| weight_by_part[*i] > 0.0 || *i == main).collect();
-            let bones: Vec<rustudio_core::mesh::SkinBone> = used
+            let bones: Vec<studio_core::mesh::SkinBone> = used
                 .iter()
                 .map(|&i| {
                     // (skin.rs binds at pos − center: the garment's own centre frame)
                     let b = parts[i].1;
                     let x = Xform { pos: inv.apply(b.pos), rot: inv.rot * b.rot };
-                    rustudio_core::mesh::SkinBone { name: format!("{:?}", parts[i].0), parent: None, rot: x.rot, pos: x.pos }
+                    studio_core::mesh::SkinBone { name: format!("{:?}", parts[i].0), parent: None, rot: x.rot, pos: x.pos }
                 })
                 .collect();
             let corner_bones = infl
@@ -804,7 +804,7 @@ fn fit(job: &Job) -> Result<Fitted, String> {
                 colors: Vec::new(),
                 extent,
                 center,
-                skin: rustudio_core::mesh::Skin {
+                skin: studio_core::mesh::Skin {
                     bones,
                     corner_bones,
                     corner_weights,
@@ -925,7 +925,7 @@ fn deformed_normals(src_pos: &[Vec3], src_nrm: &[Vec3], dst_pos: &[Vec3]) -> Vec
 static CONNECTED_CACHE: OnceLock<Mutex<HashMap<Ref, (u64, u64, Arc<HashSet<Ref>>)>>> = OnceLock::new();
 
 fn is_connecting_joint_class(class: &str) -> bool {
-    rustudio_core::body::is_rigid_joint(class)
+    studio_core::body::is_rigid_joint(class)
         || matches!(
             class,
             "BallSocketConstraint"
@@ -938,8 +938,8 @@ fn is_connecting_joint_class(class: &str) -> bool {
 }
 
 fn connecting_joint_parts(doc: &Document, j: Ref, class: &str) -> Option<(Ref, Ref)> {
-    if rustudio_core::body::is_rigid_joint(class) {
-        return rustudio_core::body::joint_parts(doc, j);
+    if studio_core::body::is_rigid_joint(class) {
+        return studio_core::body::joint_parts(doc, j);
     }
     let att_part = |k: rbx_dom_weak::Ustr| -> Option<Ref> {
         let Variant::Ref(a) = doc.prop_key(j, k)? else {
@@ -947,7 +947,7 @@ fn connecting_joint_parts(doc: &Document, j: Ref, class: &str) -> Option<(Ref, R
         };
         let mut cur = doc.dom.get_by_ref(a)?.parent();
         while let Some(i) = doc.dom.get_by_ref(cur) {
-            if rustudio_core::doc::is_a(&i.class, "BasePart") {
+            if studio_core::doc::is_a(&i.class, "BasePart") {
                 return Some(cur);
             }
             let p = i.parent();
@@ -959,8 +959,8 @@ fn connecting_joint_parts(doc: &Document, j: Ref, class: &str) -> Option<(Ref, R
         None
     };
     Some((
-        att_part(rustudio_core::ukey!("Attachment0"))?,
-        att_part(rustudio_core::ukey!("Attachment1"))?,
+        att_part(studio_core::ukey!("Attachment0"))?,
+        att_part(studio_core::ukey!("Attachment1"))?,
     ))
 }
 
@@ -984,12 +984,12 @@ fn connected_body_parts(doc: &Document, owner: Ref) -> Arc<HashSet<Ref>> {
         .dom
         .get_by_ref(owner)
         .map(|i| i.parent())
-        .filter(|p| doc.dom.get_by_ref(*p).is_some_and(|i| rustudio_core::doc::is_a(&i.class, "Model")));
+        .filter(|p| doc.dom.get_by_ref(*p).is_some_and(|i| studio_core::doc::is_a(&i.class, "Model")));
     if let Some(model) = scope {
         let mut edges: Vec<(Ref, Ref)> = Vec::new();
         for inst in doc.dom.descendants_of(model) {
             if is_connecting_joint_class(&inst.class)
-                && rustudio_core::body::joint_enabled(doc, inst.referent())
+                && studio_core::body::joint_enabled(doc, inst.referent())
             {
                 if let Some((a, b)) = connecting_joint_parts(doc, inst.referent(), &inst.class) {
                     if a != b {
@@ -1124,7 +1124,7 @@ mod tests {
             .collect();
         let body: Vec<Vec3> = inner.iter().map(|&p| p * Vec3::new(2.0, 1.5, 2.0)).collect();
         let flare = Vec3::new(1.5, 0.0, -1.5);
-        let fitted = rustudio_core::cage_rbf::fit_points(&inner, &body, &[flare]).unwrap();
+        let fitted = studio_core::cage_rbf::fit_points(&inner, &body, &[flare]).unwrap();
         assert!(
             (fitted[0] - Vec3::new(3.0, 0.0, -3.0)).length() < 1e-4,
             "expected 2x scaled flare (3, 0, -3), got {:?}",
@@ -1178,7 +1178,7 @@ mod tests {
                 normals: Vec::new(),
                 uvs: Vec::new(),
                 colors: Vec::new(),
-                skin: rustudio_core::mesh::Skin {
+                skin: studio_core::mesh::Skin {
                     bones: Vec::new(),
                     corner_bones: Vec::new(),
                     corner_weights: Vec::new(),

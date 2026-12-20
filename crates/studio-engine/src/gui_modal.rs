@@ -25,7 +25,7 @@ use std::collections::HashMap;
 
 use rbx_dom_weak::types::{Ref, Variant};
 
-use rustudio_core::doc::{self, Document};
+use studio_core::doc::{self, Document};
 use crate::gui::GuiBox;
 
 fn flag(d: &Document, r: Ref, name: &str, default: bool) -> bool {

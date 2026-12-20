@@ -90,9 +90,9 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Capture, String> {
     };
     let v: Value = serde_json::from_slice(&raw).map_err(|e| format!("not JSON: {e}"))?;
     if v.get("tracks").is_some() && v.get("names").is_some() {
-        let mut cap: Capture = serde_json::from_value(v).map_err(|e| format!("not a rustudio capture: {e}"))?;
+        let mut cap: Capture = serde_json::from_value(v).map_err(|e| format!("not a studio capture: {e}"))?;
         if cap.version > CAPTURE_VERSION {
-            return Err(format!("capture version {} is newer than this rustudio reads ({CAPTURE_VERSION})", cap.version));
+            return Err(format!("capture version {} is newer than this studio reads ({CAPTURE_VERSION})", cap.version));
         }
         for t in &mut cap.tracks {
             t.max_dur = t.spans.iter().map(|s| s.dur()).max().unwrap_or(0);
@@ -236,7 +236,7 @@ pub fn to_chrome(cap: &Capture) -> Value {
             "gpu": cap.meta.gpu,
             "render_track": cap.render_track,
             "counter_units": units,
-            "rustudio_extensions": cap.extensions,
+            "studio_extensions": cap.extensions,
         }
     })
 }
@@ -421,7 +421,7 @@ fn from_chrome(events: &[Value], other: Option<&Value>) -> Result<Capture, Strin
         cap.meta.alloc_tracked = o.get("alloc_tracked").and_then(Value::as_bool).unwrap_or(false);
         cap.meta.gpu = s("gpu").unwrap_or_default();
         cap.render_track = o.get("render_track").and_then(Value::as_u64).map(|v| v as u32);
-        if let Some(ext) = o.get("rustudio_extensions").and_then(Value::as_object) {
+        if let Some(ext) = o.get("studio_extensions").and_then(Value::as_object) {
             cap.extensions = ext.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         }
     } else {

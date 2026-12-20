@@ -1,4 +1,4 @@
-id = "rustudio.vscode-keymap"
+id = "studio.vscode-keymap"
 name = "VS Code"
 description = "VS Code Script Editor shortcuts: Ctrl+/ comment, Alt+Up/Down move lines, Shift+Alt+Up/Down duplicate, Ctrl+D select next, F12 go to definition."
 

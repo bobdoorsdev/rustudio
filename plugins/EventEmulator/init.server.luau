@@ -1,6 +1,6 @@
 --!strict
 --[[
-    Rustudio Built-in Suite: Event Emulator (Luau / Vide)
+    Studio Built-in Suite: Event Emulator (Luau / Vide)
 
     Built-in EventEmulator plugin:
       - InputPane with Event Type Dropdown (Theme, RBXEvent, MemStorage),
@@ -37,7 +37,7 @@ local widget = plugin:CreateDockWidgetPluginGui(
 	DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 320, 480, 240, 300)
 )
 widget.Title = "Event Emulator"
-widget.Name = "RustudioEventEmulator"
+widget.Name = "StudioEventEmulator"
 
 local C_BG = StudioTheme.color(Enum.StudioStyleGuideColor.MainBackground)
 local C_HEADER = StudioTheme.color(Enum.StudioStyleGuideColor.Titlebar)

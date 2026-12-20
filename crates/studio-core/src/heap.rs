@@ -73,7 +73,7 @@ pub fn trim_async() {
             return;
         }
         let spawned = std::thread::Builder::new()
-            .name("rustudio-heap-trim".into())
+            .name("studio-heap-trim".into())
             .spawn(|| {
                 trim();
                 RUNNING.store(false, Ordering::Release);

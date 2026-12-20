@@ -37,9 +37,9 @@ use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use super::util::*;
-use rustudio_core::doc::{self, Document};
+use studio_core::doc::{self, Document};
 use crate::ltypes::*;
-use rustudio_core::math::Xform;
+use studio_core::math::Xform;
 use crate::runtime::*;
 
 #[derive(Clone)]
@@ -74,7 +74,7 @@ thread_local! {
     /// Manual sensors' last Sense() readings.
     static SENSED: RefCell<HashMap<Ref, Vec<(String, SensorVal)>>> = RefCell::new(HashMap::new());
     /// Automatic (UpdateType = OnRead) ControllerPartSensor / BuoyancySensor last published state.
-    static LAST_AUTO_SENSOR: RefCell<HashMap<(u64, Ref), rustudio_physics::physics::live::SensorOut>> = RefCell::new(HashMap::new());
+    static LAST_AUTO_SENSOR: RefCell<HashMap<(u64, Ref), studio_physics::physics::live::SensorOut>> = RefCell::new(HashMap::new());
 }
 
 fn one_attachment(d: &Document, r: Ref, class: &str) -> bool {
@@ -82,21 +82,21 @@ fn one_attachment(d: &Document, r: Ref, class: &str) -> bool {
         "VectorForce" | "Torque" | "LinearVelocity" | "AngularVelocity" | "LineForce" | "Plane" => {
             class != "LineForce" && class != "Plane"
         }
-        "AlignPosition" | "AlignOrientation" => rustudio_render::scene::enum_u32(d.prop(r, "Mode")) == Some(0),
+        "AlignPosition" | "AlignOrientation" => studio_render::scene::enum_u32(d.prop(r, "Mode")) == Some(0),
         _ => false,
     }
 }
 
 /// Whether the constraint could act now (everything but "simulated yet").
 fn could_act(d: &Document, r: Ref, class: &str) -> bool {
-    let on = if class == "WeldConstraint" { rustudio_core::body::joint_enabled(d, r) } else { boolp(d, r, "Enabled", true) };
+    let on = if class == "WeldConstraint" { studio_core::body::joint_enabled(d, r) } else { boolp(d, r, "Enabled", true) };
     if !on || !in_workspace(d, r) {
         return false;
     }
     let ends: Vec<Option<Ref>> = if class == "WeldConstraint" {
         vec![refp(d, r, "Part0"), refp(d, r, "Part1")]
     } else {
-        let p = |k: &str| refp(d, r, k).and_then(|a| rustudio_core::body::attachment_part(d, a));
+        let p = |k: &str| refp(d, r, k).and_then(|a| studio_core::body::attachment_part(d, a));
         if one_attachment(d, r, class) {
             vec![p("Attachment0")]
         } else {
@@ -232,7 +232,7 @@ fn dom_part_sensor_raycast(d: &Document, sensor: Ref, host: Ref) -> (Option<Ref>
     if dist <= 1e-5 {
         return (None, ident, Vec3::ZERO);
     }
-    let ladder = rustudio_render::scene::enum_u32(d.prop(sensor, "SensorMode")) == Some(1);
+    let ladder = studio_render::scene::enum_u32(d.prop(sensor, "SensorMode")) == Some(1);
     let dir = if ladder {
         let f = -pxf.rot.z_axis;
         Vec3::new(f.x, 0.0, f.z).normalize_or(Vec3::NEG_Z)
@@ -254,7 +254,7 @@ fn dom_part_sensor_raycast(d: &Document, sensor: Ref, host: Ref) -> (Option<Ref>
         }
         cur = d.dom.get_by_ref(p).map(|i| i.parent());
     }
-    let ray = rustudio_core::math::Ray { origin: pxf.pos, dir };
+    let ray = studio_core::math::Ray { origin: pxf.pos, dir };
     let mut best: Option<(f32, Ref, Xform, Vec3)> = None;
     for i in d.dom.descendants_of(ws) {
         let q = i.referent();
@@ -289,7 +289,7 @@ fn dom_part_sensor_raycast(d: &Document, sensor: Ref, host: Ref) -> (Option<Ref>
         hx.rot.z_axis * l.z.signum()
     }
     .normalize_or(Vec3::Y);
-    let hf = rustudio_physics::controller::hit_frame_from_normal(hit_pos, n, pxf.rot);
+    let hf = studio_physics::controller::hit_frame_from_normal(hit_pos, n, pxf.rot);
     (Some(hit_part), hf, n)
 }
 
@@ -310,11 +310,11 @@ fn read_sensor(lua: &Lua, r: Ref, class: &str) -> mlua::Result<Vec<(String, Sens
             ]
         }
         "FluidForceSensor" => {
-            let on = d.workspace().and_then(|ws| rustudio_render::scene::enum_u32(d.prop(ws, "FluidForces"))) == Some(1);
+            let on = d.workspace().and_then(|ws| studio_render::scene::enum_u32(d.prop(ws, "FluidForces"))) == Some(1);
             let (f, t, c) = match (on, part) {
                 (true, Some(p)) => {
                     let x = xf(d, p, "CFrame").unwrap_or(Xform { pos, rot: Mat3::IDENTITY });
-                    let wv = rustudio_physics::physics::live::with_stats(d.id, |s| s.spin.get(&p).map(|s| s.0))
+                    let wv = studio_physics::physics::live::with_stats(d.id, |s| s.spin.get(&p).map(|s| s.0))
                         .flatten()
                         .unwrap_or(Vec3::ZERO);
                     let wind = d.workspace().and_then(|ws| v3p(d, ws, "GlobalWind")).unwrap_or(Vec3::ZERO);
@@ -339,9 +339,9 @@ fn read_sensor(lua: &Lua, r: Ref, class: &str) -> mlua::Result<Vec<(String, Sens
             vec![("Active".into(), SensorVal::Bool(busy))]
         }
         "ControllerPartSensor" => {
-            let live = rustudio_physics::physics::live::with_stats(d.id, |s| s.sensors.get(&r).copied()).flatten();
+            let live = studio_physics::physics::live::with_stats(d.id, |s| s.sensors.get(&r).copied()).flatten();
             let (sensed_part, hit_frame, hit_normal) = match live {
-                Some(rustudio_physics::physics::live::SensorOut::Part { sensed_part, hit_frame, hit_normal }) => {
+                Some(studio_physics::physics::live::SensorOut::Part { sensed_part, hit_frame, hit_normal }) => {
                     (sensed_part.filter(|p| d.exists(*p)), hit_frame, hit_normal)
                 }
                 _ => match part {
@@ -356,9 +356,9 @@ fn read_sensor(lua: &Lua, r: Ref, class: &str) -> mlua::Result<Vec<(String, Sens
             ]
         }
         "BuoyancySensor" => {
-            let live = rustudio_physics::physics::live::with_stats(d.id, |s| s.sensors.get(&r).copied()).flatten();
+            let live = studio_physics::physics::live::with_stats(d.id, |s| s.sensors.get(&r).copied()).flatten();
             let (touching, submerged) = match live {
-                Some(rustudio_physics::physics::live::SensorOut::Buoyancy { touching_surface, fully_submerged }) => {
+                Some(studio_physics::physics::live::SensorOut::Buoyancy { touching_surface, fully_submerged }) => {
                     (touching_surface, fully_submerged)
                 }
                 _ => (false, false),
@@ -382,7 +382,7 @@ fn fluid(d: &Document, part: Ref, x: &Xform, v: Vec3, w: Vec3) -> (Vec3, Vec3, V
 }
 
 fn sensor_value(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option<Value>> {
-    let manual = rustudio_render::scene::enum_u32(world(lua)?.d().prop(r, "UpdateType")) == Some(1);
+    let manual = studio_render::scene::enum_u32(world(lua)?.d().prop(r, "UpdateType")) == Some(1);
     let readings = if manual {
         SENSED.with(|s| s.borrow().get(&r).cloned()).unwrap_or_default()
     } else {
@@ -436,7 +436,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
         // stores (REE tools/parity/expected/attachment_axes.txt: every
         // `setaxis` line equals its `axis` line, `setsecondary` its `secondary`).
         "SetAxis" | "SetSecondaryAxis" if doc::is_a(class, "Attachment") => (|| {
-            use rustudio_core::math::cf32;
+            use studio_core::math::cf32;
             let v = vec3_arg(args, 1)?;
             let cur = xf(world(lua)?.d(), this, "CFrame")
                 .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
@@ -449,11 +449,11 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
             vec3(lua, Vec3::ZERO).and_then(one)
         }
         "Fire" | "fire" if class == "RocketPropulsion" => {
-            rustudio_physics::physics::live::rocket_fire(this);
+            studio_physics::physics::live::rocket_fire(this);
             none()
         }
         "Abort" if class == "RocketPropulsion" => {
-            rustudio_physics::physics::live::rocket_abort(this);
+            studio_physics::physics::live::rocket_abort(this);
             none()
         }
         "Sense" if doc::is_a(class, "SensorBase") => (|| {
@@ -496,7 +496,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
     // Enabled isn't saved or replicated: it comes from State (bit 0).
     if class == "WeldConstraint" && key == "Enabled" {
         let w = world(lua)?;
-        return Ok(Some(Value::Boolean(rustudio_core::body::joint_enabled(w.d(), r))));
+        return Ok(Some(Value::Boolean(studio_core::body::joint_enabled(w.d(), r))));
     }
     if doc::is_a(class, "Constraint") {
         if key == "Active" {
@@ -603,7 +603,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
         }
         // A new goal may be reached again (the store itself is the runtime's).
         ("BodyPosition", "Position") => {
-            rustudio_physics::physics::live::bp_rearm(r);
+            studio_physics::physics::live::bp_rearm(r);
             Ok(false)
         }
         _ => Ok(false),
@@ -632,7 +632,7 @@ pub fn step(lua: &Lua, _dt: f64) -> mlua::Result<()> {
             Err(_) => return Ok(()),
         };
         let d = w.d();
-        (d.id, rustudio_physics::physics::live::take_reached(d.id))
+        (d.id, studio_physics::physics::live::take_reached(d.id))
     };
     if !reached.is_empty() {
         let mut w = world(lua)?;
@@ -643,8 +643,8 @@ pub fn step(lua: &Lua, _dt: f64) -> mlua::Result<()> {
         }
     }
     let sensor_changes: Vec<Ref> = {
-        let live_sensors: Vec<(Ref, rustudio_physics::physics::live::SensorOut)> =
-            rustudio_physics::physics::live::with_stats(doc_id, |s| {
+        let live_sensors: Vec<(Ref, studio_physics::physics::live::SensorOut)> =
+            studio_physics::physics::live::with_stats(doc_id, |s| {
                 s.sensors.iter().map(|(&r, &v)| (r, v)).collect()
             })
             .unwrap_or_default();
@@ -657,7 +657,7 @@ pub fn step(lua: &Lua, _dt: f64) -> mlua::Result<()> {
             LAST_AUTO_SENSOR.with(|map| {
                 let mut map = map.borrow_mut();
                 for (r, out) in live_sensors {
-                    if !d.exists(r) || rustudio_render::scene::enum_u32(d.prop(r, "UpdateType")) == Some(1) {
+                    if !d.exists(r) || studio_render::scene::enum_u32(d.prop(r, "UpdateType")) == Some(1) {
                         continue;
                     }
                     let prev = map.insert((doc_id, r), out);

@@ -1,17 +1,17 @@
 //! Opt-in live probe: which NewObject a Team Create server refuses (0x104,
 //! "Error while receiving data"). Each case runs on a fresh connection:
-//! join, make sure `ServerStorage.rustudio_tc_probe` exists, send the case's
+//! join, make sure `ServerStorage.studio_tc_probe` exists, send the case's
 //! creates into it, then watch the stream for 6 s. At the end the probe
 //! folder is deleted and a last join checks it is gone. Nothing else in the
 //! place is touched. Run it only against a place whose owner agreed.
 //!
-//!   cargo run --release -p rustudio-net --example tc_create_probe -- UNIVERSE PLACE [ACCOUNT_ID] [case,...]
-use rustudio_net::live::{LiveEvent, LiveSession};
-use rustudio_net::model::LiveModel;
-use rustudio_net::replicator::PropValue as P;
+//!   cargo run --release -p studio-net --example tc_create_probe -- UNIVERSE PLACE [ACCOUNT_ID] [case,...]
+use studio_net::live::{LiveEvent, LiveSession};
+use studio_net::model::LiveModel;
+use studio_net::replicator::PropValue as P;
 use std::time::{Duration, Instant};
 
-const FOLDER: &str = "rustudio_tc_probe";
+const FOLDER: &str = "studio_tc_probe";
 
 type Creates = Vec<(&'static str, Vec<(String, P)>)>;
 
@@ -118,8 +118,8 @@ impl Live {
         while Instant::now() < until {
             match self.session.events.recv_timeout(Duration::from_millis(200)) {
                 Ok(LiveEvent::Batch(ops)) => ops.into_iter().for_each(|op| {
-                    if std::env::var("RUSTUDIO_PROBE_TRACE").is_ok()
-                        && !matches!(op, rustudio_net::replicator::RepOp::Presence { .. } | rustudio_net::replicator::RepOp::Event { .. })
+                    if std::env::var("STUDIO_PROBE_TRACE").is_ok()
+                        && !matches!(op, studio_net::replicator::RepOp::Presence { .. } | studio_net::replicator::RepOp::Event { .. })
                     {
                         println!("  op: {}", format!("{op:?}").chars().take(200).collect::<String>());
                     }
@@ -136,12 +136,12 @@ impl Live {
     }
 }
 
-/// Prints rustudio_net's log lines (debug with RUSTUDIO_PROBE_DEBUG).
+/// Prints studio_net's log lines (debug with STUDIO_PROBE_DEBUG).
 struct Stderr;
 impl log::Log for Stderr {
     fn enabled(&self, m: &log::Metadata) -> bool {
-        m.target().starts_with("rustudio_net")
-            && (m.level() <= log::Level::Info || std::env::var("RUSTUDIO_PROBE_DEBUG").is_ok())
+        m.target().starts_with("studio_net")
+            && (m.level() <= log::Level::Info || std::env::var("STUDIO_PROBE_DEBUG").is_ok())
     }
     fn log(&self, r: &log::Record) {
         if self.enabled(r.metadata()) {
@@ -189,9 +189,9 @@ fn main() {
             Err(e) => println!("CASE {name}: SESSION ENDED: {e}"),
         }
     }
-    // RUSTUDIO_PROBE_SEQ=1: create / delete / check across separate joins
+    // STUDIO_PROBE_SEQ=1: create / delete / check across separate joins
     // (see the step labels); everything lives under the probe folders.
-    if std::env::var("RUSTUDIO_PROBE_SEQ").is_ok_and(|v| v == "1") {
+    if std::env::var("STUDIO_PROBE_SEQ").is_ok_and(|v| v == "1") {
         let step = |label: &str, f: &mut dyn FnMut(&mut Live) -> Result<(), String>| match join(universe, place, account) {
             Ok(mut live) => match f(&mut live).and_then(|_| live.watch(8)) {
                 Ok(()) => println!("{label}: ok"),
@@ -202,7 +202,7 @@ fn main() {
         let look = |live: &Live| {
             let storage = live.storage().unwrap();
             let f = live.child(storage, "Folder", FOLDER);
-            let f2 = live.child(storage, "Folder", "rustudio_tc_probe2");
+            let f2 = live.child(storage, "Folder", "studio_tc_probe2");
             let m = f.and_then(|f| live.child(f, "ModuleScript", "seq_module"));
             let sa = f.and_then(|f| live.child(f, "SurfaceAppearance", "seq_sa"));
             println!("  state: folder {f:x?} folder2 {f2:x?} module {m:x?} surface {sa:x?}");
@@ -213,7 +213,7 @@ fn main() {
             let f = live.create("Folder", storage, vec![named(FOLDER)])?;
             live.create("ModuleScript", f, vec![named("seq_module"), ("Source".into(), P::String("return 1\n".into()))])?;
             live.create("SurfaceAppearance", f, vec![named("seq_sa"), ("AlphaMode".into(), P::Enum(1))])?;
-            live.create("Folder", storage, vec![named("rustudio_tc_probe2")])?;
+            live.create("Folder", storage, vec![named("studio_tc_probe2")])?;
             Ok(())
         });
         step("B delete the surface and folder2", &mut |live| {
@@ -244,16 +244,16 @@ fn main() {
         });
         return;
     }
-    // RUSTUDIO_PROBE_CLEAN=1: delete (or with =check only list) every
-    // ServerStorage child named rustudio_tc_probe*.
-    if let Ok(mode) = std::env::var("RUSTUDIO_PROBE_CLEAN") {
+    // STUDIO_PROBE_CLEAN=1: delete (or with =check only list) every
+    // ServerStorage child named studio_tc_probe*.
+    if let Ok(mode) = std::env::var("STUDIO_PROBE_CLEAN") {
         match join(universe, place, account) {
             Ok(mut live) => {
                 let storage = live.storage().unwrap();
                 let r = live.model.reference(storage).unwrap();
                 let found: Vec<(String, String, Option<u64>, usize)> = live.model.dom().get_by_ref(r).unwrap().children().iter().filter_map(|c| {
                     let i = live.model.dom().get_by_ref(*c)?;
-                    i.name.starts_with("rustudio_tc_probe").then(|| (i.class.to_string(), i.name.clone(), live.model.server_id(*c), live.model.dom().descendants_of(*c).count() - 1))
+                    i.name.starts_with("studio_tc_probe").then(|| (i.class.to_string(), i.name.clone(), live.model.server_id(*c), live.model.dom().descendants_of(*c).count() - 1))
                 }).collect();
                 println!("CLEAN: {} probe instance(s) in ServerStorage", found.len());
                 for (class, name, id, below) in &found {
@@ -270,10 +270,10 @@ fn main() {
         }
         return;
     }
-    // RUSTUDIO_PROBE_SEQ=3: three childless folders (indices 1, 2, 3 of one
+    // STUDIO_PROBE_SEQ=3: three childless folders (indices 1, 2, 3 of one
     // session's scope); another session deletes only the middle one.
-    if std::env::var("RUSTUDIO_PROBE_SEQ").is_ok_and(|v| v == "3") {
-        let names = ["rustudio_tc_probe_p1", "rustudio_tc_probe_p2", "rustudio_tc_probe_p3"];
+    if std::env::var("STUDIO_PROBE_SEQ").is_ok_and(|v| v == "3") {
+        let names = ["studio_tc_probe_p1", "studio_tc_probe_p2", "studio_tc_probe_p3"];
         let ids = |live: &Live| {
             let storage = live.storage().unwrap();
             names.map(|n| live.child(storage, "Folder", n))
@@ -285,7 +285,7 @@ fn main() {
             },
             Err(e) => println!("{label}: join failed {e}"),
         };
-        if std::env::var("RUSTUDIO_PROBE_SKIP_A").is_err() { run("A create p1 p2 p3", &mut |live| {
+        if std::env::var("STUDIO_PROBE_SKIP_A").is_err() { run("A create p1 p2 p3", &mut |live| {
             let storage = live.storage()?;
             for n in names {
                 let id = live.create("Folder", storage, vec![named(n)])?;
@@ -296,7 +296,7 @@ fn main() {
         run("B delete p2 only", &mut |live| {
             let found = ids(live);
             println!("  before: {found:x?}");
-            let target = std::env::var("RUSTUDIO_PROBE_TARGET").ok().and_then(|t| t.parse::<usize>().ok()).unwrap_or(1);
+            let target = std::env::var("STUDIO_PROBE_TARGET").ok().and_then(|t| t.parse::<usize>().ok()).unwrap_or(1);
             if let Some(id) = found[target] {
                 println!("  deleting {} {id:#x}", names[target]);
                 live.session.send_delete(id).map_err(|e| e.to_string())?;
@@ -309,10 +309,10 @@ fn main() {
         });
         return;
     }
-    // RUSTUDIO_PROBE_SEQ=2: is it "had children" or "the session's first
+    // STUDIO_PROBE_SEQ=2: is it "had children" or "the session's first
     // referent" that a delete can't remove?
-    if std::env::var("RUSTUDIO_PROBE_SEQ").is_ok_and(|v| v == "2") {
-        let names = ["rustudio_tc_probe_first", "rustudio_tc_probe_parent"];
+    if std::env::var("STUDIO_PROBE_SEQ").is_ok_and(|v| v == "2") {
+        let names = ["studio_tc_probe_first", "studio_tc_probe_parent"];
         let ids = |live: &Live| {
             let storage = live.storage().unwrap();
             names.map(|n| live.child(storage, "Folder", n))
@@ -324,7 +324,7 @@ fn main() {
             },
             Err(e) => println!("{label}: join failed {e}"),
         };
-        if std::env::var("RUSTUDIO_PROBE_SKIP_A").is_err() { run("A create first (childless) then parent (with a child)", &mut |live| {
+        if std::env::var("STUDIO_PROBE_SKIP_A").is_err() { run("A create first (childless) then parent (with a child)", &mut |live| {
             let storage = live.storage()?;
             let first = live.create("Folder", storage, vec![named(names[0])])?;
             let parent = live.create("Folder", storage, vec![named(names[1])])?;
@@ -347,9 +347,9 @@ fn main() {
         });
         return;
     }
-    // RUSTUDIO_PROBE_DELETE=1: delete one child of each class in the probe
+    // STUDIO_PROBE_DELETE=1: delete one child of each class in the probe
     // folder, then report from a fresh join which are still there.
-    if std::env::var("RUSTUDIO_PROBE_DELETE").is_ok() {
+    if std::env::var("STUDIO_PROBE_DELETE").is_ok() {
         let mut targets = Vec::new();
         let first = join(universe, place, account);
         if let Err(e) = &first {
@@ -387,9 +387,9 @@ fn main() {
         }
         return;
     }
-    // RUSTUDIO_PROBE_CLEANUP=nil sets each probe folder's Parent to nil
+    // STUDIO_PROBE_CLEANUP=nil sets each probe folder's Parent to nil
     // instead of deleting it.
-    if std::env::var("RUSTUDIO_PROBE_CLEANUP").is_ok_and(|v| v == "nil") {
+    if std::env::var("STUDIO_PROBE_CLEANUP").is_ok_and(|v| v == "nil") {
         if let Ok(mut live) = join(universe, place, account) {
             let storage = live.storage().unwrap();
             if let Some(f) = live.child(storage, "Folder", FOLDER) {
@@ -400,9 +400,9 @@ fn main() {
         }
     }
     // Clean up: delete every probe folder, then check from a fresh join.
-    // RUSTUDIO_PROBE_CLEANUP=children deletes each folder's descendants
+    // STUDIO_PROBE_CLEANUP=children deletes each folder's descendants
     // (deepest first) before the folder itself.
-    let children_first = std::env::var("RUSTUDIO_PROBE_CLEANUP").is_ok_and(|v| v == "children");
+    let children_first = std::env::var("STUDIO_PROBE_CLEANUP").is_ok_and(|v| v == "children");
     for round in 0..3 {
         match join(universe, place, account) {
             Ok(mut live) => {

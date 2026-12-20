@@ -16,7 +16,7 @@
 //! that function) or for any member of a class listed in `ANY_KEY`, worked
 //! out once per (class, member) (runtime_routes.rs). A domain that answers
 //! a member it never spells out (a computed key, a table filled at run
-//! time) must list its class in `ANY_KEY`; `RUSTUDIO_ROUTE_CHECK=1`
+//! time) must list its class in `ANY_KEY`; `STUDIO_ROUTE_CHECK=1`
 //! reports any skipped domain that would have answered.
 //! - `newindex(lua, r, class, key, &value) -> Result<bool>` (true = handled)
 //! - `write_acts(class, key) -> bool` (a plain property write has behaviour)
@@ -176,7 +176,7 @@ pub fn events() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
 }
 
 pub fn event_exists(class: &str, name: &str) -> bool {
-    events().any(|(e, b)| *e == name && rustudio_core::doc::is_a(class, b))
+    events().any(|(e, b)| *e == name && studio_core::doc::is_a(class, b))
 }
 
 
@@ -295,7 +295,7 @@ fn claimed_in(words: &[&str], pairs: &[(&str, &str)], class: &str, key: &str) ->
     pairs[start..]
         .iter()
         .take_while(|(k, _)| *k == key)
-        .any(|(_, c)| !is_class(c) || rustudio_core::doc::is_a(class, c))
+        .any(|(_, c)| !is_class(c) || studio_core::doc::is_a(class, c))
 }
 
 /// Whether slot `claimer`'s prop_get code names `key` for `class`.
@@ -305,7 +305,7 @@ fn claimed(claimer: usize, class: &str, key: &str) -> bool {
 }
 
 fn is_class(name: &str) -> bool {
-    rustudio_core::doc::db().classes.contains_key(name) || rustudio_core::api::get().is_some_and(|a| a.classes.contains_key(name))
+    studio_core::doc::db().classes.contains_key(name) || studio_core::api::get().is_some_and(|a| a.classes.contains_key(name))
 }
 
 /// Classes a domain answers any member of (its prop_get looks the key up
@@ -576,11 +576,11 @@ pub fn call_claims_shadow(class: &str, name: &str, _core: bool, core_base: Optio
         };
         let mut hidden = false;
         let listed = bases.iter().any(|b| {
-            if !rustudio_core::doc::is_a(class, b) {
+            if !studio_core::doc::is_a(class, b) {
                 return false;
             }
             let shown = core_base.is_none_or(|cb| {
-                *b == cb || !rustudio_core::doc::is_a(cb, b) || !DEFERS_TO_CORE.iter().any(|(dd, mm)| *dd == d && *mm == name)
+                *b == cb || !studio_core::doc::is_a(cb, b) || !DEFERS_TO_CORE.iter().any(|(dd, mm)| *dd == d && *mm == name)
             });
             hidden |= !shown;
             shown
@@ -634,10 +634,10 @@ pub fn call_masked_check(
     None
 }
 
-/// `RUSTUDIO_ROUTE_CHECK=1`: every read also asks the domains its route
+/// `STUDIO_ROUTE_CHECK=1`: every read also asks the domains its route
 /// skipped, and reports any that answers (a member a claim missed).
 pub fn route_check_on() -> bool {
-    static ON: LazyLock<bool> = LazyLock::new(|| std::env::var_os("RUSTUDIO_ROUTE_CHECK").is_some());
+    static ON: LazyLock<bool> = LazyLock::new(|| std::env::var_os("STUDIO_ROUTE_CHECK").is_some());
     *ON
 }
 
@@ -711,55 +711,55 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
     let edit = crate::runtime::world(lua).is_ok_and(|w| w.mode == crate::runtime::RunMode::Edit);
     if !edit {
         {
-            let _s = rustudio_core::bench::scope("dstep_pages");
+            let _s = studio_core::bench::scope("dstep_pages");
             pages::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_web_social");
+            let _s = studio_core::bench::scope("dstep_web_social");
             web_social::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_avatar");
+            let _s = studio_core::bench::scope("dstep_avatar");
             avatar::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_data");
+            let _s = studio_core::bench::scope("dstep_data");
             data::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_anim");
+            let _s = studio_core::bench::scope("dstep_anim");
             anim::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_world");
+            let _s = studio_core::bench::scope("dstep_world");
             world::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_geometry");
+            let _s = studio_core::bench::scope("dstep_geometry");
             geometry::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_gui_input");
+            let _s = studio_core::bench::scope("dstep_gui_input");
             gui_input::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_media");
+            let _s = studio_core::bench::scope("dstep_media");
             media::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_services");
+            let _s = studio_core::bench::scope("dstep_services");
             services::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_players_chat");
+            let _s = studio_core::bench::scope("dstep_players_chat");
             players_chat::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_assets_cloud");
+            let _s = studio_core::bench::scope("dstep_assets_cloud");
             assets_cloud::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_testing");
+            let _s = studio_core::bench::scope("dstep_testing");
             testing::step(lua, dt)?;
         }
     } else {
@@ -768,27 +768,27 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         // chat/players, web shop). Keep camera interp, GUI/input, explicit
         // plugin audio, RunService timing, asset fetches, and test/debug hooks.
         {
-            let _s = rustudio_core::bench::scope("dstep_world");
+            let _s = studio_core::bench::scope("dstep_world");
             world::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_gui_input");
+            let _s = studio_core::bench::scope("dstep_gui_input");
             gui_input::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_media");
+            let _s = studio_core::bench::scope("dstep_media");
             media::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_services");
+            let _s = studio_core::bench::scope("dstep_services");
             services::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_assets_cloud");
+            let _s = studio_core::bench::scope("dstep_assets_cloud");
             assets_cloud::step(lua, dt)?;
         }
         {
-            let _s = rustudio_core::bench::scope("dstep_testing");
+            let _s = studio_core::bench::scope("dstep_testing");
             testing::step(lua, dt)?;
         }
     }

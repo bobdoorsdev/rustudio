@@ -3,10 +3,10 @@
 //! Shift+wheel scrolls the lanes, drag pans, click pins a scope to the
 //! sidebar, double-click zooms to it. The search box dims what doesn't match.
 
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
-use rustudio_core::profiler::{analysis, Capture, Cat, SpanRec, Track};
+use studio_core::profiler::{analysis, Capture, Cat, SpanRec, Track};
 
 use crate::theme::*;
 use crate::{display_name, ms, ProfilerWindow, Sel};
@@ -384,7 +384,7 @@ fn tooltip(w: &ProfilerWindow, ui: &Ui, cap: &Capture, t: &Track, s: &SpanRec, a
                         kv(ui, "Instructions", &analysis::fmt_instr(s.instr), crate::theme::text());
                     }
                     if s.alloc > 0 {
-                        kv(ui, "Allocated", &rustudio_core::profiler::Unit::Bytes.format(s.alloc as f64), crate::theme::text());
+                        kv(ui, "Allocated", &studio_core::profiler::Unit::Bytes.format(s.alloc as f64), crate::theme::text());
                     }
                 }
             });
@@ -433,7 +433,7 @@ fn span_side(w: &mut ProfilerWindow, ui: &mut Ui, cap: &Capture, t: &Track, s: &
     header(ui, &name, Some((s.cat, w.prefs.style.cat_color(s.cat))), &format!("{lane} · depth {} · frame #{}", s.depth, crate::spaced(fno)));
     if let Some(src) = cap.location(s.loc) {
         ui.add(egui::Label::new(egui::RichText::new(src).font(egui::FontId::monospace(11.0)).color(crate::theme::faint())).truncate())
-            .on_hover_text("Where in rustudio's source this scope is opened");
+            .on_hover_text("Where in studio's source this scope is opened");
         ui.add_space(6.0);
     }
     let (own, _) = self_and_parent(cap, t, s);
@@ -448,7 +448,7 @@ fn span_side(w: &mut ProfilerWindow, ui: &mut Ui, cap: &Capture, t: &Track, s: &
         kv(ui, "Instructions", &analysis::fmt_instr(s.instr), crate::theme::text());
     }
     if cap.meta.alloc_tracked {
-        kv(ui, "Allocated", &rustudio_core::profiler::Unit::Bytes.format(s.alloc as f64), crate::theme::text());
+        kv(ui, "Allocated", &studio_core::profiler::Unit::Bytes.format(s.alloc as f64), crate::theme::text());
     }
 
     // across frames (refreshed 4 times a second)
@@ -543,7 +543,7 @@ fn span_side(w: &mut ProfilerWindow, ui: &mut Ui, cap: &Capture, t: &Track, s: &
 /// Nothing pinned: the selected frame (or range) at a glance.
 fn frame_side(w: &mut ProfilerWindow, ui: &mut Ui, cap: &Capture, lanes: &[&Track]) {
     let (t0, t1) = w.sel_range(cap);
-    let frames = analysis::frames_in(cap, rustudio_core::profiler::FrameKind::Render, t0, t1).count().max(1);
+    let frames = analysis::frames_in(cap, studio_core::profiler::FrameKind::Render, t0, t1).count().max(1);
     let title = match (w.sel, w.sel_frame(cap)) {
         (Sel::Range(..), _) => format!("{} frames", crate::spaced(frames as u64)),
         (_, Some((i, _))) => format!("Frame #{}", crate::spaced(cap.frames_trimmed + i as u64)),

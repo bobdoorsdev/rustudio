@@ -1,7 +1,7 @@
 //! Crash reports: a panic (any thread) or a fatal signal writes
-//! `~/.cache/rustudio/crash/<timestamp>-<pid>.txt` with a backtrace, and the
+//! `~/.cache/studio/crash/<timestamp>-<pid>.txt` with a backtrace, and the
 //! next start lists any report it hasn't mentioned yet in Output. A crash is
-//! never silent, even when rustudio was started from a launcher with no
+//! never silent, even when studio was started from a launcher with no
 //! terminal.
 
 use std::backtrace::Backtrace;
@@ -17,7 +17,7 @@ pub fn dir() -> PathBuf {
     if let Some(ext) = crate::android_ffi::logs_dir() {
         return ext.join("crash");
     }
-    crate::paths::cache().join("rustudio").join("crash")
+    crate::paths::cache().join("studio").join("crash")
 }
 
 /// The report file named for this process (made at install, so the signal
@@ -61,10 +61,10 @@ fn args_line() -> String {
 
 fn header(kind: &str) -> String {
     format!(
-        "rustudio {} ({}) crashed: {kind}\npid {}\nargs: {}\n\n",
+        "studio {} ({}) crashed: {kind}\npid {}\nargs: {}\n\n",
         env!("CARGO_PKG_VERSION"),
-        option_env!("RUSTUDIO_GIT_SHA")
-            .or(option_env!("RUSTUDIO_GIT"))
+        option_env!("STUDIO_GIT_SHA")
+            .or(option_env!("STUDIO_GIT"))
             .unwrap_or("unknown commit"),
         std::process::id(),
         args_line()
@@ -122,7 +122,7 @@ pub fn install() {
                 header("panic")
             );
             if let Some(p) = write_report(&body) {
-                eprintln!("rustudio: crash report written to {}", p.display());
+                eprintln!("studio: crash report written to {}", p.display());
             }
         }
         default_hook(info);
@@ -410,7 +410,7 @@ extern "C" fn on_signal(sig: libc::c_int, info: *mut libc::siginfo_t, ctx: *mut 
                     let w = |b: &[u8]| {
                         libc::write(fd, b.as_ptr().cast(), b.len());
                     };
-                    w(b"rustudio crashed: fatal signal ");
+                    w(b"studio crashed: fatal signal ");
                     w(sig_name(sig));
                     w(b"\n\n");
                     libc::alarm(5);
@@ -460,11 +460,11 @@ pub fn record_platform_exception(kind: &str, summary: &str, details: &str) {
     if !WRITTEN.swap(true, Ordering::SeqCst) {
         crate::diagnostics::fatal_note(&format!("{kind}: {summary}"));
         let body = format!(
-            "rustudio crashed: fatal {kind}: {summary}\n\n{}{details}\n",
+            "studio crashed: fatal {kind}: {summary}\n\n{}{details}\n",
             header(kind)
         );
         if let Some(p) = write_report(&body) {
-            eprintln!("rustudio: crash report written to {}", p.display());
+            eprintln!("studio: crash report written to {}", p.display());
         }
     }
 }
@@ -529,7 +529,7 @@ pub fn unseen_reports() -> Vec<String> {
         // The first line after the header that says what happened.
         let what = text
             .lines()
-            .find(|l| l.starts_with("panic in thread") || l.starts_with("rustudio crashed: fatal"))
+            .find(|l| l.starts_with("panic in thread") || l.starts_with("studio crashed: fatal"))
             .unwrap_or("crash")
             .to_string();
         let msg = text
@@ -539,7 +539,7 @@ pub fn unseen_reports() -> Vec<String> {
             .map(|m| format!(" — {m}"))
             .unwrap_or_default();
         lines.push(format!(
-            "rustudio crashed last time: {what}{msg}. Report: {}",
+            "studio crashed last time: {what}{msg}. Report: {}",
             p.display()
         ));
         if let Some(n) = p.file_name().and_then(|n| n.to_str()) {

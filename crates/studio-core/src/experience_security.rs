@@ -83,7 +83,7 @@ static LOCAL_SECRETS_MEM: RwLock<Option<String>> = RwLock::new(None);
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn secrets_path() -> PathBuf {
-    crate::paths::config().join("rustudio").join("local-secrets.json")
+    crate::paths::config().join("studio").join("local-secrets.json")
 }
 
 /// Loads raw `StudioService.Secrets` JSON from memory, disk, or `localStorage`.
@@ -100,7 +100,7 @@ pub fn load_local_secrets_json() -> String {
     {
         web_sys::window()
             .and_then(|w| w.local_storage().ok().flatten())
-            .and_then(|s| s.get_item("rustudio_local_secrets_v1").ok().flatten())
+            .and_then(|s| s.get_item("studio_local_secrets_v1").ok().flatten())
             .unwrap_or_else(|| "{}".to_string())
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -123,7 +123,7 @@ pub fn save_local_secrets_json(json: &str) -> Result<(), String> {
             .and_then(|w| w.local_storage().ok().flatten())
             .ok_or_else(|| "Browser localStorage is unavailable".to_string())?;
         storage
-            .set_item("rustudio_local_secrets_v1", json)
+            .set_item("studio_local_secrets_v1", json)
             .map_err(|e| format!("Failed to save local secrets: {e:?}"))
     }
     #[cfg(not(target_arch = "wasm32"))]

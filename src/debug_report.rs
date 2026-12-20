@@ -4,7 +4,7 @@
 //!   which persists `{ enabled, tag }` in `localStorage` (`rsw.debug`), relays
 //!   logs to `POST ./__debug_log`, and shows the floating Copy Logs pill.
 //! - **Desktop (`not(wasm32)`)**: formats a scrubbed report from the always-on
-//!   local ring buffer (`rustudio_core::log`), recent Output warnings/errors,
+//!   local ring buffer (`studio_core::log`), recent Output warnings/errors,
 //!   the per-process diagnostics log, and optionally the latest crash report.
 //!   Nothing is sent over the network until the user explicitly clicks
 //!   **Send Report** (or uses offline **Copy Report** / **Save to File…**).
@@ -14,18 +14,18 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use rustudio_core::ios_dialog as rfd;
+use studio_core::ios_dialog as rfd;
 
 use egui::{Color32, RichText, Vec2};
 #[cfg(not(target_arch = "wasm32"))]
 use egui::{Align2, CornerRadius, Margin, Stroke};
-use rustudio_core::log::{self as core_log, LogLine};
+use studio_core::log::{self as core_log, LogLine};
 #[cfg(not(target_arch = "wasm32"))]
-use rustudio_core::log::Level;
-use rustudio_core::time::Instant;
-use rustudio_engine::theme;
+use studio_core::log::Level;
+use studio_core::time::Instant;
+use studio_engine::theme;
 
-pub const DEFAULT_DEBUG_REPORT_URL: &str = "https://web.rustudio.org/__debug_log";
+pub const DEFAULT_DEBUG_REPORT_URL: &str = "https://web.studio.org/__debug_log";
 #[cfg(not(target_arch = "wasm32"))]
 const SEND_BATCH_MAX_BYTES: usize = 56 * 1024;
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,9 +40,9 @@ const OUTPUT_TAIL_LINES_NORMAL: usize = 40;
 #[cfg(not(target_arch = "wasm32"))]
 const OUTPUT_TAIL_LINES_VERBOSE: usize = 80;
 
-/// Resolves the Desktop debug report endpoint (`RUSTUDIO_DEBUG_REPORT_URL` or default).
+/// Resolves the Desktop debug report endpoint (`STUDIO_DEBUG_REPORT_URL` or default).
 pub fn debug_report_url() -> String {
-    resolve_debug_report_url(std::env::var("RUSTUDIO_DEBUG_REPORT_URL").ok().as_deref())
+    resolve_debug_report_url(std::env::var("STUDIO_DEBUG_REPORT_URL").ok().as_deref())
 }
 
 pub fn resolve_debug_report_url(env_override: Option<&str>) -> String {
@@ -99,8 +99,8 @@ mod web_bridge {
                 let _ = func.call2(&api, &JsValue::from_bool(enabled), &JsValue::from_str(tag));
             }
         }
-        rustudio_core::rustudio_settings::set_bool("debug_logging", enabled);
-        rustudio_core::rustudio_settings::flush();
+        studio_core::studio_settings::set_bool("debug_logging", enabled);
+        studio_core::studio_settings::flush();
     }
 
     pub fn copy_logs() -> bool {
@@ -148,7 +148,7 @@ pub fn is_debug_logging_enabled() -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        rustudio_core::rustudio_settings::debug_logging()
+        studio_core::studio_settings::debug_logging()
     }
 }
 
@@ -162,8 +162,8 @@ pub fn set_debug_logging_enabled(enabled: bool, tag: Option<&str>) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let _ = tag;
-        rustudio_core::rustudio_settings::set_bool("debug_logging", enabled);
-        rustudio_core::rustudio_settings::flush();
+        studio_core::studio_settings::set_bool("debug_logging", enabled);
+        studio_core::studio_settings::flush();
         core_log::record_debug(
             "config",
             if enabled {
@@ -179,7 +179,7 @@ pub fn set_debug_logging_enabled(enabled: bool, tag: Option<&str>) {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn latest_crash_report() -> Option<(String, String)> {
-    latest_crash_report_in(&rustudio_core::crash::dir())
+    latest_crash_report_in(&studio_core::crash::dir())
 }
 
 pub fn latest_crash_report_in(dir: &std::path::Path) -> Option<(String, String)> {
@@ -206,7 +206,7 @@ pub fn latest_crash_report_in(dir: &std::path::Path) -> Option<(String, String)>
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_diagnostics_tail(verbose: bool) -> String {
-    let Some(path) = rustudio_core::diagnostics::path() else {
+    let Some(path) = studio_core::diagnostics::path() else {
         return String::new();
     };
     read_diag_file_tail(path, verbose)
@@ -224,9 +224,9 @@ fn read_diag_file_tail(path: &std::path::Path, verbose: bool) -> String {
             verbose
                 || l.contains(" WARN ")
                 || l.contains(" ERROR ")
-                || l.contains("rustudio::crash")
-                || l.contains("rustudio::gpu")
-                || l.contains("rustudio::mem")
+                || l.contains("studio::crash")
+                || l.contains("studio::gpu")
+                || l.contains("studio::mem")
         })
         .collect();
     let start = filtered.len().saturating_sub(limit);
@@ -264,7 +264,7 @@ fn read_previous_session_diag_tail_in(
                 current_log != Some(p.as_path())
                     && p.file_name()
                         .and_then(|n| n.to_str())
-                        .is_some_and(|n| n.starts_with("rustudio-") && n.ends_with(&suffix))
+                        .is_some_and(|n| n.starts_with("studio-") && n.ends_with(&suffix))
             })
             .max()
     } else {
@@ -277,7 +277,7 @@ fn read_previous_session_diag_tail_in(
                 current_log != Some(p.as_path())
                     && p.file_name()
                         .and_then(|n| n.to_str())
-                        .is_some_and(|n| n.starts_with("rustudio-") && n.ends_with(".log"))
+                        .is_some_and(|n| n.starts_with("studio-") && n.ends_with(".log"))
             })
             .max()
     };
@@ -290,8 +290,8 @@ fn read_previous_session_diag_tail_in(
         && !tail.lines().any(|l| {
             l.contains(" WARN ")
                 || l.contains(" ERROR ")
-                || l.contains("rustudio::crash")
-                || l.contains("rustudio::mem")
+                || l.contains("studio::crash")
+                || l.contains("studio::mem")
         })
     {
         return String::new();
@@ -301,7 +301,7 @@ fn read_previous_session_diag_tail_in(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_previous_session_diag_tail(crash_name: Option<&str>, verbose: bool) -> String {
-    let Some(current) = rustudio_core::diagnostics::path() else {
+    let Some(current) = studio_core::diagnostics::path() else {
         return String::new();
     };
     let Some(dir) = current.parent() else {
@@ -338,7 +338,7 @@ pub fn build_desktop_report(
     output: &[LogLine],
     crash: Option<&(String, String)>,
 ) -> String {
-    let verbose = rustudio_core::rustudio_settings::debug_logging();
+    let verbose = studio_core::studio_settings::debug_logging();
     let output_tail = format_output_tail(output, verbose);
     let diag_tail = read_diagnostics_tail(verbose);
     let prev_diag_tail = read_previous_session_diag_tail(crash.map(|(name, _)| name.as_str()), verbose);
@@ -370,7 +370,7 @@ fn post_report_batches(url: &str, report: &str) -> Result<(), String> {
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(15)))
-        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("studio/", env!("CARGO_PKG_VERSION")))
         .http_status_as_error(false)
         .build()
         .into();
@@ -541,7 +541,7 @@ impl DebugReportDialog {
         } else {
             "Send Debug Report"
         })
-        .id(egui::Id::new("rustudio_debug_report_modal"))
+        .id(egui::Id::new("studio_debug_report_modal"))
         .order(egui::Order::Foreground)
         .open(&mut open)
         .collapsible(false)
@@ -581,11 +581,11 @@ impl DebugReportDialog {
         }
         let count = self.unseen_crashes.len();
         let label = if count == 1 {
-            "Rustudio crashed in the previous session."
+            "Studio crashed in the previous session."
         } else {
-            "Rustudio crashed in a previous session."
+            "Studio crashed in a previous session."
         };
-        egui::Area::new(egui::Id::new("rustudio_crash_notice"))
+        egui::Area::new(egui::Id::new("studio_crash_notice"))
             .anchor(Align2::RIGHT_TOP, Vec2::new(-12.0, 56.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
@@ -745,7 +745,7 @@ impl DebugReportDialog {
     #[cfg(not(target_arch = "wasm32"))]
     fn desktop_body(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, output: &[LogLine]) {
         let meta = core_log::boot_meta();
-        let mut verbose = rustudio_core::rustudio_settings::debug_logging();
+        let mut verbose = studio_core::studio_settings::debug_logging();
         let entry_count = core_log::debug_entry_count();
 
         egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
@@ -835,7 +835,7 @@ impl DebugReportDialog {
             #[cfg(any(target_os = "android", target_os = "ios"))]
             {
                 ui.add_space(6.0);
-                let sid = rustudio_core::android_telemetry::session_id();
+                let sid = studio_core::android_telemetry::session_id();
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Session ID:").color(theme::text_dim()));
                     ui.label(RichText::new(sid).monospace().strong());
@@ -844,12 +844,12 @@ impl DebugReportDialog {
                         self.set_feedback(format!("Copied Session ID: {sid}"));
                     }
                 });
-                let mut auto_on = rustudio_core::android_telemetry::enabled();
+                let mut auto_on = studio_core::android_telemetry::enabled();
                 if ui
                     .checkbox(&mut auto_on, "Auto-upload early-access diagnostics & perf logs")
                     .changed()
                 {
-                    rustudio_core::android_telemetry::set_enabled(auto_on);
+                    studio_core::android_telemetry::set_enabled(auto_on);
                 }
             }
 
@@ -894,7 +894,7 @@ impl DebugReportDialog {
                     let crash_opt = self.include_crash.then_some(self.latest_crash.as_ref()).flatten();
                     let sid = core_log::generate_report_id(&self.tag);
                     let payload = build_desktop_report(&sid, &self.note, output, crash_opt);
-                    let default_name = format!("rustudio-debug-{sid}.txt");
+                    let default_name = format!("studio-debug-{sid}.txt");
                     let dialog = rfd::AsyncFileDialog::new()
                         .add_filter("Text report", &["txt", "log"])
                         .set_file_name(default_name);
@@ -922,18 +922,18 @@ impl DebugReportDialog {
                 if ui.button("Share Report").clicked() {
                     let crash_opt = self.include_crash.then_some(self.latest_crash.as_ref()).flatten();
                     let sid = if self.tag.is_empty() {
-                        rustudio_core::android_telemetry::session_id().to_string()
+                        studio_core::android_telemetry::session_id().to_string()
                     } else {
                         core_log::generate_report_id(&self.tag)
                     };
                     let payload = build_desktop_report(&sid, &self.note, output, crash_opt);
-                    crate::android_bridge::share_text(&format!("Rustudio Debug Report ({sid})"), &payload);
+                    crate::android_bridge::share_text(&format!("Studio Debug Report ({sid})"), &payload);
                     copied_feedback = Some(format!("Opened share sheet ({} bytes)", payload.len()));
                 }
 
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 if ui.button("Open Logs Folder").clicked() {
-                    if let Err(e) = rustudio_core::diagnostics::open_folder() {
+                    if let Err(e) = studio_core::diagnostics::open_folder() {
                         copied_feedback = Some(format!("Could not open logs folder: {e}"));
                     }
                 }
@@ -1063,7 +1063,7 @@ mod tests {
 
     #[test]
     fn latest_crash_report_picks_newest_and_scrubs_secrets() {
-        let dir = std::env::temp_dir().join(format!("rustudio-crash-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-crash-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("20260101-010000-111.txt"), "older crash").unwrap();
@@ -1110,18 +1110,18 @@ mod tests {
 
     #[test]
     fn crash_session_diag_tail_finds_matching_pid_log() {
-        let dir = std::env::temp_dir().join(format!("rustudio-prev-diag-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-prev-diag-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let prev = dir.join("rustudio-20261214-085300-000-26503.log");
-        let cur = dir.join("rustudio-20261214-085321-000-27000.log");
+        let prev = dir.join("studio-20261214-085300-000-26503.log");
+        let cur = dir.join("studio-20261214-085321-000-27000.log");
         std::fs::write(
             &prev,
-            "2026-12-14T08:53:01Z INFO rustudio::gpu \"GPU: PowerVR Rogue GE8320\"\n\
-             2026-12-14T08:53:17Z ERROR rustudio::gpu \"out of GPU memory: In Device::create_buffer\"\n",
+            "2026-12-14T08:53:01Z INFO studio::gpu \"GPU: PowerVR Rogue GE8320\"\n\
+             2026-12-14T08:53:17Z ERROR studio::gpu \"out of GPU memory: In Device::create_buffer\"\n",
         )
         .unwrap();
-        std::fs::write(&cur, "2026-12-14T08:53:21Z INFO rustudio \"boot\"\n").unwrap();
+        std::fs::write(&cur, "2026-12-14T08:53:21Z INFO studio \"boot\"\n").unwrap();
 
         let tail = read_previous_session_diag_tail_in(&dir, Some(&cur), Some("20261214-155318-26503.txt"), false);
         assert!(tail.contains("PowerVR Rogue GE8320"));
@@ -1138,19 +1138,19 @@ mod tests {
 
         // A clean prior session with only GPU boot INFO should not pollute `prev_diag`
         // when there is no crash file.
-        let clean = dir.join("rustudio-20261214-085310-000-26999.log");
+        let clean = dir.join("studio-20261214-085310-000-26999.log");
         std::fs::write(
             &clean,
-            "2026-12-14T08:53:10Z INFO rustudio::gpu \"GPU: Apple A13 GPU\"\n",
+            "2026-12-14T08:53:10Z INFO studio::gpu \"GPU: Apple A13 GPU\"\n",
         )
         .unwrap();
         assert!(read_previous_session_diag_tail_in(&dir, Some(&cur), None, false).is_empty());
 
-        // Memory telemetry (`rustudio::mem`) is retained in non-verbose tails.
-        let mem = dir.join("rustudio-20261214-085315-000-26998.log");
+        // Memory telemetry (`studio::mem`) is retained in non-verbose tails.
+        let mem = dir.join("studio-20261214-085315-000-26998.log");
         std::fs::write(
             &mem,
-            "2026-12-14T08:53:15Z INFO rustudio::mem \"[mem] heartbeat: footprint=950 MiB, avail=210 MiB\"\n",
+            "2026-12-14T08:53:15Z INFO studio::mem \"[mem] heartbeat: footprint=950 MiB, avail=210 MiB\"\n",
         )
         .unwrap();
         let mem_tail = read_previous_session_diag_tail_in(&dir, Some(&cur), None, false);
@@ -1164,7 +1164,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut state = DebugReportDialog::default();
         state.open = true;
-        let id = egui::Id::new("rustudio_debug_report_modal");
+        let id = egui::Id::new("studio_debug_report_modal");
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 800.0));
 
         let mut run = |raw: egui::RawInput| {

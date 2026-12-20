@@ -1,5 +1,5 @@
 [package]
-name = "rustudio-android"
+name = "studio-android"
 description = "Android NativeActivity entry point for Roblox Studio (packaged by tools/android/build-apk.sh)"
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ name = "studio"
 crate-type = ["cdylib"]
 
 [target.'cfg(target_os = "android")'.dependencies]
-rustudio = { path = "../.." }
-rustudio-core = { path = "../studio-core" }
+studio = { path = "../.." }
+studio-core = { path = "../studio-core" }
 android-activity = { version = "0.6", features = ["native-activity"] }
 log = "0.4"

@@ -5,7 +5,7 @@
 //! Play and again on every run. Bytecode of sources over MIN_MEMORY is kept
 //! for the process; over MIN_DISK (on Android: 4 KB) also in
 //! <cache>/bytecode/, keyed by the source and the compiler (settings and
-//! its output for a probe). RUSTUDIO_NO_BYTECODE_CACHE=1 turns it off.
+//! its output for a probe). STUDIO_NO_BYTECODE_CACHE=1 turns it off.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -23,7 +23,7 @@ const MIN_DISK: usize = if cfg!(any(target_os = "android", target_os = "ios")) {
 const MEMORY_CAP: usize = if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { 128 * 1024 * 1024 } else { 768 * 1024 * 1024 };
 
 fn memory_cap() -> usize {
-    if cfg!(target_os = "ios") && rustudio_core::platform::ios_is_low_ram() {
+    if cfg!(target_os = "ios") && studio_core::platform::ios_is_low_ram() {
         32 * 1024 * 1024
     } else {
         MEMORY_CAP
@@ -147,13 +147,13 @@ pub fn compile_o2_fallback(source: &str) -> Option<Vec<u8>> {
 
 fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_NO_BYTECODE_CACHE").is_none_or(|v| v == "0"))
+    *ON.get_or_init(|| std::env::var_os("STUDIO_NO_BYTECODE_CACHE").is_none_or(|v| v == "0"))
 }
 
 /// What the bytecode depends on besides the source: the compiler settings
 /// and the compiler itself, fingerprinted by its output for a probe chunk
 /// (a Luau update that changes code generation or the bytecode version
-/// changes it; rebuilding rustudio alone does not).
+/// changes it; rebuilding studio alone does not).
 fn salt() -> &'static [u8] {
     static SALT: OnceLock<Vec<u8>> = OnceLock::new();
     SALT.get_or_init(|| {
@@ -163,9 +163,9 @@ local v = Vector3.new(1, 2, 3) local g = game:GetService("Workspace") workspace.
 return f(1, 2, 3), math.floor(v.X // 2) % 3, (if t[1] then 1 else 2) + bit32.band(7, 3), string.format("%d", 4)"##;
         let mut h = blake3::Hasher::new();
         h.update(if OPT_LEVEL == 2 {
-            b"rustudio bytecode 3|O2 D1 Vector3.new Vector3 mutable globals _G|"
+            b"studio bytecode 3|O2 D1 Vector3.new Vector3 mutable globals _G|"
         } else {
-            b"rustudio bytecode 2|O1 D1 Vector3.new Vector3 mutable globals _G|"
+            b"studio bytecode 2|O1 D1 Vector3.new Vector3 mutable globals _G|"
         });
         h.update(&compiler().compile(PROBE).unwrap_or_default());
         h.finalize().as_bytes().to_vec()
@@ -183,7 +183,7 @@ fn memory() -> &'static Mutex<Memory> {
 }
 
 fn dir() -> PathBuf {
-    rustudio_core::assets::cache_dir().join("bytecode")
+    studio_core::assets::cache_dir().join("bytecode")
 }
 
 /// Bytecode for a script's source, compiled once per process (and kept on
@@ -251,7 +251,7 @@ pub fn clear_memory() {
 
 /// Compiles all cache-eligible scripts in `doc` on a low-priority background
 /// thread so pressing Play hits warm bytecode instead of compiling on startup.
-pub fn prewarm_doc(doc: &rustudio_core::doc::Document) {
+pub fn prewarm_doc(doc: &studio_core::doc::Document) {
     if cfg!(target_arch = "wasm32") || !enabled() {
         return;
     }
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(&*cached, &compiled);
 
         // Execute through Runtime::compile_script (both cached and uncached paths).
-        let mut doc = rustudio_core::doc::Document::new_place();
+        let mut doc = studio_core::doc::Document::new_place();
         let root = doc.dom.root_ref();
         let rs = doc.find_child(root, "ReplicatedStorage").unwrap();
         let m_auto = doc.dom.insert(

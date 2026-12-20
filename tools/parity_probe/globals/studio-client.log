@@ -1,4 +1,4 @@
-Info: rustudio 0.1.0 ready. Reflection database has 931 classes.
+Info: studio 0.1.0 ready. Reflection database has 931 classes.
 Info: Loaded the sample scene
 Info: Checking the Roblox session…
 Info: Signed in as @testuser1 (session from the login keyring)
@@ -8,10 +8,10 @@ Info: Not shown yet:  (MoodAnimation)
 Info: Avatar ready for Play (user 10000000001, R6): the next character uses it
 Info: Default player scripts from Studio: PlayerScriptsLoader, PlayerModule, RbxCharacterSounds
 Info: ▶ Play: a server and a client are running; WASD + Space to move, Shift+F5 to stop
-Info: [Server] Hello from rustudio  —  ServerScriptService.Main:1
+Info: [Server] Hello from studio  —  ServerScriptService.Main:1
 Info: Character: R15 (from the place setting)
 Info: Sky: 1024px faces, light from above 0.156 0.399 0.666
-Info: [Client] GLOBALS|client|inventory.env.require|true | function | function | rustudio.prelude | 160 |  | 1 | false | function: 0x000055935efb2810  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.require|true | function | function | studio.prelude | 160 |  | 1 | false | function: 0x000055935efb2810  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.script|userdata | Instance | GlobalsProbe1  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|meta.env|table | table: 0x000055935c054320  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|metakey.env.__index|table | table: 0x0000559353de1290  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -34,7 +34,7 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.FloatCurveKey|table | ta
 Info: [Client] GLOBALS|client|inventory.env.index.index.Font|table | table | table: 0x0000559353de11a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.Game|userdata | Instance | Game  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.Instance|table | table | table: 0x0000559353e07090  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.LoadLibrary|true | function | function | rustudio.library | 27 | LoadLibrary | 1 | false | function: 0x000055935536e440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.LoadLibrary|true | function | function | studio.library | 27 | LoadLibrary | 1 | false | function: 0x000055935536e440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.NumberRange|table | table | table: 0x0000559353e078a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.NumberSequence|table | table | table: 0x0000559353e07750  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.NumberSequenceKeypoint|table | table | table: 0x0000559353e07840  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -55,7 +55,7 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.TweenInfo|table | table 
 Info: [Client] GLOBALS|client|inventory.env.index.index.UDim|table | table | table: 0x0000559353e07f30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.UDim2|table | table | table: 0x0000559353e07ed0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.User|table | table | table: 0x0000559354272350  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.UserSettings|true | function | function | rustudio.library | 186 | UserSettings | 0 | false | function: 0x0000559353dde260  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.UserSettings|true | function | function | studio.library | 186 | UserSettings | 0 | false | function: 0x0000559353dde260  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.ValueCurveKey|table | table | table: 0x0000559355426510  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.Vector2|table | table | table: 0x0000559353ddf8e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.Vector2int16|table | table | table: 0x0000559353e07900  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -85,63 +85,63 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.__geo_nav|true | functio
 Info: [Client] GLOBALS|client|inventory.env.index.index.__geo_ops|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ecd80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_after|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_asset|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed500  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_drive|true | function | function | rustudio.library | 867 | __rs_anim_drive | 0 | false | function: 0x0000559353dc1800  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_drive|true | function | function | studio.library | 867 | __rs_anim_drive | 0 | false | function: 0x0000559353dc1800  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_joint_spec|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_joint_upgrade|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed4c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_register|true | function | function | rustudio.library | 473 | __rs_anim_register | 2 | false | function: 0x0000559353dc1e40  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_registered|true | function | function | rustudio.library | 474 | __rs_anim_registered | 1 | false | function: 0x0000559353dddd50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_rotation_list|true | function | function | rustudio.anim | 253 | rc_list | 1 | false | function: 0x00005593541ed1c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_rotation_value|true | function | function | rustudio.anim | 266 | rc_value | 2 | false | function: 0x00005593541ed180  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_register|true | function | function | studio.library | 473 | __rs_anim_register | 2 | false | function: 0x0000559353dc1e40  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_registered|true | function | function | studio.library | 474 | __rs_anim_registered | 1 | false | function: 0x0000559353dddd50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_rotation_list|true | function | function | studio.anim | 253 | rc_list | 1 | false | function: 0x00005593541ed1c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_anim_rotation_value|true | function | function | studio.anim | 266 | rc_value | 2 | false | function: 0x00005593541ed180  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_asset_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463150  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_asset_ready|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2580  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_avatar_get|true | function | function | rustudio.avatar | 56 | get | 1 | false | function: 0x0000559354269ee0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_avatar_load|true | function | function | rustudio.avatar.apply | 24 | fetch | 2 | false | function: 0x0000559354269b60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_avatar_prompt_answer|true | function | function | rustudio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x0000559354203590  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_avatar_get|true | function | function | studio.avatar | 56 | get | 1 | false | function: 0x0000559354269ee0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_avatar_load|true | function | function | studio.avatar.apply | 24 | fetch | 2 | false | function: 0x0000559354269b60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_avatar_prompt_answer|true | function | function | studio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x0000559354203590  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_cg|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_gated_events|table | table | table: 0x0000559353e06850  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_get_callback|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_has_peer|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463090  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_input_event|true | function | function | rustudio.gui_input | 1760 |  | 9 | false | function: 0x00005593541dff80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_input_frame_end|true | function | function | rustudio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x0000559354272ec0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_input_event|true | function | function | studio.gui_input | 1760 |  | 9 | false | function: 0x00005593541dff80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_input_frame_end|true | function | function | studio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x0000559354272ec0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_invoke_reply|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463010  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_invoke_server|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463050  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_kfs_parts|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc25c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_lua_methods|table | table | table: 0x0000559353de16b0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_make_input_object|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc5640  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_make_signal|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc5600  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_member_check|true | function | function | rustudio.prelude | 166 | __rs_member_check | 3 | false | function: 0x000055935536faa0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_new_input_object|true | function | function | rustudio.library | 1230 | new_input_object | 1 | false | function: 0x000055935426cda0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_new_signal|true | function | function | rustudio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x0000559353e069d0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pages_list|true | function | function | rustudio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005593542723b0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pages_new|true | function | function | rustudio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005593542723e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_member_check|true | function | function | studio.prelude | 166 | __rs_member_check | 3 | false | function: 0x000055935536faa0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_new_input_object|true | function | function | studio.library | 1230 | new_input_object | 1 | false | function: 0x000055935426cda0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_new_signal|true | function | function | studio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x0000559353e069d0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pages_list|true | function | function | studio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005593542723b0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pages_new|true | function | function | studio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005593542723e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_particles|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc24c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_chat_input|true | function | function | rustudio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x0000559355464c90  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_chat_view|true | function | function | rustudio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x0000559355464cd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_clear_view|true | function | function | rustudio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x000055935544dfc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_client_receive|true | function | function | rustudio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x0000559354236620  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_get|true | function | function | rustudio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x000055935544e320  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_chat_input|true | function | function | studio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x0000559355464c90  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_chat_view|true | function | function | studio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x0000559355464cd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_clear_view|true | function | function | studio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x000055935544dfc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_client_receive|true | function | function | studio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x0000559354236620  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_get|true | function | function | studio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x000055935544e320  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_outbox|table | table | table: 0x000055935544ddb0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_server_receive|true | function | function | rustudio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x0000559354217ca0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_set|true | function | function | rustudio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x000055935544e2f0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_step|true | function | function | rustudio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x0000559354217c30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_server_receive|true | function | function | studio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x0000559354217ca0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_set|true | function | function | studio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x000055935544e2f0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_step|true | function | function | studio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x0000559354217c30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_pc_translator|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355464bd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_product_info|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2500  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_profile|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2540  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_require_for|true | function | function | rustudio.prelude | 160 | __rs_require_for | 1 | false | function: 0x0000559353e06970  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_seat|true | function | function | rustudio.library | 1524 | __rs_seat | 3 | false | function: 0x0000559353e06700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_serve_client_invoke|true | function | function | rustudio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x000055935545b360  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_serve_invoke|true | function | function | rustudio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x000055935545b340  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_require_for|true | function | function | studio.prelude | 160 | __rs_require_for | 1 | false | function: 0x0000559353e06970  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_seat|true | function | function | studio.library | 1524 | __rs_seat | 3 | false | function: 0x0000559353e06700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_serve_client_invoke|true | function | function | studio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x000055935545b360  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_serve_invoke|true | function | function | studio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x000055935545b340  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_set_raw|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2400  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_track_get|true | function | function | rustudio.library | 907 | __rs_track_get | 2 | false | function: 0x0000559353dddc60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_track_set|true | function | function | rustudio.library | 922 | __rs_track_set | 3 | false | function: 0x0000559353dddc30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_track_get|true | function | function | studio.library | 907 | __rs_track_get | 2 | false | function: 0x0000559353dddc60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_track_set|true | function | function | studio.library | 922 | __rs_track_set | 3 | false | function: 0x0000559353dddc30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_tracks|table | table | table: 0x0000559353e06190  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_tween_get|true | function | function | rustudio.library | 272 | __rs_tween_get | 2 | false | function: 0x0000559353dde020  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_unseat|true | function | function | rustudio.library | 1552 | __rs_unseat | 2 | false | function: 0x000055935421e230  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_tween_get|true | function | function | studio.library | 272 | __rs_tween_get | 2 | false | function: 0x0000559353dde020  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_unseat|true | function | function | studio.library | 1552 | __rs_unseat | 2 | false | function: 0x000055935421e230  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_user_game_settings|table | table | table: 0x0000559355365960  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_window_focus|true | function | function | rustudio.library | 1279 | __rs_window_focus | 1 | false | function: 0x000055935426cd60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__rs_window_focus|true | function | function | studio.library | 1279 | __rs_window_focus | 1 | false | function: 0x000055935426cd60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c8a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_bundle_details|true | function | function | [string "web_social_http"] | 171 |  | 1 | false | function: 0x0000559354206bc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_campaign_record|true | function | function | rustudio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x000055935426b460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_campaign_record|true | function | function | studio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x000055935426b460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_filter|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c7a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_filter_text|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c7e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_info_type|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c920  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -149,7 +149,7 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_owned|true | functi
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_page_copy|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c820  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_poll|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c860  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_send|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426b8e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_subscription_override|true | function | function | rustudio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x0000559353e13370  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.__ws_subscription_override|true | function | function | studio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x0000559353e13370  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.addDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 603 | addDialog | 1 | false | function: 0x0000559353dfbda0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.assert|true | function | function | [C] | -1 | assert | 0 | true | function: 0x0000559355365e70  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.bit32|table | table | table: 0x0000559355363da0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -187,15 +187,15 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.os|table | table | table
 Info: [Client] GLOBALS|client|inventory.env.index.index.pairs|true | function | function | [C] | -1 | pairs | 0 | true | function: 0x0000559353dc56c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.pcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x0000559355365a80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.presentDialogChoices|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 433 | presentDialogChoices | 3 | false | function: 0x000055935551ad50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.print|true | function | function | rustudio.prelude | 66 | print | 0 | true | function: 0x0000559353dc2700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.printidentity|true | function | function | rustudio.library | 26 | printidentity | 1 | false | function: 0x000055935536e460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.print|true | function | function | studio.prelude | 66 | print | 0 | true | function: 0x0000559353dc2700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.printidentity|true | function | function | studio.library | 26 | printidentity | 1 | false | function: 0x000055935536e460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.rawequal|true | function | function | [C] | -1 | rawequal | 0 | true | function: 0x0000559355365cf0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.rawget|true | function | function | [C] | -1 | rawget | 0 | true | function: 0x0000559355365cc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.rawlen|true | function | function | [C] | -1 | rawlen | 0 | true | function: 0x0000559355365c60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.rawset|true | function | function | [C] | -1 | rawset | 0 | true | function: 0x0000559355365c90  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.removeDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 592 | removeDialog | 1 | false | function: 0x00005593557ff200  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.renewKillswitch|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 542 | renewKillswitch | 1 | false | function: 0x0000559355846260  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.require|true | function | function | rustudio.prelude | 159 | require | 1 | false | function: 0x0000559353e069a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.require|true | function | function | studio.prelude | 159 | require | 1 | false | function: 0x0000559353e069a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.resetColor|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 248 | resetColor | 1 | false | function: 0x000055935545a560  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.sanitizeMessage|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 307 | sanitizeMessage | 1 | false | function: 0x000055935545a3a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.select|true | function | function | [C] | -1 | select | 0 | true | function: 0x0000559355365c30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -204,12 +204,12 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.setChatNotificationTone|
 Info: [Client] GLOBALS|client|inventory.env.index.index.setUsingGamepad|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 53 | setUsingGamepad | 2 | false | function: 0x000055935ec697c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.setfenv|true | function | function | [C] | -1 | setfenv | 0 | true | function: 0x0000559355365c00  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.setmetatable|true | function | function | [C] | -1 | setmetatable | 0 | true | function: 0x0000559355365bd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.settings|true | function | function | rustudio.library | 173 | settings | 0 | false | function: 0x0000559353dde290  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.settings|true | function | function | studio.library | 173 | settings | 0 | false | function: 0x0000559353dde290  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.shared|table | table | table: 0x0000559353e06e50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.showMessage|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 234 | showMessage | 2 | false | function: 0x000055935ec694c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.spawn|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2b80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.startDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 570 | startDialog | 1 | false | function: 0x0000559355846210  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.stats|true | function | function | rustudio.library | 187 | stats | 0 | false | function: 0x0000559353dde200  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.stats|true | function | function | studio.library | 187 | stats | 0 | false | function: 0x0000559353dde200  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.string|table | table | table: 0x0000559355364370  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.styleChoices|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 181 | styleChoices | 0 | false | function: 0x00005593557fd880  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.styleMainFrame|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 188 | styleMainFrame | 1 | false | function: 0x000055935ec69520  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -226,10 +226,10 @@ Info: [Client] GLOBALS|client|inventory.env.index.index.unpack|true | function |
 Info: [Client] GLOBALS|client|inventory.env.index.index.utf8|table | table | table: 0x0000559355363f50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.variableDelay|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 243 | variableDelay | 1 | false | function: 0x000055935545a580  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.vector|table | table | table: 0x0000559355363470  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.version|true | function | function | rustudio.library | 25 | version | 0 | false | function: 0x000055935536e480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.wait|true | function | function | rustudio.prelude | 53 | wait | 1 | false | function: 0x0000559353e15410  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.version|true | function | function | studio.library | 25 | version | 0 | false | function: 0x000055935536e480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.wait|true | function | function | studio.prelude | 53 | wait | 1 | false | function: 0x0000559353e15410  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.wanderDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 252 | wanderDialog | 0 | false | function: 0x000055935ec69490  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.env.index.index.warn|true | function | function | rustudio.prelude | 70 | warn | 0 | true | function: 0x0000559353dc26c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.env.index.index.warn|true | function | function | studio.prelude | 70 | warn | 0 | true | function: 0x0000559353dc26c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.workspace|userdata | Instance | Workspace  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.xpcall|true | function | function | [C] | -1 | xpcall | 0 | true | function: 0x0000559355365a50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.env.index.index.ypcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x0000559355365a80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -251,7 +251,7 @@ Info: [Client] GLOBALS|client|inventory.visible.FloatCurveKey|table | table | ta
 Info: [Client] GLOBALS|client|inventory.visible.Font|table | table | table: 0x0000559353de11a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.Game|userdata | Instance | Game  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.Instance|table | table | table: 0x0000559353e07090  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.LoadLibrary|true | function | function | rustudio.library | 27 | LoadLibrary | 1 | false | function: 0x000055935536e440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.LoadLibrary|true | function | function | studio.library | 27 | LoadLibrary | 1 | false | function: 0x000055935536e440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.NumberRange|table | table | table: 0x0000559353e078a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.NumberSequence|table | table | table: 0x0000559353e07750  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.NumberSequenceKeypoint|table | table | table: 0x0000559353e07840  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -272,7 +272,7 @@ Info: [Client] GLOBALS|client|inventory.visible.TweenInfo|table | table | table:
 Info: [Client] GLOBALS|client|inventory.visible.UDim|table | table | table: 0x0000559353e07f30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.UDim2|table | table | table: 0x0000559353e07ed0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.User|table | table | table: 0x0000559354272350  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.UserSettings|true | function | function | rustudio.library | 186 | UserSettings | 0 | false | function: 0x0000559353dde260  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.UserSettings|true | function | function | studio.library | 186 | UserSettings | 0 | false | function: 0x0000559353dde260  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.ValueCurveKey|table | table | table: 0x0000559355426510  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.Vector2|table | table | table: 0x0000559353ddf8e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.Vector2int16|table | table | table: 0x0000559353e07900  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -302,63 +302,63 @@ Info: [Client] GLOBALS|client|inventory.visible.__geo_nav|true | function | func
 Info: [Client] GLOBALS|client|inventory.visible.__geo_ops|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ecd80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_after|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_asset|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed500  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_drive|true | function | function | rustudio.library | 867 | __rs_anim_drive | 0 | false | function: 0x0000559353dc1800  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_drive|true | function | function | studio.library | 867 | __rs_anim_drive | 0 | false | function: 0x0000559353dc1800  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_joint_spec|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_joint_upgrade|true | function | function | [C] | -1 |  | 0 | true | function: 0x00005593541ed4c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_register|true | function | function | rustudio.library | 473 | __rs_anim_register | 2 | false | function: 0x0000559353dc1e40  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_registered|true | function | function | rustudio.library | 474 | __rs_anim_registered | 1 | false | function: 0x0000559353dddd50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_rotation_list|true | function | function | rustudio.anim | 253 | rc_list | 1 | false | function: 0x00005593541ed1c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_rotation_value|true | function | function | rustudio.anim | 266 | rc_value | 2 | false | function: 0x00005593541ed180  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_register|true | function | function | studio.library | 473 | __rs_anim_register | 2 | false | function: 0x0000559353dc1e40  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_registered|true | function | function | studio.library | 474 | __rs_anim_registered | 1 | false | function: 0x0000559353dddd50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_rotation_list|true | function | function | studio.anim | 253 | rc_list | 1 | false | function: 0x00005593541ed1c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_anim_rotation_value|true | function | function | studio.anim | 266 | rc_value | 2 | false | function: 0x00005593541ed180  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_asset_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463150  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_asset_ready|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2580  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_avatar_get|true | function | function | rustudio.avatar | 56 | get | 1 | false | function: 0x0000559354269ee0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_avatar_load|true | function | function | rustudio.avatar.apply | 24 | fetch | 2 | false | function: 0x0000559354269b60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_avatar_prompt_answer|true | function | function | rustudio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x0000559354203590  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_avatar_get|true | function | function | studio.avatar | 56 | get | 1 | false | function: 0x0000559354269ee0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_avatar_load|true | function | function | studio.avatar.apply | 24 | fetch | 2 | false | function: 0x0000559354269b60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_avatar_prompt_answer|true | function | function | studio.avatar | 259 | __rs_avatar_prompt_answer | 2 | false | function: 0x0000559354203590  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_cg|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_gated_events|table | table | table: 0x0000559353e06850  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_get_callback|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2440  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_has_peer|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463090  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_input_event|true | function | function | rustudio.gui_input | 1760 |  | 9 | false | function: 0x00005593541dff80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_input_frame_end|true | function | function | rustudio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x0000559354272ec0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_input_event|true | function | function | studio.gui_input | 1760 |  | 9 | false | function: 0x00005593541dff80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_input_frame_end|true | function | function | studio.library | 1274 | __rs_input_frame_end | 0 | false | function: 0x0000559354272ec0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_invoke_reply|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463010  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_invoke_server|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355463050  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_kfs_parts|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc25c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_lua_methods|table | table | table: 0x0000559353de16b0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_make_input_object|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc5640  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_make_signal|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc5600  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_member_check|true | function | function | rustudio.prelude | 166 | __rs_member_check | 3 | false | function: 0x000055935536faa0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_new_input_object|true | function | function | rustudio.library | 1230 | new_input_object | 1 | false | function: 0x000055935426cda0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_new_signal|true | function | function | rustudio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x0000559353e069d0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pages_list|true | function | function | rustudio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005593542723b0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pages_new|true | function | function | rustudio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005593542723e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_member_check|true | function | function | studio.prelude | 166 | __rs_member_check | 3 | false | function: 0x000055935536faa0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_new_input_object|true | function | function | studio.library | 1230 | new_input_object | 1 | false | function: 0x000055935426cda0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_new_signal|true | function | function | studio.prelude | 45 | __rs_new_signal | 2 | false | function: 0x0000559353e069d0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pages_list|true | function | function | studio.pages | 8 | __rs_pages_list | 3 | false | function: 0x00005593542723b0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pages_new|true | function | function | studio.pages | 4 | __rs_pages_new | 2 | false | function: 0x00005593542723e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_particles|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc24c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_chat_input|true | function | function | rustudio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x0000559355464c90  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_chat_view|true | function | function | rustudio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x0000559355464cd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_clear_view|true | function | function | rustudio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x000055935544dfc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_client_receive|true | function | function | rustudio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x0000559354236620  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_get|true | function | function | rustudio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x000055935544e320  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_chat_input|true | function | function | studio.players_chat | 801 | __rs_pc_chat_input | 1 | false | function: 0x0000559355464c90  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_chat_view|true | function | function | studio.players_chat | 782 | __rs_pc_chat_view | 0 | false | function: 0x0000559355464cd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_clear_view|true | function | function | studio.players_chat | 796 | __rs_pc_clear_view | 0 | false | function: 0x000055935544dfc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_client_receive|true | function | function | studio.players_chat | 619 | __rs_pc_client_receive | 5 | false | function: 0x0000559354236620  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_get|true | function | function | studio.players_chat | 50 | __rs_pc_get | 2 | false | function: 0x000055935544e320  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_outbox|table | table | table: 0x000055935544ddb0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_server_receive|true | function | function | rustudio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x0000559354217ca0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_set|true | function | function | rustudio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x000055935544e2f0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_step|true | function | function | rustudio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x0000559354217c30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_server_receive|true | function | function | studio.players_chat | 593 | __rs_pc_server_receive | 5 | false | function: 0x0000559354217ca0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_set|true | function | function | studio.players_chat | 57 | __rs_pc_set | 3 | false | function: 0x000055935544e2f0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_step|true | function | function | studio.players_chat | 771 | __rs_pc_step | 0 | false | function: 0x0000559354217c30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_pc_translator|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355464bd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_product_info|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2500  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_profile|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2540  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_require_for|true | function | function | rustudio.prelude | 160 | __rs_require_for | 1 | false | function: 0x0000559353e06970  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_seat|true | function | function | rustudio.library | 1524 | __rs_seat | 3 | false | function: 0x0000559353e06700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_serve_client_invoke|true | function | function | rustudio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x000055935545b360  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_serve_invoke|true | function | function | rustudio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x000055935545b340  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_require_for|true | function | function | studio.prelude | 160 | __rs_require_for | 1 | false | function: 0x0000559353e06970  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_seat|true | function | function | studio.library | 1524 | __rs_seat | 3 | false | function: 0x0000559353e06700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_serve_client_invoke|true | function | function | studio.invoke | 26 | __rs_serve_client_invoke | 2 | true | function: 0x000055935545b360  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_serve_invoke|true | function | function | studio.invoke | 40 | __rs_serve_invoke | 3 | true | function: 0x000055935545b340  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_set_raw|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2400  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_track_get|true | function | function | rustudio.library | 907 | __rs_track_get | 2 | false | function: 0x0000559353dddc60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_track_set|true | function | function | rustudio.library | 922 | __rs_track_set | 3 | false | function: 0x0000559353dddc30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_track_get|true | function | function | studio.library | 907 | __rs_track_get | 2 | false | function: 0x0000559353dddc60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_track_set|true | function | function | studio.library | 922 | __rs_track_set | 3 | false | function: 0x0000559353dddc30  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_tracks|table | table | table: 0x0000559353e06190  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_tween_get|true | function | function | rustudio.library | 272 | __rs_tween_get | 2 | false | function: 0x0000559353dde020  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_unseat|true | function | function | rustudio.library | 1552 | __rs_unseat | 2 | false | function: 0x000055935421e230  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_tween_get|true | function | function | studio.library | 272 | __rs_tween_get | 2 | false | function: 0x0000559353dde020  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_unseat|true | function | function | studio.library | 1552 | __rs_unseat | 2 | false | function: 0x000055935421e230  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__rs_user_game_settings|table | table | table: 0x0000559355365960  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__rs_window_focus|true | function | function | rustudio.library | 1279 | __rs_window_focus | 1 | false | function: 0x000055935426cd60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__rs_window_focus|true | function | function | studio.library | 1279 | __rs_window_focus | 1 | false | function: 0x000055935426cd60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_begin|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c8a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_bundle_details|true | function | function | [string "web_social_http"] | 171 |  | 1 | false | function: 0x0000559354206bc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__ws_campaign_record|true | function | function | rustudio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x000055935426b460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__ws_campaign_record|true | function | function | studio.web_social.ads | 69 | campaign_record | 3 | false | function: 0x000055935426b460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_filter|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c7a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_filter_text|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c7e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_info_type|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c920  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -366,7 +366,7 @@ Info: [Client] GLOBALS|client|inventory.visible.__ws_owned|true | function | fun
 Info: [Client] GLOBALS|client|inventory.visible.__ws_page_copy|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c820  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_poll|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426c860  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.__ws_send|true | function | function | [C] | -1 |  | 0 | true | function: 0x000055935426b8e0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.__ws_subscription_override|true | function | function | rustudio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x0000559353e13370  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.__ws_subscription_override|true | function | function | studio.web_social.cancel_subscription | 18 | cached | 3 | false | function: 0x0000559353e13370  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.addDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 603 | addDialog | 1 | false | function: 0x0000559353dfbda0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.assert|true | function | function | [C] | -1 | assert | 0 | true | function: 0x0000559355365e70  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.bit32|table | table | table: 0x0000559355363da0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -404,15 +404,15 @@ Info: [Client] GLOBALS|client|inventory.visible.os|table | table | table: 0x0000
 Info: [Client] GLOBALS|client|inventory.visible.pairs|true | function | function | [C] | -1 | pairs | 0 | true | function: 0x0000559353dc56c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.pcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x0000559355365a80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.presentDialogChoices|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 433 | presentDialogChoices | 3 | false | function: 0x000055935551ad50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.print|true | function | function | rustudio.prelude | 66 | print | 0 | true | function: 0x0000559353dc2700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.printidentity|true | function | function | rustudio.library | 26 | printidentity | 1 | false | function: 0x000055935536e460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.print|true | function | function | studio.prelude | 66 | print | 0 | true | function: 0x0000559353dc2700  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.printidentity|true | function | function | studio.library | 26 | printidentity | 1 | false | function: 0x000055935536e460  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.rawequal|true | function | function | [C] | -1 | rawequal | 0 | true | function: 0x0000559355365cf0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.rawget|true | function | function | [C] | -1 | rawget | 0 | true | function: 0x0000559355365cc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.rawlen|true | function | function | [C] | -1 | rawlen | 0 | true | function: 0x0000559355365c60  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.rawset|true | function | function | [C] | -1 | rawset | 0 | true | function: 0x0000559355365c90  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.removeDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 592 | removeDialog | 1 | false | function: 0x00005593557ff200  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.renewKillswitch|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 542 | renewKillswitch | 1 | false | function: 0x0000559355846260  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.require|true | function | function | rustudio.prelude | 160 |  | 1 | false | function: 0x000055935efb2810  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.require|true | function | function | studio.prelude | 160 |  | 1 | false | function: 0x000055935efb2810  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.resetColor|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 248 | resetColor | 1 | false | function: 0x000055935545a560  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.sanitizeMessage|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 307 | sanitizeMessage | 1 | false | function: 0x000055935545a3a0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.script|userdata | Instance | GlobalsProbe1  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -422,12 +422,12 @@ Info: [Client] GLOBALS|client|inventory.visible.setChatNotificationTone|true | f
 Info: [Client] GLOBALS|client|inventory.visible.setUsingGamepad|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 53 | setUsingGamepad | 2 | false | function: 0x000055935ec697c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.setfenv|true | function | function | [C] | -1 | setfenv | 0 | true | function: 0x0000559355365c00  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.setmetatable|true | function | function | [C] | -1 | setmetatable | 0 | true | function: 0x0000559355365bd0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.settings|true | function | function | rustudio.library | 173 | settings | 0 | false | function: 0x0000559353dde290  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.settings|true | function | function | studio.library | 173 | settings | 0 | false | function: 0x0000559353dde290  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.shared|table | table | table: 0x0000559353e06e50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.showMessage|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 234 | showMessage | 2 | false | function: 0x000055935ec694c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.spawn|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2b80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.startDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 570 | startDialog | 1 | false | function: 0x0000559355846210  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.stats|true | function | function | rustudio.library | 187 | stats | 0 | false | function: 0x0000559353dde200  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.stats|true | function | function | studio.library | 187 | stats | 0 | false | function: 0x0000559353dde200  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.string|table | table | table: 0x0000559355364370  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.styleChoices|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 181 | styleChoices | 0 | false | function: 0x00005593557fd880  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.styleMainFrame|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 188 | styleMainFrame | 1 | false | function: 0x000055935ec69520  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -444,10 +444,10 @@ Info: [Client] GLOBALS|client|inventory.visible.unpack|true | function | functio
 Info: [Client] GLOBALS|client|inventory.visible.utf8|table | table | table: 0x0000559355363f50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.variableDelay|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 243 | variableDelay | 1 | false | function: 0x000055935545a580  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.vector|table | table | table: 0x0000559355363470  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.version|true | function | function | rustudio.library | 25 | version | 0 | false | function: 0x000055935536e480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.wait|true | function | function | rustudio.prelude | 53 | wait | 1 | false | function: 0x0000559353e15410  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.version|true | function | function | studio.library | 25 | version | 0 | false | function: 0x000055935536e480  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.wait|true | function | function | studio.prelude | 53 | wait | 1 | false | function: 0x0000559353e15410  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.wanderDialog|true | function | function | CoreGui.RobloxGui.CoreScripts/MainBotChatScript2 | 252 | wanderDialog | 0 | false | function: 0x000055935ec69490  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.visible.warn|true | function | function | rustudio.prelude | 70 | warn | 0 | true | function: 0x0000559353dc26c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.visible.warn|true | function | function | studio.prelude | 70 | warn | 0 | true | function: 0x0000559353dc26c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.workspace|userdata | Instance | Workspace  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.xpcall|true | function | function | [C] | -1 | xpcall | 0 | true | function: 0x0000559355365a50  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.visible.ypcall|true | function | function | [C] | -1 | pcall | 0 | true | function: 0x0000559355365a80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -464,14 +464,14 @@ Info: [Client] GLOBALS|client|meta.coroutine|nil | nil  —  Players.testuser1.P
 Info: [Client] GLOBALS|client|inventory.task.cancel|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2bc0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.task.defer|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2c40  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.task.delay|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2c00  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.task.desynchronize|true | function | function | rustudio.library | 377 |  | 0 | false | function: 0x000055935536e020  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.task.desynchronize|true | function | function | studio.library | 377 |  | 0 | false | function: 0x000055935536e020  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.task.spawn|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559353dc2c80  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.task.synchronize|true | function | function | rustudio.library | 376 |  | 0 | false | function: 0x000055935536e040  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.task.wait|true | function | function | rustudio.prelude | 49 | wait | 1 | false | function: 0x0000559353ddd2c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.task.synchronize|true | function | function | studio.library | 376 |  | 0 | false | function: 0x000055935536e040  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.task.wait|true | function | function | studio.prelude | 49 | wait | 1 | false | function: 0x0000559353ddd2c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|meta.task|nil | nil  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.debug.info|true | function | function | [C] | -1 | info | 0 | true | function: 0x00005593553620c0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.debug.profilebegin|true | function | function | rustudio.library | 11 |  | 0 | false | function: 0x000055935536e620  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Info: [Client] GLOBALS|client|inventory.debug.profileend|true | function | function | rustudio.library | 12 |  | 0 | false | function: 0x000055935536e600  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.debug.profilebegin|true | function | function | studio.library | 11 |  | 0 | false | function: 0x000055935536e620  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
+Info: [Client] GLOBALS|client|inventory.debug.profileend|true | function | function | studio.library | 12 |  | 0 | false | function: 0x000055935536e600  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.debug.traceback|true | function | function | [C] | -1 | traceback | 0 | true | function: 0x0000559355362090  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|meta.debug|nil | nil  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|inventory.os.clock|true | function | function | [C] | -1 |  | 0 | true | function: 0x0000559355462ed0  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
@@ -655,18 +655,18 @@ Info: [Client] GLOBALS|client|getfenv.2|true | table | false | nil  —  Players
 Info: [Client] GLOBALS|client|getfenv.50|false | Players.testuser1.PlayerScripts.GlobalsProbe1:34: invalid argument #1 to 'getfenv' (invalid level)  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|getfenv.-1|false | Players.testuser1.PlayerScripts.GlobalsProbe1:34: invalid argument #1 to 'getfenv' (level must be non-negative)  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] GLOBALS|client|getfenv.C|true | false | true  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
-Error: [Client] rustudio.prelude:67: attempt to index nil with 'info'
+Error: [Client] studio.prelude:67: attempt to index nil with 'info'
 Info: [Client] Stack Begin
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe1', Line 4 - function emit  —  Players.testuser1.PlayerScripts.GlobalsProbe1:4
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe1', Line 6 - function probe  —  Players.testuser1.PlayerScripts.GlobalsProbe1:6
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe1', Line 36  —  Players.testuser1.PlayerScripts.GlobalsProbe1:36
 Info: [Client] Stack End
-Error: [Client] rustudio.prelude:67: attempt to index nil with 'info'
+Error: [Client] studio.prelude:67: attempt to index nil with 'info'
 Info: [Client] Stack Begin
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe2', Line 4 - function emit  —  Players.testuser1.PlayerScripts.GlobalsProbe2:4
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe2', Line 6 - function probe  —  Players.testuser1.PlayerScripts.GlobalsProbe2:6
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe2', Line 10 - function inv  —  Players.testuser1.PlayerScripts.GlobalsProbe2:10
 Info: [Client] Script 'Players.testuser1.PlayerScripts.GlobalsProbe2', Line 13  —  Players.testuser1.PlayerScripts.GlobalsProbe2:13
 Info: [Client] Stack End
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/globals/client.png
-[shot] /home/user/projects/rustudio/app/tools/parity_probe/globals/client.view.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/globals/client.png
+[shot] /home/user/projects/studio/app/tools/parity_probe/globals/client.view.png

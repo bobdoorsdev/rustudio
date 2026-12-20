@@ -98,7 +98,7 @@ impl Bundle {
 /// file packs and unbounded dynamic asset caches risk OOM tab kills.
 #[cfg(target_arch = "wasm32")]
 fn constrained_memory_browser() -> bool {
-    if crate::rustudio_settings::mobile_ui() {
+    if crate::studio_settings::mobile_ui() {
         return true;
     }
     static CONSTRAINED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -674,11 +674,11 @@ pub async fn has_local_rbx_asset(id: u64) -> bool {
     })
 }
 
-/// Async browser timer helper exposed to crates (such as `rustudio-render`)
-/// that depend on `rustudio-core` without pulling in `rustudio-account` on wasm.
+/// Async browser timer helper exposed to crates (such as `studio-render`)
+/// that depend on `studio-core` without pulling in `studio-account` on wasm.
 #[cfg(target_arch = "wasm32")]
 pub async fn sleep_ms(ms: u32) {
-    rustudio_account::web::web_http::sleep_ms(ms).await;
+    studio_account::web::web_http::sleep_ms(ms).await;
 }
 
 /// Fetches raw bytes from a relative or absolute URL via the browser Fetch API.
@@ -721,7 +721,7 @@ pub async fn fetch_url_bytes(url: &str) -> Result<Vec<u8>, String> {
     Ok(arr.to_vec())
 }
 
-/// Requests or exits HTML5 Pointer Lock on `#rustudio_canvas`.
+/// Requests or exits HTML5 Pointer Lock on `#studio_canvas`.
 #[cfg(target_arch = "wasm32")]
 pub fn set_pointer_lock(on: bool) {
     use wasm_bindgen::JsCast as _;
@@ -733,7 +733,7 @@ pub fn set_pointer_lock(on: bool) {
     }
 }
 
-/// Shows or hides the CSS cursor on `#rustudio_canvas`.
+/// Shows or hides the CSS cursor on `#studio_canvas`.
 #[cfg(target_arch = "wasm32")]
 pub fn set_cursor_visible(visible: bool) {
     use wasm_bindgen::JsCast as _;

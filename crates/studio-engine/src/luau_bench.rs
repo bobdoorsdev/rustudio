@@ -4,12 +4,12 @@
 //! RunService callbacks), in one offline Runtime with no network.
 //!
 //! ```sh
-//! cargo test --profile agent -p rustudio-engine --lib luau_bench -- --ignored --nocapture
+//! cargo test --profile agent -p studio-engine --lib luau_bench -- --ignored --nocapture
 //! ```
 //!
-//! RUSTUDIO_LUAU_BENCH_FILTER=substring runs only matching cases;
-//! RUSTUDIO_LUAU_BENCH_OUT=file.json also writes the table as JSON;
-//! RUSTUDIO_LUAU_BENCH_MS=N sets the repetition length (default 20, longer
+//! STUDIO_LUAU_BENCH_FILTER=substring runs only matching cases;
+//! STUDIO_LUAU_BENCH_OUT=file.json also writes the table as JSON;
+//! STUDIO_LUAU_BENCH_MS=N sets the repetition length (default 20, longer
 //! for profiling). Each case is run until one repetition takes at least
 //! that long, then five times;
 //! the minimum time and instruction count are reported, divided by the
@@ -19,9 +19,9 @@
 use crate::globals_parity::harness_env;
 use crate::runtime::{RunMode, Runtime, World};
 use mlua::{Function, Table, Value};
-use rustudio_core::bench::instructions;
-use rustudio_core::doc::Document;
-use rustudio_core::time::Instant;
+use studio_core::bench::instructions;
+use studio_core::doc::Document;
+use studio_core::time::Instant;
 
 /// A fresh offline server Runtime with a Model of ten anchored Parts.
 fn fresh() -> Runtime {
@@ -42,7 +42,7 @@ fn load(rt: &Runtime, src: &str) -> Table {
 
 /// (ns, instructions) per op of `run(n)` doing `n * per` operations.
 fn measure(mut run: impl FnMut(u64), per: u64) -> (f64, f64) {
-    let secs = std::env::var("RUSTUDIO_LUAU_BENCH_MS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(20.0) / 1000.0;
+    let secs = std::env::var("STUDIO_LUAU_BENCH_MS").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(20.0) / 1000.0;
     let mut n = 64u64;
     loop {
         let t0 = Instant::now();
@@ -397,12 +397,12 @@ fn react_cases(filter: &str, report: &mut dyn FnMut(&str, (f64, f64))) {
     if !["react_update_50", "react_mount_unmount_50"].iter().any(|n| n.contains(filter)) {
         return;
     }
-    let Some(path) = rustudio_core::core_scripts::patch_path() else {
+    let Some(path) = studio_core::core_scripts::patch_path() else {
         println!("react_*: skipped (no Studio data model patch)");
         return;
     };
     let mut doc = Document::new_place();
-    let installed = rustudio_core::core_scripts::install_cached(&mut doc, &path).unwrap().0;
+    let installed = studio_core::core_scripts::install_cached(&mut doc, &path).unwrap().0;
     let rt = Runtime::new().unwrap();
     rt.enter(World::new(doc, RunMode::Run));
     rt.bind_globals().unwrap();
@@ -427,13 +427,13 @@ fn react_cases(filter: &str, report: &mut dyn FnMut(&str, (f64, f64))) {
         report(name, r);
     }
     let out = rt.leave().output;
-    assert!(out.iter().all(|(l, _)| *l != rustudio_core::log::Level::Error), "react: {out:?}");
+    assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "react: {out:?}");
 }
 
 #[test]
 #[ignore]
 fn luau_bench() {
-    let filter = std::env::var("RUSTUDIO_LUAU_BENCH_FILTER").unwrap_or_default();
+    let filter = std::env::var("STUDIO_LUAU_BENCH_FILTER").unwrap_or_default();
     let mut rows: Vec<(String, f64, f64)> = Vec::new();
     let mut report = |name: &str, (ns, ins): (f64, f64)| {
         println!("{name:<32} {ns:>10.1} ns/op {ins:>10.0} instr/op");
@@ -457,7 +457,7 @@ fn luau_bench() {
         }
     }
     let out = rt.leave().output;
-    assert!(out.iter().all(|(l, _)| *l != rustudio_core::log::Level::Error), "{out:?}");
+    assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "{out:?}");
 
     for (name, setup, per) in SCHED {
         if !name.contains(&filter) {
@@ -496,11 +496,11 @@ fn luau_bench() {
             ),
         );
         let out = rt.leave().output;
-        assert!(out.iter().all(|(l, _)| *l != rustudio_core::log::Level::Error), "{name}: {out:?}");
+        assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "{name}: {out:?}");
     }
     react_cases(&filter, &mut report);
 
-    if let Ok(path) = std::env::var("RUSTUDIO_LUAU_BENCH_OUT") {
+    if let Ok(path) = std::env::var("STUDIO_LUAU_BENCH_OUT") {
         let json: serde_json::Map<String, serde_json::Value> = rows
             .iter()
             .map(|(n, ns, i)| (n.clone(), serde_json::json!({"ns": (ns * 10.0).round() / 10.0, "instr": i.round()})))

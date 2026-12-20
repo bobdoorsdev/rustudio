@@ -458,7 +458,7 @@ impl ContextImpl {
 
         if is_outermost_viewport && let Some(new_zoom_factor) = self.new_zoom_factor.take() {
             let ratio = self.memory.options.zoom_factor / new_zoom_factor;
-            // Rustudio on Retina: keeping glyphs for every previous UI scale can
+            // Studio on Retina: keeping glyphs for every previous UI scale can
             // wrap the atlas mid-pass, reusing texels already referenced by the
             // toolbar. Start a fresh generation before laying out the new scale.
             // update_fonts_mut retains the registered fonts and uploads a full atlas.
@@ -1666,7 +1666,7 @@ impl Context {
                 SurrenderFocusOn::Never => false,
             };
 
-            // rustudio patch: never surrender focus when the click/interaction
+            // studio patch: never surrender focus when the click/interaction
             // itself targeted this widget (`is_interacted_with`), even if mobile
             // keyboard layout / `scroll_to_rect` shifted the widget out from
             // under the finger between press and release — or when tapping this
@@ -1675,7 +1675,7 @@ impl Context {
             let touch_text_overlay = should_surrender_focus && memory.has_focus(id) && {
                 let keep_foc = memory
                     .data
-                    .get_temp::<(Id, u64)>(Id::new("rustudio_touch_text_keep_focus"))
+                    .get_temp::<(Id, u64)>(Id::new("studio_touch_text_keep_focus"))
                     .is_some_and(|(owner, until)| owner == id && cur_frame <= until);
                 let ptr = input
                     .pointer
@@ -1684,31 +1684,31 @@ impl Context {
                 let on_bar = ptr.is_some_and(|p| {
                     let owner = memory
                         .data
-                        .get_temp::<Id>(Id::new("rustudio_touch_text_menu_owner"));
+                        .get_temp::<Id>(Id::new("studio_touch_text_menu_owner"));
                     let f = memory
                         .data
-                        .get_temp::<u64>(Id::new("rustudio_touch_text_menu_frame"))
+                        .get_temp::<u64>(Id::new("studio_touch_text_menu_frame"))
                         .unwrap_or(0);
                     owner == Some(id)
                         && cur_frame.saturating_sub(f) <= 2
                         && memory
                             .data
-                            .get_temp::<Rect>(Id::new("rustudio_touch_text_menu_rect"))
+                            .get_temp::<Rect>(Id::new("studio_touch_text_menu_rect"))
                             .is_some_and(|r| r.contains(p))
                 });
                 let on_handle = ptr.is_some_and(|p| {
                     let owner = memory
                         .data
-                        .get_temp::<Id>(Id::new("rustudio_touch_sel_handles_owner"));
+                        .get_temp::<Id>(Id::new("studio_touch_sel_handles_owner"));
                     let f = memory
                         .data
-                        .get_temp::<u64>(Id::new("rustudio_touch_sel_handles_frame"))
+                        .get_temp::<u64>(Id::new("studio_touch_sel_handles_frame"))
                         .unwrap_or(0);
                     owner == Some(id)
                         && cur_frame.saturating_sub(f) <= 2
                         && memory
                             .data
-                            .get_temp::<Vec<Rect>>(Id::new("rustudio_touch_sel_handles"))
+                            .get_temp::<Vec<Rect>>(Id::new("studio_touch_sel_handles"))
                             .is_some_and(|rs| rs.iter().any(|r| r.contains(p)))
                 });
                 keep_foc || on_bar || on_handle
@@ -2861,11 +2861,11 @@ impl ContextImpl {
 
         let mut platform_output: PlatformOutput = core::mem::take(&mut viewport.output);
 
-        // rustudio: on Android and iOS, winit's `set_ime_allowed` has zero
+        // studio: on Android and iOS, winit's `set_ime_allowed` has zero
         // debounce and `should_interrupt_composition` toggles hide+show
         // back-to-back, causing severe keyboard flickering (and dismissing
-        // the iOS keyboard mid-drag). Rustudio's own `ImeBridgeView` (Android)
-        // and `RustudioIosTextInputView` (iOS) drive the soft keyboard cleanly
+        // the iOS keyboard mid-drag). Studio's own `ImeBridgeView` (Android)
+        // and `StudioIosTextInputView` (iOS) drive the soft keyboard cleanly
         // from `app.rs` before `end_pass()` clears this.
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {

@@ -82,9 +82,9 @@ impl Default for PostFxParams {
             post_fx_tier: 3,
             bloom_allowed: true,
             bloom_effect_enabled: false,
-            bloom_intensity: rustudio_core::mech::DEFAULT_GLOW_INTENSITY,
-            bloom_size: rustudio_core::mech::DEFAULT_GLOW_SIZE_PX,
-            bloom_threshold: rustudio_core::mech::DEFAULT_GLOW_THRESHOLD,
+            bloom_intensity: studio_core::mech::DEFAULT_GLOW_INTENSITY,
+            bloom_size: studio_core::mech::DEFAULT_GLOW_SIZE_PX,
+            bloom_threshold: studio_core::mech::DEFAULT_GLOW_THRESHOLD,
             blur_size: 0.0,
             dof: [0.0; 4],
             cc_enabled: false,
@@ -101,7 +101,7 @@ impl Default for PostFxParams {
             sun_view: [0.0, 0.0, -1.0],
             inv_proj_xy: [1.0, 1.0],
             ssao_half_diag: [0.5, 0.5],
-            near_plane: rustudio_core::mech::NEAR,
+            near_plane: studio_core::mech::NEAR,
             is_ortho: false,
             sun_texture_token: 0,
             moon_texture_token: 0,
@@ -714,7 +714,7 @@ impl PostFx {
             let pipe = make_pipe("postfx bloom up", "fs_bloom_up", hdr_format, additive);
             if let Some(err) = crate::gpu_caps::pop_error_scope(val_scope) {
                 log::warn!(
-                    target: "rustudio::gpu",
+                    target: "studio::gpu",
                     "postfx bloom_up pipeline unsupported for {hdr_format:?}, disabling bloom: {err}"
                 );
                 None
@@ -723,7 +723,7 @@ impl PostFx {
             }
         } else {
             log::info!(
-                target: "rustudio::gpu",
+                target: "studio::gpu",
                 "postfx bloom disabled for {hdr_format:?} (blendable={bloom_blendable}, filterable={bloom_filterable})"
             );
             None
@@ -1046,7 +1046,7 @@ impl PostFx {
             .iter()
             .map(|t| t.create_view(&Default::default()))
             .collect();
-        let bloom_bright_capture = std::env::var_os("RUSTUDIO_DUMP_HDR").map(|_| {
+        let bloom_bright_capture = std::env::var_os("STUDIO_DUMP_HDR").map(|_| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("postfx bloom bright capture"),
                 size: wgpu::Extent3d {
@@ -1135,7 +1135,7 @@ impl PostFx {
             return;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "postfx target creation failed: {err}");
+            log::warn!(target: "studio::gpu", "postfx target creation failed: {err}");
             return;
         }
 
@@ -1305,7 +1305,7 @@ impl PostFx {
             return false;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "postfx dof target creation failed: {err}");
+            log::warn!(target: "studio::gpu", "postfx dof target creation failed: {err}");
             return false;
         }
 

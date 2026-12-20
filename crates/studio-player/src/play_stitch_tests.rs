@@ -5,8 +5,8 @@
 use crate::game::Game;
 use rbx_dom_weak::types::Variant;
 use rbx_dom_weak::InstanceBuilder;
-use rustudio_engine::runtime::security::GAME;
-use rustudio_engine::runtime::Side;
+use studio_engine::runtime::security::GAME;
+use studio_engine::runtime::Side;
 
 /// The made code lives in a ModuleScript (the harness's own chunks have no
 /// `script`, so `Instance.new` there has no source to stitch by).
@@ -48,7 +48,7 @@ return M
 fn place(server_authority: bool) -> Game {
     let mut game = Game::new(None);
     if server_authority {
-        rustudio_core::authority::set_server(&mut game.doc);
+        studio_core::authority::set_server(&mut game.doc);
     } else {
         // (Deferred signals, as Studio's new places: classic BindToSimulation
         // runs on both sides then.)

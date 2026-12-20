@@ -3,11 +3,11 @@
 //!
 //! Streams scrubbed device specs, GPU/renderer capabilities, 10-second
 //! frame-timing / hitch / memory heartbeats, warnings/errors, and previous
-//! crash reports to `https://web.rustudio.org/__debug_log` (or
-//! `RUSTUDIO_DEBUG_REPORT_URL`) on a single non-blocking background thread.
+//! crash reports to `https://web.studio.org/__debug_log` (or
+//! `STUDIO_DEBUG_REPORT_URL`) on a single non-blocking background thread.
 //!
 //! Enabled by default on Android and iOS early releases; can be disabled via
-//! `RUSTUDIO_NO_AUTO_TELEMETRY=1` or the setting `android_auto_telemetry=false`.
+//! `STUDIO_NO_AUTO_TELEMETRY=1` or the setting `android_auto_telemetry=false`.
 
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use crate::log as core_log;
 
-const DEFAULT_URL: &str = "https://web.rustudio.org/__debug_log";
+const DEFAULT_URL: &str = "https://web.studio.org/__debug_log";
 const BATCH_MAX_BYTES: usize = 52 * 1024;
 const BATCH_MAX_LINES: usize = 160;
 const QUEUE_MAX_LINES: usize = 800;
@@ -63,7 +63,7 @@ impl PerfWindow {
 static PERF: OnceLock<Mutex<PerfWindow>> = OnceLock::new();
 
 fn resolve_url() -> String {
-    std::env::var("RUSTUDIO_DEBUG_REPORT_URL")
+    std::env::var("STUDIO_DEBUG_REPORT_URL")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
@@ -71,16 +71,16 @@ fn resolve_url() -> String {
 }
 
 pub fn enabled() -> bool {
-    if std::env::var_os("RUSTUDIO_NO_AUTO_TELEMETRY").is_some() {
+    if std::env::var_os("STUDIO_NO_AUTO_TELEMETRY").is_some() {
         return false;
     }
-    ENABLED.load(Ordering::Relaxed) && crate::rustudio_settings::android_auto_telemetry()
+    ENABLED.load(Ordering::Relaxed) && crate::studio_settings::android_auto_telemetry()
 }
 
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
-    crate::rustudio_settings::set_bool("android_auto_telemetry", on);
-    crate::rustudio_settings::flush();
+    crate::studio_settings::set_bool("android_auto_telemetry", on);
+    crate::studio_settings::flush();
 }
 
 pub fn session_id() -> &'static str {
@@ -240,23 +240,23 @@ pub fn record_log(level: ::log::Level, target: &str, text: &str) {
     let keep = level <= ::log::Level::Warn
         || matches!(
             target,
-            "rustudio::mem"
-                | "rustudio::perf"
-                | "rustudio::gpu"
-                | "rustudio::load"
-                | "rustudio::crash"
-                | "rustudio::android"
-                | "rustudio::ios"
-                | "rustudio::mcp"
-                | "rustudio::assistant"
-                | "rustudio::play"
-                | "rustudio::ime"
-                | "rustudio::input"
-                | "rustudio_core::load_trace"
+            "studio::mem"
+                | "studio::perf"
+                | "studio::gpu"
+                | "studio::load"
+                | "studio::crash"
+                | "studio::android"
+                | "studio::ios"
+                | "studio::mcp"
+                | "studio::assistant"
+                | "studio::play"
+                | "studio::ime"
+                | "studio::input"
+                | "studio_core::load_trace"
         )
-        || target.starts_with("rustudio_render")
-        || target.starts_with("rustudio_android")
-        || target.starts_with("rustudio_ios");
+        || target.starts_with("studio_render")
+        || target.starts_with("studio_android")
+        || target.starts_with("studio_ios");
     if !keep {
         return;
     }
@@ -376,7 +376,7 @@ pub fn maybe_emit_perf_heartbeat(
     let line = format!(
         "mode={mode} vp={viewport_w}x{viewport_h}@{dpr:.2} fps={avg_fps:.1} n={n} dt_ms=({avg_dt:.1}/p50={p50_dt:.1}/p95={p95_dt:.1}/p99={p99_dt:.1}/max={max_dt:.1}) cpu_ms=({avg_cpu:.1}/p95={p95_cpu:.1}/max={max_cpu:.1}) hitch=(>33ms:{h33},>100ms:{h100}) rss={rss_mb}MiB avail={avail_mb}MiB low_mem={low_mem} gpu={gpu} | {detail}"
     );
-    log::info!(target: "rustudio::perf", "{line}");
+    log::info!(target: "studio::perf", "{line}");
 }
 
 /// Wakes the background thread to POST queued lines immediately.
@@ -448,9 +448,9 @@ fn worker_loop() {
         return;
     };
     #[cfg(target_os = "ios")]
-    const USER_AGENT: &str = concat!("rustudio-ios/", env!("CARGO_PKG_VERSION"));
+    const USER_AGENT: &str = concat!("studio-ios/", env!("CARGO_PKG_VERSION"));
     #[cfg(not(target_os = "ios"))]
-    const USER_AGENT: &str = concat!("rustudio-android/", env!("CARGO_PKG_VERSION"));
+    const USER_AGENT: &str = concat!("studio-android/", env!("CARGO_PKG_VERSION"));
 
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(12)))

@@ -4,7 +4,7 @@
 //! reorder them. List mode shows the same as a table.
 
 use egui::{Align, Align2, Color32, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
-use rustudio_core::profiler::{Capture, Cat, CounterTrack, Unit};
+use studio_core::profiler::{Capture, Cat, CounterTrack, Unit};
 
 use crate::theme::*;
 use crate::{ProfilerWindow, Style};
@@ -271,7 +271,7 @@ pub(crate) fn show(w: &mut ProfilerWindow, ui: &mut Ui, cap: &Capture) {
                         let pin_w = text_width(ui, pin_text, &small()) + if pinned { 16.0 } else { 0.0 };
                         let pr = Rect::from_min_size(Pos2::new(cr.right() - 12.0 - pin_w, cr.top() + 8.0), Vec2::new(pin_w, 18.0));
                         if pinned {
-                            rustudio_engine::ti::paint(p, Rect::from_center_size(Pos2::new(pr.left() + 6.0, pr.center().y), Vec2::splat(12.0)), "pin", crate::theme::accent());
+                            studio_engine::ti::paint(p, Rect::from_center_size(Pos2::new(pr.left() + 6.0, pr.center().y), Vec2::splat(12.0)), "pin", crate::theme::accent());
                         }
                         p.text(Pos2::new(pr.right(), pr.center().y), Align2::RIGHT_CENTER, pin_text, small(), if pinned { crate::theme::accent() } else { crate::theme::faint() });
                         p.text(cr.left_top() + Vec2::new(12.0, 30.0), Align2::LEFT_TOP, fmt_value(&s), egui::FontId::monospace(19.0), crate::theme::white());

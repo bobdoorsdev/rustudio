@@ -3,7 +3,7 @@
 
 use crate::runtime::{security, RunMode, Runtime, World};
 use mlua::Value;
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 
 fn probe(code: &str) {
     run_probe(code, false);

@@ -9,7 +9,7 @@
 //! for beams and trails (TrailVSLightUnified); the GPU projects and lights
 //! them (world_gui.rs `fx_scene`: the light grid, the local lights and the
 //! sun, the terms of `SceneLight::at`, which stays as the reference and for
-//! RUSTUDIO_FX_LIGHT_CHECK). Colours are premultiplied and gamma-space like
+//! STUDIO_FX_LIGHT_CHECK). Colours are premultiplied and gamma-space like
 //! egui's; LightEmission keeps the colour and scales the alpha by
 //! (1 − LightEmission), which under premultiplied blending is Studio's
 //! "additive" blend.
@@ -23,9 +23,9 @@ use glam::{Mat3, Mat4, Vec2, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use crate::camera::Camera;
-use rustudio_core::doc::{self, Document};
-use rustudio_core::math::Xform;
-use rustudio_core::mech;
+use studio_core::doc::{self, Document};
+use studio_core::math::Xform;
+use studio_core::mech;
 use crate::scene::{content_string, enum_u32, f32_of, vec3_of, xform_of};
 use crate::world_gui::{FxFrame, FxLook, FxParticle, FxVertex};
 
@@ -151,9 +151,9 @@ pub fn set_texture_offset(doc_id: u64, beam: Ref, offset: f32) {
 /// (ParticleLightingVS / FS: min(LightMap + Ambient + SkyAmbient ×
 /// skylight, cap) + Lamp0 × sun visibility, no N·L), and trails / beams per
 /// pixel at the point (trail lighting: the same, the sun also × the shadow
-/// map). rustudio reads the same terms on the GPU (world_gui.rs fx_scene,
+/// map). studio reads the same terms on the GPU (world_gui.rs fx_scene,
 /// from these values, the light-grid texture and the lights buffer; this
-/// CPU copy is the reference for tests and RUSTUDIO_FX_LIGHT_CHECK), per
+/// CPU copy is the reference for tests and STUDIO_FX_LIGHT_CHECK), per
 /// particle and per strip row: Ambient, OutdoorAmbient × the roof map × the terrain's
 /// light grid, the sun × the roof map × the light grid (the voxel sun
 /// visibility Studio keeps in LightGridSkylight.y, estimated by the roof
@@ -188,7 +188,7 @@ impl SceneLight {
         let [nx, ny, nz] = crate::lightgrid::dims();
         let dim = Vec3::new(nx as f32, ny as f32, nz as f32);
         // Voxel coordinates, texel centres at +0.5.
-        let q = p / rustudio_core::terrain::VOXEL - Vec3::new(g.origin[0] as f32, g.origin[1] as f32, g.origin[2] as f32);
+        let q = p / studio_core::terrain::VOXEL - Vec3::new(g.origin[0] as f32, g.origin[1] as f32, g.origin[2] as f32);
         if ((q / dim) - Vec3::splat(0.5)).abs().max_element() >= mech::LIGHTGRID_BORDER {
             return 1.0;
         }
@@ -618,7 +618,7 @@ fn model_anchor_part(d: &Document, model: Ref) -> Option<Ref> {
 /// An attachment's world transform: its parent part's CFrame × its own
 /// (as physics.rs attachment_xform), through Bones parented to Bones.
 fn attachment_world(d: &Document, a: Ref) -> Option<Xform> {
-    rustudio_core::attachment::world(d, a, true)
+    studio_core::attachment::world(d, a, true)
 }
 
 /// What an attachment's world frame reads (`attachment::world`): it, its
@@ -635,7 +635,7 @@ fn chain_of(d: &Document, a: Ref, out: &mut Vec<Ref>) {
             if doc::is_a(&i.class, "BasePart") || i.class == "Camera" {
                 return;
             }
-            if rustudio_core::attachment::is_model_host(&i.class) {
+            if studio_core::attachment::is_model_host(&i.class) {
                 if let Some(pp) = reference(d, cur, "PrimaryPart")
                     .filter(|&p| d.class_of(p).is_some_and(|c| doc::is_a(&c, "BasePart")))
                 {
@@ -679,10 +679,10 @@ impl Pose {
     }
 }
 
-/// RUSTUDIO_FX_POSE_CHECK: every kept pose is read again and compared.
+/// STUDIO_FX_POSE_CHECK: every kept pose is read again and compared.
 fn pose_check() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_FX_POSE_CHECK").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_FX_POSE_CHECK").is_some())
 }
 
 /// Where an effect is (read through the document's properties), kept until
@@ -2012,7 +2012,7 @@ struct View<'a> {
     light: &'a SceneLight,
     /// See-through parts this frame (dimming what's behind them).
     glass: &'a [Glass],
-    /// RUSTUDIO_FX_LIGHT_CHECK: the CPU's light goes along for comparison.
+    /// STUDIO_FX_LIGHT_CHECK: the CPU's light goes along for comparison.
     check: bool,
     /// The frame's lists of glass in front of each effect (indices into
     /// `glass`), for the GPU (FxFrame::glass_idx).
@@ -2077,7 +2077,7 @@ impl<'a> View<'a> {
         [first as u32, n as u32]
     }
 
-    /// RUSTUDIO_FX_LIGHT_CHECK: the CPU's light × what shows through the
+    /// STUDIO_FX_LIGHT_CHECK: the CPU's light × what shows through the
     /// glass in `list` (`glass_ids`), as the GPU should have it.
     fn check(&self, light: [f32; 3], list: [u32; 2], p: Vec3) -> [f32; 3] {
         let idx = self.glass_idx.borrow();
@@ -2472,7 +2472,7 @@ fn particles_build(
     let max_size = max_size_x.max(max_size_y);
     let centre = (lo + hi) * 0.5;
     let radius = (hi - lo).length() * 0.5 + max_size;
-    // (RUSTUDIO_FX_LIGHT_CHECK: the lights the CPU reference reads)
+    // (STUDIO_FX_LIGHT_CHECK: the lights the CPU reference reads)
     let lights = if view.check && c.look.lit() {
         view.light.near(centre, radius + mech::FX_LIGHT_TOWARD_CAMERA)
     } else {
@@ -3029,19 +3029,19 @@ fn is_effect(d: &Document, r: Ref) -> bool {
     d.dom.get_by_ref(r).is_some_and(|i| CLASSES.contains(&i.class.as_str()))
 }
 
-/// RUSTUDIO_FX_LIGHT_CHECK: the CPU lights the effects too and the GPU
+/// STUDIO_FX_LIGHT_CHECK: the CPU lights the effects too and the GPU
 /// paints magenta where its light differs (world_gui.rs fx_checked).
 fn light_check() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTUDIO_FX_LIGHT_CHECK").is_some())
+    *ON.get_or_init(|| std::env::var_os("STUDIO_FX_LIGHT_CHECK").is_some())
 }
 
-/// Optional env override (`RUSTUDIO_FX_OVERDRAW_BUDGET`) for testing or tuning
+/// Optional env override (`STUDIO_FX_OVERDRAW_BUDGET`) for testing or tuning
 /// the per-frame particle screen-area overdraw cap (in viewport areas).
 fn overdraw_budget_override() -> Option<f32> {
     static VAL: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *VAL.get_or_init(|| {
-        std::env::var("RUSTUDIO_FX_OVERDRAW_BUDGET")
+        std::env::var("STUDIO_FX_OVERDRAW_BUDGET")
             .ok()?
             .parse::<f32>()
             .ok()
@@ -3076,10 +3076,10 @@ impl Effects {
     /// `FrameIn::glass`. Which parts are see-through is kept until the
     /// scene membership changes; where they are is read each frame.
     pub fn glass(&mut self, scene: &crate::scene::Scene, cam: &Camera) -> Vec<Glass> {
-        let _p = rustudio_core::bench::scope("fx_glass");
+        let _p = studio_core::bench::scope("fx_glass");
         let key = (scene.doc_id, scene.glass_generation, scene.parts.len());
         if self.glass_key != Some(key) {
-            rustudio_core::bench::add("fx_glass_rescan", 0.0, 1);
+            studio_core::bench::add("fx_glass_rescan", 0.0, 1);
             self.glass_key = Some(key);
             self.glass_parts = (0..scene.parts.len())
                 .filter(|&i| crate::scene::glass_alpha(scene.parts[i].draw.alpha))
@@ -3156,7 +3156,7 @@ impl Effects {
     fn pose(poses: &mut FxHashMap<Ref, Pose>, pose_deps: &mut FxHashMap<Ref, FxHashSet<Ref>>, d: &Document, r: Ref, cfg: &Cfg) -> Pose {
         if let Some(p) = poses.get(&r) {
             if pose_check() {
-                // (RUSTUDIO_FX_POSE_CHECK: the kept pose against a fresh read)
+                // (STUDIO_FX_POSE_CHECK: the kept pose against a fresh read)
                 let kept = *p;
                 poses.remove(&r);
                 let fresh = Self::pose(poses, pose_deps, d, r, cfg);
@@ -3397,9 +3397,9 @@ impl Effects {
     /// (`drawn`), far to near. True while something is moving (keep
     /// repainting).
     pub fn frame(&mut self, f: FrameIn<'_>) -> bool {
-        let _p = rustudio_core::bench::scope("fx");
+        let _p = studio_core::bench::scope("fx");
         {
-            let _r = rustudio_core::bench::scope("fx_refresh");
+            let _r = studio_core::bench::scope("fx_refresh");
             self.refresh(f.doc);
         }
         let d: &Document = f.doc;
@@ -3487,12 +3487,12 @@ impl Effects {
         let mut n_particles = 0usize;
         let (mut t_sim, mut t_strip, mut t_cfg, mut t_pose) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
         let (mut t_trail, mut t_con) = (0.0f64, 0.0f64);
-        let _l = rustudio_core::bench::scope("fx_loop");
+        let _l = studio_core::bench::scope("fx_loop");
         let (mut n_beams, mut n_kept) = (0u64, 0u64);
         // Emitters nearest first get the particle budget (stable order tie-break).
         let mut emitters = std::mem::take(&mut self.scratch_emitters);
         emitters.clear();
-        let fixed_clock = rustudio_core::sim_clock::on();
+        let fixed_clock = studio_core::sim_clock::on();
         let studio_forcefield = crate::forcefield::style() == crate::forcefield::ForceFieldStyle::Studio;
         for (index, &r) in self.list.iter().enumerate() {
             // Serialized instances receive new random Ref values on load.
@@ -3504,7 +3504,7 @@ impl Effects {
             if !d.exists(r) {
                 continue;
             }
-            let t0 = rustudio_core::bench::now();
+            let t0 = studio_core::bench::now();
             let cfg = self.cfg.entry(r).or_insert_with(|| {
                 match d.class_of(r).as_deref() {
                     Some("ParticleEmitter") => Cfg::Emitter(Box::new(emitter_cfg(d, r))),
@@ -3518,19 +3518,19 @@ impl Effects {
                     _ => Cfg::Trail(Box::new(trail_cfg(d, r))),
                 }
             });
-            let t1 = rustudio_core::bench::now();
+            let t1 = studio_core::bench::now();
             t_cfg += t1 - t0;
             let pose = Self::pose(&mut self.poses, &mut self.pose_deps, d, r, cfg);
-            t_pose += rustudio_core::bench::now() - t1;
+            t_pose += studio_core::bench::now() - t1;
             match cfg {
                 Cfg::Constraint(r) => {
-                    let t0 = rustudio_core::bench::now();
+                    let t0 = studio_core::bench::now();
                     if let Some(mut dr) = constraints::draw(d, *r, &view) {
                         dr.source = *r;
                         dr.order = index * 4;
                         if dr.dist < mech::FX_MAX_DIST { draws.push(dr); }
                     }
-                    t_con += rustudio_core::bench::now() - t0;
+                    t_con += studio_core::bench::now() - t0;
                 }
                 Cfg::Emitter(c) => {
                     let Pose::Host(Some((xf, size)), moving) = pose else { continue };
@@ -3545,12 +3545,12 @@ impl Effects {
                     }
                     let ff = fast_forwards.remove(&r).unwrap_or(0);
                     let st = self.emitters.entry(r).or_insert_with(new_emitter);
-                    let t0 = rustudio_core::bench::now();
+                    let t0 = studio_core::bench::now();
                     if ff > 0 {
                         st.fast_forward(c, r, &xf, size, ff, moving, wind);
                     }
                     st.step(c, r, &xf, size, dt, emits.remove(&r).unwrap_or(0), moving, wind);
-                    t_sim += rustudio_core::bench::now() - t0;
+                    t_sim += studio_core::bench::now() - t0;
                     if !st.particles.is_empty() {
                         live = true;
                         emitters.push((dist, index, r, xf, size));
@@ -3577,14 +3577,14 @@ impl Effects {
                         rng: fixed_clock.then(|| Rng::seeded((index, 1usize))),
                         ..Default::default()
                     });
-                    let t0 = rustudio_core::bench::now();
+                    let t0 = studio_core::bench::now();
                     if ff > 0 {
                         st1.fast_forward(&pair[0], r, &xf, size, ff, moving, wind);
                         st2.fast_forward(&pair[1], r, &xf, size, ff, moving, wind);
                     }
                     st1.step(&pair[0], r, &xf, size, dt, emit, moving, wind);
                     st2.step(&pair[1], r, &xf, size, dt, 0, moving, wind);
-                    t_sim += rustudio_core::bench::now() - t0;
+                    t_sim += studio_core::bench::now() - t0;
                     if !st1.particles.is_empty() || !st2.particles.is_empty() {
                         live = true;
                         emitters.push((dist, index, r, xf, size));
@@ -3619,14 +3619,14 @@ impl Effects {
                             ..Default::default()
                         })
                     });
-                    let t0 = rustudio_core::bench::now();
+                    let t0 = studio_core::bench::now();
                     let mut any = false;
                     for (c, st) in layers.iter().zip(states.iter_mut()) {
                         let layer_xf = Xform { pos: xf.pos + xf.rot * c.local_offset, rot: xf.rot };
                         st.step(c, r, &layer_xf, size, dt, 0, moving, wind);
                         any |= !st.particles.is_empty();
                     }
-                    t_sim += rustudio_core::bench::now() - t0;
+                    t_sim += studio_core::bench::now() - t0;
                     // Keep repainting while a visible Studio ForceField is active
                     // so the very first frame warms up and emits immediately.
                     live = true;
@@ -3663,7 +3663,7 @@ impl Effects {
                     if !c.enabled || c.a0.is_none() || c.a1.is_none() {
                         continue;
                     }
-                    let t0 = rustudio_core::bench::now();
+                    let t0 = studio_core::bench::now();
                     let Some(tex) = texture_id(&c.texture, &mut texture) else { continue };
                     if c.tex_speed != 0.0 {
                         live = true;
@@ -3696,7 +3696,7 @@ impl Effects {
                                 eprintln!("[fx pose check] beam {r:?} kept a stale strip");
                             }
                         }
-                        t_strip += rustudio_core::bench::now() - t0;
+                        t_strip += studio_core::bench::now() - t0;
                         if depth < mech::FX_MAX_DIST {
                             draws.push(Draw { dist: depth, order: index * 4, texture: tex.0, wrap: tex.1, source: r, geom: Geom::Kept(r) });
                         }
@@ -3710,7 +3710,7 @@ impl Effects {
                             }
                         }
                     }
-                    t_strip += rustudio_core::bench::now() - t0;
+                    t_strip += studio_core::bench::now() - t0;
                     if let Some(mut dr) = dr {
                         dr.source = r;
                         dr.order = index * 4;
@@ -3721,7 +3721,7 @@ impl Effects {
                 }
                 Cfg::Trail(c) => {
                     let Pose::Ends(Some(x0), Some(x1)) = pose else { continue };
-                    let t0 = rustudio_core::bench::now();
+                    let t0 = studio_core::bench::now();
                     let st = self.trails.entry(r).or_default();
                     st.step(c, x0.pos, x1.pos, now);
                     if st.points.len() < 2 && !c.enabled {
@@ -3738,20 +3738,20 @@ impl Effects {
                             draws.push(dr);
                         }
                     }
-                    t_trail += rustudio_core::bench::now() - t0;
+                    t_trail += studio_core::bench::now() - t0;
                 }
             }
         }
         drop(_l);
-        rustudio_core::bench::add("fx_sim", t_sim, 1);
-        rustudio_core::bench::add("fx_cfg", t_cfg, 1);
-        rustudio_core::bench::add("fx_pose", t_pose, 1);
-        rustudio_core::bench::add("fx_trails", t_trail, 1);
-        rustudio_core::bench::add("fx_constraints", t_con, 1);
-        rustudio_core::bench::add("fx_list", 0.0, self.list.len() as u64);
-        rustudio_core::bench::add("fx_beams", t_strip, n_beams);
-        rustudio_core::bench::add("fx_beams_kept", 0.0, n_kept);
-        let _pd = rustudio_core::bench::scope("fx_pdraw");
+        studio_core::bench::add("fx_sim", t_sim, 1);
+        studio_core::bench::add("fx_cfg", t_cfg, 1);
+        studio_core::bench::add("fx_pose", t_pose, 1);
+        studio_core::bench::add("fx_trails", t_trail, 1);
+        studio_core::bench::add("fx_constraints", t_con, 1);
+        studio_core::bench::add("fx_list", 0.0, self.list.len() as u64);
+        studio_core::bench::add("fx_beams", t_strip, n_beams);
+        studio_core::bench::add("fx_beams_kept", 0.0, n_kept);
+        let _pd = studio_core::bench::scope("fx_pdraw");
         // Step active 5-layer Explosion particle bursts before Pass 1 so all
         // particle emitters share one frame-wide screen-area overdraw budget.
         if !self.explosion_bursts.is_empty() {
@@ -3955,8 +3955,8 @@ impl Effects {
                 draws.push(dr);
             }
         }
-        rustudio_core::bench::add("fx_particles", 0.0, n_particles as u64);
-        if std::env::var_os("RUSTUDIO_FX_TRACE").is_some() && (now / 5.0).floor() != ((now - dt as f64) / 5.0).floor() {
+        studio_core::bench::add("fx_particles", 0.0, n_particles as u64);
+        if std::env::var_os("STUDIO_FX_TRACE").is_some() && (now / 5.0).floor() != ((now - dt as f64) / 5.0).floor() {
             eprintln!(
                 "[fx] sim_seconds={now:.2} live={n_particles} submitted={} overdraw={total_area:.1}/{overdraw_budget:.1} sim={:.3}",
                 particle_budget - budget,
@@ -3965,7 +3965,7 @@ impl Effects {
         }
 
         drop(_pd);
-        let _push = rustudio_core::bench::scope("fx_push");
+        let _push = studio_core::bench::scope("fx_push");
         // Far to near, so nearer effects blend over farther ones; ties break
         // deterministically by document traversal order so co-located emitters
         // with equal ZOffset never flicker.
@@ -4471,7 +4471,7 @@ mod tests {
         occ.add_prim(&crate::lightgrid::Prim::new(
             crate::lightgrid::Kind::Block,
             Vec3::new(200.0, 4.0, 200.0),
-            &rustudio_core::math::Xform { pos: Vec3::new(0.0, 12.0, 0.0), rot: glam::Mat3::IDENTITY },
+            &studio_core::math::Xform { pos: Vec3::new(0.0, 12.0, 0.0), rot: glam::Mat3::IDENTITY },
             0.0,
         ));
         l.grid = Some(Arc::new(crate::lightgrid::skylight(&occ)));

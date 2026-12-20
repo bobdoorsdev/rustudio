@@ -557,7 +557,7 @@ impl CloudApi {
         // 2. Fuzzy user search (`apis.roblox.com/search-api/omni-search`).
         let enc = percent_encode_query(q);
         let omni_url = format!(
-            "{}/search-api/omni-search?searchQuery={enc}&sessionId=rustudio-collab&pageType=all&verticalType=user",
+            "{}/search-api/omni-search?searchQuery={enc}&sessionId=studio-collab&pageType=all&verticalType=user",
             self.ep.apis
         );
         if let Ok(v) = self.get_json(&omni_url, "user search") {
@@ -1052,7 +1052,7 @@ impl CloudApi {
 
         let enc = percent_encode_query(q);
         let omni_url = format!(
-            "{}/search-api/omni-search?searchQuery={enc}&sessionId=rustudio-collab&pageType=all&verticalType=user",
+            "{}/search-api/omni-search?searchQuery={enc}&sessionId=studio-collab&pageType=all&verticalType=user",
             self.ep.apis
         );
         if let Ok(v) = self.get_json(&omni_url, "user search").await {

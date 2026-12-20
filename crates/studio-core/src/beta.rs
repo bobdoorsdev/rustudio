@@ -72,7 +72,7 @@ impl BetaFeatures {
     #[cfg(not(target_arch = "wasm32"))]
     fn path() -> std::path::PathBuf {
         crate::paths::config()
-            .join("rustudio")
+            .join("studio")
             .join("beta_features.json")
     }
 

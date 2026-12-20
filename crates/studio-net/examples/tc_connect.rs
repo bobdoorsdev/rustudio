@@ -1,19 +1,19 @@
-//! Research aid: join a Team Create place with rustudio's own client (the
+//! Research aid: join a Team Create place with studio's own client (the
 //! matchmaker, then QUIC through the RUPP relay) and print the *structure* of
 //! what the server sends: stream headers, message ids and lengths. No secret
 //! is printed. Sends nothing above QUIC unless asked.
 //!
-//!   cargo run --release --offline -p rustudio-net --example tc_connect -- UNIVERSE PLACE [SECONDS]
-use rustudio_net::matchmaker::{LiveJoinConsent, Matchmaker, PollBudget};
-use rustudio_net::transport::{connect_quic, QuicTarget};
+//!   cargo run --release --offline -p studio-net --example tc_connect -- UNIVERSE PLACE [SECONDS]
+use studio_net::matchmaker::{LiveJoinConsent, Matchmaker, PollBudget};
+use studio_net::transport::{connect_quic, QuicTarget};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let universe: u64 = a[0].parse().unwrap();
     let place: u64 = a[1].parse().unwrap();
     let secs: u64 = a.get(2).map(|s| s.parse().unwrap()).unwrap_or(8);
-    let (cookie, _) = rustudio_account::session::load_cookie(false).unwrap().unwrap();
-    let s = rustudio_account::Session::validate(cookie).unwrap();
+    let (cookie, _) = studio_account::session::load_cookie(false).unwrap().unwrap();
+    let s = studio_account::Session::validate(cookie).unwrap();
     let r = Matchmaker::new(&s)
         .join(universe, place, LiveJoinConsent::user_requested_live_join(), PollBudget::default())
         .unwrap_or_else(|e| panic!("join: {e}"));

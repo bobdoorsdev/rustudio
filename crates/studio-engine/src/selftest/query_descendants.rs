@@ -7,7 +7,7 @@
 
 use crate::runtime::{RunMode, Runtime, World};
 use rbx_dom_weak::InstanceBuilder;
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 
 fn run(src: &str) -> Vec<String> {
     let mut d = Document::new_place();

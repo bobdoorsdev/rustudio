@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use mlua::{Lua, MultiValue, Table, Value};
 use rbx_dom_weak::types::Ref;
 
-/// A plugin's id in this rustudio session (stable across reloads).
+/// A plugin's id in this studio session (stable across reloads).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PluginId(pub u32);
 
@@ -45,7 +45,7 @@ pub enum Decision {
 
 /// The error a Pending decision raises: callers that can wait test it with
 /// [`is_pending`] and ask again.
-pub const PENDING: &str = "rustudio: plugin permission pending";
+pub const PENDING: &str = "studio: plugin permission pending";
 
 pub fn is_pending(e: &mlua::Error) -> bool {
     e.to_string().contains(PENDING)

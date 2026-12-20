@@ -1,4 +1,4 @@
-//! Engine API domain: media. See crates/rustudio-engine/src/domains/mod.rs for the hook contract.
+//! Engine API domain: media. See crates/studio-engine/src/domains/mod.rs for the hook contract.
 //!
 //! The Audio* API as a real processing graph: Wires connect pins
 //! (GetInputPins / GetOutputPins / GetConnectedWires, Wire.Connected,
@@ -7,7 +7,7 @@
 //! through their distance / angle curves and panning, AudioAnalyzers measure
 //! what reaches them (RmsLevel, PeakLevel, GetSpectrum) and
 //! AudioDeviceOutput plays it (audio::graph_output; silent under
-//! RUSTUDIO_NO_AUDIO). The graph renders once per frame at 48 kHz.
+//! STUDIO_NO_AUDIO). The graph renders once per frame at 48 kHz.
 //!
 //! Studio's rules, measured in an offline Studio (checks/parity/media.md):
 //! - A wire's validity is decided when its SourceInstance / TargetInstance /
@@ -26,7 +26,7 @@
 //!   Stop() keeps TimePosition.
 //!
 //! Where Studio has no backend offline (text-to-speech, speech-to-text,
-//! recording, voice, video capture), rustudio does what Studio does then:
+//! recording, voice, video capture), studio does what Studio does then:
 //! see media_misc.rs.
 #![allow(unused_imports, unused_variables)]
 
@@ -37,10 +37,10 @@ use mlua::{Lua, MultiValue, Table, Value};
 use rbx_dom_weak::types::{Content, Enum, Ref, Variant, VariantType};
 use rbx_dom_weak::ustr;
 
-use rustudio_core::log::Level;
+use studio_core::log::Level;
 use crate::audio::Pcm;
-use rustudio_core::doc::Document;
-use rustudio_core::math::Xform;
+use studio_core::doc::Document;
+use studio_core::math::Xform;
 use crate::runtime::*;
 
 #[path = "media_dsp.rs"]
@@ -444,7 +444,7 @@ pub struct Media {
     sounds: Vec<Ref>,
     scanned_at: f64,
     /// Wires and wirable instances, kept from the document's change journal.
-    index: Option<rustudio_core::doc::ClassIndex>,
+    index: Option<studio_core::doc::ClassIndex>,
     players: HashMap<Ref, PlayerState>,
     fx: HashMap<Ref, dsp::Fx>,
     wind: HashMap<Ref, dsp::Wind>,
@@ -747,7 +747,7 @@ fn begin_frame_decodes() {
 fn take_sync_decode(len: usize) -> bool {
     SYNC_DECODED.with(|c| {
         let used = c.get() + len;
-        let fits = used <= rustudio_core::mech::AUDIO_SYNC_DECODE_BYTES;
+        let fits = used <= studio_core::mech::AUDIO_SYNC_DECODE_BYTES;
         if fits {
             c.set(used);
         }
@@ -797,7 +797,7 @@ fn decode(id: &str, bytes: Arc<Vec<u8>>, eager: bool) -> Got {
     // returns [verified: matches Roblox]. Legacy Sound readiness is polled
     // by the frame loop.
     // --fixed-dt decodes here so a run repeats frame for frame.
-    let sim = rustudio_core::sim_clock::on();
+    let sim = studio_core::sim_clock::on();
     if sim && !eager && bytes.len() < 1 << 21 {
         return match crate::audio::decode_pcm(&bytes) {
             Ok(p) => {
@@ -840,10 +840,10 @@ fn decode_path(id: &str, path: std::path::PathBuf) -> Got {
 
 /// Audio is script-readable (GetWaveformAsync, AudioAnalyzer), and a
 /// runtime means scripts run: Roblox content only, unless
-/// RUSTUDIO_ALLOW_LOCAL_CONTENT=1 (assets::place_content_allowed). Asked
+/// STUDIO_ALLOW_LOCAL_CONTENT=1 (assets::place_content_allowed). Asked
 /// before the PCM cache so cached samples never bypass it (#16).
 fn audio_allowed(id: &str) -> bool {
-    rustudio_core::assets::place_content_allowed(id, true)
+    studio_core::assets::place_content_allowed(id, true)
 }
 
 fn start_load(id: &str, eager: bool) -> Got {
@@ -853,21 +853,21 @@ fn start_load(id: &str, eager: bool) -> Got {
     if let Some(p) = pcm_cached(id) {
         return Got::Ready(p);
     }
-    if let Some(b) = rustudio_core::studio_vfs::read_uri(id) {
+    if let Some(b) = studio_core::studio_vfs::read_uri(id) {
         let got = decode(id, b, eager);
         if !matches!(got, Got::Failed(_)) {
             return got;
         }
     }
-    if let Some(a) = rustudio_core::assets::asset_ref(id) {
+    if let Some(a) = studio_core::assets::asset_ref(id) {
         return poll_fetch(id, a.id, eager);
     }
     #[cfg(target_arch = "wasm32")]
     if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
-        if rustudio_core::studio_vfs::is_bg_loading() || !rustudio_core::studio_vfs::is_loaded() {
+        if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
             return Got::Pending(Load::Vfs(eager));
         }
-        if id.starts_with("rbxasset://sounds/") && rustudio_core::studio_vfs::ensure_sounds_loading() {
+        if id.starts_with("rbxasset://sounds/") && studio_core::studio_vfs::ensure_sounds_loading() {
             return Got::Pending(Load::Vfs(eager));
         }
         if let Some(pcm) = builtin_sound_pcm(id) {
@@ -876,9 +876,9 @@ fn start_load(id: &str, eager: bool) -> Got {
         }
         return Got::Failed(format!("{id}: not in loaded web Studio bundle"));
     }
-    if let Some(path) = rustudio_core::assets::resolve(id, None) {
+    if let Some(path) = studio_core::assets::resolve(id, None) {
         #[cfg(not(target_arch = "wasm32"))]
-        if !eager && !rustudio_core::sim_clock::on() && path.is_file() {
+        if !eager && !studio_core::sim_clock::on() && path.is_file() {
             return decode_path(id, path);
         }
         if let Ok(b) = std::fs::read(&path) {
@@ -921,10 +921,10 @@ fn builtin_sound_pcm(id: &str) -> Option<Arc<Pcm>> {
 }
 
 fn poll_fetch(id: &str, asset: u64, eager: bool) -> Got {
-    match rustudio_core::assets::public_prefetch(asset) {
-        rustudio_core::assets::Fetch::Ready(b) => decode(id, b, eager),
-        rustudio_core::assets::Fetch::Pending => Got::Pending(Load::Fetch(asset, eager)),
-        rustudio_core::assets::Fetch::Unavailable(e) => Got::Failed(e),
+    match studio_core::assets::public_prefetch(asset) {
+        studio_core::assets::Fetch::Ready(b) => decode(id, b, eager),
+        studio_core::assets::Fetch::Pending => Got::Pending(Load::Fetch(asset, eager)),
+        studio_core::assets::Fetch::Unavailable(e) => Got::Failed(e),
     }
 }
 
@@ -940,9 +940,9 @@ fn poll_load(id: &str, l: Load) -> Got {
         },
         #[cfg(target_arch = "wasm32")]
         Load::Vfs(eager) => {
-            if let Some(b) = rustudio_core::studio_vfs::read_uri(id) {
+            if let Some(b) = studio_core::studio_vfs::read_uri(id) {
                 decode(id, b, eager)
-            } else if rustudio_core::studio_vfs::is_bg_loading() || !rustudio_core::studio_vfs::is_loaded() {
+            } else if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
                 Got::Pending(Load::Vfs(eager))
             } else {
                 Got::Failed(format!("{id}: not in loaded web Studio bundle"))
@@ -965,7 +965,7 @@ fn probe_len(id: &str, bytes: Arc<Vec<u8>>, eager: bool) -> GotLen {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if (eager || rustudio_core::sim_clock::on()) && bytes.len() < 1 << 21 {
+        if (eager || studio_core::sim_clock::on()) && bytes.len() < 1 << 21 {
             return match crate::audio::probe_duration_secs(&bytes) {
                 Ok(secs) => {
                     sound_len_store(id, secs);
@@ -990,23 +990,23 @@ fn start_sound_len(id: &str, eager: bool) -> GotLen {
     if let Some(secs) = sound_len_cached(id) {
         return GotLen::Ready(secs);
     }
-    if let Some(b) = rustudio_core::studio_vfs::read_uri(id) {
+    if let Some(b) = studio_core::studio_vfs::read_uri(id) {
         return probe_len(id, b, eager);
     }
-    if let Some(a) = rustudio_core::assets::asset_ref(id) {
+    if let Some(a) = studio_core::assets::asset_ref(id) {
         return poll_sound_fetch(id, a.id, eager);
     }
     #[cfg(target_arch = "wasm32")]
     if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
-        if rustudio_core::studio_vfs::is_bg_loading() || !rustudio_core::studio_vfs::is_loaded() {
+        if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
             return GotLen::Pending(SoundLoad::Vfs(eager));
         }
-        if id.starts_with("rbxasset://sounds/") && rustudio_core::studio_vfs::ensure_sounds_loading() {
+        if id.starts_with("rbxasset://sounds/") && studio_core::studio_vfs::ensure_sounds_loading() {
             return GotLen::Pending(SoundLoad::Vfs(eager));
         }
         return GotLen::Failed;
     }
-    if let Some(path) = rustudio_core::assets::resolve(id, None) {
+    if let Some(path) = studio_core::assets::resolve(id, None) {
         return match std::fs::read(&path) {
             Ok(b) => probe_len(id, Arc::new(b), eager),
             Err(_) => GotLen::Failed,
@@ -1016,10 +1016,10 @@ fn start_sound_len(id: &str, eager: bool) -> GotLen {
 }
 
 fn poll_sound_fetch(id: &str, asset: u64, eager: bool) -> GotLen {
-    match rustudio_core::assets::public_prefetch(asset) {
-        rustudio_core::assets::Fetch::Ready(b) => probe_len(id, b, eager),
-        rustudio_core::assets::Fetch::Pending => GotLen::Pending(SoundLoad::Fetch(asset, eager)),
-        rustudio_core::assets::Fetch::Unavailable(_) => GotLen::Failed,
+    match studio_core::assets::public_prefetch(asset) {
+        studio_core::assets::Fetch::Ready(b) => probe_len(id, b, eager),
+        studio_core::assets::Fetch::Pending => GotLen::Pending(SoundLoad::Fetch(asset, eager)),
+        studio_core::assets::Fetch::Unavailable(_) => GotLen::Failed,
     }
 }
 
@@ -1034,9 +1034,9 @@ fn poll_sound_len(id: &str, l: SoundLoad) -> GotLen {
         },
         #[cfg(target_arch = "wasm32")]
         SoundLoad::Vfs(eager) => {
-            if let Some(b) = rustudio_core::studio_vfs::read_uri(id) {
+            if let Some(b) = studio_core::studio_vfs::read_uri(id) {
                 probe_len(id, b, eager)
-            } else if rustudio_core::studio_vfs::is_bg_loading() || !rustudio_core::studio_vfs::is_loaded() {
+            } else if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
                 GotLen::Pending(SoundLoad::Vfs(eager))
             } else {
                 GotLen::Failed
@@ -1423,7 +1423,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     for name in ASYNC {
         let n = name.to_string();
         let raw = lua.create_function(move |lua, args: MultiValue| {
-            rustudio_core::bench::api_timed("call", &n, || checked(lua, call_method(lua, &n, args)))
+            studio_core::bench::api_timed("call", &n, || checked(lua, call_method(lua, &n, args)))
         })?;
         let f = crate::cmeta::method(lua, name, Some(raw), None, None)?;
         let maker: mlua::Function = lua
@@ -1542,7 +1542,7 @@ fn set_wire_prop(lua: &Lua, r: Ref, key: &str, value: &Value) -> mlua::Result<()
 
 fn wire_ends(d: &Document, w: Ref) -> (Option<Ref>, String, Option<Ref>, String) {
     let (s, t) = wire_refs(d, w);
-    (s, wire_pin(d, w, rustudio_core::ukey!("SourceName"), "Output").into_owned(), t, wire_pin(d, w, rustudio_core::ukey!("TargetName"), "Input").into_owned())
+    (s, wire_pin(d, w, studio_core::ukey!("SourceName"), "Output").into_owned(), t, wire_pin(d, w, studio_core::ukey!("TargetName"), "Input").into_owned())
 }
 
 // `wire_ends` without copies: every wire is looked at several times a frame
@@ -1554,7 +1554,7 @@ fn wire_refs(d: &Document, w: Ref) -> (Option<Ref>, Option<Ref>) {
         Some(Variant::Ref(x)) if !x.is_none() && d.exists(x) => Some(x),
         _ => None,
     };
-    (end(rustudio_core::ukey!("SourceInstance")), end(rustudio_core::ukey!("TargetInstance")))
+    (end(studio_core::ukey!("SourceInstance")), end(studio_core::ukey!("TargetInstance")))
 }
 
 /// A wire's SourceName / TargetName (`def` unless a string), borrowed when stored.
@@ -1574,8 +1574,8 @@ fn ends_are(d: &Document, w: Ref, seen: &(Option<Ref>, String, Option<Ref>, Stri
     let (s, t) = wire_refs(d, w);
     s == seen.0
         && t == seen.2
-        && wire_pin(d, w, rustudio_core::ukey!("SourceName"), "Output") == seen.1.as_str()
-        && wire_pin(d, w, rustudio_core::ukey!("TargetName"), "Input") == seen.3.as_str()
+        && wire_pin(d, w, studio_core::ukey!("SourceName"), "Output") == seen.1.as_str()
+        && wire_pin(d, w, studio_core::ukey!("TargetName"), "Input") == seen.3.as_str()
 }
 
 /// Decides whether a wire may connect (Studio checks this when one of its
@@ -2156,7 +2156,7 @@ fn refresh(lua: &Lua, force: bool) -> mlua::Result<()> {
     let mut index = media(lua)?
         .index
         .take()
-        .unwrap_or_else(|| rustudio_core::doc::ClassIndex::new(rustudio_core::doc::Reader::Media));
+        .unwrap_or_else(|| studio_core::doc::ClassIndex::new(studio_core::doc::Reader::Media));
     // (the same membership as at the last scan: the same lists, kept)
     let (wires, nodes, sounds) = {
         let mut w = world(lua)?;
@@ -2195,7 +2195,7 @@ fn refresh(lua: &Lua, force: bool) -> mlua::Result<()> {
         let w = world(lua)?;
         let d = w.d();
         let m = media(lua)?;
-        let key = rustudio_core::ukey!("SoundId");
+        let key = studio_core::ukey!("SoundId");
         sounds
             .iter()
             .filter(|r| in_dm(d, **r))
@@ -2831,7 +2831,7 @@ fn node_frame(lua: &Lua, r: Ref, by_parent: bool) -> mlua::Result<Option<Xform>>
     };
     let Some(t) = target else { return Ok(None) };
     let class = class_of(world(lua)?.d(), t);
-    let is = |b: &str| rustudio_core::doc::is_a(&class, b);
+    let is = |b: &str| studio_core::doc::is_a(&class, b);
     Ok(if is("BasePart") {
         Some(part_xform(lua, t)?)
     } else if class == "Attachment" {
@@ -3172,7 +3172,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
             now - media(lua)?.scanned_at >= 0.25
         };
         if due {
-            let _scope = rustudio_core::bench::scope("media_refresh");
+            let _scope = studio_core::bench::scope("media_refresh");
             refresh(lua, true)?;
         }
     }
@@ -3285,8 +3285,8 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
     };
     // Players found in the DataModel load their assets; pending loads poll.
     {
-        let _scope = rustudio_core::bench::scope("media_ensure_players");
-        rustudio_core::bench::add("count: media_players", lists.players.len() as f64, 1);
+        let _scope = studio_core::bench::scope("media_ensure_players");
+        studio_core::bench::add("count: media_players", lists.players.len() as f64, 1);
         for r in &lists.players {
             ensure_player(lua, *r)?;
         }
@@ -3299,18 +3299,18 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
             .collect()
     };
     {
-        let _scope = rustudio_core::bench::scope("media_player_loads");
+        let _scope = studio_core::bench::scope("media_player_loads");
         for (r, id, l) in pending {
             let got = poll_load(&id, l);
             finish_load(lua, r, got)?;
         }
     }
     {
-        let _scope = rustudio_core::bench::scope("media_sound_loads");
+        let _scope = studio_core::bench::scope("media_sound_loads");
         sound_loads(lua)?;
     }
     let frame_audio = {
-        let _scope = rustudio_core::bench::scope("media_misc");
+        let _scope = studio_core::bench::scope("media_misc");
         misc::prepare_videos(lua)?
     };
 
@@ -3333,7 +3333,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         }
     };
     if n > 0 {
-        let _scope = rustudio_core::bench::scope("media_render");
+        let _scope = studio_core::bench::scope("media_render");
         render(lua, &nodes, &lists, n, drop, demand.is_some(), frame_audio)?;
     }
     misc::advance_videos(lua, dt)?;
@@ -3945,7 +3945,7 @@ mod curve_tests {
     /// decode workers.
     #[test]
     fn game_thread_audio_decoding_stops_at_the_frame_budget() {
-        let budget = rustudio_core::mech::AUDIO_SYNC_DECODE_BYTES;
+        let budget = studio_core::mech::AUDIO_SYNC_DECODE_BYTES;
         let small = crate::audio::tests::wav(0.5, 8000);
         let large = crate::audio::tests::wav(budget as f64 / 16000.0 + 0.1, 8000);
         assert!(large.len() > budget && small.len() * 2 < budget);
@@ -3969,16 +3969,16 @@ mod curve_tests {
     /// don't load, even with their samples already decoded and cached.
     #[test]
     fn local_audio_is_denied_even_if_pcm_is_cached() {
-        let path = std::env::temp_dir().join(format!("rustudio-private-audio-{}.wav", std::process::id()));
+        let path = std::env::temp_dir().join(format!("studio-private-audio-{}.wav", std::process::id()));
         let path = path.to_string_lossy().into_owned();
         for id in [format!("file://{path}"), path.clone(), "private.wav".to_string()] {
             pcm_store(&id, Arc::new(Pcm { rate: 8000, chans: vec![vec![0.25, -0.25]] }));
             let denied = matches!(start_load(&id, true), Got::Failed(_)) && pcm_cached(&id).is_none();
             PCM.lock().unwrap().as_mut().unwrap().remove(&id);
-            assert!(denied || rustudio_core::assets::local_content_opt_in(), "local audio cache bypass: {id}");
+            assert!(denied || studio_core::assets::local_content_opt_in(), "local audio cache bypass: {id}");
         }
         // Roblox content still plays from the cache.
-        for id in ["rbxasset://sounds/x.wav", "rbxassetid://123", "rbxtemp://rustudio/tts/1"] {
+        for id in ["rbxasset://sounds/x.wav", "rbxassetid://123", "rbxtemp://studio/tts/1"] {
             pcm_store(id, Arc::new(Pcm { rate: 8000, chans: vec![vec![0.25, -0.25]] }));
             let ready = matches!(start_load(id, true), Got::Ready(_));
             PCM.lock().unwrap().as_mut().unwrap().remove(id);
@@ -3999,7 +3999,7 @@ mod curve_tests {
         assert_eq!(back, vec![(0.0, 1.0), (8.0, 0.0)]);
     }
 
-    /// rustudio's place writer keeps it as Studio writes it.
+    /// studio's place writer keeps it as Studio writes it.
     #[test]
     fn curve_saves_like_studio() {
         let mut dom = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
@@ -4032,7 +4032,7 @@ mod curve_tests {
 
 #[cfg(test)]
 mod asset_tests {
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
     use crate::runtime::{RunMode, Runtime, Side, World};
 
     fn run(code: &str) -> Vec<String> {
@@ -4306,7 +4306,7 @@ mod asset_tests {
     /// Edit (checks/sound-clone-load): the unparented clone reads IsLoaded
     /// false / TimeLength 0; parented, it reads true and the asset's length on
     /// the next line; a clone under a Model is loaded once the Model is
-    /// parented; unparented again it reads false / 0. rustudio waited for the
+    /// parented; unparented again it reads false / 0. studio waited for the
     /// 4 Hz media scan, so TimeLength read 0 and the sound was destroyed the
     /// next frame, silent.
     #[test]

@@ -826,7 +826,7 @@ pub(crate) fn build_multipart(
     fields: &[(&str, &str)],
     file: Option<(&str, &str, &str, &[u8])>,
 ) -> (String, Vec<u8>) {
-    let mut boundary = "----rustudio-badge-9a4e".to_owned();
+    let mut boundary = "----studio-badge-9a4e".to_owned();
     let collides = |b: &str| {
         fields.iter().any(|(_, v)| v.contains(b))
             || file.is_some_and(|(_, _, _, bytes)| {

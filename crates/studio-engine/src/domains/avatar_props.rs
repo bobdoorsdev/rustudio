@@ -1,4 +1,4 @@
-//! Avatar property classes rustudio's reflection database doesn't know yet,
+//! Avatar property classes studio's reflection database doesn't know yet,
 //! or that Roblox works out at run time:
 //! - AvatarAccessoryRules / AnimationRules / BodyRules / ClothingRules /
 //!   CollisionRules (the place's Avatar Settings): saved properties, stored
@@ -78,7 +78,7 @@ pub fn stored(class: &str, key: &str) -> Option<Kind> {
         _ => return None,
     };
     // Only names the API dump has (so a typo'd key stays "not a valid member").
-    rustudio_core::api::get()
+    studio_core::api::get()
         .and_then(|a| a.lookup(class, key))
         .map(|_| k)
 }
@@ -171,18 +171,18 @@ fn parent_part(lua: &Lua, r: Ref) -> mlua::Result<Option<Ref>> {
         return Ok(None);
     };
     Ok(d.class_of(p)
-        .filter(|c| rustudio_core::doc::is_a(c, "BasePart"))
+        .filter(|c| studio_core::doc::is_a(c, "BasePart"))
         .map(|_| p))
 }
 
-fn cframe_prop(lua: &Lua, r: Ref, name: &str) -> mlua::Result<rustudio_core::math::Xform> {
+fn cframe_prop(lua: &Lua, r: Ref, name: &str) -> mlua::Result<studio_core::math::Xform> {
     Ok(match world(lua)?.d().prop(r, name) {
-        Some(Variant::CFrame(cf)) => rustudio_core::math::Xform::from_cframe(&cf),
-        _ => rustudio_core::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY },
+        Some(Variant::CFrame(cf)) => studio_core::math::Xform::from_cframe(&cf),
+        _ => studio_core::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY },
     })
 }
 
-fn cf_value(lua: &Lua, xf: rustudio_core::math::Xform) -> mlua::Result<Value> {
+fn cf_value(lua: &Lua, xf: studio_core::math::Xform) -> mlua::Result<Value> {
     Ok(crate::ltypes::LCFrame(xf).into_lua(lua)?)
 }
 
@@ -195,7 +195,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
         let v = world(lua)?.d().prop(r, key).unwrap_or_else(|| default_variant(k));
         return Ok(Some(variant_to_lua(lua, &v, enum_name(k))?));
     }
-    if rustudio_core::doc::is_a(class, "BaseWrap") {
+    if studio_core::doc::is_a(class, "BaseWrap") {
         let local = match key {
             "CageOriginWorld" => "CageOrigin",
             "ImportOriginWorld" => "ImportOrigin",
@@ -209,7 +209,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
         };
         return Ok(Some(cf_value(lua, xf)?));
     }
-    if rustudio_core::doc::is_a(class, "Accoutrement") {
+    if studio_core::doc::is_a(class, "Accoutrement") {
         let ap = cframe_prop(lua, r, "AttachmentPoint")?;
         let v = match key {
             "AttachmentPos" => ap.pos,
@@ -233,12 +233,12 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
         store(lua, r, key, v)?;
         return Ok(true);
     }
-    if rustudio_core::doc::is_a(class, "BaseWrap")
+    if studio_core::doc::is_a(class, "BaseWrap")
         && matches!(key, "CageOriginWorld" | "ImportOriginWorld" | "ReferenceOriginWorld")
     {
         return Err(rt_err(format!("Unable to assign property {key}. Property is read only")));
     }
-    if rustudio_core::doc::is_a(class, "Accoutrement")
+    if studio_core::doc::is_a(class, "Accoutrement")
         && matches!(key, "AttachmentPos" | "AttachmentRight" | "AttachmentUp" | "AttachmentForward")
     {
         let Some(v) = opt_ud::<crate::ltypes::LVector3>(value).map(|v| v.0) else {
@@ -278,6 +278,6 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
 
 pub fn write_acts(class: &str, key: &str) -> bool {
     stored(class, key).is_some()
-        || (rustudio_core::doc::is_a(class, "Accoutrement")
+        || (studio_core::doc::is_a(class, "Accoutrement")
             && matches!(key, "AttachmentPos" | "AttachmentRight" | "AttachmentUp" | "AttachmentForward"))
 }

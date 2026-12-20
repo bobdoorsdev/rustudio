@@ -1,4 +1,4 @@
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 
 use crate::runtime::{RunMode, Runtime, World};
 

@@ -1,8 +1,8 @@
 //! Sign in through the default browser with Roblox's Quick Sign-in (the
-//! "cross-device login" the Roblox app uses): rustudio asks for a short code,
+//! "cross-device login" the Roblox app uses): studio asks for a short code,
 //! the person enters it at [`CONFIRM_URL`] in any browser signed in to
 //! Roblox, and once they confirm, the code and its private key are traded for
-//! a `.ROBLOSECURITY` session of rustudio's own. The browser's own cookie is
+//! a `.ROBLOSECURITY` session of studio's own. The browser's own cookie is
 //! never read.
 
 use std::sync::atomic::{AtomicBool, Ordering};

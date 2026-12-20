@@ -1,5 +1,5 @@
 //! Play under fixed simulation (Workspace.UseFixedSimulation, and every
-//! AuthorityMode Server place: rustudio_core::authority, fixed_sim.rs).
+//! AuthorityMode Server place: studio_core::authority, fixed_sim.rs).
 //!
 //! Each rendered frame runs `k` whole 1/60 s simulation frames
 //! (`FixedSim::advance`, at most 4). Studio 0.749's order (measured), on
@@ -21,9 +21,9 @@
 
 use super::*;
 use rustc_hash::FxHashMap;
-use rustudio_engine::prediction::{self, InstanceMisprediction, PartPhysicsState};
-use rustudio_engine::runtime::BindKind;
-use rustudio_engine::runtime::domains::anim::anim_tracks;
+use studio_engine::prediction::{self, InstanceMisprediction, PartPhysicsState};
+use studio_engine::runtime::BindKind;
+use studio_engine::runtime::domains::anim::anim_tracks;
 use sa_physics::{ClientPhysics, ControllerState};
 
 /// The local latency harness must retain both the confirmed frame and the
@@ -141,11 +141,11 @@ impl Game {
             self.finish_play_tick(host, input, StepResult::default(), keys);
             return;
         }
-        let step = 1.0 / rustudio_core::mech::SIM_HZ as f32;
+        let step = 1.0 / studio_core::mech::SIM_HZ as f32;
         let sim_dt = k as f32 * step;
         let client_count = self.play.as_ref().map_or(0, |s| s.client_count);
         {
-            let _s = rustudio_core::bench::scope("p2a_lua_pre");
+            let _s = studio_core::bench::scope("p2a_lua_pre");
             if mode == RunMode::Play && !studio_path() {
                 for idx in 0..client_count {
                     self.swap_client(idx);
@@ -166,14 +166,14 @@ impl Game {
             let frame = first + u64::from(i);
             let last = i + 1 == k;
             if server_authority {
-                let _s = rustudio_core::bench::scope("p2_input_stream");
+                let _s = studio_core::bench::scope("p2_input_stream");
                 for idx in 0..client_count {
                     self.swap_client(idx);
                     self.copy_inputs(frame);
                 }
             }
             {
-                let _s = rustudio_core::bench::scope("p2_sim_binds");
+                let _s = studio_core::bench::scope("p2_sim_binds");
                 self.sim_binds_both(mode, BindKind::Animation, frame);
                 if server_authority {
                     for idx in 0..client_count {
@@ -195,10 +195,10 @@ impl Game {
                     if !s.network_proxy() { s.predict_client_frame(frame, true); }
                 }
             }
-            let sc = rustudio_core::bench::scope("p2_character");
+            let sc = studio_core::bench::scope("p2_character");
             let mut hum_outs: Vec<(usize, hum_glue::HumFrameOut)> = Vec::new();
             if mode == RunMode::Play {
-                let _s = rustudio_core::bench::scope("p2_player_humanoid");
+                let _s = studio_core::bench::scope("p2_player_humanoid");
                 if let Some(s) = self.play.as_mut() {
                     s.physics.clear_client_movers();
                 }
@@ -215,11 +215,11 @@ impl Game {
                 }
             }
             {
-                let _s = rustudio_core::bench::scope("p2_npc_pre");
+                let _s = studio_core::bench::scope("p2_npc_pre");
                 self.npc_pre(step);
             }
             {
-                let _s = rustudio_core::bench::scope("p2_sim_binds");
+                let _s = studio_core::bench::scope("p2_sim_binds");
                 self.sim_binds_both(mode, BindKind::Simulation, frame);
             }
             if server_authority {
@@ -229,7 +229,7 @@ impl Game {
                 }
             }
             if !hum_outs.is_empty() {
-                let _s = rustudio_core::bench::scope("p2_client_writes");
+                let _s = studio_core::bench::scope("p2_client_writes");
                 if let Some(s) = self.play.as_mut() {
                     s.physics.clear_client_movers();
                 }
@@ -250,14 +250,14 @@ impl Game {
                     self.swap_client(idx);
                     self.hum_roots_seen();
                 }
-                let _pose = rustudio_core::bench::scope("p2_humanoid_pose");
+                let _pose = studio_core::bench::scope("p2_humanoid_pose");
                 for &(idx, _) in &hum_outs {
                     self.swap_client(idx);
                     self.hum_pose();
                 }
             }
             {
-                let _pose = rustudio_core::bench::scope("p2_npc_pose");
+                let _pose = studio_core::bench::scope("p2_npc_pose");
                 self.npc_pose();
                 self.server_pose_rigs();
             }
@@ -267,7 +267,7 @@ impl Game {
                 // An earlier simulation frame: its world ticks now, on this
                 // thread, and its poses published for the next frame's
                 // callbacks to read.
-                let _sc = rustudio_core::bench::scope("p3_physics_step");
+                let _sc = studio_core::bench::scope("p3_physics_step");
                 let result = {
                     let s = self.play.as_mut().expect("playing");
                     s.physics.set_realtime(realtime);
@@ -310,7 +310,7 @@ impl Game {
             for (idx, c) in carried.drain() {
                 merged.push((idx, c));
             }
-            let sc = rustudio_core::bench::scope("p3_physics_step");
+            let sc = studio_core::bench::scope("p3_physics_step");
             let input = PlayFrameInput {
                 mode, dt, realtime, humanoids: merged, local_input_edge: self.play_input_pose_due,
                 sim_frames: Some(k), earlier: std::mem::take(&mut earlier),
@@ -359,18 +359,18 @@ impl Game {
         // AvatarAbilities fields like Interact/Carry) to the client's copy so
         // PlayerModule/InputSlots can write them without "unknown field".
         if let Some(schemas) = self.with_side(Side::Server, |rt, _, _| {
-            rustudio_engine::runtime::domains::world::controls::export_schemas(&rt.lua)
+            studio_engine::runtime::domains::world::controls::export_schemas(&rt.lua)
         }) {
             if !schemas.is_empty() {
                 self.with_side(Side::Client, |rt, _, map| {
-                    rustudio_engine::runtime::domains::world::controls::import_schemas(&rt.lua, &schemas, &map.s2c);
+                    studio_engine::runtime::domains::world::controls::import_schemas(&rt.lua, &schemas, &map.s2c);
                 });
             }
         }
         let input = self.with_side(Side::Client, |rt, _, _| {
-            rustudio_engine::input_stream::collect_client(&rt.lua, frame).map_err(|e| {
+            studio_engine::input_stream::collect_client(&rt.lua, frame).map_err(|e| {
                 if let Some(mut w) = rt.world_mut() {
-                    w.output.push((Level::Warn, format!("Server Authority input: {}", rustudio_engine::runtime::describe_error(&e))));
+                    w.output.push((Level::Warn, format!("Server Authority input: {}", studio_engine::runtime::describe_error(&e))));
                 }
             })
         });
@@ -394,7 +394,7 @@ impl Game {
             }
         }
         let latency = u64::from(s.sa_latency_frames);
-        let to_apply: Vec<rustudio_engine::input_stream::InputFrame> = if latency == 0 {
+        let to_apply: Vec<studio_engine::input_stream::InputFrame> = if latency == 0 {
             vec![input]
         } else {
             s.sa_input_queue.push_back((frame + latency, input));
@@ -411,9 +411,9 @@ impl Game {
         }
         self.with_side(Side::Server, |rt, _, map| {
             for inp in &to_apply {
-                if let Err(e) = rustudio_engine::input_stream::apply_server(&rt.lua, inp, &map.c2s, player) {
+                if let Err(e) = studio_engine::input_stream::apply_server(&rt.lua, inp, &map.c2s, player) {
                     if let Some(mut w) = rt.world_mut() {
-                        w.output.push((Level::Warn, format!("Server Authority input: {}", rustudio_engine::runtime::describe_error(&e))));
+                        w.output.push((Level::Warn, format!("Server Authority input: {}", studio_engine::runtime::describe_error(&e))));
                     }
                 }
             }
@@ -441,7 +441,7 @@ impl Game {
         });
         if let Some(Some(server_refs)) = snap {
             for sr in server_refs {
-                if let Some(xf) = rustudio_render::scene::xform_of(&self.doc, sr) {
+                if let Some(xf) = studio_render::scene::xform_of(&self.doc, sr) {
                     pre_cframes.insert(sr, xf);
                 }
             }
@@ -742,7 +742,7 @@ impl Game {
                     for rf in start..=client_frame {
                         let inp = frames.next_if(|(f, _)| *f == rf).map(|(_, i)| i);
                         let _input = inp.and_then(|i| {
-                            rustudio_engine::input_stream::apply_client_replay(&rt.lua, i, previous).ok()
+                            studio_engine::input_stream::apply_client_replay(&rt.lua, i, previous).ok()
                         });
                         previous = inp;
                         if let Some(sim) = &mut sim {
@@ -1030,7 +1030,7 @@ impl Game {
     /// its world step: `step_play`'s sync after PreSimulation, per
     /// simulation frame.
     fn sim_frame_sync(&mut self) {
-        let _s = rustudio_core::bench::scope("p2_stepped_sync");
+        let _s = studio_core::bench::scope("p2_stepped_sync");
         let client_count = self.play.as_ref().map_or(0, |s| s.client_count);
         if let Some(s) = self.play.as_mut() {
             let vel = s.server.as_mut().and_then(|server| server.world.as_mut()).map(|w| std::mem::take(&mut w.velocity_requests)).unwrap_or_default();

@@ -1,6 +1,6 @@
 {
-  "name": "Rustudio",
-  "short_name": "Rustudio",
+  "name": "Studio",
+  "short_name": "Studio",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#191a1f",
@@ -12,7 +12,7 @@
       "type": "image/png"
     },
     {
-      "src": "./rustudio-512.png",
+      "src": "./studio-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

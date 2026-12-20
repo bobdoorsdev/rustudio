@@ -1,5 +1,5 @@
 //! Opt-in cross-account presence probe in the authorized marked test subtree.
-use rustudio_net::{
+use studio_net::{
     live::{LiveEvent, LiveSession},
     model::LiveModel,
     replicator::{PropValue, RepOp},
@@ -28,9 +28,9 @@ fn main() {
             _ => {}
         }
     }
-    let script=model.dom().descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="rustudio_script_probe"
-        && model.dom().get_by_ref(i.parent()).is_some_and(|p|p.name=="rustudio_tc_test")
-        && matches!(i.properties.get(&"Attributes".into()),Some(rbx_types::Variant::Attributes(a)) if matches!(a.get("RustudioSyncProbe"),Some(rbx_types::Variant::Bool(true)))))
+    let script=model.dom().descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="studio_script_probe"
+        && model.dom().get_by_ref(i.parent()).is_some_and(|p|p.name=="studio_tc_test")
+        && matches!(i.properties.get(&"Attributes".into()),Some(rbx_types::Variant::Attributes(a)) if matches!(a.get("StudioSyncProbe"),Some(rbx_types::Variant::Bool(true)))))
         .and_then(|i|model.server_id(i.referent())).expect("marked test script");
     let player=model.dom().descendants().find(|i|i.class.as_str()=="Player" && matches!(i.properties.get(&"UserId".into()),Some(rbx_types::Variant::Int64(id)) if *id as u64==user))
         .and_then(|i|model.server_id(i.referent())).expect("own player");

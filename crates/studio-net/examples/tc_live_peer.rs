@@ -1,6 +1,6 @@
 //! Cross-account synchronization probe. Only use in an authorized test place.
-//! Creates a temporary Folder beneath Workspace.rustudio_tc_test.
-use rustudio_net::{
+//! Creates a temporary Folder beneath Workspace.studio_tc_test.
+use studio_net::{
     live::{LiveEvent, LiveSession},
     model::LiveModel,
     replicator::{PropValue, RepOp},
@@ -77,7 +77,7 @@ fn main() {
     let folder = model
         .dom()
         .descendants()
-        .find(|i| i.class.as_str() == "Folder" && i.name == "rustudio_tc_test")
+        .find(|i| i.class.as_str() == "Folder" && i.name == "studio_tc_test")
         .expect("authorized test folder");
     let parent = model.server_id(folder.referent()).unwrap();
     let created = first.allocate_id().expect("assigned client namespace");
@@ -89,7 +89,7 @@ fn main() {
             parent,
             vec![(
                 "Name".into(),
-                PropValue::String("rustudio_outgoing_probe".into()),
+                PropValue::String("studio_outgoing_probe".into()),
             )],
         )
         .unwrap();
@@ -120,7 +120,7 @@ fn main() {
                     {
                         if class == "Part"
                             && props.iter().any(|(k, v)| {
-                                k == "Name" && v == &PropValue::String("rustudio_sync_probe".into())
+                                k == "Name" && v == &PropValue::String("studio_sync_probe".into())
                             })
                             && !sent_probe
                         {
@@ -130,7 +130,7 @@ fn main() {
                                     id,
                                     "Part".into(),
                                     "Name".into(),
-                                    PropValue::String("rustudio_sync_probe_ack".into()),
+                                    PropValue::String("studio_sync_probe_ack".into()),
                                 )
                                 .unwrap();
                             first

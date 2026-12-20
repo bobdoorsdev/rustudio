@@ -1,6 +1,6 @@
 -- Engine API domain "services": the CoreScript-only services written in Luau
 -- (services_core.rs routes their calls here). Roblox's apps run these in the
--- engine; rustudio keeps them inside the one DataModel:
+-- engine; studio keeps them inside the one DataModel:
 -- - MessageBusService: the app's publish / subscribe bus. Message ids read
 --   "<domain>.<name>", protocol ones "<protocol>.<method>.Request" /
 --   ".Response" (the form Roblox's own MessageBus errors print:
@@ -896,7 +896,7 @@ M["Animator.SynchronizeWith"] = function() end
 -- (player, or nil for the server's data, and the session's JSON) [verified:
 -- Studio's API dump: ClientStart, ClientStop, ClientRequestData,
 -- ServerStart, ServerStop, ServerRequestData, DeserializeJSON and OnNewData,
--- all PluginSecurity]. rustudio samples no Luau call stacks, so a session's
+-- all PluginSecurity]. studio samples no Luau call stacks, so a session's
 -- data is the console's format (ProfilerDataFormatV2.lua: Version 2, the
 -- session's start and end in Unix ms) with no categories, nodes or
 -- functions (an estimate of what an idle session reports).

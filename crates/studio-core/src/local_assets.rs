@@ -11,7 +11,7 @@ use rbx_dom_weak::{
     types::{Content, Ref, Variant},
     ustr, Ustr,
 };
-use rustudio_account::cloud::AssetUploadRequest;
+use studio_account::cloud::AssetUploadRequest;
 use std::{
     collections::HashMap,
     path::{Component, Path, PathBuf},
@@ -472,7 +472,7 @@ fn locate(
                 Some(dir)
             } else {
                 return Some(Err(
-                    "Import the file or opt this place folder in with .rustudio-local-content.".into(),
+                    "Import the file or opt this place folder in with .studio-local-content.".into(),
                 ));
             };
             let path = if path.is_absolute() {
@@ -629,7 +629,7 @@ pub fn apply(doc: &mut Document, resolved: &[(&LocalAsset, u64)]) -> usize {
 }
 
 /// Apply resolved local assets and sync `InitialSize` / `MeshSize` on updated
-/// `MeshPart`s so Roblox/Rustudio's `Size / InitialSize` scaling stays 1:1.
+/// `MeshPart`s so Roblox/Studio's `Size / InitialSize` scaling stays 1:1.
 pub fn apply_resolved(doc: &mut Document, resolved: &[ResolvedAsset<'_>]) -> usize {
     use rbx_dom_weak::types::Vector3;
     let mut edits = Vec::new();
@@ -952,7 +952,7 @@ impl Upload {
         AssetUploadRequest {
             asset_type: if self.native_mesh.is_some() { "Mesh" } else { self.kind.api_name() },
             display_name: name,
-            description: "Imported through Rustudio",
+            description: "Imported through Studio",
             group_id,
             asset_id: None,
             expected_price: Some(0),
@@ -969,7 +969,7 @@ mod tests {
     use super::*;
     use crate::asset_import::{import_local_bytes, TargetKind};
     use rbx_dom_weak::InstanceBuilder;
-    use rustudio_account::{
+    use studio_account::{
         mock::{MockReply, MockServer},
         CloudApi, Cookie, Endpoints, Profile, Session,
     };
@@ -981,7 +981,7 @@ mod tests {
 
     fn fixture() -> Document {
         let mut doc = Document::new_place();
-        let png = include_bytes!("../../../assets/icons/rustudio-32.png");
+        let png = include_bytes!("../../../assets/icons/studio-32.png");
         for (name, bytes, target) in [
             ("Lake.png", png.as_slice(), TargetKind::Workspace),
             ("Copy.png", png, TargetKind::GuiObject),
@@ -1127,12 +1127,12 @@ mod tests {
     }
 
     fn files() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rustudio-local-{}", Ref::new()));
+        let dir = std::env::temp_dir().join(format!("studio-local-{}", Ref::new()));
         let folder = dir.join("models/project");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(
             folder.join("plate.png"),
-            include_bytes!("../../../assets/icons/rustudio-32.png"),
+            include_bytes!("../../../assets/icons/studio-32.png"),
         )
         .unwrap();
         std::fs::write(folder.join("part.mesh"), b"mesh").unwrap();

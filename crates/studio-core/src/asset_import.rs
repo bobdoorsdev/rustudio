@@ -4,7 +4,7 @@
 //! `.gltf`, `.glb`, `.mesh`, `.png`, `.jpg`, `.jpeg`, `.bmp`, `.tga`, `.dds`,
 //! `.mp3`, `.ogg`, `.wav`, `.flac`) into a `WeakDom` ready to paste into a
 //! place, registering generated mesh/texture/audio payloads under
-//! `rbxtemp://rustudio/import/...` so they work identically across desktop
+//! `rbxtemp://studio/import/...` so they work identically across desktop
 //! (Windows, Linux, macOS), native iOS, and Web (`wasm32`).
 
 use std::collections::HashMap;
@@ -63,7 +63,7 @@ fn file_ext(filename: &str) -> String {
         .unwrap_or_default()
 }
 
-pub(crate) const IMPORT_PREFIX: &str = "rbxtemp://rustudio/import/";
+pub(crate) const IMPORT_PREFIX: &str = "rbxtemp://studio/import/";
 
 /// A process-local counter would let the first import after a restart replace
 /// geometry from a different saved place. Bind each URI to its exact bytes.
@@ -2449,7 +2449,7 @@ mod tests {
         let mp = dom.descendants().find(|i| i.class == "MeshPart").expect("MeshPart");
         assert_eq!(mp.name, "Triangle");
         let uri = doc::content_string(mp.properties.get(&"MeshId".into()).cloned()).unwrap();
-        assert!(uri.starts_with("rbxtemp://rustudio/import/"));
+        assert!(uri.starts_with("rbxtemp://studio/import/"));
         assert!(assets::generated(&uri).is_some());
     }
 
@@ -2898,7 +2898,7 @@ mod tests {
         assert!(doc::content_string(zip_mp.properties.get(&"TextureID".into()).cloned()).is_some());
 
         // Disk sibling with percent-encoded URI and case-insensitive filename.
-        let tmp = std::env::temp_dir().join(format!("rustudio_gltf_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("studio_gltf_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
         let (gltf_enc, bin_enc) = make_external_gltf("My%20Model.bin", None);

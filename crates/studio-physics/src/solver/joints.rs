@@ -1,4 +1,4 @@
-//! Joints and constraints of the legacy solver (`RUSTUDIO_SOLVER=studio`): the
+//! Joints and constraints of the legacy solver (`STUDIO_SOLVER=studio`): the
 //! Roblox constraint Instances as Studio's `Solver::Constraint` connectors (JOINT §1.1),
 //! their slot-10 rows (JOINT D1–D3, builders in `dual_rows.rs`), the kept state per
 //! row and its write-back (JOINT §1.5 / D1.3, Studio), the spring arbiter's level
@@ -980,7 +980,7 @@ impl JointList {
     /// SLEEP §2.1 [L2]: edge dispatch of connector `c`'s Instance.
     pub fn conn_actuated(&self, c: usize) -> bool {
         static ALL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *ALL.get_or_init(|| std::env::var("RUSTUDIO_SOLVER_ACTUATED").is_ok_and(|v| v == "all")) {
+        if *ALL.get_or_init(|| std::env::var("STUDIO_SOLVER_ACTUATED").is_ok_and(|v| v == "all")) {
             return self.insts[self.conn[c].0 as usize].as_ref().unwrap().is_constraint_edge();
         }
         // SLEEP Open 4: which classes answer true is not settled; the motor / servo connectors.
@@ -1011,7 +1011,7 @@ impl JointList {
 
     /// Studio (JOINT I.14 step 2) for every force item whose body A is `due`
     /// this tick (`(phase & (A.level − 1)) == 0`): F, τ into the Solver::Force
-    /// accumulator (rustudio's `BodySet::force/torque`, which the free velocity reads
+    /// accumulator (studio's `BodySet::force/torque`, which the free velocity reads
     /// with dt = L·h), B's reaction on A's tick. RocketPropulsion runs second so it
     /// sees gravity + all prior accumulated forces on the root body.
     pub fn apply_forces(&mut self, bodies: &mut BodySet, islands: &Islands, gravity: Vec3) {

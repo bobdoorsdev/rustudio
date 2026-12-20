@@ -59,15 +59,15 @@ async function startServer(t, extraEnv = {}) {
 }
 
 test("saves manual Send Report uploads on /__debug_log and /__debug_report while discarding auto telemetry", { timeout: 20000 }, async (t) => {
-  const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "rustudio-reports-test-"));
+  const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-reports-test-"));
   t.after(() => fs.rmSync(reportsDir, { recursive: true, force: true }));
 
   const { base, getStdout } = await startServer(t, { DEBUG_REPORTS_DIR: reportsDir });
 
   // Auto mobile telemetry and web auto-batches on /__debug_log must still be silently discarded.
   for (const ua of [
-    "rustudio-ios/0.10.2",
-    "rustudio-android/0.10.2",
+    "studio-ios/0.10.2",
+    "studio-android/0.10.2",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
     "",
   ]) {
@@ -80,7 +80,7 @@ test("saves manual Send Report uploads on /__debug_log and /__debug_report while
   }
   assert.deepEqual(fs.readdirSync(reportsDir), []);
 
-  // Manual Send Report from existing Desktop/iOS/Android builds uses `User-Agent: rustudio/<ver>` on /__debug_log.
+  // Manual Send Report from existing Desktop/iOS/Android builds uses `User-Agent: studio/<ver>` on /__debug_log.
   const batch1 = [
     "[tester-a1b2] [boot] platform=ios/aarch64 version=0.10.2 gpu=Apple A15 sid=tester-a1b2",
     "[tester-a1b2] [note] crashed opening place",
@@ -89,7 +89,7 @@ test("saves manual Send Report uploads on /__debug_log and /__debug_report while
   ].join("\n");
   const r1 = await fetch(`${base}/__debug_log`, {
     method: "POST",
-    headers: { "User-Agent": "rustudio/0.10.2", "Content-Type": "text/plain; charset=utf-8" },
+    headers: { "User-Agent": "studio/0.10.2", "Content-Type": "text/plain; charset=utf-8" },
     body: batch1,
   });
   assert.equal(r1.status, 204);
@@ -99,7 +99,7 @@ test("saves manual Send Report uploads on /__debug_log and /__debug_report while
   const batch2 = "[tester-a1b2] [crash] panic at viewport.rs:42 _|WARNING:-DO-NOT-SHARE-THIS_RAWCOOKIE";
   const r2 = await fetch(`${base}/__debug_log`, {
     method: "POST",
-    headers: { "User-Agent": "rustudio/0.10.2", "Content-Type": "text/plain; charset=utf-8" },
+    headers: { "User-Agent": "studio/0.10.2", "Content-Type": "text/plain; charset=utf-8" },
     body: batch2,
   });
   assert.equal(r2.status, 204);
@@ -109,7 +109,7 @@ test("saves manual Send Report uploads on /__debug_log and /__debug_report while
   assert.match(files[0], /^\d{8}-tester-a1b2\.txt$/);
   const content = fs.readFileSync(path.join(reportsDir, files[0]), "utf8");
   assert.equal((content.match(/^# received=/gm) || []).length, 1);
-  assert.match(content, /# received=.*ua=rustudio\/0\.10\.2/);
+  assert.match(content, /# received=.*ua=studio\/0\.10\.2/);
   assert.match(content, /\[tester-a1b2\] \[note\] crashed opening place/);
   assert.match(content, /\[tester-a1b2\] \[crash\] panic at viewport\.rs:42/);
   assert.doesNotMatch(content, /TOPSECRET123|SUPERSECRETTOKEN|RAWCOOKIE/);
@@ -151,7 +151,7 @@ test("saves manual Send Report uploads on /__debug_log and /__debug_report while
 });
 
 test("enforces rate limit, per-file cap, and oldest-first file pruning", { timeout: 20000 }, async (t) => {
-  const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "rustudio-reports-cap-"));
+  const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-reports-cap-"));
   t.after(() => fs.rmSync(reportsDir, { recursive: true, force: true }));
 
   const { base } = await startServer(t, {
@@ -194,9 +194,9 @@ test("enforces rate limit, per-file cap, and oldest-first file pruning", { timeo
 });
 
 test("respects DISABLE_DEBUG_REPORTS=1 and systemd STATE_DIRECTORY", { timeout: 20000 }, async (t) => {
-  const disabledDir = fs.mkdtempSync(path.join(os.tmpdir(), "rustudio-reports-off-"));
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "rustudio-state-"));
-  const nestedState = path.join(stateDir, "rustudio-debug-reports");
+  const disabledDir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-reports-off-"));
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-state-"));
+  const nestedState = path.join(stateDir, "studio-debug-reports");
   fs.mkdirSync(nestedState, { recursive: true });
   t.after(() => {
     fs.rmSync(disabledDir, { recursive: true, force: true });
@@ -219,7 +219,7 @@ test("respects DISABLE_DEBUG_REPORTS=1 and systemd STATE_DIRECTORY", { timeout: 
   });
   const rState = await fetch(`${stateSrv.base}/__debug_log`, {
     method: "POST",
-    headers: { "User-Agent": "rustudio/0.10.2" },
+    headers: { "User-Agent": "studio/0.10.2" },
     body: "[sys-9999] [boot] saved via systemd StateDirectory",
   });
   assert.equal(rState.status, 204);

@@ -6,7 +6,7 @@
 //! `Access-Control-Allow-Origin: *` and support HTTP `Range` requests
 //! (`206 Partial Content` + `Access-Control-Allow-Headers: range`), allowing
 //! the browser to fetch Studio's public zips directly from Roblox's CDN and
-//! persist them in the browser Cache API (`rustudio-studio-cdn-v1`) so repeat
+//! persist them in the browser Cache API (`studio-studio-cdn-v1`) so repeat
 //! visits load offline from local disk cache with zero Roblox assets hosted on
 //! the static site.
 
@@ -20,7 +20,7 @@ const STUDIO_VERSION_URL: &str =
     "https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64";
 const STUDIO_CDN: &str = "https://setup.rbxcdn.com";
 const CLASSIC_OOF_PKG: &str = "version-58ed123c874e44c1-content-sounds.zip";
-const CACHE_NAME: &str = "rustudio-studio-cdn-v1";
+const CACHE_NAME: &str = "studio-studio-cdn-v1";
 
 thread_local! {
     static CACHED_VERSION: RefCell<Option<String>> = const { RefCell::new(None) };

@@ -1,8 +1,8 @@
-//! The part of rustudio every other crate sits on: the document model, math
+//! The part of studio every other crate sits on: the document model, math
 //! and mechanics, the shared data types, the asset cache, terrain data,
 //! logging and benchmarking. The core tests build with
-//! `cargo test -p rustudio-core`.
-//! It does depend on `rustudio-account` for the calls that need the session
+//! `cargo test -p studio-core`.
+//! It does depend on `studio-account` for the calls that need the session
 //! (asset and place downloads, the avatar's description).
 //!
 //! What is not added here: anything that draws a frame, runs Luau or steps
@@ -22,7 +22,7 @@ macro_rules! ukey {
 #[doc(hidden)]
 pub use rbx_dom_weak as __rbx;
 
-/// Whether `RUSTUDIO_DETERMINISTIC=1` is set: fixed Play seeds, creation-order
+/// Whether `STUDIO_DETERMINISTIC=1` is set: fixed Play seeds, creation-order
 /// ids and no settings files (docs/DEVELOPING.md). Read once.
 pub fn deterministic() -> bool {
     rbx_dom_weak::deterministic()

@@ -52,13 +52,13 @@ pub struct Requests {
 /// desktop Studio's Play reports with no device.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviceInput {
-    pub flags: rustudio_core::devices::InputFlags,
+    pub flags: studio_core::devices::InputFlags,
     pub portrait: bool,
     /// The whole device screen in points (ScreenInsets None); 0 = the view.
     pub screen: [f32; 2],
     /// The safe-area insets taken off the screen: left, top, right, bottom.
     pub safe: [f32; 4],
-    pub display_size: rustudio_core::devices::DisplaySize,
+    pub display_size: studio_core::devices::DisplaySize,
     /// A device is simulated (not Current device).
     pub simulated: bool,
     /// A key (or a console's mouse) was used on a device without them: its
@@ -75,11 +75,11 @@ pub struct DeviceInput {
 impl Default for DeviceInput {
     fn default() -> Self {
         Self {
-            flags: rustudio_core::devices::InputFlags::DESKTOP,
+            flags: studio_core::devices::InputFlags::DESKTOP,
             portrait: false,
             screen: [0.0; 2],
             safe: [0.0; 4],
-            display_size: rustudio_core::devices::DisplaySize::Medium,
+            display_size: studio_core::devices::DisplaySize::Medium,
             simulated: false,
             flip: false,
             id: 0,
@@ -124,7 +124,7 @@ pub const STANDARD_GAMEPAD_KEYS: &[&str] = &[
     "ButtonY",
 ];
 
-/// One connected controller as the Play session reads it (rustudio-player
+/// One connected controller as the Play session reads it (studio-player
 /// `gamepad.rs` / `virtual_pad.rs`). Its `UserInputType` is its slot in
 /// `Inputs::gamepads`. Inputs are named by their `Enum.KeyCode` item name.
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -643,17 +643,17 @@ fn terrain_material(args: &MultiValue, i: usize, call: &str) -> mlua::Result<u8>
     let e = opt_ud::<LEnumItem>(&arg(args, i))
         .filter(|e| e.enum_type == "Material")
         .ok_or_else(|| rt_err(&format!("Terrain:{call}: Enum.Material expected")))?;
-    rustudio_core::terrain::material_index(&e.name)
+    studio_core::terrain::material_index(&e.name)
         .ok_or_else(|| rt_err(&format!("Terrain:{call}: Enum.Material.{} is not a terrain material", e.name)))
 }
 
 /// Converts a world-space Region3 to half-open voxel cell bounds `[a, b)`,
 /// matching Region3:ExpandToGrid(4) while tolerating tiny float noise on grid-aligned faces.
 fn region_cell_bounds(rg: &crate::ltypes::LRegion3) -> (glam::IVec3, glam::IVec3) {
-    let a = ((rg.min / rustudio_core::terrain::VOXEL) + Vec3::splat(1e-5))
+    let a = ((rg.min / studio_core::terrain::VOXEL) + Vec3::splat(1e-5))
         .floor()
         .as_ivec3();
-    let b = ((rg.max / rustudio_core::terrain::VOXEL) - Vec3::splat(1e-5))
+    let b = ((rg.max / studio_core::terrain::VOXEL) - Vec3::splat(1e-5))
         .ceil()
         .as_ivec3();
     (a, b)
@@ -662,7 +662,7 @@ fn region_cell_bounds(rg: &crate::ltypes::LRegion3) -> (glam::IVec3, glam::IVec3
 fn require_resolution_4(args: &MultiValue, i: usize, call: &str) -> mlua::Result<()> {
     let res = num_arg(args, i)
         .ok_or_else(|| rt_err(format!("Terrain:{call}: resolution number expected")))?;
-    if !res.is_finite() || (res - rustudio_core::terrain::VOXEL).abs() > 1e-6 {
+    if !res.is_finite() || (res - studio_core::terrain::VOXEL).abs() > 1e-6 {
         return Err(rt_err(format!("Terrain:{call}: resolution must be 4")));
     }
     Ok(())
@@ -680,7 +680,7 @@ fn box_distance(p: Vec3, h: Vec3) -> f32 {
 /// material colors). Voxel edits accumulate in `World::terrain_edit` and are
 /// written back to SmoothGrid by `flush_terrain`.
 fn terrain_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Result<MultiValue> {
-    use rustudio_core::terrain::{self, Voxels};
+    use studio_core::terrain::{self, Voxels};
     if name == "SetMaterialColor" || name == "GetMaterialColor" {
         let slot = terrain_material(args, 1, name)? as usize;
         if slot < 2 {
@@ -694,7 +694,7 @@ fn terrain_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Re
             .d()
             .prop(this, "MaterialColors")
             .as_ref()
-            .and_then(rustudio_core::terrain_mat::material_colors_bytes)
+            .and_then(studio_core::terrain_mat::material_colors_bytes)
             .unwrap_or_else(|| (0..23u8).flat_map(terrain::material_color).collect());
         if name == "GetMaterialColor" {
             let c = &blob[slot * 3..slot * 3 + 3];
@@ -870,7 +870,7 @@ fn terrain_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Re
                     .ok_or_else(|| rt_err("Terrain:CopyRegion: Region3int16 expected"))?;
                 let (lo, hi) = (rg.min.0.map(i32::from), rg.max.0.map(i32::from));
                 let size = [0, 1, 2].map(|k| (hi[k] - lo[k] + 1).max(0));
-                let region = rustudio_core::terrain_region::Region::copy(&voxels, lo, size);
+                let region = studio_core::terrain_region::Region::copy(&voxels, lo, size);
                 let r = create_any(lua, "TerrainRegion")?;
                 let v3 = |c: [i32; 3]| {
                     Variant::Vector3int16(rbx_dom_weak::types::Vector3int16::new(
@@ -905,7 +905,7 @@ fn terrain_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Re
                         .get_by_ref(src)
                         .is_some_and(|i| i.properties.contains_key(&ustr("ExtentsMax")));
                     if !has_extents {
-                        Ok(rustudio_core::terrain_region::Region::empty([0; 3]))
+                        Ok(studio_core::terrain_region::Region::empty([0; 3]))
                     } else {
                         let ext = |k: &str| match d.prop(src, k) {
                             Some(Variant::Vector3int16(v)) => [v.x as i32, v.y as i32, v.z as i32],
@@ -917,7 +917,7 @@ fn terrain_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Re
                             Some(Variant::SharedString(s)) => s.data().to_vec(),
                             _ => Vec::new(),
                         };
-                        rustudio_core::terrain_region::Region::from_smooth_grid(&grid, min, max)
+                        studio_core::terrain_region::Region::from_smooth_grid(&grid, min, max)
                     }
                 };
                 match region {
@@ -1234,7 +1234,7 @@ enum Grid {
     Shared(std::sync::Arc<GridVoxels>),
 }
 
-use rustudio_core::terrain::Voxels as GridVoxels;
+use studio_core::terrain::Voxels as GridVoxels;
 
 impl std::ops::Deref for Grid {
     type Target = GridVoxels;
@@ -1275,7 +1275,7 @@ pub fn flush_terrain(lua: &Lua) {
     let blob = if w.mode == RunMode::Play && w.side == Side::Server && w.has_peer
         && crate::replicate_streaming::enabled(w.d())
     {
-        use rustudio_core::terrain_store::{Shared, stand_in_of};
+        use studio_core::terrain_store::{Shared, stand_in_of};
         let current = GridVoxels::smooth_grid_bytes(&w.d().dom).and_then(Result::ok).and_then(stand_in_of);
         if let Some(grid) = w.terrain_publication.as_ref().filter(|g| current.is_some_and(|(id, _)| id == g.id())) {
             if !grid.replace(v) {
@@ -1562,13 +1562,13 @@ impl QPart {
 }
 
 fn cvx_box_offset(cvx: u32, initial: Vec3, size: Vec3) -> Vec3 {
-    let Some(pieces) = rustudio_physics::physics_mesh::pieces(cvx) else {
+    let Some(pieces) = studio_physics::physics_mesh::pieces(cvx) else {
         return Vec3::ZERO;
     };
     let Some((lo, hi)) = pieces.bounds() else {
         return Vec3::ZERO;
     };
-    let scale = rustudio_physics::physics_mesh::scale(initial, size);
+    let scale = studio_physics::physics_mesh::scale(initial, size);
     let offset = (lo + hi) * 0.5 * scale;
     if offset.length_squared() < 1e-10 || !offset.is_finite() {
         Vec3::ZERO
@@ -1797,11 +1797,11 @@ pub(super) fn all_tags(lua: &Lua) -> mlua::Result<Vec<String>> {
     Ok(out)
 }
 
-type TerrainQuery = (Ref, std::sync::Arc<rustudio_core::terrain::Voxels>, Option<([f32; 3], [f32; 3])>);
+type TerrainQuery = (Ref, std::sync::Arc<studio_core::terrain::Voxels>, Option<([f32; 3], [f32; 3])>);
 
 struct CachedTerrain {
     terrain: Ref,
-    voxels: std::sync::Arc<rustudio_core::terrain::Voxels>,
+    voxels: std::sync::Arc<studio_core::terrain::Voxels>,
     bounds: Option<(Vec3, Vec3)>,
     tris: HashMap<[i32; 3], std::rc::Rc<Vec<([Vec3; 3], [u8; 3])>>>,
     water: HashMap<[i32; 3], std::rc::Rc<Vec<[Vec3; 3]>>>,
@@ -1822,9 +1822,9 @@ struct QueryCache {
     /// across journal invalidations so unrelated changes do not discard meshes.
     terrain: Option<TerrainQuery>,
     terrain_source: Option<Vec<u8>>,
-    /// The shared grid `terrain` copies (`rustudio_core::terrain_store`) and
+    /// The shared grid `terrain` copies (`studio_core::terrain_store`) and
     /// the revision the copy is at, when the SmoothGrid stands for one.
-    terrain_shared: Option<(std::sync::Arc<rustudio_core::terrain_store::Shared>, u64)>,
+    terrain_shared: Option<(std::sync::Arc<studio_core::terrain_store::Shared>, u64)>,
     /// The voxel bounds of each chunk of `terrain` while it follows a shared
     /// grid: an update rescans only the chunks that changed for the grid's
     /// bounds, not every voxel of the grid.
@@ -2372,15 +2372,15 @@ fn part_extents_local(d: &Document, r: Ref, class: &str, size: Vec3) -> (Vec3, V
     if class != "MeshPart" && !doc::is_a(class, "PartOperation") {
         return (Vec3::ZERO, size);
     }
-    let initial = rustudio_render::scene::vec3_of(d.prop(r, "InitialSize"))
-        .or_else(|| rustudio_render::scene::vec3_of(d.prop(r, "MeshSize")))
+    let initial = studio_render::scene::vec3_of(d.prop(r, "InitialSize"))
+        .or_else(|| studio_render::scene::vec3_of(d.prop(r, "MeshSize")))
         .filter(|v| v.is_finite() && v.min_element() > 1e-4)
         .unwrap_or(size);
-    let phys_scale = rustudio_physics::physics_mesh::scale(initial, size);
-    let fidelity = rustudio_physics::physics_mesh::fidelity(d, r);
-    if fidelity != Some(rustudio_physics::physics_mesh::FIDELITY_BOX) {
-        if let Some((rustudio_physics::physics_mesh::Geometry::Pieces(p), _)) =
-            rustudio_physics::physics_mesh::of_part_id(d, r)
+    let phys_scale = studio_physics::physics_mesh::scale(initial, size);
+    let fidelity = studio_physics::physics_mesh::fidelity(d, r);
+    if fidelity != Some(studio_physics::physics_mesh::FIDELITY_BOX) {
+        if let Some((studio_physics::physics_mesh::Geometry::Pieces(p), _)) =
+            studio_physics::physics_mesh::of_part_id(d, r)
         {
             if let Some((lo, hi)) = p.bounds() {
                 return (((lo + hi) * 0.5) * phys_scale, (hi - lo) * phys_scale);
@@ -2388,24 +2388,24 @@ fn part_extents_local(d: &Document, r: Ref, class: &str, size: Vec3) -> (Vec3, V
         }
     }
     let id = if doc::is_a(class, "PartOperation") {
-        rustudio_core::mesh::union_mesh(d, r).map(|m| m.id)
+        studio_core::mesh::union_mesh(d, r).map(|m| m.id)
     } else if class == "MeshPart" {
-        rustudio_render::scene::content_string(d.prop(r, "MeshId"))
+        studio_render::scene::content_string(d.prop(r, "MeshId"))
     } else {
         None
     };
     if let Some(id) = id {
-        if rustudio_core::editable_source::is_raw_local_mesh(&id) {
+        if studio_core::editable_source::is_raw_local_mesh(&id) {
             if let Some((lo, hi)) = super::editable::snapshot_bounds(&id) {
                 return (((lo + hi) * 0.5) * phys_scale, (hi - lo) * phys_scale);
             }
-            let cofm = rustudio_render::scene::vec3_of(d.prop(r, "UnscaledCofm")).unwrap_or(Vec3::ZERO);
+            let cofm = studio_render::scene::vec3_of(d.prop(r, "UnscaledCofm")).unwrap_or(Vec3::ZERO);
             if cofm.is_finite() && cofm.length_squared() > 1e-10 {
                 return (cofm * phys_scale, size);
             }
             return (Vec3::ZERO, size);
         }
-        return (rustudio_core::mesh_bvh::union_offset(&id) * size, size);
+        return (studio_core::mesh_bvh::union_offset(&id) * size, size);
     }
     (Vec3::ZERO, size)
 }
@@ -2451,8 +2451,8 @@ fn world_model_parts(d: &Document, root: Ref) -> Vec<QPart> {
 }
 
 fn world_root_part(d: &Document, r: Ref, class: &str) -> Option<QPart> {
-    let xf = rustudio_render::scene::xform_of(d, r)?;
-    let size = rustudio_render::scene::vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::ONE);
+    let xf = studio_render::scene::xform_of(d, r)?;
+    let size = studio_render::scene::vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::ONE);
     let collide = !matches!(d.prop(r, "CanCollide"), Some(Variant::Bool(false)));
     let query = !matches!(d.prop(r, "CanQuery"), Some(Variant::Bool(false)));
     let touch = !matches!(d.prop(r, "CanTouch"), Some(Variant::Bool(false)));
@@ -2461,21 +2461,21 @@ fn world_root_part(d: &Document, r: Ref, class: &str) -> Option<QPart> {
     // Studio's own collision pieces (PhysicalConfigData), which also say the
     // CollisionFidelity: the file has no such property for these classes.
     let geo = if mesh_class {
-        rustudio_physics::physics_mesh::of_part_id(d, r)
+        studio_physics::physics_mesh::of_part_id(d, r)
     } else {
         None
     };
     let fidelity = if mesh_class {
-        rustudio_physics::physics_mesh::fidelity(d, r)
+        studio_physics::physics_mesh::fidelity(d, r)
     } else {
         None
     };
     let cvx = match &geo {
-        Some((rustudio_physics::physics_mesh::Geometry::Pieces(_), id)) if fidelity != Some(rustudio_physics::physics_mesh::FIDELITY_BOX) => *id,
+        Some((studio_physics::physics_mesh::Geometry::Pieces(_), id)) if fidelity != Some(studio_physics::physics_mesh::FIDELITY_BOX) => *id,
         _ => 0,
     };
-    let initial = rustudio_render::scene::vec3_of(d.prop(r, "InitialSize"))
-        .or_else(|| rustudio_render::scene::vec3_of(d.prop(r, "MeshSize")))
+    let initial = studio_render::scene::vec3_of(d.prop(r, "InitialSize"))
+        .or_else(|| studio_render::scene::vec3_of(d.prop(r, "MeshSize")))
         .filter(|v| v.max_element() > 0.0)
         .unwrap_or(size);
     // The pieces sit around the part's CFrame; otherwise the drawn mesh's box.
@@ -2485,8 +2485,8 @@ fn world_root_part(d: &Document, r: Ref, class: &str) -> Option<QPart> {
         (geometry_box(d, r, class, xf, size), Vec3::ZERO)
     };
     // CollisionFidelity: Default 0, Hull 1, Box 2, PreciseConvexDecomposition 3.
-    let mesh = mesh_class && cvx == 0 && fidelity != Some(rustudio_physics::physics_mesh::FIDELITY_BOX);
-    let shape = rustudio_physics::query_shapes::kind_of(d, r, class);
+    let mesh = mesh_class && cvx == 0 && fidelity != Some(studio_physics::physics_mesh::FIDELITY_BOX);
+    let shape = studio_physics::query_shapes::kind_of(d, r, class);
     Some(QPart {
         r,
         xf,
@@ -2624,7 +2624,7 @@ pub(crate) fn camera_cutoff_ray(
     if !len.is_finite() || len < 1e-6 {
         return Ok(None);
     }
-    let ray = rustudio_core::math::Ray {
+    let ray = studio_core::math::Ray {
         origin,
         dir: dir / len,
     };
@@ -2661,8 +2661,8 @@ pub(crate) fn camera_cutoff_ray(
         if transp > 0.95 {
             return;
         }
-        let Some(xf) = rustudio_render::scene::xform_of(d, r) else { return };
-        let size = rustudio_render::scene::vec3_of(d.prop(r, "Size"))
+        let Some(xf) = studio_render::scene::xform_of(d, r) else { return };
+        let size = studio_render::scene::vec3_of(d.prop(r, "Size"))
             .unwrap_or(Vec3::new(4.0, 1.0, 2.0));
         let Some(t) = ray.enter_obb(&xf, size) else { return };
         if t < 0.0 || t > len || best.is_some_and(|bt| t >= bt) {
@@ -2701,7 +2701,7 @@ fn camera_centre_ray(lua: &Lua) -> Option<(Vec3, Vec3)> {
         Some(Variant::Ref(c)) if c.is_some() => c,
         _ => return None,
     };
-    let xf = rustudio_render::scene::xform_of(d, cam)?;
+    let xf = studio_render::scene::xform_of(d, cam)?;
     Some((xf.pos, -xf.rot.z_axis))
 }
 
@@ -2716,7 +2716,7 @@ fn mouse_index_cast(lua: &Lua, origin: Vec3, dir: Vec3, target_filter: Option<Re
     if !(origin.is_finite() && len.is_finite() && len > 1e-6) {
         return Ok(None);
     }
-    let ray = rustudio_core::math::Ray { origin, dir: dir / len };
+    let ray = studio_core::math::Ray { origin, dir: dir / len };
     let w = world(lua)?;
     let d = w.d();
     let Some(ws) = d.workspace() else { return Ok(None) };
@@ -2736,13 +2736,13 @@ fn mouse_index_cast(lua: &Lua, origin: Vec3, dir: Vec3, target_filter: Option<Re
             return;
         }
         let Some(class) = d.class_of(r) else { return };
-        let Some(xf) = rustudio_render::scene::xform_of(d, r) else { return };
-        let size = rustudio_render::scene::vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
-        let kind = rustudio_physics::query_shapes::kind_of(d, r, &class);
-        let t = if kind == rustudio_physics::query_shapes::BOX {
+        let Some(xf) = studio_render::scene::xform_of(d, r) else { return };
+        let size = studio_render::scene::vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
+        let kind = studio_physics::query_shapes::kind_of(d, r, &class);
+        let t = if kind == studio_physics::query_shapes::BOX {
             ray.enter_obb(&xf, size)
         } else {
-            rustudio_physics::query_shapes::ray_part(&xf, size, kind, ray.origin, ray.dir).map(|(t, _)| t)
+            studio_physics::query_shapes::ray_part(&xf, size, kind, ray.origin, ray.dir).map(|(t, _)| t)
         };
         if let Some(t) = t.filter(|&t| t >= 0.0 && t <= len && best.is_none_or(|(bt, _)| t < bt)) {
             best = Some((t, r));
@@ -2775,7 +2775,7 @@ fn query_parts(lua: &Lua) -> mlua::Result<std::rc::Rc<Vec<QPart>>> {
     };
     let d = w.d();
     if !incremental {
-        let _scope = rustudio_core::bench::scope("ray_query_rebuild");
+        let _scope = studio_core::bench::scope("ray_query_rebuild");
         let mut parts: Vec<QPart> = Vec::new();
         if let Some(ws) = d.workspace() {
             if let Some(ws_inst) = d.dom.get_by_ref(ws) {
@@ -2829,7 +2829,7 @@ fn query_parts(lua: &Lua) -> mlua::Result<std::rc::Rc<Vec<QPart>>> {
         let stamp = c.stamp;
         c.queued.clear();
         // Work counts for the bench: marks read, parts read again.
-        rustudio_core::bench::add("rq_marks", 0.0, m.len() as u64);
+        studio_core::bench::add("rq_marks", 0.0, m.len() as u64);
         // (Names compared as interned pointers: a frame of animation
         // writes is thousands of marks, most of other properties.)
         thread_local!(static NAMES: [rbx_dom_weak::Ustr; 12] = [
@@ -2964,10 +2964,10 @@ fn query_parts(lua: &Lua) -> mlua::Result<std::rc::Rc<Vec<QPart>>> {
                 if bits & 1 != 0 {
                     // (Read in place: a stored CFrame is most of these.)
                     let cf = match inst.properties.get(&k_cf) {
-                        Some(Variant::CFrame(cf)) => Some(rustudio_core::math::Xform::from_cframe(cf)),
+                        Some(Variant::CFrame(cf)) => Some(studio_core::math::Xform::from_cframe(cf)),
                         Some(_) => None,
                         None => match d.prop_key(r, k_cf) {
-                            Some(Variant::CFrame(cf)) => Some(rustudio_core::math::Xform::from_cframe(&cf)),
+                            Some(Variant::CFrame(cf)) => Some(studio_core::math::Xform::from_cframe(&cf)),
                             _ => None,
                         },
                     };
@@ -2982,7 +2982,7 @@ fn query_parts(lua: &Lua) -> mlua::Result<std::rc::Rc<Vec<QPart>>> {
                         && (inst.class.as_str() == "MeshPart" || doc::is_a(inst.class.as_str(), "PartOperation"));
                 }
                 if bits & 2 != 0 {
-                    p.size = rustudio_render::scene::vec3_of(get(k_size)).unwrap_or(Vec3::ONE);
+                    p.size = studio_render::scene::vec3_of(get(k_size)).unwrap_or(Vec3::ONE);
                     if p.cvx != 0 {
                         p.box_offset = cvx_box_offset(p.cvx, p.initial, p.size);
                     } else if inst.class.as_str() == "MeshPart" || doc::is_a(inst.class.as_str(), "PartOperation") {
@@ -2990,7 +2990,7 @@ fn query_parts(lua: &Lua) -> mlua::Result<std::rc::Rc<Vec<QPart>>> {
                     }
                 }
                 if need_geom_box {
-                    if let Some(raw_xf) = rustudio_render::scene::xform_of(d, r) {
+                    if let Some(raw_xf) = studio_render::scene::xform_of(d, r) {
                         p.xf = geometry_box(d, r, inst.class.as_str(), raw_xf, p.size);
                     }
                 }
@@ -3019,7 +3019,7 @@ fn query_parts(lua: &Lua) -> mlua::Result<std::rc::Rc<Vec<QPart>>> {
                     grid.moved(&old, &p, i);
                 }
             }
-            rustudio_core::bench::add("rq_parts", 0.0, (queued.len() + touched.len()) as u64);
+            studio_core::bench::add("rq_parts", 0.0, (queued.len() + touched.len()) as u64);
             for r in touched_order.drain(..) {
                 match (qpart(d, r), index.get(&r).copied()) {
                     (Some(p), Some(i)) => {
@@ -3621,7 +3621,7 @@ fn cast_swept_once(
     } else {
         raw_len
     };
-    let ray = rustudio_core::math::Ray {
+    let ray = studio_core::math::Ray {
         origin,
         dir: dir / raw_len,
     };
@@ -3652,13 +3652,13 @@ fn cast_swept_once(
             if filtered(p.r) {
                 return;
             }
-            let scale = rustudio_physics::physics_mesh::scale(p.initial, p.size);
+            let scale = studio_physics::physics_mesh::scale(p.initial, p.size);
             if swept {
                 let Some((kind, size, rot)) = probe else { return };
-                let Some(shapes) = rustudio_physics::physics_mesh::shapes(p.cvx, scale, p.size) else { return };
-                let start = rustudio_core::math::Xform { pos: ray.origin, rot };
+                let Some(shapes) = studio_physics::physics_mesh::shapes(p.cvx, scale, p.size) else { return };
+                let start = studio_core::math::Xform { pos: ray.origin, rot };
                 let Some((t, at, n)) =
-                    rustudio_physics::query_shapes::sweep_pieces(
+                    studio_physics::query_shapes::sweep_pieces(
                         &start,
                         size,
                         kind,
@@ -3674,8 +3674,8 @@ fn cast_swept_once(
                 touch = Some(at);
                 t
             } else {
-                let Some(pieces) = rustudio_physics::physics_mesh::pieces(p.cvx) else { return };
-                let Some((t, n)) = rustudio_physics::physics_mesh::ray(&pieces, &p.xf, scale, ray.origin, ray.dir, len) else {
+                let Some(pieces) = studio_physics::physics_mesh::pieces(p.cvx) else { return };
+                let Some((t, n)) = studio_physics::physics_mesh::ray(&pieces, &p.xf, scale, ray.origin, ray.dir, len) else {
                     return;
                 };
                 normal = Some(n);
@@ -3692,14 +3692,14 @@ fn cast_swept_once(
                     if best.is_some_and(|(bt, ..)| t >= bt) || filtered(p.r) {
                         return;
                     }
-                    let start = rustudio_core::math::Xform { pos: ray.origin, rot };
-                    let Some((t, mut at, n)) = rustudio_physics::query_shapes::sweep_part(
+                    let start = studio_core::math::Xform { pos: ray.origin, rot };
+                    let Some((t, mut at, n)) = studio_physics::query_shapes::sweep_part(
                         &start, size, kind, ray.dir, len, &p.xf, p.size, p.shape,
                     ) else {
                         return;
                     };
-                    if kind == rustudio_physics::query_shapes::BOX
-                        && matches!(p.shape, rustudio_physics::query_shapes::BOX | rustudio_physics::query_shapes::TRUSS)
+                    if kind == studio_physics::query_shapes::BOX
+                        && matches!(p.shape, studio_physics::query_shapes::BOX | studio_physics::query_shapes::TRUSS)
                         && !p.mesh
                     {
                         let a = CastBox {
@@ -3730,8 +3730,8 @@ fn cast_swept_once(
                 }
                 None => t,
             }
-        } else if p.shape != rustudio_physics::query_shapes::BOX && !p.mesh {
-            let Some((t, n)) = rustudio_physics::query_shapes::ray_part(&p.xf, p.size, p.shape, ray.origin, ray.dir)
+        } else if p.shape != studio_physics::query_shapes::BOX && !p.mesh {
+            let Some((t, n)) = studio_physics::query_shapes::ray_part(&p.xf, p.size, p.shape, ray.origin, ray.dir)
             else {
                 return;
             };
@@ -3753,18 +3753,18 @@ fn cast_swept_once(
                     owned = match d.prop(p.r, "MeshId") {
                         Some(Variant::ContentId(c)) => c.as_str().to_string(),
                         // A union: its mesh (geometry_box already centred p.xf on it).
-                        _ => rustudio_core::mesh::union_mesh(d, p.r).map(|m| m.id).unwrap_or_default(),
+                        _ => studio_core::mesh::union_mesh(d, p.r).map(|m| m.id).unwrap_or_default(),
                     };
                     owned.as_str()
                 }
             };
-            let _m = rustudio_core::bench::scope("ray_mesh");
+            let _m = studio_core::bench::scope("ray_mesh");
             match (!id.is_empty())
-                .then(|| rustudio_core::mesh_bvh::for_mesh(id))
+                .then(|| studio_core::mesh_bvh::for_mesh(id))
                 .flatten()
             {
                 Some(bvh) => {
-                    rustudio_core::bench::add("ray_mesh_tris", 0.0, bvh.tris.len() as u64);
+                    studio_core::bench::add("ray_mesh_tris", 0.0, bvh.tris.len() as u64);
                     let inv = p.xf.rot.transpose();
                     let size = p.size.max(Vec3::splat(1e-4));
                     let o = (inv * (ray.origin - p.xf.pos)) / size;
@@ -3814,7 +3814,7 @@ fn cast_swept_once(
     };
     // Along the ray a few grid cells at a time; stop once a hit is nearer
     // than the next stretch.
-    let parts_scope = rustudio_core::bench::scope("ray_parts");
+    let parts_scope = studio_core::bench::scope("ray_parts");
     if filter.include && filter.list.is_empty() {
         return Ok(None);
     }
@@ -3829,7 +3829,7 @@ fn cast_swept_once(
         }
     } else {
         {
-            let _q = rustudio_core::bench::scope("ray_query_sync");
+            let _q = studio_core::bench::scope("ray_query_sync");
             query_parts(lua)?;
         }
         let w = world(lua)?;
@@ -3916,7 +3916,7 @@ fn cast_swept_once(
     // Terrain: rays meet its surface, sweeps its surface with the shape.
     if !skip_terrain {
         drop(parts_scope);
-        let _t = rustudio_core::bench::scope("ray_terrain");
+        let _t = studio_core::bench::scope("ray_terrain");
         let terrain = match probe {
             Some(pr) if swept => terrain_sweep(lua, pr, ray.origin, grow, ray.dir, len, filter.ignore_water)?,
             _ => terrain_hit(lua, ray.origin, ray.dir, len, filter.ignore_water)?,
@@ -4119,7 +4119,7 @@ fn box_cast_affine_weights(p: &[glam::DVec3]) -> Option<Vec<f64>> {
 }
 
 /// How long a ray stays inside a box (0 when it misses or only touches it).
-fn ray_box_chord(ray: &rustudio_core::math::Ray, xf: &Xform, size: Vec3) -> f32 {
+fn ray_box_chord(ray: &studio_core::math::Ray, xf: &Xform, size: Vec3) -> f32 {
     let inv = xf.rot.transpose();
     let (o, d) = (inv * (ray.origin - xf.pos), inv * ray.dir);
     let h = size * 0.5;
@@ -4205,7 +4205,7 @@ pub(crate) fn nav_world(lua: &Lua, lo: Vec3, hi: Vec3) -> mlua::Result<crate::ru
     };
     let voxels = Some(terrain_state(lua)?.map(|(_, v, (blo, bhi))| {
         let cell = |x: f32, up: bool| {
-            let c = x / rustudio_core::terrain::VOXEL;
+            let c = x / studio_core::terrain::VOXEL;
             (if up { c.round() as i32 - 1 } else { c.round() as i32 })
         };
         let b = (
@@ -4260,21 +4260,21 @@ impl OverlapShape {
             OverlapShape::Obb(cf, size) => {
                 let bxf = p.box_xf();
                 if tol == 0.0 {
-                    rustudio_physics::query_shapes::obb_obb(&cf, size, &bxf, p.size)
+                    studio_physics::query_shapes::obb_obb(&cf, size, &bxf, p.size)
                 } else {
-                    rustudio_physics::query_shapes::part_part_tol(
+                    studio_physics::query_shapes::part_part_tol(
                         &cf,
                         size,
-                        rustudio_physics::query_shapes::BOX,
+                        studio_physics::query_shapes::BOX,
                         &bxf,
                         p.size,
-                        rustudio_physics::query_shapes::BOX,
+                        studio_physics::query_shapes::BOX,
                         tol,
                     )
                 }
             }
             OverlapShape::Sphere(c, r) => {
-                rustudio_physics::query_shapes::sphere_obb(c, r + tol, &p.box_xf(), p.size)
+                studio_physics::query_shapes::sphere_obb(c, r + tol, &p.box_xf(), p.size)
             }
         }
     }
@@ -4286,7 +4286,7 @@ impl OverlapShape {
 /// while preserving deferred raycast visibility.
 fn with_live_terrain<T>(
     lua: &Lua,
-    f: impl FnOnce(&Document, Ref, &rustudio_core::terrain::Voxels, (Vec3, Vec3)) -> T,
+    f: impl FnOnce(&Document, Ref, &studio_core::terrain::Voxels, (Vec3, Vec3)) -> T,
 ) -> mlua::Result<Option<T>> {
     {
         let w = world(lua)?;
@@ -4334,10 +4334,10 @@ fn terrain_hits_shape(
                 let sz = (hi - lo).max(Vec3::ZERO);
                 v.is_point_inside_solid(c.to_array())
                     || v.any_solid_surface_tri_in_box(qlo.to_array(), qhi.to_array(), |tri| {
-                        rustudio_physics::query_shapes::part_overlaps_triangle(
+                        studio_physics::query_shapes::part_overlaps_triangle(
                             &cf,
                             sz,
-                            rustudio_physics::query_shapes::BOX,
+                            studio_physics::query_shapes::BOX,
                             tri.map(Vec3::from),
                             tol,
                         )
@@ -4346,10 +4346,10 @@ fn terrain_hits_shape(
             OverlapShape::Obb(cf, size) => {
                 v.is_point_inside_solid(cf.pos.to_array())
                     || v.any_solid_surface_tri_in_box(qlo.to_array(), qhi.to_array(), |tri| {
-                        rustudio_physics::query_shapes::part_overlaps_triangle(
+                        studio_physics::query_shapes::part_overlaps_triangle(
                             &cf,
                             size,
-                            rustudio_physics::query_shapes::BOX,
+                            studio_physics::query_shapes::BOX,
                             tri.map(Vec3::from),
                             tol,
                         )
@@ -4358,7 +4358,7 @@ fn terrain_hits_shape(
             OverlapShape::Sphere(c, r) => {
                 v.is_point_inside_solid(c.to_array())
                     || v.any_solid_surface_tri_in_box(qlo.to_array(), qhi.to_array(), |tri| {
-                        rustudio_physics::query_shapes::sphere_triangle(c, r + tol, tri.map(Vec3::from))
+                        studio_physics::query_shapes::sphere_triangle(c, r + tol, tri.map(Vec3::from))
                     })
             }
         };
@@ -4528,12 +4528,12 @@ fn overlap_once(
 
 /// Workspace.Terrain with its voxels and their world bounds (studs), read
 /// once per terrain change.
-fn terrain_state(lua: &Lua) -> mlua::Result<Option<(Ref, std::sync::Arc<rustudio_core::terrain::Voxels>, (Vec3, Vec3))>> {
+fn terrain_state(lua: &Lua) -> mlua::Result<Option<(Ref, std::sync::Arc<studio_core::terrain::Voxels>, (Vec3, Vec3))>> {
     let terrain = match lua.app_data_mut::<QueryCache>() {
         Some(c) if c.terrain_valid => c.terrain.clone(),
         Some(mut c) => {
-            use rustudio_core::terrain::{bounds_union, voxel_bounds_to_world, Voxels};
-            use rustudio_core::terrain_store::{resolve, Update};
+            use studio_core::terrain::{bounds_union, voxel_bounds_to_world, Voxels};
+            use studio_core::terrain_store::{resolve, Update};
             let all_bounds = |v: &Voxels| v.chunk_keys().filter_map(|k| Some((k, v.chunk_bounds(k)?))).collect();
             let c = &mut *c;
             let w = world(lua)?;
@@ -4606,7 +4606,7 @@ fn terrain_state(lua: &Lua) -> mlua::Result<Option<(Ref, std::sync::Arc<rustudio
             let w = world(lua)?;
             let d = w.d();
             let r = d.workspace().and_then(|ws| d.find_child(ws, "Terrain"));
-            match (r, rustudio_core::terrain::Voxels::from_dom(&d.dom)) {
+            match (r, studio_core::terrain::Voxels::from_dom(&d.dom)) {
                 (Some(r), Some(Ok(v))) if v.count() > 0 => {
                     let bounds = v.world_bounds();
                     Some((r, std::sync::Arc::new(v), bounds))
@@ -4621,10 +4621,10 @@ fn terrain_state(lua: &Lua) -> mlua::Result<Option<(Ref, std::sync::Arc<rustudio
 /// The chunk keys a world box touches (a chunk's surface reaches one voxel
 /// past its corner; water's lies half a voxel lower still).
 fn terrain_chunk_keys(lo: Vec3, hi: Vec3) -> impl Iterator<Item = [i32; 3]> {
-    use rustudio_core::terrain::VOXEL;
+    use studio_core::terrain::VOXEL;
     let chunk = VOXEL * 32.0;
     let a = ((lo - VOXEL) / chunk).floor().as_ivec3();
-    let b = ((hi + VOXEL + Vec3::Y * rustudio_core::terrain::WATER_RAY_DROP) / chunk).floor().as_ivec3();
+    let b = ((hi + VOXEL + Vec3::Y * studio_core::terrain::WATER_RAY_DROP) / chunk).floor().as_ivec3();
     (a.x..=b.x).flat_map(move |x| (a.y..=b.y).flat_map(move |y| (a.z..=b.z).map(move |z| [x, y, z])))
 }
 
@@ -4642,11 +4642,11 @@ fn terrain_hit(
     len: f32,
     ignore_water: bool,
 ) -> mlua::Result<Option<(Ref, Vec3, Vec3, f32, u8)>> {
-    use rustudio_core::terrain::VOXEL;
+    use studio_core::terrain::VOXEL;
     let Some((r, v, (lo, hi))) = terrain_state(lua)? else {
         return Ok(None);
     };
-    let (lo, hi) = (lo - VOXEL - Vec3::Y * rustudio_core::terrain::WATER_RAY_DROP, hi + VOXEL);
+    let (lo, hi) = (lo - VOXEL - Vec3::Y * studio_core::terrain::WATER_RAY_DROP, hi + VOXEL);
     let dir_n = dir.normalize_or_zero();
     // The stretch of the ray inside the terrain's bounds.
     let (mut t0, mut t1) = (0.0f32, len);
@@ -4695,7 +4695,7 @@ fn terrain_hit(
                 if let Some((d, _)) = ray_triangle(origin, dir_n, tri) {
                     if d >= t0 && d <= t1 && best.is_none_or(|(bt, _, _)| d < bt) {
                         let n = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalize_or_zero();
-                        best = Some((d, n, rustudio_core::terrain::WATER));
+                        best = Some((d, n, studio_core::terrain::WATER));
                     }
                 }
             }
@@ -4716,7 +4716,7 @@ fn raycast_cached_terrain(
     dir: Vec3,
     ignore_water: bool,
 ) -> mlua::Result<Option<(Ref, Vec3, Vec3, f32, u8)>> {
-    use rustudio_core::terrain::VOXEL;
+    use studio_core::terrain::VOXEL;
     let len = dir.length();
     if len <= 1e-9 || !len.is_finite() {
         return Ok(None);
@@ -4731,7 +4731,7 @@ fn raycast_cached_terrain(
     let Some((lo, hi)) = ct.bounds else {
         return Ok(None);
     };
-    let (lo, hi) = (lo - VOXEL - Vec3::Y * rustudio_core::terrain::WATER_RAY_DROP, hi + VOXEL);
+    let (lo, hi) = (lo - VOXEL - Vec3::Y * studio_core::terrain::WATER_RAY_DROP, hi + VOXEL);
     let (mut t0, mut t1) = (0.0f32, len);
     for k in 0..3 {
         if dir_n[k].abs() < 1e-9 {
@@ -4761,7 +4761,7 @@ fn raycast_cached_terrain(
                 continue;
             }
             let solid = ct.tris.entry(key).or_insert_with(|| {
-                let verts = rustudio_core::terrain::chunk_triangles(&ct.voxels, key, &|_| false);
+                let verts = studio_core::terrain::chunk_triangles(&ct.voxels, key, &|_| false);
                 let tris: Vec<([Vec3; 3], [u8; 3])> = verts
                     .chunks_exact(3)
                     .map(|tri| {
@@ -4784,7 +4784,7 @@ fn raycast_cached_terrain(
             }
             if !ignore_water {
                 let wet = ct.water.entry(key).or_insert_with(|| {
-                    let tris: Vec<[Vec3; 3]> = rustudio_core::terrain::chunk_water_triangles(&ct.voxels, key)
+                    let tris: Vec<[Vec3; 3]> = studio_core::terrain::chunk_water_triangles(&ct.voxels, key)
                         .into_iter()
                         .map(|tri| tri.map(Vec3::from))
                         .collect();
@@ -4794,7 +4794,7 @@ fn raycast_cached_terrain(
                     if let Some((d, _)) = ray_triangle(origin, dir_n, tri) {
                         if d >= t0 && d <= t1 && best.is_none_or(|(bt, _, _)| d < bt) {
                             let n = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalize_or_zero();
-                            best = Some((d, n, rustudio_core::terrain::WATER));
+                            best = Some((d, n, studio_core::terrain::WATER));
                         }
                     }
                 }
@@ -4823,17 +4823,17 @@ fn terrain_sweep(
     len: f32,
     ignore_water: bool,
 ) -> mlua::Result<Option<(Ref, Vec3, Vec3, f32, u8)>> {
-    use rustudio_core::terrain::VOXEL;
+    use studio_core::terrain::VOXEL;
     let Some((r, v, (lo, hi))) = terrain_state(lua)? else {
         return Ok(None);
     };
-    let (lo, hi) = (lo - VOXEL - Vec3::Y * rustudio_core::terrain::WATER_RAY_DROP, hi + VOXEL);
+    let (lo, hi) = (lo - VOXEL - Vec3::Y * studio_core::terrain::WATER_RAY_DROP, hi + VOXEL);
     let end = origin + dir * len;
     let (plo, phi) = (origin.min(end) - ext, origin.max(end) + ext);
     if plo.cmpgt(hi).any() || phi.cmplt(lo).any() {
         return Ok(None);
     }
-    let start = rustudio_core::math::Xform { pos: origin, rot: probe.2 };
+    let start = studio_core::math::Xform { pos: origin, rot: probe.2 };
     let chunk = VOXEL * 32.0;
     let step = chunk * 0.5;
     let mut seen: HashSet<[i32; 3]> = HashSet::new();
@@ -4875,11 +4875,11 @@ fn terrain_sweep(
             for p in water.iter().flat_map(|w| w.iter()) {
                 if near(p) {
                     cand.push((mats.len(), *p));
-                    mats.push([rustudio_core::terrain::WATER; 3]);
+                    mats.push([studio_core::terrain::WATER; 3]);
                 }
             }
         }
-        let hit = rustudio_physics::query_shapes::sweep_triangles(&start, probe.1, probe.0, dir, len, &cand);
+        let hit = studio_physics::query_shapes::sweep_triangles(&start, probe.1, probe.0, dir, len, &cand);
         match hit {
             Err(()) => return Ok(None),
             Ok(Some((i, d, at, n))) if best.is_none_or(|(bt, ..)| d < bt) => {
@@ -4905,7 +4905,7 @@ fn terrain_sweep(
 #[allow(clippy::type_complexity)]
 fn terrain_chunk_tris(
     lua: &Lua,
-    v: &rustudio_core::terrain::Voxels,
+    v: &studio_core::terrain::Voxels,
     key: [i32; 3],
     water: bool,
 ) -> (std::rc::Rc<Vec<([Vec3; 3], [u8; 3])>>, Option<std::rc::Rc<Vec<[Vec3; 3]>>>) {
@@ -4919,7 +4919,7 @@ fn terrain_chunk_tris(
     let solid = match lua.app_data_ref::<QueryCache>().and_then(|c| c.terrain_tris.get(&key).cloned()) {
         Some(t) => t,
         None => {
-            let verts = rustudio_core::terrain::chunk_triangles(v, key, &|_| false);
+            let verts = studio_core::terrain::chunk_triangles(v, key, &|_| false);
             let tris: Vec<([Vec3; 3], [u8; 3])> = verts
                 .chunks_exact(3)
                 .map(|t| {
@@ -4940,7 +4940,7 @@ fn terrain_chunk_tris(
     let wet = match lua.app_data_ref::<QueryCache>().and_then(|c| c.terrain_water.get(&key).cloned()) {
         Some(t) => t,
         None => {
-            let tris: Vec<[Vec3; 3]> = rustudio_core::terrain::chunk_water_triangles(v, key)
+            let tris: Vec<[Vec3; 3]> = studio_core::terrain::chunk_water_triangles(v, key)
                 .into_iter()
                 .map(|t| t.map(Vec3::from))
                 .collect();
@@ -5194,7 +5194,7 @@ fn raycast_result(lua: &Lua, hit: (Ref, Vec3, Vec3, f32)) -> mlua::Result<Value>
         let w = world(lua)?;
         let d = w.d();
         let material = match terrain_mat {
-            Some(m) => LEnumItem::from_name("Material", rustudio_core::terrain::material_name(m)),
+            Some(m) => LEnumItem::from_name("Material", studio_core::terrain::material_name(m)),
             None => match d.prop(hit.0, "Material") {
                 Some(Variant::Enum(e)) => LEnumItem::from_value("Material", e.to_u32()),
                 _ => LEnumItem::from_name("Material", "Plastic"),
@@ -5656,8 +5656,8 @@ fn guid() -> String {
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
         h.write_usize(i);
         h.write_u128(
-            rustudio_core::time::SystemTime::now()
-                .duration_since(rustudio_core::time::UNIX_EPOCH)
+            studio_core::time::SystemTime::now()
+                .duration_since(studio_core::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())
                 .unwrap_or(0),
         );
@@ -5752,8 +5752,8 @@ fn model_bounding_box(lua: &Lua, r: Ref) -> mlua::Result<(Xform, Vec3)> {
         if class == "Terrain" {
             return None;
         }
-        let xf = rustudio_render::scene::xform_of(d, p)?;
-        let size = rustudio_render::scene::vec3_of(d.prop(p, "Size")).unwrap_or(Vec3::ONE);
+        let xf = studio_render::scene::xform_of(d, p)?;
+        let size = studio_render::scene::vec3_of(d.prop(p, "Size")).unwrap_or(Vec3::ONE);
         let (local_center, ext_size) = part_extents_local(d, p, class, size);
         let xf = if local_center == Vec3::ZERO {
             xf
@@ -5797,7 +5797,7 @@ fn character_root(d: &Document, player: Ref) -> Option<Vec3> {
     let root = d
         .find_named(ch, "HumanoidRootPart")
         .or_else(|| d.find_named(ch, "Torso"))?;
-    rustudio_render::scene::xform_of(d, root).map(|x| x.pos)
+    studio_render::scene::xform_of(d, root).map(|x| x.pos)
 }
 
 fn sound_key_of(r: Ref) -> u64 {
@@ -5961,7 +5961,7 @@ enum LoadedAssetBytes {
 
 /// Resolves bytes for `InsertService:LoadAsset(id)`.
 ///
-/// Local-only sources (`RUSTUDIO_LOCAL_ASSETS` / `asset-sources.json`) may
+/// Local-only sources (`STUDIO_LOCAL_ASSETS` / `asset-sources.json`) may
 /// supply an `.fbx` directly. Uploaded assets recorded in `rbxasset/ledger.json`
 /// skip `.fbx` / `.png` source files first so Roblox's converted `.rbxm` (with
 /// real `rbxassetid://<meshId>` sub-meshes) is fetched when signed in, falling
@@ -5978,7 +5978,7 @@ where
 {
     let is_model = |b: &[u8]| b.starts_with(b"<roblox") || b.starts_with(b"<?xml");
     if let Some(b) = local_only {
-        if rustudio_core::fbx::is_fbx(b) {
+        if studio_core::fbx::is_fbx(b) {
             return Ok(LoadedAssetBytes::Fbx(b.to_vec()));
         }
         if is_model(b) {
@@ -5996,7 +5996,7 @@ where
         Ok(_) => "Roblox's copy isn't a model".to_string(),
         Err(e) => e,
     };
-    if let Some(b) = ledger.filter(|b| rustudio_core::fbx::is_fbx(b)) {
+    if let Some(b) = ledger.filter(|b| studio_core::fbx::is_fbx(b)) {
         return Ok(LoadedAssetBytes::Fbx(b.to_vec()));
     }
     Err(format!(
@@ -6005,21 +6005,21 @@ where
 }
 
 /// InsertService:LoadAsset: a Model holding the asset's instances, from the
-/// local asset store (the offline Studio's ~/.local/share/rustudio/assets) or the asset cache.
+/// local asset store (the offline Studio's ~/.local/share/studio/assets) or the asset cache.
 fn load_asset(lua: &Lua, id: u64) -> mlua::Result<Ref> {
-    let local_only = rustudio_core::assets::local_only_asset_path(id)
+    let local_only = studio_core::assets::local_only_asset_path(id)
         .and_then(|p| std::fs::read(p).ok());
-    let ledger = rustudio_core::assets::upload_ledger_path(id)
+    let ledger = studio_core::assets::upload_ledger_path(id)
         .and_then(|p| std::fs::read(p).ok());
     let cache_file = std::fs::read(
-        rustudio_core::assets::cache_dir().join(format!("assets/{id}_vlatest.bin")),
+        studio_core::assets::cache_dir().join(format!("assets/{id}_vlatest.bin")),
     )
     .ok();
     // Signed in, a model not on disk is downloaded (LoadAsset yields in
     // Roblox; here it waits for the download), once per id per run.
     static FAILED: std::sync::Mutex<Option<HashMap<u64, String>>> = std::sync::Mutex::new(None);
     let mut fetched = || -> Result<Vec<u8>, String> {
-        let signed_in = rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(2));
+        let signed_in = studio_core::assets::wait_for_session(std::time::Duration::from_secs(2));
         {
             let mut f = FAILED.lock().map_err(|_| "lock poisoned".to_string())?;
             let map = f.get_or_insert_with(Default::default);
@@ -6028,10 +6028,10 @@ fn load_asset(lua: &Lua, id: u64) -> mlua::Result<Ref> {
             }
         }
         let res = if signed_in {
-            rustudio_core::assets::remote_cached(id)
+            studio_core::assets::remote_cached(id)
         } else {
-            rustudio_core::assets::public_cached(id)
-                .or_else(|_| rustudio_core::assets::remote_cached(id))
+            studio_core::assets::public_cached(id)
+                .or_else(|_| studio_core::assets::remote_cached(id))
         };
         match res {
             Ok(b) => Ok((*b).clone()),
@@ -6130,14 +6130,14 @@ struct WornDescription {
     colors: [[u8; 3]; 6],
     scales: [(&'static str, f32); 6],
     /// (Enum.AssetType name, asset id, per-accessory adjustment meta).
-    items: Vec<(String, u64, rustudio_account::avatar::AccessoryMeta)>,
+    items: Vec<(String, u64, studio_account::avatar::AccessoryMeta)>,
 }
 
 impl WornDescription {
     fn from_look(look: &crate::avatar::AvatarLook) -> Self {
         let (c, s) = (look.colors, look.scales);
         let ids = [("Shirt", look.shirt_id), ("Pants", look.pants_id), ("TShirt", look.tshirt_id), ("Face", look.face_id), ("Head", look.head_id)];
-        let dmeta = || rustudio_account::avatar::AccessoryMeta::default();
+        let dmeta = || studio_account::avatar::AccessoryMeta::default();
         let items = ids
             .into_iter()
             .filter_map(|(k, id)| Some((k.to_string(), id?, dmeta())))
@@ -6158,7 +6158,7 @@ impl WornDescription {
         }
     }
 
-    fn from_info(info: &rustudio_account::avatar::AvatarInfo) -> Self {
+    fn from_info(info: &studio_account::avatar::AvatarInfo) -> Self {
         WornDescription {
             r15: info.r15,
             colors: info.colors,
@@ -6423,7 +6423,7 @@ pub fn dress_from_description(lua: &Lua, model: Ref, desc: Ref) -> mlua::Result<
             .map(|h| h.children().to_vec())
             .unwrap_or_default()
             .into_iter()
-            .filter(|c| d.dom.get_by_ref(*c).is_some_and(|i| rustudio_core::doc::is_a(&i.class, "Accoutrement")))
+            .filter(|c| d.dom.get_by_ref(*c).is_some_and(|i| studio_core::doc::is_a(&i.class, "Accoutrement")))
             .collect();
         for acc in accs {
             d.dom.transfer_within(acc, model);
@@ -6459,9 +6459,9 @@ pub fn dress_from_description(lua: &Lua, model: Ref, desc: Ref) -> mlua::Result<
                     Some(Variant::Attributes(a)) => a.clone(),
                     _ => rbx_dom_weak::types::Attributes::new(),
                 };
-                attrs.insert("RustudioAssetId".into(), Variant::Float64(a.asset_id as f64));
+                attrs.insert("StudioAssetId".into(), Variant::Float64(a.asset_id as f64));
                 if a.layered {
-                    attrs.insert("RustudioLayered".into(), Variant::Bool(true));
+                    attrs.insert("StudioLayered".into(), Variant::Bool(true));
                 }
                 i.properties.insert(ustr("Attributes"), Variant::Attributes(attrs));
             }
@@ -6478,7 +6478,7 @@ pub fn dress_from_description(lua: &Lua, model: Ref, desc: Ref) -> mlua::Result<
                     d.dom.insert(handle, InstanceBuilder::new("Vector3Value").with_name("OriginalPosition").with_property("Value", Variant::Vector3(DV3::new(p.x, p.y, p.z))));
                 }
             }
-            let meta = rustudio_account::avatar::AccessoryMeta {
+            let meta = studio_account::avatar::AccessoryMeta {
                 position: a.pos,
                 rotation: a.rot,
                 scale: a.scale,
@@ -6633,12 +6633,12 @@ fn dress_clothing_from_description(lua: &Lua, model: Ref, desc: Ref) -> mlua::Re
 
 /// An FBX upload, imported the way Roblox imports FBX models (see fbx.rs):
 /// a Model of MeshParts (empty nodes become Models), each re-centred on its
-/// own bounds. Meshes and embedded textures get `rbxtemp://rustudio/fbx/…`
+/// own bounds. Meshes and embedded textures get `rbxtemp://studio/fbx/…`
 /// ids, so every copy of the parts (clones, the client's) draws them.
 pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
     // Parse once per asset; later loads reuse the meshes.
     static IMPORTED: std::sync::Mutex<
-        Option<HashMap<u64, std::sync::Arc<Vec<rustudio_core::fbx::ImportNode>>>>,
+        Option<HashMap<u64, std::sync::Arc<Vec<studio_core::fbx::ImportNode>>>>,
     > = std::sync::Mutex::new(None);
     let nodes = {
         let mut g = IMPORTED.lock().map_err(|_| rt_err("FBX import busy"))?;
@@ -6647,19 +6647,19 @@ pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
             Some(n) => n.clone(),
             None => {
                 let n =
-                    std::sync::Arc::new(rustudio_core::fbx::import(bytes).map_err(|e| {
+                    std::sync::Arc::new(studio_core::fbx::import(bytes).map_err(|e| {
                         rt_err(format!("Asset {id} (FBX) couldn't be imported: {e}"))
                     })?);
                 for (i, node) in n.iter().enumerate() {
                     if let Some(g) = &node.mesh {
-                        rustudio_core::assets::register_generated(
-                            &format!("rbxtemp://rustudio/fbx/{id}/{i}"),
-                            rustudio_core::fbx::encode_mesh(g),
+                        studio_core::assets::register_generated(
+                            &format!("rbxtemp://studio/fbx/{id}/{i}"),
+                            studio_core::fbx::encode_mesh(g),
                         );
                     }
                     if let Some((_, tex)) = &node.texture {
-                        rustudio_core::assets::register_generated(
-                            &format!("rbxtemp://rustudio/fbx/{id}/{i}.tex"),
+                        studio_core::assets::register_generated(
+                            &format!("rbxtemp://studio/fbx/{id}/{i}.tex"),
                             tex.clone(),
                         );
                     }
@@ -6675,13 +6675,13 @@ pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
         Ref::none(),
         InstanceBuilder::new("Model").with_name("Model"),
     );
-    rustudio_core::asset_import::populate_fbx_model(
+    studio_core::asset_import::populate_fbx_model(
         dom,
         model,
         "Model",
         &nodes,
-        |i, _| format!("rbxtemp://rustudio/fbx/{id}/{i}"),
-        |i, n| n.texture.as_ref().map(|_| format!("rbxtemp://rustudio/fbx/{id}/{i}.tex")),
+        |i, _| format!("rbxtemp://studio/fbx/{id}/{i}"),
+        |i, n| n.texture.as_ref().map(|_| format!("rbxtemp://studio/fbx/{id}/{i}.tex")),
     );
     Ok(model)
 }
@@ -6762,7 +6762,7 @@ struct ScrollSizeInputs {
 fn scroll_geometry(
     d: &Document, r: Ref, inputs: ScrollSizeInputs,
 ) -> ScrollGeometry {
-    use rustudio_render::scene::{enum_u32, f32_of};
+    use studio_render::scene::{enum_u32, f32_of};
     let ScrollSizeInputs { size, parent_size, scale } = inputs;
     let cs = match crate::gui::eff_prop(d, r, "CanvasSize") {
         Some(Variant::UDim2(u)) => [u.x.scale, u.x.offset as f32, u.y.scale, u.y.offset as f32],
@@ -6854,7 +6854,7 @@ fn scroll_geometry_now(w: &mut World, r: Ref, size: [f32; 2], scale: f32) -> Scr
 /// canvas takes up to 213 x 413).
 pub(crate) fn canvas_position_range(w: &mut World, r: Ref) -> [f32; 2] {
     let size = abs_now(w, r).size;
-    let auto = rustudio_render::scene::enum_u32(w.d().prop(r, "AutomaticCanvasSize")).unwrap_or(0);
+    let auto = studio_render::scene::enum_u32(w.d().prop(r, "AutomaticCanvasSize")).unwrap_or(0);
     let scale = layout_scale(w, r);
     let g = scroll_geometry_now(w, r, size, scale);
     // (bars[0] is the vertical bar's width, bars[1] the horizontal one's
@@ -7099,7 +7099,7 @@ pub(crate) fn record_detached_gui_placements(w: &mut World, r: Ref, old_parent: 
             let Some(i) = d.dom.get_by_ref(cur) else { break };
             for &ch in i.children() {
                 if d.class_of(ch).as_deref() == Some("UIScale") {
-                    sc *= rustudio_render::scene::f32_of(crate::gui::eff_prop(d, ch, "Scale")).unwrap_or(1.0);
+                    sc *= studio_render::scene::f32_of(crate::gui::eff_prop(d, ch, "Scale")).unwrap_or(1.0);
                 }
             }
             if doc::is_a(&i.class, "LayerCollector") {
@@ -7256,7 +7256,7 @@ pub(crate) fn text_bounds_read(w: &mut World, r: Ref) -> [f32; 2] {
         Some(Variant::String(s)) => s,
         _ => String::new(),
     };
-    let size = rustudio_render::scene::f32_of(crate::gui::eff_prop(d, r, "TextSize")).unwrap_or(14.0);
+    let size = studio_render::scene::f32_of(crate::gui::eff_prop(d, r, "TextSize")).unwrap_or(14.0);
     let width = text.chars().count() as f32 * size * mech::TEXT_WIDTH_PER_SIZE;
     [width, if text.is_empty() { 0.0 } else { size }]
 }
@@ -7410,7 +7410,7 @@ fn abs_compute(w: &mut World, r: Ref, mut rec: Option<&mut AbsRecord>) -> AbsBox
             continue;
         }
         let child_of = |p, cls| crate::gui::child_of_class(d, p, cls);
-        let auto = rustudio_render::scene::enum_u32(crate::gui::eff_prop(d, x, "AutomaticSize")).unwrap_or(0);
+        let auto = studio_render::scene::enum_u32(crate::gui::eff_prop(d, x, "AutomaticSize")).unwrap_or(0);
         let u2 = |name: &str| match crate::gui::eff_prop(d, x, name) {
             Some(Variant::UDim2(u)) => [u.x.scale, u.x.offset as f32, u.y.scale, u.y.offset as f32],
             _ => [0.0; 4],
@@ -7484,7 +7484,7 @@ fn abs_compute(w: &mut World, r: Ref, mut rec: Option<&mut AbsRecord>) -> AbsBox
         }
         let s = u2("Size");
         let p = u2("Position");
-        let (sw, sh) = match rustudio_render::scene::enum_u32(crate::gui::eff_prop(d, x, "SizeConstraint")) {
+        let (sw, sh) = match studio_render::scene::enum_u32(crate::gui::eff_prop(d, x, "SizeConstraint")) {
             Some(1) => (basis[0], basis[0]),
             Some(2) => (basis[1], basis[1]),
             _ => (basis[0], basis[1]),
@@ -7505,9 +7505,9 @@ fn abs_compute(w: &mut World, r: Ref, mut rec: Option<&mut AbsRecord>) -> AbsBox
             }
         }
         if let Some(c) = child_of(x, "UIAspectRatioConstraint") {
-            let ratio = rustudio_render::scene::f32_of(crate::gui::eff_prop(d, c, "AspectRatio")).unwrap_or(1.0).max(1e-3);
-            if rustudio_render::scene::enum_u32(crate::gui::eff_prop(d, c, "AspectType")) == Some(1) {
-                if rustudio_render::scene::enum_u32(crate::gui::eff_prop(d, c, "DominantAxis")) == Some(1) {
+            let ratio = studio_render::scene::f32_of(crate::gui::eff_prop(d, c, "AspectRatio")).unwrap_or(1.0).max(1e-3);
+            if studio_render::scene::enum_u32(crate::gui::eff_prop(d, c, "AspectType")) == Some(1) {
+                if studio_render::scene::enum_u32(crate::gui::eff_prop(d, c, "DominantAxis")) == Some(1) {
                     size[0] = size[1] * ratio;
                 } else {
                     size[1] = size[0] / ratio;
@@ -7576,7 +7576,7 @@ fn abs_compute(w: &mut World, r: Ref, mut rec: Option<&mut AbsRecord>) -> AbsBox
             (pcx + cs * dx - sn * dy, pcy + sn * dx + cs * dy)
         };
         // (a UIListLayout / UIGridLayout's child doesn't turn: gui_walk)
-        let rot = if placed.is_some() { 0.0 } else { rustudio_render::scene::f32_of(crate::gui::eff_prop(d, x, "Rotation")).unwrap_or(0.0) };
+        let rot = if placed.is_some() { 0.0 } else { studio_render::scene::f32_of(crate::gui::eff_prop(d, x, "Rotation")).unwrap_or(0.0) };
         cur = AbsBox { pos: [tx - size[0] * 0.5, ty - size[1] * 0.5], size, rot: cur.rot + rot };
         cur_ref = x;
         scroll_basis = csize;
@@ -7678,7 +7678,7 @@ fn name_sorts_siblings(d: &Document, r: Ref) -> Option<Ref> {
     let p = i.parent();
     let sorted = d.dom.get_by_ref(p)?.children().iter().any(|&k| {
         d.dom.get_by_ref(k).is_some_and(|k| doc::is_a(&k.class, "UIGridStyleLayout"))
-            && rustudio_render::scene::enum_u32(crate::gui::eff_prop(d, k, "SortOrder")).unwrap_or(2) == 0
+            && studio_render::scene::enum_u32(crate::gui::eff_prop(d, k, "SortOrder")).unwrap_or(2) == 0
     });
     sorted.then_some(p)
 }
@@ -7768,7 +7768,7 @@ fn strict_ancestors(d: &Document, of: impl Iterator<Item = Ref>) -> rustc_hash::
 }
 
 fn parent_grows_or_auto_canvas(d: &Document, p: Ref) -> (bool, bool) {
-    use rustudio_render::scene::enum_u32;
+    use studio_render::scene::enum_u32;
     let Some(pi) = d.dom.get_by_ref(p) else {
         return (false, false);
     };
@@ -8224,7 +8224,7 @@ impl ReadLayout {
                     Some("UIPadding") if layout.padding.is_none() => layout.padding = Some(r),
                     Some("UIScale") if !ui_scale => {
                         ui_scale = true;
-                        layout.own_scale = rustudio_render::scene::f32_of(crate::gui::eff_prop(d, r, "Scale")).unwrap_or(1.0);
+                        layout.own_scale = studio_render::scene::f32_of(crate::gui::eff_prop(d, r, "Scale")).unwrap_or(1.0);
                     }
                     _ => {}
                 }
@@ -8341,7 +8341,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
     let mut view_fire = None;
     let topbar_due;
     {
-        let _s = rustudio_core::bench::scope("lc_scan");
+        let _s = studio_core::bench::scope("lc_scan");
         let mut w = world(lua)?;
         let _styled = crate::gui::enter_styled(w.d().id);
         let view = w.input.view_size;
@@ -8370,7 +8370,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
             // Every box scaled from the screen may have moved.
             all = true;
         }
-        let scope = rustudio_core::bench::scope("lc_marks");
+        let scope = studio_core::bench::scope("lc_marks");
         let mut layout_marks = Vec::new();
         let need_marks = !all && !(w.gui_listening.is_empty() && w.layout_listening.is_empty());
         let props = layout_props();
@@ -8487,7 +8487,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
         // Skip the subtree walk on CanvasPosition-only ticks when every listened
         // GUI is already drawn (CanvasPosition never changes TextBounds).
         let skip_under_for_scroll = only_canvas_pos && laid.len() == w.gui_listening.len();
-        let scope = rustudio_core::bench::scope("lc_under");
+        let scope = studio_core::bench::scope("lc_under");
         let under = if all || roots.is_empty() || skip_under_for_scroll {
             None
         } else {
@@ -8502,8 +8502,8 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
         // new, took 75-135 ms in one pass.
         let mut undrawn_left = mech::GUI_UNDRAWN_READS_PER_PASS;
         let mut deferred = Vec::new();
-        let scope = rustudio_core::bench::scope("lc_listening");
-        rustudio_core::bench::add("count: abs_listening", w.gui_listening.len() as f64, 1);
+        let scope = studio_core::bench::scope("lc_listening");
+        studio_core::bench::add("count: abs_listening", w.gui_listening.len() as f64, 1);
         for &r in &w.gui_listening {
             if let Some(now) = drawn_box(&w, r) {
                 let newly_laid = laid.insert(r);
@@ -8553,10 +8553,10 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
             }
         }
         drop(scope);
-        rustudio_core::bench::add("count: lc_deferred", deferred.len() as f64, 1);
+        studio_core::bench::add("count: lc_deferred", deferred.len() as f64, 1);
         w.abs_laid = laid;
         w.listen_new.extend(deferred);
-        let scope = rustudio_core::bench::scope("lc_boxes");
+        let scope = studio_core::bench::scope("lc_boxes");
         let mut changed_boxes: rustc_hash::FxHashSet<Ref> = Default::default();
         for (r, drawn) in boxes {
             // A seeded zero box waits until it is inside a LayerCollector.
@@ -8584,7 +8584,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
             }
         }
         drop(scope);
-        let scope = rustudio_core::bench::scope("lc_texts");
+        let scope = studio_core::bench::scope("lc_texts");
         // TextBounds: Roblox fires its Changed / GetPropertyChangedSignal when
         // the text, font or box re-measures it (a pill sized from TextBounds
         // after a Text change stayed at its first width).
@@ -8608,7 +8608,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
         // Strict ancestors of every layout root and changed box, built at most
         // once (testing each ScrollingFrame against each of them walked
         // ancestor chains per pair: scroll frames × changed boxes).
-        let scope = rustudio_core::bench::scope("lc_scroll");
+        let scope = studio_core::bench::scope("lc_scroll");
         let mut above: Option<rustc_hash::FxHashSet<Ref>> = None;
         let scroll_frames: Vec<Ref> = w
             .scroll_listening
@@ -8640,7 +8640,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
                 }
                 // Descendant layout changes can only affect a ScrollingFrame's
                 // AbsoluteCanvasSize / AbsoluteWindowSize when AutomaticCanvasSize != None.
-                let auto = rustudio_render::scene::enum_u32(
+                let auto = studio_render::scene::enum_u32(
                     crate::gui::eff_prop(d, *r, "AutomaticCanvasSize"),
                 )
                 .unwrap_or(0);
@@ -8686,7 +8686,7 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
         }
         w.listen_new.extend(scroll_deferred);
         drop(scope);
-        let scope = rustudio_core::bench::scope("lc_layouts");
+        let scope = studio_core::bench::scope("lc_layouts");
         let layouts: Vec<Ref> = w.layout_listening.iter().copied().filter(|r| {
             let (parent, children) = layout_parent_and_children(w.d(), *r);
             all || scroll_roots.contains(r) || w.layout_content.get(r)
@@ -8727,10 +8727,10 @@ pub fn fire_layout_changes(lua: &Lua) -> mlua::Result<()> {
         }
     }
     if topbar_due {
-        let _s = rustudio_core::bench::scope("lc_topbar");
+        let _s = studio_core::bench::scope("lc_topbar");
         crate::runtime::domains::gui_input::step_topbar(lua);
     }
-    rustudio_core::bench::add("count: lc_fires", fires.len() as f64, 1);
+    studio_core::bench::add("count: lc_fires", fires.len() as f64, 1);
     let mut w = world(lua)?;
     for (r, name) in &fires {
         let pname = Value::String(lua.create_string(name)?);
@@ -8974,16 +8974,16 @@ fn gui_rect(w: &World, r: Ref, depth: usize) -> ([f32; 2], [f32; 2]) {
         return match i.class.as_str() {
             // None on a device with a notch: the whole screen, under it
             // (measured, iPhone 14 landscape: (-47, -58) 843x389).
-            "ScreenGui" if inset > 0.0 && rustudio_render::scene::enum_u32(d.prop(r, "ScreenInsets")) == Some(0) => {
+            "ScreenGui" if inset > 0.0 && studio_render::scene::enum_u32(d.prop(r, "ScreenInsets")) == Some(0) => {
                 let dev = &w.input.device;
                 ([-dev.safe[0], -dev.safe[1] - inset], dev.screen_or(screen))
             }
-            "ScreenGui" if matches!(rustudio_render::scene::enum_u32(d.prop(r, "ScreenInsets")), Some(0 | 1)) => {
+            "ScreenGui" if matches!(studio_render::scene::enum_u32(d.prop(r, "ScreenInsets")), Some(0 | 1)) => {
                 ([0.0, -inset], screen)
             }
             // TopbarSafeInsets: the bar's free area, GuiService.TopbarInset
             // (gui_input.rs roots; gui_input.luau topbar_inset).
-            "ScreenGui" if inset > 0.0 && rustudio_render::scene::enum_u32(d.prop(r, "ScreenInsets")) == Some(3) => {
+            "ScreenGui" if inset > 0.0 && studio_render::scene::enum_u32(d.prop(r, "ScreenInsets")) == Some(3) => {
                 let bar = w.topbar_inset(screen[0]);
                 ([bar.min.x, bar.min.y - inset], (bar.max - bar.min).to_array())
             }
@@ -9037,7 +9037,7 @@ fn gui_rect(w: &World, r: Ref, depth: usize) -> ([f32; 2], [f32; 2]) {
     let s = udim2("Size");
     let p = udim2("Position");
     let mut size = [s[0] * psize[0] + s[1], s[2] * psize[1] + s[3]];
-    if rustudio_render::scene::enum_u32(crate::gui::eff_prop(d, r, "AutomaticSize")).unwrap_or(0) != 0 {
+    if studio_render::scene::enum_u32(crate::gui::eff_prop(d, r, "AutomaticSize")).unwrap_or(0) != 0 {
         let at = [p[0] * psize[0] + p[1], p[2] * psize[1] + p[3]];
         if let Some(grown) = crate::gui::auto_grow_now(d, r, size, psize, at, 1.0) {
             size = grown;
@@ -9185,7 +9185,7 @@ fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option
                     .map(|i| i.parent())
                     .unwrap_or_else(Ref::none);
                 // RigType: R6 0, R15 1.
-                let r15 = rustudio_render::scene::enum_u32(d.prop(r, "RigType")).unwrap_or(0) != 0;
+                let r15 = studio_render::scene::enum_u32(d.prop(r, "RigType")).unwrap_or(0) != 0;
                 let part_named = |name: &str| {
                     d.dom.get_by_ref(parent).and_then(|p| {
                         p.children().iter().copied().find(|c| {
@@ -9215,11 +9215,11 @@ fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option
             // made at [verified: Studio 0.747 TriangleMeshPartProp.cpp
             // registers MeshSize with TriangleMeshPartProp::getInitialSize;
             // a map's resized unions read MeshSize 19.375 long at Size 9.86
-            // to 25]. rustudio's own mesh parts keep a MeshSize; with neither,
+            // to 25]. studio's own mesh parts keep a MeshSize; with neither,
             // Size (an estimate). Scripts read 0, 0, 0 for every union.
             let w = world(lua)?;
             let d = w.d();
-            let v = |k: &str| rustudio_render::scene::vec3_of(d.prop(r, k)).filter(|v| v.max_element() > 0.0);
+            let v = |k: &str| studio_render::scene::vec3_of(d.prop(r, k)).filter(|v| v.max_element() > 0.0);
             let s = v("MeshSize").or_else(|| v("InitialSize")).unwrap_or(Vec3::ZERO);
             drop(d);
             drop(w);
@@ -9235,7 +9235,7 @@ fn device_prop(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option
             let w = world(lua)?;
             let d = w.d();
             let mass = |p: Ref| {
-                let s = rustudio_render::scene::vec3_of(d.prop(p, "Size")).unwrap_or(Vec3::ONE);
+                let s = studio_render::scene::vec3_of(d.prop(p, "Size")).unwrap_or(Vec3::ONE);
                 s.x * s.y * s.z * mech::PART_DENSITY
             };
             let mut m = mass(r);
@@ -9424,7 +9424,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
             || matches!(class, "Fire" | "Smoke" | "Sparkles" | "Explosion" | "ParticleEmitter" | "Beam" | "Trail"))
     {
         // Client-only (never saved): 0 until a script sets it.
-        let v = rustudio_render::scene::f32_of(
+        let v = studio_render::scene::f32_of(
             world(lua)?
                 .d()
                 .dom
@@ -9516,8 +9516,8 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
                 let face = mouse_target.and_then(|t| {
                     let w = world(lua).ok()?;
                     let d = w.d();
-                    let txf = rustudio_render::scene::xform_of(d, t)?;
-                    let size = rustudio_render::scene::vec3_of(d.prop(t, "Size")).unwrap_or(Vec3::ONE);
+                    let txf = studio_render::scene::xform_of(d, t)?;
+                    let size = studio_render::scene::vec3_of(d.prop(t, "Size")).unwrap_or(Vec3::ONE);
                     let rel = (txf.rot.transpose() * (hit.pos - txf.pos))
                         / (size * 0.5).max(Vec3::splat(1e-4));
                     let a = rel.abs();
@@ -9715,10 +9715,10 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
         let w = world(lua)?;
         let d = w.d();
         let xf = if key == "WorldRotation" {
-            rustudio_core::attachment::world(d, r, false)
-                .unwrap_or_else(|| rustudio_core::attachment::local(d, r, false))
+            studio_core::attachment::world(d, r, false)
+                .unwrap_or_else(|| studio_core::attachment::local(d, r, false))
         } else {
-            rustudio_core::attachment::local(d, r, false)
+            studio_core::attachment::local(d, r, false)
         };
         return Ok(Some(vec3_value(lua, xf.rotation_deg())?));
     }
@@ -9806,7 +9806,7 @@ pub(crate) fn set_clock(lua: &Lua, r: Ref, hours: f32) -> mlua::Result<()> {
 pub(crate) fn clock_hours(lua: &Lua, r: Ref) -> mlua::Result<f32> {
     let w = world(lua)?;
     let d = w.d();
-    Ok(rustudio_render::lighting::clock_hours(d.prop(r, "ClockTime"), d.prop(r, "TimeOfDay")))
+    Ok(studio_render::lighting::clock_hours(d.prop(r, "ClockTime"), d.prop(r, "TimeOfDay")))
 }
 
 /// Write-side hooks: returns true when handled here.
@@ -10092,7 +10092,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
             // The point it already holds (the origin when never set) changes
             // nothing and starts no walk (REE tools/parity/expected/humanoid_move_to.txt:
             // "WalkToPoint the same").
-            let held = rustudio_render::scene::vec3_of(world(lua)?.d().prop(r, "WalkToPoint")).unwrap_or(Vec3::ZERO);
+            let held = studio_render::scene::vec3_of(world(lua)?.d().prop(r, "WalkToPoint")).unwrap_or(Vec3::ZERO);
             if held == p.0 {
                 return Ok(true);
             }
@@ -10406,7 +10406,7 @@ pub(crate) fn cast_bytes_param(lua: &Lua, value: &Value, arg_idx: usize, warn_no
                 let clean = src.strip_prefix('@').or_else(|| src.strip_prefix('=')).unwrap_or(&src);
                 // (an engine chunk is no script frame: REE logservice_methods
                 // "argument #1 expects a string ... Script '<probe>', Line @192")
-                if clean.starts_with("rustudio.") {
+                if clean.starts_with("studio.") {
                     continue;
                 }
                 frames.push(format!("    Script '{clean}', Line {line}"));
@@ -10417,14 +10417,14 @@ pub(crate) fn cast_bytes_param(lua: &Lua, value: &Value, arg_idx: usize, warn_no
             // (an edit session logs the trace as MessageInfo lines of their
             // own: REE logservice_edit "argument-warning ... out(MessageInfo:
             // Stack Begin),out(MessageInfo:Script '<probe>', Line @210)")
-            w.output.push((rustudio_core::log::Level::Warn, msg));
+            w.output.push((studio_core::log::Level::Warn, msg));
             if !frames.is_empty() {
                 let mark = crate::runtime::STACK_MARK;
-                w.output.push((rustudio_core::log::Level::Info, format!("{mark}Stack Begin")));
+                w.output.push((studio_core::log::Level::Info, format!("{mark}Stack Begin")));
                 for f in &frames {
-                    w.output.push((rustudio_core::log::Level::Info, format!("{mark}{}", f.trim_start())));
+                    w.output.push((studio_core::log::Level::Info, format!("{mark}{}", f.trim_start())));
                 }
-                w.output.push((rustudio_core::log::Level::Info, format!("{mark}Stack End")));
+                w.output.push((studio_core::log::Level::Info, format!("{mark}Stack End")));
             }
         } else {
             if !frames.is_empty() {
@@ -10432,7 +10432,7 @@ pub(crate) fn cast_bytes_param(lua: &Lua, value: &Value, arg_idx: usize, warn_no
                 msg.push_str(&frames.join("\n"));
                 msg.push_str("\n    Stack End");
             }
-            w.output.push((rustudio_core::log::Level::Warn, msg));
+            w.output.push((studio_core::log::Level::Warn, msg));
         }
     }
     Ok(match value {
@@ -10503,7 +10503,7 @@ pub(crate) fn cast_int64_arg(value: &Value, arg_idx: usize) -> mlua::Result<i64>
 
 fn set_core_refuse(lua: &Lua, text: &str) -> mlua::Result<()> {
     world(lua)?.output.push((
-        rustudio_core::log::Level::Error,
+        studio_core::log::Level::Error,
         format!("SetCore: Unexpected error while invoking callback: {text}"),
     ));
     Ok(())
@@ -10777,9 +10777,9 @@ fn bulk_move_to(lua: &Lua, args: &MultiValue) -> mlua::Result<MultiValue> {
         check_instance_access(lua, *r)?;
     }
 
-    let k_cf = rustudio_core::ukey!("CFrame");
+    let k_cf = studio_core::ukey!("CFrame");
     let identity_cf = rbx_dom_weak::types::CFrame::identity();
-    let telemetry_on = rustudio_core::telemetry::on();
+    let telemetry_on = studio_core::telemetry::on();
     let has_collections = domains::services::has_collections(lua);
 
     // Filter to movable BaseParts and run sandbox checks if the caller is sandboxed.
@@ -10817,7 +10817,7 @@ fn bulk_move_to(lua: &Lua, args: &MultiValue) -> mlua::Result<MultiValue> {
         let mut parent_cache = (Ref::none(), false);
 
         for (r, raw_cf) in movable {
-            let stored_xf = rustudio_core::math::cf32::stored_part(raw_cf);
+            let stored_xf = studio_core::math::cf32::stored_part(raw_cf);
             let stored_cf = stored_xf.to_cframe();
             let before_props = if is_edit && w.d().records_change(r) {
                 w.d().dom.get_by_ref(r).map(|i| i.properties.clone())
@@ -11008,7 +11008,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
             let ks = cast_string_param(lua, &arg(args, 1), 1, true)?;
             if world(lua)?.side == Side::Server {
                 world(lua)?.output.push((
-                    rustudio_core::log::Level::Warn,
+                    studio_core::log::Level::Warn,
                     "StarterGui:SetCore must be called from a local script.".into(),
                 ));
                 return none();
@@ -11136,7 +11136,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                             ("ResetButtonCallback", v) if is_inst_class(lua, v, "BindableEvent") => Some(true),
                             ("ResetButtonCallback", _) => {
                                 world(lua)?.output.push((
-                                    rustudio_core::log::Level::Warn,
+                                    studio_core::log::Level::Warn,
                                     "ResetButtonCallback must be set to a BindableEvent or a boolean".into(),
                                 ));
                                 None
@@ -11194,10 +11194,10 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     i.children().iter().any(|&c| d.class_of(c).as_deref() == Some("TouchTransmitter"))
                 });
                 let cls = d.class_of(this).unwrap_or_default();
-                let sz = rustudio_render::scene::vec3_of(d.prop(this, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
-                let cf = rustudio_render::scene::xform_of(d, this)
+                let sz = studio_render::scene::vec3_of(d.prop(this, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
+                let cf = studio_render::scene::xform_of(d, this)
                     .unwrap_or(Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY });
-                let kind = rustudio_physics::query_shapes::kind_of(d, this, &cls);
+                let kind = studio_physics::query_shapes::kind_of(d, this, &cls);
                 (root, this_collide, has_ti, cf, sz, kind)
             };
             let Some(root) = root else {
@@ -11251,17 +11251,17 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                             return false;
                         }
                         if q.cvx != 0 {
-                            let scale = rustudio_physics::physics_mesh::scale(q.initial, q.size);
+                            let scale = studio_physics::physics_mesh::scale(q.initial, q.size);
                             if let (Some(q_pieces), Some(q_hulls)) = (
-                                rustudio_physics::physics_mesh::pieces(q.cvx),
-                                rustudio_physics::physics_mesh::overlap_hull_shapes(q.cvx, scale),
+                                studio_physics::physics_mesh::pieces(q.cvx),
+                                studio_physics::physics_mesh::overlap_hull_shapes(q.cvx, scale),
                             ) {
-                                return rustudio_physics::query_shapes::part_pieces(
+                                return studio_physics::query_shapes::part_pieces(
                                     &xf, size, kind, &q.xf, scale, &q_pieces, &q_hulls,
                                 );
                             }
                         }
-                        rustudio_physics::query_shapes::part_part(&xf, size, kind, &q.xf, q.size, q.shape)
+                        studio_physics::query_shapes::part_part(&xf, size, kind, &q.xf, q.size, q.shape)
                     })
                     .collect()
             };
@@ -11382,9 +11382,9 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 let d = w.d();
                 let cls = d.class_of(this).unwrap_or_default();
                 let ball = cls == "Part"
-                    && rustudio_render::scene::enum_u32(d.prop(this, "Shape")).unwrap_or(1) == 0;
-                let sz = rustudio_render::scene::vec3_of(d.prop(this, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
-                let cf = rustudio_render::scene::xform_of(d, this).unwrap_or(Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY });
+                    && studio_render::scene::enum_u32(d.prop(this, "Shape")).unwrap_or(1) == 0;
+                let sz = studio_render::scene::vec3_of(d.prop(this, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
+                let cf = studio_render::scene::xform_of(d, this).unwrap_or(Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY });
                 (ball, sz, cf)
             };
             if !delta.is_finite() {
@@ -11455,7 +11455,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 let w = world(lua)?;
                 if let Some((r, ref v)) = w.terrain_edit {
                     let bounds = v.world_bounds().map(|(lo, hi)| (Vec3::from(lo), Vec3::from(hi)));
-                    rustudio_core::terrain::Voxels::decode(&v.encode())
+                    studio_core::terrain::Voxels::decode(&v.encode())
                         .ok()
                         .map(|copy| (r, std::sync::Arc::new(copy), bounds))
                 } else {
@@ -11556,7 +11556,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     if !o.is_finite() {
                         return Err(rt_err("Invalid position. Must contain finite values."));
                     }
-                    probe = Some((rustudio_physics::query_shapes::BALL, Vec3::splat(r + r), glam::Mat3::IDENTITY));
+                    probe = Some((studio_physics::query_shapes::BALL, Vec3::splat(r + r), glam::Mat3::IDENTITY));
                     (o, Vec3::splat(r), dir, params, !dir_ok, None)
                 }
                 "Blockcast" => {
@@ -11591,7 +11591,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     let pos_side = side.max(Vec3::ZERO);
                     let h = pos_side * 0.5;
                     let ext = r.x_axis.abs() * h.x + r.y_axis.abs() * h.y + r.z_axis.abs() * h.z;
-                    probe = Some((rustudio_physics::query_shapes::BOX, pos_side, r));
+                    probe = Some((studio_physics::query_shapes::BOX, pos_side, r));
                     (pos, ext, dir, params, !dir_ok, None)
                 }
                 _ => {
@@ -11646,10 +11646,10 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     }
                     let kind = {
                         let w = world(lua)?;
-                        rustudio_physics::query_shapes::kind_of(w.d(), p, &class)
+                        studio_physics::query_shapes::kind_of(w.d(), p, &class)
                     };
                     probe = Some((kind, size, xf.rot));
-                    let ball = kind == rustudio_physics::query_shapes::BALL;
+                    let ball = kind == studio_physics::query_shapes::BALL;
                     let ext = if ball {
                         Vec3::splat(size.min_element() * 0.5)
                     } else {
@@ -11693,17 +11693,17 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 let w = world(lua)?;
                 let d = w.d();
                 let cls = d.class_of(this).unwrap_or_default();
-                rustudio_physics::query_shapes::kind_of(d, this, &cls)
+                studio_physics::query_shapes::kind_of(d, this, &cls)
             };
             let h = size * 0.5;
             let loc = xf.rot.transpose() * (p - xf.pos);
             let closest = match shape {
-                rustudio_physics::query_shapes::BALL => {
+                studio_physics::query_shapes::BALL => {
                     let rad = h.min_element().max(0.0);
                     let len = loc.length();
                     if len > rad && len > 0.0 { loc * (rad / len) } else { loc }
                 }
-                rustudio_physics::query_shapes::CYLINDER => {
+                studio_physics::query_shapes::CYLINDER => {
                     let rad = h.y.min(h.z).max(0.0);
                     let x = loc.x.clamp(-h.x, h.x);
                     let r2 = loc.y * loc.y + loc.z * loc.z;
@@ -11715,7 +11715,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     };
                     Vec3::new(x, y, z)
                 }
-                rustudio_physics::query_shapes::WEDGE => {
+                studio_physics::query_shapes::WEDGE => {
                     let x = loc.x.clamp(-h.x, h.x);
                     // Wedge in YZ: y in [-hy, hy], z in [-hz, hz], and y/hy <= z/hz.
                     let mut y = loc.y;
@@ -11739,7 +11739,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     }
                     Vec3::new(x, y, z)
                 }
-                rustudio_physics::query_shapes::CORNER_WEDGE => {
+                studio_physics::query_shapes::CORNER_WEDGE => {
                     // Closest point on CornerWedge convex hull (5 vertices).
                     let verts = [
                         Vec3::new(-h.x, -h.y, -h.z),
@@ -11858,15 +11858,15 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 let w = world(lua)?;
                 let d = w.d();
                 (
-                    rustudio_render::lighting::clock_hours(d.prop(this, "ClockTime"), d.prop(this, "TimeOfDay")),
-                    rustudio_render::scene::f32_of(d.prop(this, "GeographicLatitude")).unwrap_or(41.733),
+                    studio_render::lighting::clock_hours(d.prop(this, "ClockTime"), d.prop(this, "TimeOfDay")),
+                    studio_render::scene::f32_of(d.prop(this, "GeographicLatitude")).unwrap_or(41.733),
                 )
             };
-            let s = rustudio_render::lighting::sun_direction(clock, lat);
+            let s = studio_render::lighting::sun_direction(clock, lat);
             let dir = if name == "GetSunDirection" {
                 s
             } else {
-                rustudio_render::lighting::moon_direction(s)
+                studio_render::lighting::moon_direction(s)
             };
             one(vec3_value(lua, dir)?)
         }
@@ -11924,7 +11924,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                         .and_then(|c| c.terrain_material)
                         .filter(|_| world(lua).is_ok_and(|w| w.d().class_of(r).is_some_and(|k| k == "Terrain")));
                     let mat = match (terrain, world(lua)?.d().prop(r, "Material")) {
-                        (Some(m), _) => LEnumItem::from_name("Material", rustudio_core::terrain::material_name(m)),
+                        (Some(m), _) => LEnumItem::from_name("Material", studio_core::terrain::material_name(m)),
                         (None, Some(Variant::Enum(e))) => LEnumItem::from_value("Material", e.to_u32()),
                         _ => None,
                     };
@@ -12049,17 +12049,17 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 let w = world(lua)?;
                 let d = w.d();
                 let probe_cvx = if class == "MeshPart" || doc::is_a(&class, "PartOperation") {
-                    let fidelity = rustudio_physics::physics_mesh::fidelity(d, p);
-                    if fidelity != Some(rustudio_physics::physics_mesh::FIDELITY_BOX) {
-                        rustudio_physics::physics_mesh::of_part_id(d, p).and_then(|(geo, id)| {
+                    let fidelity = studio_physics::physics_mesh::fidelity(d, p);
+                    if fidelity != Some(studio_physics::physics_mesh::FIDELITY_BOX) {
+                        studio_physics::physics_mesh::of_part_id(d, p).and_then(|(geo, id)| {
                             match geo {
-                                rustudio_physics::physics_mesh::Geometry::Pieces(pieces) if id != 0 => {
-                                    let initial = rustudio_render::scene::vec3_of(d.prop(p, "InitialSize"))
-                                        .or_else(|| rustudio_render::scene::vec3_of(d.prop(p, "MeshSize")))
+                                studio_physics::physics_mesh::Geometry::Pieces(pieces) if id != 0 => {
+                                    let initial = studio_render::scene::vec3_of(d.prop(p, "InitialSize"))
+                                        .or_else(|| studio_render::scene::vec3_of(d.prop(p, "MeshSize")))
                                         .filter(|v| v.max_element() > 0.0)
                                         .unwrap_or(size);
-                                    let scale = rustudio_physics::physics_mesh::scale(initial, size);
-                                    let hulls = rustudio_physics::physics_mesh::overlap_hull_shapes(id, scale)?;
+                                    let scale = studio_physics::physics_mesh::scale(initial, size);
+                                    let hulls = studio_physics::physics_mesh::overlap_hull_shapes(id, scale)?;
                                     Some((scale, pieces, hulls))
                                 }
                                 _ => None,
@@ -12071,7 +12071,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 } else {
                     None
                 };
-                (rustudio_physics::query_shapes::kind_of(d, p, &class), probe_cvx, d.workspace() == Some(this), xf, size)
+                (studio_physics::query_shapes::kind_of(d, p, &class), probe_cvx, d.workspace() == Some(this), xf, size)
             };
             let probe_box_offset = match &probe_cvx {
                 Some((scale, pieces, _)) => pieces
@@ -12145,57 +12145,57 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     }
                     if let Some((p_scale, p_pieces, p_hulls)) = &probe_cvx {
                         if q.cvx != 0 {
-                            let scale = rustudio_physics::physics_mesh::scale(q.initial, q.size);
+                            let scale = studio_physics::physics_mesh::scale(q.initial, q.size);
                             if let (Some(q_pieces), Some(q_hulls)) = (
-                                rustudio_physics::physics_mesh::pieces(q.cvx),
-                                rustudio_physics::physics_mesh::overlap_hull_shapes(q.cvx, scale),
+                                studio_physics::physics_mesh::pieces(q.cvx),
+                                studio_physics::physics_mesh::overlap_hull_shapes(q.cvx, scale),
                             ) {
-                                return rustudio_physics::query_shapes::pieces_pieces_tol(
+                                return studio_physics::query_shapes::pieces_pieces_tol(
                                     &xf, *p_scale, p_pieces, p_hulls, &q.xf, scale, &q_pieces, &q_hulls, tol,
                                 );
                             }
                         }
-                        return rustudio_physics::query_shapes::part_pieces_tol(
+                        return studio_physics::query_shapes::part_pieces_tol(
                             &q.xf, q.size, q.shape, &xf, *p_scale, p_pieces, p_hulls, tol,
                         );
                     }
                     if q.cvx != 0 {
-                        let scale = rustudio_physics::physics_mesh::scale(q.initial, q.size);
+                        let scale = studio_physics::physics_mesh::scale(q.initial, q.size);
                         if let (Some(q_pieces), Some(q_hulls)) = (
-                            rustudio_physics::physics_mesh::pieces(q.cvx),
-                            rustudio_physics::physics_mesh::overlap_hull_shapes(q.cvx, scale),
+                            studio_physics::physics_mesh::pieces(q.cvx),
+                            studio_physics::physics_mesh::overlap_hull_shapes(q.cvx, scale),
                         ) {
-                            return rustudio_physics::query_shapes::part_pieces_tol(
+                            return studio_physics::query_shapes::part_pieces_tol(
                                 &xf, size, probe_kind, &q.xf, scale, &q_pieces, &q_hulls, tol,
                             );
                         }
                     }
                     if q.mesh {
                         let id = if d.class_of(q.r).is_some_and(|c| doc::is_a(&c, "PartOperation")) {
-                            rustudio_core::mesh::union_mesh(d, q.r).map(|m| m.id)
+                            studio_core::mesh::union_mesh(d, q.r).map(|m| m.id)
                         } else {
-                            rustudio_render::scene::content_string(d.prop(q.r, "MeshId"))
+                            studio_render::scene::content_string(d.prop(q.r, "MeshId"))
                         };
-                        return match id.and_then(|id| rustudio_core::mesh_bvh::for_mesh(&id)) {
-                            Some(bvh) => rustudio_physics::query_shapes::obb_mesh_bvh(
+                        return match id.and_then(|id| studio_core::mesh_bvh::for_mesh(&id)) {
+                            Some(bvh) => studio_physics::query_shapes::obb_mesh_bvh(
                                 &xf,
                                 size + Vec3::splat(tol * 2.0),
                                 &q.xf,
                                 q.size,
                                 &bvh,
                             ),
-                            None => rustudio_physics::query_shapes::part_part_tol(
+                            None => studio_physics::query_shapes::part_part_tol(
                                 &xf,
                                 size,
                                 probe_kind,
                                 &q.xf,
                                 q.size,
-                                rustudio_physics::query_shapes::BOX,
+                                studio_physics::query_shapes::BOX,
                                 tol,
                             ),
                         };
                     }
-                    rustudio_physics::query_shapes::part_part_tol(&xf, size, probe_kind, &q.xf, q.size, q.shape, tol)
+                    studio_physics::query_shapes::part_part_tol(&xf, size, probe_kind, &q.xf, q.size, q.shape, tol)
                 }).take(max).map(|q| q.r).collect::<Vec<_>>()
             };
             if is_workspace && parts.len() < max {
@@ -12221,11 +12221,11 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                         || v.any_solid_surface_tri_in_box(qlo.to_array(), qhi.to_array(), |tri| {
                             let tri = tri.map(Vec3::from);
                             if let Some((p_scale, p_pieces, p_hulls)) = &probe_cvx {
-                                rustudio_physics::query_shapes::pieces_overlaps_triangle(
+                                studio_physics::query_shapes::pieces_overlaps_triangle(
                                     &xf, *p_scale, p_pieces, p_hulls, tri, tol,
                                 )
                             } else {
-                                rustudio_physics::query_shapes::part_overlaps_triangle(
+                                studio_physics::query_shapes::part_overlaps_triangle(
                                     &xf, size, probe_kind, tri, tol,
                                 )
                             }
@@ -12243,10 +12243,10 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
         // engine's clock runs during it; REE long_frame_clocks "the work and
         // the wait on the clock true")
         "GetServerTimeNow" => one(Value::Number(
-            crate::runtime::fixed_epoch_time(lua).unwrap_or_else(rustudio_core::sim_clock::epoch_secs)
+            crate::runtime::fixed_epoch_time(lua).unwrap_or_else(studio_core::sim_clock::epoch_secs)
                 + crate::runtime::game_clock_spent(),
         )),
-        "GetRealPhysicsFPS" => one(Value::Number(rustudio_physics::physics::step_rate().0 as f64)),
+        "GetRealPhysicsFPS" => one(Value::Number(studio_physics::physics::step_rate().0 as f64)),
         "MoveTo" => {
             let target = vec3_arg(args, 1, "MoveTo")?;
             {
@@ -12293,7 +12293,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
             }
             none()
         }
-        // Humanoid:SetStateEnabled / GetStateEnabled: crates/rustudio-engine/src/domains/anim.rs.
+        // Humanoid:SetStateEnabled / GetStateEnabled: crates/studio-engine/src/domains/anim.rs.
         // Seat:Sit(humanoid): the humanoid sits in this seat.
         "Sit" => {
             let h = opt_inst(&arg(args, 1)).ok_or_else(|| rt_err("Sit: Humanoid expected"))?;
@@ -12346,7 +12346,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
             let ty = parse_core_gui(&arg(args, 1), 1)?;
             if world(lua)?.side != Side::Client {
                 world(lua)?.output.push((
-                    rustudio_core::log::Level::Warn,
+                    studio_core::log::Level::Warn,
                     format!("StarterGui:{name} must be called from a local script."),
                 ));
                 return if name == "GetCoreGuiEnabled" { one(Value::Boolean(false)) } else { none() };
@@ -12545,7 +12545,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     i.children().iter().any(|c| {
                         d.dom
                             .get_by_ref(*c)
-                            .is_some_and(|ch| ch.name == "Handle" && rustudio_core::doc::is_a(&ch.class, "BasePart"))
+                            .is_some_and(|ch| ch.name == "Handle" && studio_core::doc::is_a(&ch.class, "BasePart"))
                     })
                 });
                 if !owned_by_player
@@ -12849,17 +12849,17 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 },
             };
             // Parse the mesh bytes once (for bounds, skinning, and CSGPHS v8 collision config).
-            let parsed_mesh = rustudio_core::assets::generated(&content)
+            let parsed_mesh = studio_core::assets::generated(&content)
                 .map(|b| (*b).clone())
                 .or_else(|| {
-                    rustudio_core::assets::asset_ref(&content)
-                        .and_then(|a| rustudio_core::assets::local_asset_path(a.id))
+                    studio_core::assets::asset_ref(&content)
+                        .and_then(|a| studio_core::assets::local_asset_path(a.id))
                         .and_then(|p| std::fs::read(p).ok())
                 })
                 // Else any content (place-local files, cache, download):
                 // Studio's call yields until the mesh is in.
-                .or_else(|| rustudio_core::assets::content_blocking(&content).ok().map(|b| b.to_vec()))
-                .and_then(|b| rustudio_core::mesh::parse(&b).ok());
+                .or_else(|| studio_core::assets::content_blocking(&content).ok().map(|b| b.to_vec()))
+                .and_then(|b| studio_core::mesh::parse(&b).ok());
             // (a mesh that does not load is refused, before any part: Studio
             // 0.747, content_ids "CreateMeshPartAsync RBXASSETID://4848 false"
             // with "Failed to load mesh asset.")
@@ -12884,18 +12884,18 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 Some(c) => (Some(c.value), opt_ud::<LEnumItem>(&arg(args, 3)).map(|e| e.value)),
                 None => (fidelity("CollisionFidelity"), fidelity("RenderFidelity")),
             };
-            let coll_fid = collision.unwrap_or(rustudio_physics::physics_mesh::FIDELITY_DEFAULT);
+            let coll_fid = collision.unwrap_or(studio_physics::physics_mesh::FIDELITY_DEFAULT);
             let physical_config = if let Some(meta) = &editable_meta {
                 // EditableMesh keeps raw uncentered local coordinates in both
                 // visuals and physics.
                 #[cfg(target_arch = "wasm32")]
-                let compute_cfg = coll_fid == rustudio_physics::physics_mesh::FIDELITY_BOX
-                    || coll_fid == rustudio_physics::physics_mesh::FIDELITY_HULL;
+                let compute_cfg = coll_fid == studio_physics::physics_mesh::FIDELITY_BOX
+                    || coll_fid == studio_physics::physics_mesh::FIDELITY_HULL;
                 #[cfg(not(target_arch = "wasm32"))]
                 let compute_cfg = true;
                 compute_cfg.then(|| {
                     let face_pos = parsed_mesh.as_ref().map(|m| m.positions.as_slice()).unwrap_or(&[]);
-                    rustudio_physics::physics_mesh::build_editable_physical_config(
+                    studio_physics::physics_mesh::build_editable_physical_config(
                         face_pos,
                         &meta.all_verts,
                         meta.bounds_lo,
@@ -12904,18 +12904,18 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                         coll_fid,
                     )
                 })
-            } else if rustudio_core::editable_source::is_raw_local_mesh(&content) {
+            } else if studio_core::editable_source::is_raw_local_mesh(&content) {
                 // Opaque DataModel mesh from CreateDataModelContentAsync(EditableMesh)
                 // shares Studio's raw uncentered mesh path.
                 #[cfg(target_arch = "wasm32")]
-                let compute_cfg = coll_fid == rustudio_physics::physics_mesh::FIDELITY_BOX
-                    || coll_fid == rustudio_physics::physics_mesh::FIDELITY_HULL;
+                let compute_cfg = coll_fid == studio_physics::physics_mesh::FIDELITY_BOX
+                    || coll_fid == studio_physics::physics_mesh::FIDELITY_HULL;
                 #[cfg(not(target_arch = "wasm32"))]
                 let compute_cfg = true;
                 compute_cfg
                     .then(|| {
                         parsed_mesh.as_ref().map(|m| {
-                            rustudio_physics::physics_mesh::build_editable_physical_config(
+                            studio_physics::physics_mesh::build_editable_physical_config(
                                 &m.positions,
                                 &m.positions,
                                 m.min,
@@ -12926,14 +12926,14 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                         })
                     })
                     .flatten()
-            } else if coll_fid == rustudio_physics::physics_mesh::FIDELITY_BOX {
-                Some(rustudio_physics::physics_mesh::build_box_physical_config(size))
+            } else if coll_fid == studio_physics::physics_mesh::FIDELITY_BOX {
+                Some(studio_physics::physics_mesh::build_box_physical_config(size))
             } else {
                 // On single-threaded wasm32, bake fast single-hull PhysicalConfigData
                 // inline, but skip slow V-HACD for Default/Precise so anchored parts
                 // use instant, triangle-exact `col::trimesh` in physics.rs.
                 #[cfg(target_arch = "wasm32")]
-                let compute_cfg = coll_fid == rustudio_physics::physics_mesh::FIDELITY_HULL;
+                let compute_cfg = coll_fid == studio_physics::physics_mesh::FIDELITY_HULL;
                 #[cfg(not(target_arch = "wasm32"))]
                 let compute_cfg = true;
                 compute_cfg
@@ -12941,18 +12941,18 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                         // Reuse collision.rs's background-decomposed & disk-cached unit
                         // hulls when ready so CreateMeshPartAsync never re-runs V-HACD
                         // synchronously on the Lua thread.
-                        let cached_hulls = match rustudio_physics::collision::hulls(&content, coll_fid) {
-                            rustudio_physics::collision::Lookup::Ready(h) => Some(h),
+                        let cached_hulls = match studio_physics::collision::hulls(&content, coll_fid) {
+                            studio_physics::collision::Lookup::Ready(h) => Some(h),
                             _ => None,
                         };
                         if let Some(h) = cached_hulls {
-                            Some(rustudio_physics::physics_mesh::build_physical_config_from_hulls(
+                            Some(studio_physics::physics_mesh::build_physical_config_from_hulls(
                                 &h, size, coll_fid,
                             ))
                         } else {
                             parsed_mesh
                                 .as_ref()
-                                .map(|m| rustudio_physics::physics_mesh::build_physical_config(&m.positions, size, coll_fid))
+                                .map(|m| studio_physics::physics_mesh::build_physical_config(&m.positions, size, coll_fid))
                         }
                     })
                     .flatten()
@@ -13206,7 +13206,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                     .into_iter()
                     .filter_map(|c| {
                         let i = dom.get_by_ref(c)?;
-                        rustudio_core::doc::is_a(&i.class, "BasePart").then(|| (c, crate::rig::studio_collides(&i.name, rig)))
+                        studio_core::doc::is_a(&i.class, "BasePart").then(|| (c, crate::rig::studio_collides(&i.name, rig)))
                     })
                     .collect();
                 for (c, on) in body {
@@ -13237,7 +13237,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue, domains: u16)
                 // Studio's models carry the Animate LocalScript (not Health),
                 // placed before Body Colors.
                 let bc = doc.find_named(r, "Body Colors");
-                rustudio_core::default_scripts::insert_animate(doc, r, rig);
+                studio_core::default_scripts::insert_animate(doc, r, rig);
                 if let Some(bc) = bc {
                     doc.dom.transfer_within(bc, r);
                 }
@@ -13647,12 +13647,12 @@ mod tests {
     /// Studio's (measurements: 1914x718 panel, Fit to window).
     fn set_device(rt: &Runtime, id: Option<&str>, portrait: bool) {
         let mut w = world(&rt.lua).unwrap();
-        let Some(d) = id.and_then(rustudio_core::devices::preset) else {
+        let Some(d) = id.and_then(studio_core::devices::preset) else {
             w.input.device = DeviceInput::default();
             w.input.view_size = [1914.0, 718.0];
             return;
         };
-        let o = if portrait { rustudio_core::devices::Orientation::Portrait } else { rustudio_core::devices::Orientation::Landscape };
+        let o = if portrait { studio_core::devices::Orientation::Portrait } else { studio_core::devices::Orientation::Landscape };
         let [pw, ph] = d.points(o);
         let screen = [pw as f32 - 1.0, if d.id == "xbox" { ph as f32 } else { ph as f32 - 1.0 }];
         let s = d.safe_insets(o);
@@ -13964,7 +13964,7 @@ mod tests {
                 w.input.device.flip = true;
                 w.input.device.flags.keyboard = true;
                 w.input.device.flags.mouse = true;
-                w.input.device.flags.preferred = rustudio_core::devices::Preferred::KeyboardAndMouse;
+                w.input.device.flags.preferred = studio_core::devices::Preferred::KeyboardAndMouse;
             }
             fire_device_changes(lua).unwrap();
             rt.dispatch();
@@ -14830,7 +14830,7 @@ mod tests {
         assert_eq!(QueryGrid::cells_in([0, 0, 0], [1, 1, 1]), 8);
     }
 
-    fn run(src: &str) -> (Vec<String>, rustudio_core::terrain::Voxels) {
+    fn run(src: &str) -> (Vec<String>, studio_core::terrain::Voxels) {
         let mut d = Document::new_place();
         let sss = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
         let s = d.dom.insert(sss, InstanceBuilder::new("Script").with_name("T").with_property("Source", src.to_string()));
@@ -14842,9 +14842,9 @@ mod tests {
             rt.step(1.0 / 60.0);
         }
         let w = rt.leave();
-        let v = match rustudio_core::terrain::Voxels::from_dom(&w.d().dom) {
+        let v = match studio_core::terrain::Voxels::from_dom(&w.d().dom) {
             Some(Ok(v)) => v,
-            _ => rustudio_core::terrain::Voxels::empty(),
+            _ => studio_core::terrain::Voxels::empty(),
         };
         (w.output.into_iter().map(|(_, t)| t).collect(), v)
     }
@@ -15194,7 +15194,7 @@ print("alias", t(RaycastParams.new()), t(OverlapParams.new()), t(CatalogSearchPa
                 .with_property("Anchored", true)
                 .with_property("PhysicalConfigData", SharedString::new(blob))
         };
-        d.dom.insert(ws, mesh("Hull", 20.0, rustudio_physics::physics_mesh::cube_blob()));
+        d.dom.insert(ws, mesh("Hull", 20.0, studio_physics::physics_mesh::cube_blob()));
         d.dom.insert(ws, mesh("BoxFidelity", 30.0, b"CSGPHS\0\0\0\0BLOCK".to_vec()));
         let sss = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
         let src = r#"
@@ -15312,12 +15312,12 @@ print("max", tostring(all.SizeInCells))
         assert!(text.contains("channels Air Sand 1 true 2, 1, 1"), "{text}");
         assert!(text.contains("cells 6, 10, 14 4, 8, 12 1, -1, 2"), "{text}");
         assert!(text.contains("max 64001, 64001, 64001"), "{text}");
-        let rock = rustudio_core::terrain::material_index("Rock").unwrap();
+        let rock = studio_core::terrain::material_index("Rock").unwrap();
         // pasteEmptyCells cleared the original's 2³ corner; the copy stayed.
         assert_eq!(v.get(0, 0, 0).0, 0);
         assert_eq!(v.get(2, 2, 2).0, rock);
         assert_eq!(v.get(11, 1, 1).0, rock);
-        assert_eq!(v.get(0, 10, 0).0, rustudio_core::terrain::WATER);
+        assert_eq!(v.get(0, 10, 0).0, studio_core::terrain::WATER);
         assert!((v.water(1, 10, 0) - 0.5).abs() < 0.01, "shoreline water {}", v.water(1, 10, 0));
     }
 
@@ -15527,8 +15527,8 @@ print("mat_color_reject", ok_air_col, ok_water_col)
             assert!(lines.iter().any(|l| *l == want), "missing `{want}` in:\n{text}");
         }
         // Final flushed SmoothGrid reflects cell (5,0,0) = Slate and (6,0,0) = Water.
-        assert_eq!(v.get(5, 0, 0).0, rustudio_core::terrain::material_index("Slate").unwrap());
-        assert_eq!(v.get(6, 0, 0).0, rustudio_core::terrain::WATER);
+        assert_eq!(v.get(5, 0, 0).0, studio_core::terrain::material_index("Slate").unwrap());
+        assert_eq!(v.get(6, 0, 0).0, studio_core::terrain::WATER);
         assert!(!text.contains("isn't supported"), "unexpected unimplemented warning:\n{text}");
 
         // Under Plugin identity, Terrain:ConvertToSmooth() and TerrainRegion:ConvertToSmooth() succeed.
@@ -15596,10 +15596,10 @@ workspace.Terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(50, 100, 
             list.iter().any(|m| matches!(m, doc::Mark::Prop(r, k) if *r == terrain && *k == colors_u)),
             "expected Mark::Prop(terrain, MaterialColors) in {list:?}"
         );
-        let v = rustudio_core::terrain::Voxels::from_dom(&w.d().dom).unwrap().unwrap();
+        let v = studio_core::terrain::Voxels::from_dom(&w.d().dom).unwrap().unwrap();
         assert_eq!(v.count(), 2);
-        assert_eq!(v.get(0, 0, 0).0, rustudio_core::terrain::material_index("Grass").unwrap());
-        assert_eq!(v.get(1, 0, 0).0, rustudio_core::terrain::material_index("Grass").unwrap());
+        assert_eq!(v.get(0, 0, 0).0, studio_core::terrain::material_index("Grass").unwrap());
+        assert_eq!(v.get(1, 0, 0).0, studio_core::terrain::material_index("Grass").unwrap());
     }
 
     /// Runs `src` as a Script for `steps` frames on an empty place (no
@@ -15839,19 +15839,19 @@ end
         assert!(p.y.abs() < 1e-3, "water surface at {p}");
     }
 
-    /// Dev probe (ignored): runs the Luau file in $RUSTUDIO_PROBE as a
+    /// Dev probe (ignored): runs the Luau file in $STUDIO_PROBE as a
     /// Script and prints its output.
     #[test]
     #[ignore]
     fn probe_file() {
-        let Ok(path) = std::env::var("RUSTUDIO_PROBE") else { return };
+        let Ok(path) = std::env::var("STUDIO_PROBE") else { return };
         let src = std::fs::read_to_string(path).unwrap();
-        let mut d = match std::env::var("RUSTUDIO_PROBE_PLACE") {
+        let mut d = match std::env::var("STUDIO_PROBE_PLACE") {
             Ok(p) => Document::open(std::path::Path::new(&p)).unwrap(),
             Err(_) => Document::new_place(),
         };
         let sss = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
-        if let Some(Ok(v)) = rustudio_core::terrain::Voxels::from_dom(&d.dom) {
+        if let Some(Ok(v)) = studio_core::terrain::Voxels::from_dom(&d.dom) {
             println!("probe: terrain {} voxels, bounds {:?}", v.count(), v.world_bounds());
         }
         let s = d.dom.insert(sss, InstanceBuilder::new("Script").with_name("T").with_property("Source", src));
@@ -15933,7 +15933,7 @@ end
             .unwrap();
         assert_eq!(got, LoadedAssetBytes::Fbx(fbx.to_vec()));
 
-        // 4. Local-only FBX (RUSTUDIO_LOCAL_ASSETS / asset-sources.json) -> uses FBX directly.
+        // 4. Local-only FBX (STUDIO_LOCAL_ASSETS / asset-sources.json) -> uses FBX directly.
         let mut remote_calls = 0;
         let got = resolve_load_asset_bytes(104, Some(fbx), None, None, || {
             remote_calls += 1;
@@ -15952,14 +15952,14 @@ end
 
     #[test]
     fn create_mesh_part_async_writes_mesh_content_and_physical_config_data() {
-        use rustudio_physics::physics_mesh::{
+        use studio_physics::physics_mesh::{
             self, Geometry, FIDELITY_BOX, FIDELITY_DEFAULT, FIDELITY_HULL, FIDELITY_PRECISE,
         };
 
         let mesh_id = "rbxtemp://test-create-meshpart-lprism";
-        rustudio_core::assets::register_generated(
+        studio_core::assets::register_generated(
             mesh_id,
-            rustudio_physics::collision::l_prism_obj().into_bytes(),
+            studio_physics::collision::l_prism_obj().into_bytes(),
         );
 
         let mut d = Document::new_place();
@@ -16075,9 +16075,9 @@ end
     #[test]
     fn get_parts_in_part_uses_physical_config_data_pieces() {
         let mesh_id = "rbxtemp://test-getpartsinpart-lprism";
-        rustudio_core::assets::register_generated(
+        studio_core::assets::register_generated(
             mesh_id,
-            rustudio_physics::collision::l_prism_obj().into_bytes(),
+            studio_physics::collision::l_prism_obj().into_bytes(),
         );
         let mut d = Document::new_place();
         let sss = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
@@ -16306,7 +16306,7 @@ fn equip_now(lua: &Lua, humanoid: Ref, tool: Option<Ref>) -> mlua::Result<()> {
             return Ok(());
         };
         if let Some(t) = tool {
-            let ok = d.dom.get_by_ref(t).is_some_and(|i| rustudio_core::doc::is_a(&i.class, "BackpackItem"));
+            let ok = d.dom.get_by_ref(t).is_some_and(|i| studio_core::doc::is_a(&i.class, "BackpackItem"));
             if !ok || d.dom.get_by_ref(t).map(|i| i.parent()) == Some(model) {
                 return Ok(());
             }
@@ -16317,7 +16317,7 @@ fn equip_now(lua: &Lua, humanoid: Ref, tool: Option<Ref>) -> mlua::Result<()> {
             .map(|m| m.children().to_vec())
             .unwrap_or_default()
             .into_iter()
-            .filter(|c| d.dom.get_by_ref(*c).is_some_and(|i| rustudio_core::doc::is_a(&i.class, "Tool")))
+            .filter(|c| d.dom.get_by_ref(*c).is_some_and(|i| studio_core::doc::is_a(&i.class, "Tool")))
             .collect();
         // The player whose Character this is, and its Backpack.
         let players = d.dom.root().children().iter().copied().find(|c| d.dom.get_by_ref(*c).is_some_and(|i| i.class == "Players"));
@@ -16361,7 +16361,7 @@ pub(crate) fn script_tool_move(lua: &Lua, tool: Ref, new_parent: Ref) -> mlua::R
         return Ok(None);
     }
     let d = w.d();
-    if !d.dom.get_by_ref(tool).is_some_and(|i| rustudio_core::doc::is_a(&i.class, "BackpackItem")) {
+    if !d.dom.get_by_ref(tool).is_some_and(|i| studio_core::doc::is_a(&i.class, "BackpackItem")) {
         return Ok(None);
     }
     let old = d.dom.get_by_ref(tool).map(|i| i.parent()).unwrap_or_else(Ref::none);
@@ -16373,7 +16373,7 @@ pub(crate) fn script_tool_move(lua: &Lua, tool: Ref, new_parent: Ref) -> mlua::R
         if !in_ws(m) {
             return None;
         }
-        d.dom.get_by_ref(m).filter(|i| rustudio_core::doc::is_a(&i.class, "Model"))?.children().iter().copied().find(|c| d.class_of(*c).is_some_and(|k| k == "Humanoid"))
+        d.dom.get_by_ref(m).filter(|i| studio_core::doc::is_a(&i.class, "Model"))?.children().iter().copied().find(|c| d.class_of(*c).is_some_and(|k| k == "Humanoid"))
     };
     if let Some(h) = humanoid_of(new_parent) {
         if w.side == Side::Client {
@@ -16728,10 +16728,10 @@ print("READY")
             let d = w.d();
             let ws = d.workspace().unwrap();
             let lr = d.find_named(ws, "LiveQuad").unwrap();
-            let lid = rustudio_render::scene::content_string(d.prop(lr, "MeshId")).unwrap();
+            let lid = studio_render::scene::content_string(d.prop(lr, "MeshId")).unwrap();
             let sr = d.find_named(ws, "SkinnedRest").unwrap();
             let sm = d.find_named(ws, "SkinnedMoved").unwrap();
-            let sid = rustudio_render::scene::content_string(d.prop(sr, "MeshId")).unwrap();
+            let sid = studio_render::scene::content_string(d.prop(sr, "MeshId")).unwrap();
             (lid, lr, sr, sm, sid)
         };
         super::editable::live_user(&live_id, live_ref);
@@ -16768,19 +16768,19 @@ print("READY")
         );
 
         // 2. Skinned off-center EditableMesh: rest pose returns None (identity), +5Y shifts by +5Y!
-        let bytes = rustudio_core::assets::generated(&sk_id).expect("skinned mesh bytes");
-        let base = rustudio_render::skin::base(&sk_id, &bytes).expect("skin base");
+        let bytes = studio_core::assets::generated(&sk_id).expect("skinned mesh bytes");
+        let base = studio_render::skin::base(&sk_id, &bytes).expect("skin base");
         assert!(base.center.abs_diff_eq(Vec3::new(20.0, 22.0, 31.0), 1e-3), "base.center={:?}", base.center);
         let draw_offset = base.center; // scale = (1,1,1)
         let w = rt.lua.app_data_ref::<World>().unwrap();
         assert!(
-            rustudio_render::skin::pose_with_offset(w.d(), sk_rest, &base, draw_offset).is_none(),
+            studio_render::skin::pose_with_offset(w.d(), sk_rest, &base, draw_offset).is_none(),
             "bone at bind CFrame (20,22,31) must be at rest"
         );
         let (palette, scale, origin) =
-            rustudio_render::skin::pose_with_offset(w.d(), sk_moved, &base, draw_offset)
+            studio_render::skin::pose_with_offset(w.d(), sk_moved, &base, draw_offset)
                 .expect("moved bone should produce pose");
-        let (deformed, _) = rustudio_render::skin::deform(&base, &palette, scale, origin);
+        let (deformed, _) = studio_render::skin::deform(&base, &palette, scale, origin);
         let (mut dlo, mut dhi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
         for p in deformed {
             let world = draw_offset + p * base.extent;
@@ -16919,7 +16919,7 @@ print("READY")
             rt.step(1.0 / 60.0);
         }
         let out = rt.leave().output;
-        assert!(out.iter().all(|(l, _)| *l != rustudio_core::log::Level::Error), "errors: {out:?}");
+        assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "errors: {out:?}");
         assert!(out.iter().any(|(_, s)| s.starts_with("BULK_MOVE_OK")), "missing ok: {out:?}");
     }
 
@@ -17012,7 +17012,7 @@ print("READY")
         rt.run_script(scr);
         rt.step(1.0 / 60.0);
         let errs = world(&rt.lua).unwrap().output.clone();
-        assert!(errs.iter().all(|(l, _)| *l != rustudio_core::log::Level::Error), "script errors: {errs:?}");
+        assert!(errs.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "script errors: {errs:?}");
         fire_layout_changes(&rt.lua).unwrap();
         rt.dispatch();
         // Reset initial mount signal count before measuring the 60 scroll ticks.

@@ -22,7 +22,7 @@ use crate::occlusion::{OccluderBox, OccluderCell};
 use egui_wgpu::wgpu;
 use glam::Vec3;
 use rbx_dom_weak::types::Ref;
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 use std::sync::mpsc;
 
 /// The smallest region a cell is given (slots).
@@ -312,7 +312,7 @@ impl Renderer {
     /// ones, nearest the camera first, within `STATIC_CELL_BUDGET_MS` of
     /// this frame. Returns how many cells were rebuilt.
     pub(super) fn update_static(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, cam: Vec3) -> u64 {
-        use rustudio_core::mech;
+        use studio_core::mech;
         let started = Instant::now();
         let budget = std::time::Duration::from_secs_f32(mech::STATIC_CELL_BUDGET_MS / 1000.0);
         let mut new_batches: Vec<Batch> = Vec::new();
@@ -330,7 +330,7 @@ impl Renderer {
             self.apply_cell(device, queue, built, &mut new_batches);
         }
         if !rebuilt.is_empty() {
-            let _s = rustudio_core::bench::scope("rs_cells_merge");
+            let _s = studio_core::bench::scope("rs_cells_merge");
             self.merge_cell_batches(&rebuilt, new_batches);
             self.static_gen += 1;
             // (what changed is in `caster_dirty`, as for in-place writes)
@@ -372,7 +372,7 @@ impl Renderer {
 
     /// Snapshots cell `c`'s draws and hands them to the worker.
     fn start_cell(&mut self, c: u32) {
-        let _s = rustudio_core::bench::scope("rs_cell_snapshot");
+        let _s = studio_core::bench::scope("rs_cell_snapshot");
         // Members whose draws can't be static (see-through now) are drawn
         // per frame instead.
         let members: Vec<Ref> = self.st.cells.list[c as usize].members.iter().copied().collect();
@@ -415,7 +415,7 @@ impl Renderer {
 
     /// Writes a finished build into its cell's region and uploads it.
     fn apply_cell(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, b: Built, new_batches: &mut Vec<Batch>) {
-        let _s = rustudio_core::bench::scope("rs_cell_apply");
+        let _s = studio_core::bench::scope("rs_cell_apply");
         let c = b.cell as usize;
         let n = b.slots.len() as u32;
         let (old_start, old_cap, old_used, old_hidden, old_bounds) = {
@@ -455,7 +455,7 @@ impl Renderer {
         if n > 0 {
             let size = std::mem::size_of::<InstanceRaw>();
             let bytes = bytemuck::cast_slice(&self.st.raw[start as usize..(start + n) as usize]);
-            rustudio_core::bench::add("rs_upload_bytes", 0.0, bytes.len() as u64);
+            studio_core::bench::add("rs_upload_bytes", 0.0, bytes.len() as u64);
             queue.write_buffer(&self.static_buf, start as u64 * size as u64, bytes);
         }
         self.st.used = self.st.used + n as usize - old_used as usize;
@@ -655,7 +655,7 @@ mod tests {
         };
         let size = [320u32, 240u32];
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0] as f32, size[1] as f32));
-        let doc = rustudio_core::doc::Document::new_place();
+        let doc = studio_core::doc::Document::new_place();
         let mut cam = crate::camera::Camera::default();
         cam.fov_deg = 70.0;
         cam.pos = Vec3::new(0.0, 420.0, 1.0);
@@ -691,7 +691,7 @@ mod tests {
             let t0 = std::time::Instant::now();
             loop {
                 draw(r);
-                let compact = |c: &Cell| c.hidden as usize >= rustudio_core::mech::STATIC_COMPACT_MIN && c.hidden * 4 > c.used;
+                let compact = |c: &Cell| c.hidden as usize >= studio_core::mech::STATIC_COMPACT_MIN && c.hidden * 4 > c.used;
                 let waiting = r.st.cells.in_flight > 0 || r.st.cells.list.iter().any(|c| c.pending > 0 || c.building || compact(c));
                 if !waiting {
                     return draw(r);
@@ -700,7 +700,7 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
         };
-        let mut place = rustudio_core::doc::Document::new_place();
+        let mut place = studio_core::doc::Document::new_place();
         let mut scene = crate::scene::Scene::default();
         scene.sync(&mut place);
         let base = PartDraw {
@@ -714,7 +714,7 @@ mod tests {
         };
         // A grid of blocks across several cells, coloured by place.
         let part = |i: i32, j: i32| PartDraw {
-            xf: rustudio_core::math::Xform { pos: Vec3::new(i as f32 * 24.0, 1.0, j as f32 * 24.0), rot: glam::Mat3::IDENTITY },
+            xf: studio_core::math::Xform { pos: Vec3::new(i as f32 * 24.0, 1.0, j as f32 * 24.0), rot: glam::Mat3::IDENTITY },
             size: Vec3::new(10.0 + (i & 3) as f32 * 2.0, 2.0, 10.0),
             color: [((i + 12) as f32 / 24.0).clamp(0.0, 1.0), 0.5, ((j + 12) as f32 / 24.0).clamp(0.0, 1.0)],
             mesh: if (i + j) % 3 == 0 { MeshKind::Cylinder } else { MeshKind::Block },

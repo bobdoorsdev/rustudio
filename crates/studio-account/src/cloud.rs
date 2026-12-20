@@ -1586,7 +1586,7 @@ pub struct RecentPlace {
     pub opened_at: u64,
 }
 
-/// Downloaded places: `~/.cache/rustudio/places/<placeId>/v<N>.rbxl` with
+/// Downloaded places: `~/.cache/studio/places/<placeId>/v<N>.rbxl` with
 /// `origin.json`, and `places/recent.json`. A place reopens from here when
 /// Roblox can't be reached.
 #[derive(Debug, Clone)]
@@ -1600,14 +1600,14 @@ const KEEP_RECENT: usize = 20;
 
 impl Default for PlaceCache {
     fn default() -> Self {
-        let base = std::env::var("RUSTUDIO_CACHE_DIR")
+        let base = std::env::var("STUDIO_CACHE_DIR")
             .ok()
             .filter(|s| !s.is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 dirs::cache_dir()
                     .unwrap_or_else(|| PathBuf::from("."))
-                    .join("rustudio")
+                    .join("studio")
             });
         PlaceCache {
             root: base.join("places"),
@@ -1854,7 +1854,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustudio-cloud-test-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("studio-cloud-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -2753,7 +2753,7 @@ mod live {
     use crate::session::{load_cookie, Session};
 
     /// Read-only probe of every cloud call with the person's session
-    /// (`cargo test -p rustudio-account -- --ignored cloud::live`). Nothing
+    /// (`cargo test -p studio-account -- --ignored cloud::live`). Nothing
     /// is saved: `save_place` is never called. Prints names and numbers only.
     #[test]
     #[ignore]
@@ -2805,7 +2805,7 @@ mod live {
     /// 1. Uploads a tiny 1x1 PNG as a Decal and resolves its underlying Image ID.
     /// 2. Uploads a tiny valid `.rbxmx` Model (`POST`), then pushes a v2 update (`PATCH`).
     /// Run explicitly with:
-    /// `cargo test -p rustudio-account -- --ignored --nocapture cloud::live::live_upload_decal_and_model_smoke`
+    /// `cargo test -p studio-account -- --ignored --nocapture cloud::live::live_upload_decal_and_model_smoke`
     #[test]
     #[ignore]
     fn live_upload_decal_and_model_smoke() {
@@ -2825,8 +2825,8 @@ mod live {
         let decal = a
             .upload_asset_ex(&AssetUploadRequest {
                 asset_type: "Decal",
-                display_name: "rustudio_upload_test_1x1",
-                description: "automated rustudio uploader smoke test",
+                display_name: "studio_upload_test_1x1",
+                description: "automated studio uploader smoke test",
                 group_id: None,
                 asset_id: None,
                 expected_price: None,
@@ -2843,12 +2843,12 @@ mod live {
             "expected Decal upload to resolve underlying image_asset_id"
         );
 
-        let model_v1 = br#"<roblox version="4"><Item class="Part"><Properties><string name="Name">RustudioTestPartV1</string></Properties></Item></roblox>"#;
+        let model_v1 = br#"<roblox version="4"><Item class="Part"><Properties><string name="Name">StudioTestPartV1</string></Properties></Item></roblox>"#;
         let model = a
             .upload_asset_ex(&AssetUploadRequest {
                 asset_type: "Model",
-                display_name: "rustudio_upload_test_model",
-                description: "automated rustudio uploader smoke test v1",
+                display_name: "studio_upload_test_model",
+                description: "automated studio uploader smoke test v1",
                 group_id: None,
                 asset_id: None,
                 expected_price: None,
@@ -2861,12 +2861,12 @@ mod live {
         println!("Model v1 uploaded: {model:?}");
         assert!(model.asset_id > 0);
 
-        let model_v2 = br#"<roblox version="4"><Item class="Part"><Properties><string name="Name">RustudioTestPartV2</string></Properties></Item></roblox>"#;
+        let model_v2 = br#"<roblox version="4"><Item class="Part"><Properties><string name="Name">StudioTestPartV2</string></Properties></Item></roblox>"#;
         let updated = a
             .upload_asset_ex(&AssetUploadRequest {
                 asset_type: "Model",
-                display_name: "rustudio_upload_test_model",
-                description: "automated rustudio uploader smoke test v2",
+                display_name: "studio_upload_test_model",
+                description: "automated studio uploader smoke test v2",
                 group_id: None,
                 asset_id: Some(model.asset_id),
                 expected_price: None,
@@ -2956,7 +2956,7 @@ mod live {
 
     /// Real live upload speed benchmark for Decals (PNG) and Meshes (`.glb`),
     /// both single (cold + warm) and parallel batches.
-    /// `cargo test -p rustudio-account -- --ignored --nocapture cloud::live::live_bench_decals_and_meshes`
+    /// `cargo test -p studio-account -- --ignored --nocapture cloud::live::live_bench_decals_and_meshes`
     #[test]
     #[ignore]
     fn live_bench_decals_and_meshes() {
@@ -2969,9 +2969,9 @@ mod live {
 
         // Use a real PNG from the repo (24x24 icon) so it's not a trivial 1x1.
         let png_bytes = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/rustudio-24.png"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/studio-24.png"),
         )
-        .expect("read rustudio-24.png");
+        .expect("read studio-24.png");
         println!("PNG size: {} bytes", png_bytes.len());
 
         // 1. Cold Decal (includes CSRF acquisition + image_asset_id resolution)
@@ -3134,8 +3134,8 @@ mod live {
     }
 
     /// Stress benchmark: 100 Decals uploaded via a worker pool (default 16
-    /// concurrent workers, override with `RUSTUDIO_UPLOAD_CONCURRENCY=N`).
-    /// `cargo test -p rustudio-account -- --ignored --nocapture cloud::live::live_bench_100_decals`
+    /// concurrent workers, override with `STUDIO_UPLOAD_CONCURRENCY=N`).
+    /// `cargo test -p studio-account -- --ignored --nocapture cloud::live::live_bench_100_decals`
     #[test]
     #[ignore]
     fn live_bench_100_decals() {
@@ -3148,12 +3148,12 @@ mod live {
         println!("signed in as {} ({})", client.session.profile.display(), client.session.profile.id);
 
         let png_bytes = std::fs::read(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/rustudio-24.png"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/studio-24.png"),
         )
-        .expect("read rustudio-24.png");
+        .expect("read studio-24.png");
 
         let total = 100usize;
-        let workers: usize = std::env::var("RUSTUDIO_UPLOAD_CONCURRENCY")
+        let workers: usize = std::env::var("STUDIO_UPLOAD_CONCURRENCY")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(16);

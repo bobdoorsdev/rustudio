@@ -1,11 +1,11 @@
-//! Play with Workspace.AuthorityMode Server (rustudio_core::authority):
+//! Play with Workspace.AuthorityMode Server (studio_core::authority):
 //! the settings it plays with.
 
 use crate::game::Game;
 use rbx_dom_weak::types::{Enum, Variant};
 use rbx_dom_weak::ustr;
-use rustudio_engine::runtime::security::GAME;
-use rustudio_engine::runtime::Side;
+use studio_engine::runtime::security::GAME;
+use studio_engine::runtime::Side;
 
 fn tick(game: &mut Game, n: usize) {
     let ctx = egui::Context::default();
@@ -16,7 +16,7 @@ fn tick(game: &mut Game, n: usize) {
 
 fn server_place() -> Game {
     let mut game = Game::new(None);
-    rustudio_core::authority::set_server(&mut game.doc);
+    studio_core::authority::set_server(&mut game.doc);
     game
 }
 
@@ -203,7 +203,7 @@ fn a_hitch_runs_four_frames_and_drops_the_rest() {
 /// PlayerModule reads the key, as in Play).
 #[test]
 fn the_character_walks_under_fixed_simulation() {
-    if rustudio_core::default_scripts::studio_dir().is_none() {
+    if studio_core::default_scripts::studio_dir().is_none() {
         return;
     }
     let mut game = fixed_play(true, 1.0 / 60.0);

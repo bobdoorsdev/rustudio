@@ -18,7 +18,7 @@ use std::sync::{mpsc, Arc};
 use std::task::{Context, Poll, Waker};
 
 use bytes::BytesMut;
-use rustudio_core::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use studio_core::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{BinaryType, CloseEvent, Event, MessageEvent, WebSocket};
@@ -643,12 +643,12 @@ async fn prepare_and_run_web(
     }
     let _ = tx.send(LiveEvent::Stage(JoinStage::SignIn));
     let cookie = match account {
-        Some(id) => rustudio_account::session::load_account_cookie(id)
+        Some(id) => studio_account::session::load_account_cookie(id)
             .ok_or_else(|| NetError::Other(format!("No saved sign-in for account {id}")))?,
-        None => rustudio_account::session::load_active_cookie()
+        None => studio_account::session::load_active_cookie()
             .ok_or_else(|| NetError::Other("Sign in to Roblox before joining Team Create".into()))?,
     };
-    let session = rustudio_account::Session::validate_async(cookie)
+    let session = studio_account::Session::validate_async(cookie)
         .await
         .map_err(|_| NetError::Other("Your Roblox sign-in could not be validated".into()))?;
     if cancel.load(Ordering::Acquire) {
@@ -1230,7 +1230,7 @@ async fn run_web(
                             frame[0]
                         );
                         let _ = tx.send(LiveEvent::Notice(format!(
-                            "skipped a live update rustudio can't read yet (item {}); the session continues",
+                            "skipped a live update studio can't read yet (item {}); the session continues",
                             kinds.join(", ")
                         )));
                     }

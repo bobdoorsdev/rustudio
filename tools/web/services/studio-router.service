@@ -1,12 +1,12 @@
 [Unit]
-Description=Rustudio Cloudflare Tunnel origin router
+Description=Studio Cloudflare Tunnel origin router
 After=network.target
 
 [Service]
-User=rustudio
-Group=rustudio
-ExecStart=/usr/sbin/haproxy -W -db -f /etc/rustudio/router.cfg
-ExecReload=/usr/sbin/haproxy -c -f /etc/rustudio/router.cfg
+User=studio
+Group=studio
+ExecStart=/usr/sbin/haproxy -W -db -f /etc/studio/router.cfg
+ExecReload=/usr/sbin/haproxy -c -f /etc/studio/router.cfg
 ExecReload=/bin/kill -USR2 $MAINPID
 Restart=always
 RestartSec=2

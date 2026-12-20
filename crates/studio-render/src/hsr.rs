@@ -23,7 +23,7 @@
 //!   differences a few pixels along the torso strip's edges).
 //!
 //! The body part is then drawn from a copy of its mesh without those faces
-//! (a generated `rbxtemp://rustudio/hsr/…` mesh with the same bounds).
+//! (a generated `rbxtemp://studio/hsr/…` mesh with the same bounds).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use glam::{Vec2, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 use crate::scene::content_string;
 
 /// An HSR asset's blob, parsed.
@@ -94,7 +94,7 @@ pub fn asset_number(id: &str) -> Option<u64> {
 
 /// A mesh's vertex uvs in file order (versions 2–7, including Draco and gzip).
 pub fn raw_uvs(bytes: &[u8]) -> Option<Vec<Vec2>> {
-    rustudio_core::mesh::stored(bytes).map(|s| s.uv)
+    studio_core::mesh::stored(bytes).map(|s| s.uv)
 }
 
 fn uv_key(uv: Vec2) -> (i64, i64) {
@@ -108,7 +108,7 @@ fn load(id: u64) -> Result<Arc<Hsr>, String> {
     if let Some(h) = CACHE.get_or_init(Default::default).lock().ok().and_then(|c| c.get(&id).cloned()) {
         return Ok(h);
     }
-    let bytes = rustudio_core::assets::public_cached(id)?;
+    let bytes = studio_core::assets::public_cached(id)?;
     let dom = Document::decode(&bytes)?;
     let inst = dom
         .descendants()
@@ -171,7 +171,7 @@ fn content(doc: &Document, r: Ref, keys: &[&str]) -> Option<String> {
 /// What a body MeshPart (`part`, mesh `mesh_id`) is drawn with under its
 /// character's layered clothing.
 pub fn body_mesh(doc: &Document, part: Ref, mesh_id: &str) -> Look {
-    if std::env::var_os("RUSTUDIO_NO_HSR").is_some() {
+    if std::env::var_os("STUDIO_NO_HSR").is_some() {
         return Look::None;
     }
     let Some(wt) = child_of_class(doc, part, "WrapTarget") else { return Look::None };
@@ -180,10 +180,10 @@ pub fn body_mesh(doc: &Document, part: Ref, mesh_id: &str) -> Look {
     let Some(model) = doc.dom.get_by_ref(part).map(|i| i.parent()) else { return Look::None };
     let mut garments = Vec::new();
     for c in doc.dom.get_by_ref(model).map(|m| m.children().to_vec()).unwrap_or_default() {
-        if !doc.class_of(c).is_some_and(|k| rustudio_core::doc::is_a(&k, "Accoutrement")) {
+        if !doc.class_of(c).is_some_and(|k| studio_core::doc::is_a(&k, "Accoutrement")) {
             continue;
         }
-        let Some(h) = rustudio_core::default_scripts::child_named(doc, c, "Handle") else { continue };
+        let Some(h) = studio_core::default_scripts::child_named(doc, c, "Handle") else { continue };
         if !crate::wrap::is_layered_handle(doc, h) {
             continue;
         }
@@ -221,7 +221,7 @@ pub fn body_mesh(doc: &Document, part: Ref, mesh_id: &str) -> Look {
             let out = match hidden_mesh(&mesh_id, body_hsr, &cage, &garments) {
                 Ok(v) => v,
                 Err(e) => {
-                    if std::env::var_os("RUSTUDIO_HSR_TRACE").is_some() {
+                    if std::env::var_os("STUDIO_HSR_TRACE").is_some() {
                         eprintln!("hsr: {e}");
                     }
                     None
@@ -245,9 +245,9 @@ pub fn body_mesh(doc: &Document, part: Ref, mesh_id: &str) -> Look {
         ids.sort();
         ids.dedup();
         for id in &ids {
-            let _ = rustudio_core::assets::prefetch_content_async(id).await;
+            let _ = studio_core::assets::prefetch_content_async(id).await;
         }
-        rustudio_core::studio_vfs::sleep_ms(0).await;
+        studio_core::studio_vfs::sleep_ms(0).await;
         let out = hidden_mesh(&mesh_id, body_hsr, &cage, &garments).unwrap_or(None);
         states().lock().unwrap_or_else(|e| e.into_inner()).insert(key, State::Ready(out));
         crate::wrap::bump_generation();
@@ -278,7 +278,7 @@ pub fn hidden_faces(body: &Hsr, mesh: u64, body_cage_uvs: &[Vec2], covered: &Has
 fn hidden_mesh(mesh_id: &str, body_hsr: u64, cage: &str, garments: &[Garment]) -> Result<Option<String>, String> {
     let mesh_no = asset_number(mesh_id).ok_or("no mesh id")?;
     let body = load(body_hsr)?;
-    let cage_uvs = raw_uvs(&rustudio_core::assets::content_blocking(cage)?).ok_or("cage format")?;
+    let cage_uvs = raw_uvs(&studio_core::assets::content_blocking(cage)?).ok_or("cage format")?;
     let mut covered = HashSet::new();
     for g in garments {
         let Ok(h) = load(g.hsr) else { continue };
@@ -286,7 +286,7 @@ fn hidden_mesh(mesh_id: &str, body_hsr: u64, cage: &str, garments: &[Garment]) -
         if g.mesh.is_none() || h.mesh_ids.first() != g.mesh.as_ref() {
             continue;
         }
-        let Some(uvs) = rustudio_core::assets::content_blocking(&g.inner).ok().and_then(|b| raw_uvs(&b)) else { continue };
+        let Some(uvs) = studio_core::assets::content_blocking(&g.inner).ok().and_then(|b| raw_uvs(&b)) else { continue };
         for (k, c) in h.covered.iter().enumerate() {
             if *c {
                 if let Some(uv) = uvs.get(k) {
@@ -299,28 +299,28 @@ fn hidden_mesh(mesh_id: &str, body_hsr: u64, cage: &str, garments: &[Garment]) -
     if !hide.iter().any(|h| *h) {
         return Ok(None);
     }
-    let bytes = rustudio_core::assets::content_blocking(mesh_id)?;
-    let m = rustudio_core::mesh::parse(&bytes)?;
+    let bytes = studio_core::assets::content_blocking(mesh_id)?;
+    let m = studio_core::mesh::parse(&bytes)?;
     let tris = m.positions.len() / 3;
     let keep: Vec<usize> = (0..tris).filter(|t| !hide.get(*t).copied().unwrap_or(false)).collect();
     let b = if let Some(sk) = &m.skin {
         if sk.bones.len() > 255 {
             return Ok(None);
         }
-        let facs = rustudio_core::mesh::parse_mesh_facs(&bytes);
+        let facs = studio_core::mesh::parse_mesh_facs(&bytes);
         encode_trimmed_skinned(&m, sk, &keep, facs.as_ref())
     } else {
         encode_trimmed_unskinned(&m, &keep)
     };
     let hash = blake3::hash(&b).to_hex().to_string();
-    let id = format!("rbxtemp://rustudio/hsr/{}", &hash[..32]);
-    rustudio_core::assets::register_generated(&id, b);
+    let id = format!("rbxtemp://studio/hsr/{}", &hash[..32]);
+    studio_core::assets::register_generated(&id, b);
     Ok(Some(id))
 }
 
 /// A version 2.00 copy without the hidden faces, plus a zero-area triangle
 /// across the original bounds so it stretches to the part the same way.
-fn encode_trimmed_unskinned(m: &rustudio_core::mesh::MeshData, keep: &[usize]) -> Vec<u8> {
+fn encode_trimmed_unskinned(m: &studio_core::mesh::MeshData, keep: &[usize]) -> Vec<u8> {
     let n = keep.len() * 3 + 3;
     let mut b = Vec::with_capacity(32 + n * 36 + (n / 3) * 12);
     b.extend_from_slice(b"version 2.00\n");
@@ -356,10 +356,10 @@ fn encode_trimmed_unskinned(m: &rustudio_core::mesh::MeshData, keep: &[usize]) -
 /// envelopes (direct bone indices with 0 subsets), optional FACS rig, and the
 /// zero-area bounds-preserving triangle.
 fn encode_trimmed_skinned(
-    m: &rustudio_core::mesh::MeshData,
-    sk: &rustudio_core::mesh::Skin,
+    m: &studio_core::mesh::MeshData,
+    sk: &studio_core::mesh::Skin,
     keep: &[usize],
-    facs: Option<&rustudio_core::mesh::Facs>,
+    facs: Option<&studio_core::mesh::Facs>,
 ) -> Vec<u8> {
     let n = keep.len() * 3 + 3;
     let nf = n / 3;
@@ -370,7 +370,7 @@ fn encode_trimmed_skinned(
         names.extend_from_slice(bone.name.as_bytes());
         names.push(0);
     }
-    let facs_bytes = facs.map(rustudio_core::mesh::encode_facs_block);
+    let facs_bytes = facs.map(studio_core::mesh::encode_facs_block);
     let mut b = Vec::with_capacity(
         56 + n * 48 + nf * 12 + sk.bones.len() * 60 + names.len() + facs_bytes.as_ref().map_or(0, Vec::len),
     );
@@ -546,7 +546,7 @@ mod tests {
         assert!((uvs[1] - Vec2::new(0.3, 0.4)).length() < 1e-6);
 
         // 2. encode_trimmed_skinned preserves bones, weights, bounds, and drops hidden triangles
-        let mesh = rustudio_core::mesh::MeshData {
+        let mesh = studio_core::mesh::MeshData {
             positions: vec![
                 Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0),
                 Vec3::new(0.0, 0.0, 2.0), Vec3::new(1.0, 0.0, 2.0), Vec3::new(0.0, 1.0, 2.0),
@@ -558,10 +558,10 @@ mod tests {
             projection_tags: vec![],
             min: Vec3::new(0.0, 0.0, 0.0),
             max: Vec3::new(1.0, 1.0, 2.0),
-            skin: Some(rustudio_core::mesh::Skin {
+            skin: Some(studio_core::mesh::Skin {
                 bones: vec![
-                    rustudio_core::mesh::SkinBone { name: "Root".into(), parent: None, rot: glam::Mat3::IDENTITY, pos: Vec3::ZERO },
-                    rustudio_core::mesh::SkinBone { name: "Arm".into(), parent: Some(0), rot: glam::Mat3::from_rotation_z(0.5), pos: Vec3::new(1.0, 2.0, 0.0) },
+                    studio_core::mesh::SkinBone { name: "Root".into(), parent: None, rot: glam::Mat3::IDENTITY, pos: Vec3::ZERO },
+                    studio_core::mesh::SkinBone { name: "Arm".into(), parent: Some(0), rot: glam::Mat3::from_rotation_z(0.5), pos: Vec3::new(1.0, 2.0, 0.0) },
                 ],
                 corner_bones: vec![[0, 1, 0, 0]; 6],
                 corner_weights: vec![[0.75, 0.25, 0.0, 0.0]; 6],
@@ -571,7 +571,7 @@ mod tests {
             }),
         };
         let bytes = encode_trimmed_skinned(&mesh, mesh.skin.as_ref().unwrap(), &[0], None);
-        let parsed = rustudio_core::mesh::parse(&bytes).expect("trimmed skinned v4.00 must parse");
+        let parsed = studio_core::mesh::parse(&bytes).expect("trimmed skinned v4.00 must parse");
         // 1 kept triangle + 1 degenerate bounds triangle = 6 corners
         assert_eq!(parsed.positions.len(), 6);
         assert!((parsed.min - mesh.min).length() < 1e-5);
@@ -589,7 +589,7 @@ mod tests {
         assert!((sk.corner_weights[0][1] - 0.25).abs() < 0.01);
 
         // 3. encode_trimmed_skinned preserves FACS data when present.
-        let facs = rustudio_core::mesh::Facs {
+        let facs = studio_core::mesh::Facs {
             bones: vec!["Arm".into()],
             controls: vec!["JawDrop".into()],
             cols: 1,
@@ -598,7 +598,7 @@ mod tests {
             three: vec![],
         };
         let bytes_facs = encode_trimmed_skinned(&mesh, mesh.skin.as_ref().unwrap(), &[0], Some(&facs));
-        let parsed_facs = rustudio_core::mesh::parse_mesh_facs(&bytes_facs).expect("trimmed skinned mesh keeps FACS");
+        let parsed_facs = studio_core::mesh::parse_mesh_facs(&bytes_facs).expect("trimmed skinned mesh keeps FACS");
         assert_eq!(parsed_facs, facs);
     }
 }
@@ -610,7 +610,7 @@ mod probe {
     #[ignore]
     fn wrap_props() {
         let Ok(p) = std::env::var("HSR_PROBE") else { return };
-        let dom = rustudio_core::doc::Document::decode(&std::fs::read(p).unwrap()).unwrap();
+        let dom = studio_core::doc::Document::decode(&std::fs::read(p).unwrap()).unwrap();
         for i in dom.descendants() {
             if i.class == "WrapTarget" || i.class == "WrapLayer" {
                 let mut k: Vec<String> = i.properties.iter().map(|(n, v)| format!("{n}={v:?}")).collect();

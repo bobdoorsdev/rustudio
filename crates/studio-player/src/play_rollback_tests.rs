@@ -12,12 +12,12 @@
 use crate::game::Game;
 use rbx_dom_weak::types::Variant;
 use rbx_dom_weak::InstanceBuilder;
-use rustudio_engine::runtime::security::{GAME, PLUGIN_IDENT};
-use rustudio_engine::runtime::Side;
+use studio_engine::runtime::security::{GAME, PLUGIN_IDENT};
+use studio_engine::runtime::Side;
 
 fn sa_game() -> Game {
     let mut game = Game::new(None);
-    rustudio_core::authority::set_server(&mut game.doc);
+    studio_core::authority::set_server(&mut game.doc);
     game.fixed_dt = Some(1.0 / 60.0);
     game.start_play_joined();
     tick(&mut game, 30);
@@ -117,7 +117,7 @@ fn get_camera_state_client_non_local_player_exact_error() {
         game.run_luau_as(
             Side::Server,
             "local p = Instance.new('Player') p.Name = 'OtherPlayer' p.Parent = game.Players",
-            rustudio_engine::runtime::security::CORE,
+            studio_engine::runtime::security::CORE,
         ),
         None
     );
@@ -225,7 +225,7 @@ fn set_prediction_mode_warnings_and_assembly_propagation() {
 #[test]
 fn simulation_access_client_unparented_requires_speculative() {
     let mut game = Game::new(None);
-    rustudio_core::authority::set_server(&mut game.doc);
+    studio_core::authority::set_server(&mut game.doc);
     // A pre-existing unparented client Part created OUTSIDE a simulation callback
     // must NOT be writable for non-SimulationAccess properties inside BindToSimulation.
     let root = game.doc.dom.root_ref();
@@ -363,7 +363,7 @@ fn client_authority_leaks_blocked_under_server_authority() {
 #[test]
 fn clone_archivable_false_chained_stitch_and_tags_reconcile() {
     let mut game = Game::new(None);
-    rustudio_core::authority::set_server(&mut game.doc);
+    studio_core::authority::set_server(&mut game.doc);
     let root = game.doc.dom.root_ref();
     let rs = game.doc.find_child(root, "ReplicatedStorage").unwrap();
     let tpl = game.doc.dom.insert(rs, InstanceBuilder::new("Model").with_name("ArchTpl"));
@@ -432,7 +432,7 @@ fn clone_archivable_false_chained_stitch_and_tags_reconcile() {
 
 #[test]
 fn excessive_simulated_latency_keeps_confirming_frames_after_rollback() {
-    use rustudio_core::mech;
+    use studio_core::mech;
     let mut game = sa_game();
     game.set_sa_latency_frames(u32::MAX);
     let delay = game.play.as_ref().unwrap().sa_latency_frames;
@@ -465,7 +465,7 @@ fn excessive_simulated_latency_keeps_confirming_frames_after_rollback() {
 fn predicted_values_without_serialized_defaults_reconcile_like_explicit_values() {
     for delay in [0, 3] {
         let mut game = Game::new(None);
-        rustudio_core::authority::set_server(&mut game.doc);
+        studio_core::authority::set_server(&mut game.doc);
         game.fixed_dt = Some(1.0 / 60.0);
         let ws = game.doc.workspace().unwrap();
         for (class, name) in [
@@ -654,7 +654,7 @@ fn misprediction_and_rollback_fire_with_exact_studio_payload() {
 #[test]
 fn multi_frame_latency_rollback_resimulation_and_speculative_recycling() {
     let mut game = Game::new(None);
-    rustudio_core::authority::set_server(&mut game.doc);
+    studio_core::authority::set_server(&mut game.doc);
     let root = game.doc.dom.root_ref();
     let rs = game.doc.find_child(root, "ReplicatedStorage").unwrap();
     let ws = game.doc.workspace().unwrap();
@@ -1445,7 +1445,7 @@ fn rollback_replay_collides_with_historical_unpredicted_gate_pose() {
 #[test]
 fn local_character_hrp_is_auto_predicted_on_character_added_and_respawn() {
     let mut game = Game::new(None);
-    rustudio_core::authority::set_server(&mut game.doc);
+    studio_core::authority::set_server(&mut game.doc);
     game.fixed_dt = Some(1.0 / 60.0);
     game.start_play_joined();
 

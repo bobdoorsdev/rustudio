@@ -1,7 +1,7 @@
-//! What the user customised, saved with the rustudio settings (key
+//! What the user customised, saved with the studio settings (key
 //! "profiler_ui"; the capture engine's own settings are under "profiler").
 
-use rustudio_core::profiler::Cat;
+use studio_core::profiler::Cat;
 use serde::{Deserialize, Serialize};
 
 pub const SETTINGS_KEY: &str = "profiler_ui";
@@ -129,7 +129,7 @@ impl Default for Prefs {
 
 impl Prefs {
     pub fn load() -> Prefs {
-        rustudio_core::rustudio_settings::saved_value(SETTINGS_KEY)
+        studio_core::studio_settings::saved_value(SETTINGS_KEY)
             .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_default()
     }
@@ -137,7 +137,7 @@ impl Prefs {
     pub fn save(&self) {
         let v = serde_json::to_value(self).ok();
         let default = serde_json::to_value(Prefs::default()).ok();
-        rustudio_core::rustudio_settings::set(SETTINGS_KEY, v.filter(|v| Some(v) != default.as_ref()));
+        studio_core::studio_settings::set(SETTINGS_KEY, v.filter(|v| Some(v) != default.as_ref()));
     }
 
     pub fn cat_visible(&self, c: Cat) -> bool {

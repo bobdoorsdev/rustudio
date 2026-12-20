@@ -1,7 +1,7 @@
 //! Tabler Icons (MIT, https://tabler.io/icons; app/assets/tabler, credited
 //! in CREDITS.md): the outline and filled icon fonts, drawn by name. Every
 //! ribbon, menu and Explorer icon comes from this one set so they read as
-//! one family; colours are rustudio's own.
+//! one family; colours are studio's own.
 //!
 //! Declarative Icon Packs and Font Packs (Phase 1 addons) layer cleanly on top:
 //! - [`IconPackOverlay`] provides UI icon glyph/color remaps, custom PNG bitmaps
@@ -107,10 +107,10 @@ fn filled() -> &'static HashMap<&'static str, char> {
     T.get_or_init(|| table(include_str!("../../../assets/tabler/codepoints-filled.txt")))
 }
 
-/// rustudio's own drawn icons (not glyphs). `rs-model`: three coloured
+/// studio's own drawn icons (not glyphs). `rs-model`: three coloured
 /// shapes in a triangle (pink triangle on top, blue circle bottom left,
 /// amber square bottom right), Roblox's colourful Model idea with
-/// rustudio's own shapes.
+/// studio's own shapes.
 const DRAWN: &[&str] = &["rs-model", "rs-virtual-controller", "rs-bee-animate"];
 
 /// The Device Simulator's virtual controller: a gamepad outline with a gear
@@ -612,7 +612,7 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
         // (the in-game menu's buttons and tabs are Builder Sans Medium)
         ("builder-sans-medium", "BuilderSans-Medium.otf", FontFamily::Name("medium".into())),
     ] {
-        if let Some(bytes) = rustudio_core::assets::read_studio_file(&format!("content/fonts/{file}")) {
+        if let Some(bytes) = studio_core::assets::read_studio_file(&format!("content/fonts/{file}")) {
             defs.font_data.insert(
                 key.into(),
                 Arc::new(egui::FontData::from_owned(bytes.as_ref().clone())),
@@ -625,7 +625,7 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
         ("builder-mono", "BuilderMono-Regular.otf", FontFamily::Monospace),
         ("builder-mono-bold", "BuilderMono-Bold.otf", FontFamily::Name("mono-bold".into())),
     ] {
-        if let Some(bytes) = rustudio_core::assets::read_studio_file(&format!("content/fonts/{file}")) {
+        if let Some(bytes) = studio_core::assets::read_studio_file(&format!("content/fonts/{file}")) {
             defs.font_data.insert(
                 key.into(),
                 Arc::new(egui::FontData::from_owned(bytes.as_ref().clone())),
@@ -759,10 +759,10 @@ mod tests {
 
     #[test]
     fn proportional_and_monospace_fall_back_to_cjk_font() {
-        let has_studio_cjk = rustudio_core::default_scripts::studio_dir()
+        let has_studio_cjk = studio_core::default_scripts::studio_dir()
             .map(|s| s.join("PlatformContent/pc/fonts/NotoSansCJKjp-Regular.otf").is_file())
             .unwrap_or(false);
-        let has_sys_cjk = rustudio_core::platform::cjk_fallback_font_file().is_some();
+        let has_sys_cjk = studio_core::platform::cjk_fallback_font_file().is_some();
         if !has_studio_cjk && !has_sys_cjk {
             return;
         }

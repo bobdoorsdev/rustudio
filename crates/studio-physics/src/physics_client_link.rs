@@ -1,4 +1,4 @@
-//! RUSTUDIO_SOLVER=studio: the player's character and the client's own loose parts
+//! STUDIO_SOLVER=studio: the player's character and the client's own loose parts
 //! (round HANG, Studio observations).
 //!
 //! A LocalScript that clones a part, destroys the original and unanchors the clone
@@ -7,7 +7,7 @@
 //! as its character: the character stands on it, pushes it and is pushed back, and
 //! the original it destroyed is gone from that world.
 //!
-//! rustudio steps the character in the server's world and those parts in the
+//! studio steps the character in the server's world and those parts in the
 //! client's (`client::ClientSim`). Before, the two never met: the character stood on
 //! the server's original (still there, anchored), the clone hung beside it untouched
 //! (a board on a rope shorter than its gap rose 1.01 stud and the character's feet
@@ -46,13 +46,13 @@ const NEAR_MARGIN: f32 = 4.0;
 
 fn debug() -> bool {
     static D: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *D.get_or_init(|| std::env::var_os("RUSTUDIO_LINK_DEBUG").is_some())
+    *D.get_or_init(|| std::env::var_os("STUDIO_LINK_DEBUG").is_some())
 }
 
-/// RUSTUDIO_NO_CLIENT_LINK=1 or the rustudio option: off (A/B and perf
+/// STUDIO_NO_CLIENT_LINK=1 or the studio option: off (A/B and perf
 /// checks; the studio path as before).
 pub fn off() -> bool {
-    !rustudio_core::rustudio_settings::client_link()
+    !studio_core::studio_settings::client_link()
 }
 const NEAR_LEAD_S: f32 = 0.25;
 /// Studs around the character within which a client part's static copy is kept,
@@ -575,7 +575,7 @@ impl Physics {
     /// The replicated parts under `trees` (client refs whose parent changed, or every
     /// replicated part) that the client has out of its Workspace now: hidden from the
     /// player's character; back in, shown again. (Studio path only.)
-    pub(super) fn link_note_trees(&mut self, server: &Document, client: &Document, c2s: &rustudio_core::RefMap, trees: &[Ref], all: bool) {
+    pub(super) fn link_note_trees(&mut self, server: &Document, client: &Document, c2s: &studio_core::RefMap, trees: &[Ref], all: bool) {
         let ws = client.workspace();
         let inside = |c: Ref| ws.is_some_and(|w| client.dom.get_by_ref(c).is_some() && client.is_ancestor(w, c));
         if all {
@@ -610,7 +610,7 @@ impl Physics {
 
     /// Once a frame before the character's step (studio path): the stand-ins of the
     /// client's own bodies near the player's character, where and how fast those are.
-    pub fn link_client_bodies(&mut self, cs: &client::ClientSim, c2s: &rustudio_core::RefMap, player_model: Option<Ref>) {
+    pub fn link_client_bodies(&mut self, cs: &client::ClientSim, c2s: &studio_core::RefMap, player_model: Option<Ref>) {
         if self.studio.is_none() || off() {
             return;
         }
@@ -732,7 +732,7 @@ impl Physics {
     /// The client's own anchored parts near the player's character, as fixed
     /// copies only it meets (see the module notes). `region`: the character's box
     /// and speed (None: no character, every copy goes).
-    fn link_client_statics(&mut self, cp: &Physics, c2s: &rustudio_core::RefMap, region: Option<(rp::Aabb, f32)>) {
+    fn link_client_statics(&mut self, cp: &Physics, c2s: &studio_core::RefMap, region: Option<(rp::Aabb, f32)>) {
         self.link.frames += 1;
         let frame = self.link.frames;
         let Some((pbb, pspeed)) = region else {
@@ -753,7 +753,7 @@ impl Physics {
         let centre = gv(pbb.center().into());
         let jumped = self.link.statics_at.is_none_or(|c| (c - centre).length() > STATIC_MARGIN * 0.5);
         if frame % STATIC_EVERY == 1 || self.link.statics.is_empty() || jumped {
-            let _s = rustudio_core::bench::scope("pl_static_scan");
+            let _s = studio_core::bench::scope("pl_static_scan");
             self.link.statics_at = Some(centre);
             let area = pbb.loosened(STATIC_MARGIN + pspeed * STATIC_LEAD_S);
             // (The client world's broad phase: a walk over every part was ~5 ms a
@@ -777,8 +777,8 @@ impl Physics {
         }
         // Copies whose part went (or changed in the client's world): gone or rebuilt;
         // the rest where the part is now (a tweened anchored part).
-        let _t = rustudio_core::bench::scope("pl_static_track");
-        rustudio_core::bench::add("pl_statics", 0.0, self.link.statics.len() as u64);
+        let _t = studio_core::bench::scope("pl_static_track");
+        studio_core::bench::add("pl_statics", 0.0, self.link.statics.len() as u64);
         let mut stale: Vec<Ref> = Vec::new();
         for (r, sc) in &self.link.statics {
             match cp.parts.get(r) {
@@ -1022,7 +1022,7 @@ impl Physics {
     pub fn apply_remote_client_link(
         &mut self,
         server: &Document,
-        c2s: &rustudio_core::RefMap,
+        c2s: &studio_core::RefMap,
         sync: &ClientLinkSync,
     ) {
         if self.studio.is_none() || off() {
@@ -1472,7 +1472,7 @@ impl client::ClientSim {
     pub fn extract_remote_link(
         &self,
         cd: &Document,
-        c2s: &rustudio_core::RefMap,
+        c2s: &studio_core::RefMap,
         char_center: Option<Vec3>,
         char_speed: f32,
     ) -> (Vec<RemoteLinkCollider>, Vec<RemoteLinkProxy>) {
@@ -1663,7 +1663,7 @@ mod tests {
             materials: Vec::new(),
             moved: Vec::new(),
         };
-        let empty_c2s = rustudio_core::RefMap::default();
+        let empty_c2s = studio_core::RefMap::default();
         sp.apply_remote_client_link(&sdoc, &empty_c2s, &sync);
         for _ in 0..10 {
             let res = sp.step(&mut sdoc, 1.0 / 60.0);
@@ -1704,7 +1704,7 @@ mod tests {
         sp.set_touch_interest(interest);
         sp.sync(&mut sdoc);
 
-        let mut c2s = rustudio_core::RefMap::default();
+        let mut c2s = studio_core::RefMap::default();
         c2s.insert(lava, lava);
 
         // Move LavaPart up via ClientLinkSync::moved (simulating client PreRender).

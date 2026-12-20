@@ -373,7 +373,7 @@ pub fn agent() -> ureq::Agent {
             .timeout_per_read(Some(std::time::Duration::from_secs(60)))
             .max_idle_connections_per_host(32)
             .max_idle_connections(64)
-            .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("studio/", env!("CARGO_PKG_VERSION")))
             .build();
         crate::http::agent_with_config(config)
     });

@@ -50,9 +50,9 @@ mod tests {
   let (cookie,_)=crate::session::load_cookie(true).unwrap().unwrap();let session=Session::validate(cookie).unwrap();
   let mut c=Connection::connect(&session,Context{place:10000000000008,universe:10000000007,players:0}).unwrap();c.timeout(std::time::Duration::from_secs(3));
   println!("CSM handshake {:?}",c.read().unwrap());
-  c.invoke("Subscribe",json!(["rustudio_scratch_transport",0])).unwrap();
+  c.invoke("Subscribe",json!(["studio_scratch_transport",0])).unwrap();
   println!("CSM subscribe {:?}",c.read().unwrap());
-  c.invoke("Publish",json!(["rustudio_scratch_transport",json!({"Sent":1794128000.0,"Data":"scratch-only","TraceId":0,"TracingEnabled":false}).to_string(),0])).unwrap();
+  c.invoke("Publish",json!(["studio_scratch_transport",json!({"Sent":1794128000.0,"Data":"scratch-only","TraceId":0,"TracingEnabled":false}).to_string(),0])).unwrap();
   for _ in 0..4 {println!("CSM result {:?}",c.read().unwrap());}
  }
 }

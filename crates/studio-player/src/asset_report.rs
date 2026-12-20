@@ -1,12 +1,12 @@
 //! The asset report (round 23): every image and mesh a place's properties
-//! name, and whether rustudio shows it. `RUSTUDIO_ASSET_REPORT=FILE` writes
+//! name, and whether studio shows it. `STUDIO_ASSET_REPORT=FILE` writes
 //! it as JSON at each harness screenshot; tools/fidelity puts it in the
 //! place's report so a texture that stops loading shows up.
 //!
 //! Per id: `loaded`; `failed` with why (`not fetched: …` — the download's
 //! error, e.g. Roblox asking for a signed-in session — or `not decoded: …`);
 //! `downloading`; or `not requested` (the property is never read by the
-//! renderer: a rustudio gap).
+//! renderer: a studio gap).
 
 use std::collections::BTreeMap;
 
@@ -41,7 +41,7 @@ fn kind_of(prop: &str) -> Option<Kind> {
 }
 
 /// Workspace.Model.Part, as GetFullName.
-fn full_name(doc: &rustudio_core::doc::Document, r: rbx_dom_weak::types::Ref) -> String {
+fn full_name(doc: &studio_core::doc::Document, r: rbx_dom_weak::types::Ref) -> String {
     let root = doc.dom.root_ref();
     let mut names = Vec::new();
     let mut at = r;
@@ -91,7 +91,7 @@ impl Game {
             let (status, why) = status_of(
                 state,
                 self.assets.why_not(id),
-                rustudio_core::assets::content_fetch_status(id),
+                studio_core::assets::content_fetch_status(id),
             );
             let k = if *kind == Kind::Mesh { "mesh" } else { "image" };
             *summary.entry(k).or_default().entry(status.to_string()).or_default() += 1;
@@ -107,9 +107,9 @@ impl Game {
         json!({ "summary": summary, "ids": rows })
     }
 
-    /// RUSTUDIO_ASSET_REPORT: write the report (called at each harness shot).
+    /// STUDIO_ASSET_REPORT: write the report (called at each harness shot).
     pub fn write_asset_report(&self) {
-        let Some(path) = std::env::var_os("RUSTUDIO_ASSET_REPORT") else { return };
+        let Some(path) = std::env::var_os("STUDIO_ASSET_REPORT") else { return };
         let r = self.asset_report();
         let _ = std::fs::write(path, serde_json::to_string_pretty(&r).unwrap_or_default());
     }

@@ -64,7 +64,7 @@ local function open(self,class,name,invisibility)
     end
     if not localMode then
         if game.PlaceId==0 then error('You must publish this place to use MemoryStoreService.',0) end
-        error('rustudio: session MemoryStore backend is not implemented',0)
+        error('studio: session MemoryStore backend is not implemented',0)
     end
     -- (a name casts as a DataStore's does: every table is "{}", so an empty
     -- table and an array name one map; REE server stores_sync "memory

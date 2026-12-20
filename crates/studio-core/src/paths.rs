@@ -1,10 +1,10 @@
 //! Per-user folders. Linux (and the other XDG Unixes) keeps the layout
-//! rustudio has always used (`~/.local/share`, `~/.config`, `~/.local/state`,
+//! studio has always used (`~/.local/share`, `~/.config`, `~/.local/state`,
 //! `~/.cache`); Windows and macOS use their own folders through `dirs` (on
 //! Windows `%LOCALAPPDATA%` for data, state and cache, `%APPDATA%` for
 //! config; on macOS `~/Library/Application Support` for data, config and
 //! state, `~/Library/Caches` for caches), the same config folder
-//! rustudio-account uses.
+//! studio-account uses.
 //!
 //! iOS also uses `dirs` for internal data, config, state and caches in the app's
 //! Library directory. User-facing folders (Projects, Screenshots, Addons,
@@ -18,7 +18,7 @@ use std::path::PathBuf;
 /// The user's home folder ("." when it can't be found).
 pub fn home() -> PathBuf {
     #[cfg(target_arch = "wasm32")]
-    return PathBuf::from("/rustudio");
+    return PathBuf::from("/studio");
     #[cfg(target_os = "android")]
     {
         if let Some(d) = crate::android_ffi::files_dir() {
@@ -45,7 +45,7 @@ fn xdg(var: &str, fallback: &str) -> PathBuf {
 }
 
 /// Shared data: `~/.local/share` on Linux. Not `$XDG_DATA_HOME`, so files
-/// rustudio already put there (the content link, the Studio download) keep
+/// studio already put there (the content link, the Studio download) keep
 /// being found.
 pub fn data() -> PathBuf {
     #[cfg(target_arch = "wasm32")]
@@ -109,49 +109,49 @@ pub fn pictures() -> PathBuf {
 }
 
 /// User addons directory (`Documents/Addons` on iOS so it is visible in Files,
-/// `<data>/rustudio/addons` elsewhere).
+/// `<data>/studio/addons` elsewhere).
 pub fn addons() -> PathBuf {
     #[cfg(target_os = "ios")]
     {
         static MIGRATED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
         let target = home().join("Documents/Addons");
-        MIGRATED.get_or_init(|| migrate_dir_contents(&data().join("rustudio/addons"), &target));
+        MIGRATED.get_or_init(|| migrate_dir_contents(&data().join("studio/addons"), &target));
         return target;
     }
     #[cfg(not(target_os = "ios"))]
-    data().join("rustudio").join("addons")
+    data().join("studio").join("addons")
 }
 
 /// Local Plugins directory (`Documents/Plugins` on iOS so it is visible in
-/// Files, `<data>/rustudio/Plugins` elsewhere).
+/// Files, `<data>/studio/Plugins` elsewhere).
 pub fn plugins() -> PathBuf {
     #[cfg(target_os = "ios")]
     {
         static MIGRATED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
         let target = home().join("Documents/Plugins");
-        MIGRATED.get_or_init(|| migrate_dir_contents(&data().join("rustudio/Plugins"), &target));
+        MIGRATED.get_or_init(|| migrate_dir_contents(&data().join("studio/Plugins"), &target));
         return target;
     }
     #[cfg(not(target_os = "ios"))]
-    data().join("rustudio").join("Plugins")
+    data().join("studio").join("Plugins")
 }
 
 /// Local Auto-Recovery directory (`Documents/AutoSaves` on iOS so recovery
-/// files are accessible in Files, `<state>/rustudio/AutoSaves` elsewhere).
+/// files are accessible in Files, `<state>/studio/AutoSaves` elsewhere).
 pub fn autosaves() -> PathBuf {
     #[cfg(target_os = "ios")]
     {
         static MIGRATED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
         let target = home().join("Documents/AutoSaves");
-        MIGRATED.get_or_init(|| migrate_dir_contents(&state().join("rustudio/AutoSaves"), &target));
+        MIGRATED.get_or_init(|| migrate_dir_contents(&state().join("studio/AutoSaves"), &target));
         return target;
     }
     #[cfg(not(target_os = "ios"))]
-    state().join("rustudio").join("AutoSaves")
+    state().join("studio").join("AutoSaves")
 }
 
 /// Diagnostic logs directory (`Android/data/.../files/Logs` on Android,
-/// `Documents/Logs` on iOS, `<cache>/rustudio/logs` elsewhere).
+/// `Documents/Logs` on iOS, `<cache>/studio/logs` elsewhere).
 pub fn logs() -> PathBuf {
     #[cfg(target_os = "android")]
     if let Some(ext) = crate::android_ffi::logs_dir() {
@@ -161,11 +161,11 @@ pub fn logs() -> PathBuf {
     {
         static MIGRATED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
         let target = home().join("Documents/Logs");
-        MIGRATED.get_or_init(|| migrate_dir_contents(&cache().join("rustudio/logs"), &target));
+        MIGRATED.get_or_init(|| migrate_dir_contents(&cache().join("studio/logs"), &target));
         return target;
     }
     #[cfg(not(target_os = "ios"))]
-    cache().join("rustudio").join("logs")
+    cache().join("studio").join("logs")
 }
 
 /// Moves entries from a legacy app-private directory into a user-visible
@@ -234,7 +234,7 @@ pub fn installed_studio() -> Option<PathBuf> {
 /// Newest local Windows Roblox Studio install under `%LOCALAPPDATA%\Roblox\Versions`
 /// that contains `BuiltInPlugins/Optimized_Embedded_Signature`. Kept separate
 /// from [`installed_studio`] so `default_scripts::studio_dir()` continues to
-/// prefer rustudio's up-to-date CDN download over an older local install.
+/// prefer studio's up-to-date CDN download over an older local install.
 pub fn windows_studio_install() -> Option<PathBuf> {
     if !cfg!(target_os = "windows") {
         return None;
@@ -246,9 +246,9 @@ pub fn windows_studio_install() -> Option<PathBuf> {
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
-/// A data file that ships with rustudio (`api-dump.json`), wherever this
+/// A data file that ships with studio (`api-dump.json`), wherever this
 /// build keeps it: next to the executable, in a macOS app bundle's
-/// `Contents/Resources`, in `../share/rustudio` (an install prefix), else the
+/// `Contents/Resources`, in `../share/studio` (an install prefix), else the
 /// source tree it was built from (`cargo run`).
 pub fn resource(name: &str) -> PathBuf {
     #[cfg(target_os = "android")]
@@ -265,13 +265,13 @@ pub fn resource(name: &str) -> PathBuf {
         .and_then(|e| e.canonicalize().ok())
         .and_then(|e| e.parent().map(std::path::Path::to_path_buf));
     if let Some(dir) = exe_dir {
-        for p in [dir.join(name), dir.join("../Resources").join(name), dir.join("../share/rustudio").join(name)] {
+        for p in [dir.join(name), dir.join("../Resources").join(name), dir.join("../share/studio").join(name)] {
             if p.is_file() {
                 return p;
             }
         }
     }
-    // (crates/rustudio-core: the root crate's folder, where api-dump.json is)
+    // (crates/studio-core: the root crate's folder, where api-dump.json is)
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(name)
 }
 
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn migrate_dir_contents_moves_and_preserves_existing() {
-        let base = std::env::temp_dir().join(format!("rustudio-migrate-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("studio-migrate-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let legacy = base.join("legacy");
         let target = base.join("target");

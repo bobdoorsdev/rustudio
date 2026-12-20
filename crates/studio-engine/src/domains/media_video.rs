@@ -1,5 +1,5 @@
 //! Video for the media domain: a WebM (Matroska) demuxer, VP8 / VP9
-//! decoding through the system's libvpx (loaded with dlopen, so rustudio
+//! decoding through the system's libvpx (loaded with dlopen, so studio
 //! still starts without it: videos then load but show no frames), YUV →
 //! RGBA, and per-video worker threads that keep the frame for the current
 //! playback time in the EditableImage texture store (editable.rs
@@ -64,7 +64,7 @@ fn vpx() -> Option<&'static Vpx> {
     static LIB: OnceLock<Option<Vpx>> = OnceLock::new();
     LIB.get_or_init(|| unsafe {
         let mut h = std::ptr::null_mut();
-        for name in rustudio_core::platform::shared_library_names("vpx", &["12", "11", "9"]) {
+        for name in studio_core::platform::shared_library_names("vpx", &["12", "11", "9"]) {
             h = libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
             if !h.is_null() {
                 break;
@@ -296,7 +296,7 @@ fn opus() -> Option<&'static Opus> {
     static LIB: OnceLock<Option<Opus>> = OnceLock::new();
     LIB.get_or_init(|| unsafe {
         let mut h = std::ptr::null_mut();
-        for name in rustudio_core::platform::shared_library_names("opus", &["0"]) {
+        for name in studio_core::platform::shared_library_names("opus", &["0"]) {
             h = libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
             if !h.is_null() {
                 break;
@@ -543,7 +543,7 @@ impl Stream {
         let key = Ref::new();
         let (tx, rx): (Sender<f64>, Receiver<f64>) = channel();
         std::thread::Builder::new()
-            .name("rustudio-video".into())
+            .name("studio-video".into())
             .spawn(move || {
                 let mut shown = f64::NAN;
                 while let Ok(mut t) = rx.recv() {
@@ -629,6 +629,6 @@ mod tests {
     }
 
     fn dirs_assets() -> Option<std::path::PathBuf> {
-        Some(rustudio_core::paths::data().join("rustudio/assets"))
+        Some(studio_core::paths::data().join("studio/assets"))
     }
 }

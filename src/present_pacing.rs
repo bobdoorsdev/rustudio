@@ -15,11 +15,11 @@
 //! vblank the compositor latches on, so one frame is shown each refresh.
 //! Without the protocol the window keeps winit's one-callback pacing.
 
-use rustudio_core::time::{Duration, Instant};
+use studio_core::time::{Duration, Instant};
 
 use eframe::egui_wgpu::{self, winit::PresentStage};
 
-/// Watches the root window's paint (and traces it, `RUSTUDIO_PRESENT_TRACE`).
+/// Watches the root window's paint (and traces it, `STUDIO_PRESENT_TRACE`).
 pub fn install() {
     egui_wgpu::winit::set_present_observer(observe);
 }
@@ -168,7 +168,7 @@ mod wayland {
         let want = if BYPASS_FRAME_CALLBACK.load(Ordering::Relaxed) {
             0
         } else if vblank().is_some() {
-            rustudio_core::mech::PRESENT_FRAMES_IN_FLIGHT
+            studio_core::mech::PRESENT_FRAMES_IN_FLIGHT
         } else {
             1
         };
@@ -206,7 +206,7 @@ mod wayland {
         let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), handle.surface.as_ptr().cast()) }.ok()?;
         let surface = WlSurface::from_id(&conn, id).ok()?;
         let _ = std::thread::Builder::new()
-            .name("rustudio-present-feedback".into())
+            .name("studio-present-feedback".into())
             .spawn(move || while queue.blocking_dispatch(&mut State).is_ok() {});
         Some(Mutex::new(Feedback { qh, presentation, surface }))
     }

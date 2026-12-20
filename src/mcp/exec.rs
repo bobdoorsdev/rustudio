@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use rustudio_core::time::{Duration, Instant};
-use rustudio_engine::runtime::Side;
+use studio_core::time::{Duration, Instant};
+use studio_engine::runtime::Side;
 use serde_json::{json, Value as J};
 
 use super::server::ToolResult;
@@ -38,7 +38,7 @@ fn flag(a: &J, k: &str, d: bool) -> bool {
 fn path_arg(a: &J, k: &str) -> R<PathBuf> {
     let p = PathBuf::from(req(a, k)?);
     if !p.is_absolute() {
-        return Err(format!("\"{k}\" must be an absolute path (rustudio's working folder isn't the agent's)"));
+        return Err(format!("\"{k}\" must be an absolute path (studio's working folder isn't the agent's)"));
     }
     Ok(p)
 }
@@ -58,7 +58,7 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 fn class_exists(class: &str) -> bool {
-    rustudio_core::doc::db().classes.contains_key(class)
+    studio_core::doc::db().classes.contains_key(class)
 }
 
 impl Editor {
@@ -408,7 +408,7 @@ impl Editor {
     }
 
     fn mcp_get_bytecode(&self, a: &J) -> R<ToolResult> {
-        use rustudio_engine::bytecode_dump::{self, BytecodeDumpOptions, NativeTarget};
+        use studio_engine::bytecode_dump::{self, BytecodeDumpOptions, NativeTarget};
 
         let (script_label, chunk_name, src) = if let Some(inline) = s(a, "source") {
             let label = s(a, "path").unwrap_or("<inline>").to_string();
@@ -612,7 +612,7 @@ impl Editor {
         let mut hits = Vec::new();
         let mut total = 0;
         for inst in doc.dom.descendants() {
-            if !rustudio_core::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
+            if !studio_core::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
                 continue;
             }
             let Some(Variant::String(src)) = inst.properties.get(&ustr("Source")) else { continue };
@@ -681,7 +681,7 @@ impl Editor {
             None => {
                 #[cfg(target_arch = "wasm32")]
                 {
-                    return Err("Edit-mode Luau eval isn't available in Rustudio Web yet. Use set_properties / set_source / create_instance in edit mode, or start play and pass target \"server\" or \"client\".".into());
+                    return Err("Edit-mode Luau eval isn't available in Studio Web yet. Use set_properties / set_source / create_instance in edit mode, or start play and pass target \"server\" or \"client\".".into());
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 {
@@ -691,18 +691,18 @@ impl Editor {
                     if self.place_loading() {
                         return Err("A place is still loading; try again when it has opened.".into());
                     }
-                    let identity = rustudio_engine::runtime::security::COMMAND;
+                    let identity = studio_engine::runtime::security::COMMAND;
                     self.edit_audio_tick();
                     let ea_len = self.game.edit_audio.lengths.clone();
                     let sync_done = self.plugins.with_edit_vm(&mut self.game.doc, |rt| -> R<Option<J>> {
-                        if let Ok(mut w) = rustudio_engine::runtime::world(&rt.lua) {
+                        if let Ok(mut w) = studio_engine::runtime::world(&rt.lua) {
                             for (&r, &len) in &ea_len {
                                 w.input.sound_len.insert(r, len);
                             }
                         }
-                        rustudio_player::luau_eval::start(&rt.lua, &code, id, identity)?;
+                        studio_player::luau_eval::start(&rt.lua, &code, id, identity)?;
                         rt.dispatch();
-                        Ok(rustudio_player::luau_eval::poll(&rt.lua, id))
+                        Ok(studio_player::luau_eval::poll(&rt.lua, id))
                     })??;
                     self.edit_audio_tick();
                     if sync_done.is_some() {
@@ -730,7 +730,7 @@ impl Editor {
             None => {
                 #[cfg(not(target_arch = "wasm32"))]
                 {
-                    match self.plugins.with_edit_vm(&mut self.game.doc, |rt| rustudio_player::luau_eval::poll(&rt.lua, id)) {
+                    match self.plugins.with_edit_vm(&mut self.game.doc, |rt| studio_player::luau_eval::poll(&rt.lua, id)) {
                         Ok(r) => r,
                         Err(e) => Some(json!({ "ok": false, "error": e })),
                     }
@@ -760,7 +760,7 @@ impl Editor {
                 },
                 "Parent" => errors.push("Parent: use move_instance".into()),
                 "ClassName" => errors.push("ClassName can't change".into()),
-                _ => match rustudio_core::project_values::resolve(class, k, v) {
+                _ => match studio_core::project_values::resolve(class, k, v) {
                     Ok(x) => out.push(x),
                     Err(e) => errors.push(format!("{k}: {e}")),
                 },
@@ -789,7 +789,7 @@ impl Editor {
                     cur.remove(k.as_str());
                     continue;
                 }
-                match rustudio_core::project_values::resolve(&class, "Attributes", &json!({ "Attributes": { k.clone(): v } })) {
+                match studio_core::project_values::resolve(&class, "Attributes", &json!({ "Attributes": { k.clone(): v } })) {
                     Ok((_, Variant::Attributes(one))) => {
                         if let Some(x) = one.get(k.as_str()) {
                             cur.insert(k.clone(), x.clone());
@@ -834,7 +834,7 @@ impl Editor {
         let r = self.mcp_resolve(req(a, "path")?)?;
         let src = req(a, "source")?.to_string();
         let class = self.game.doc.class_of(r).ok_or("gone")?;
-        if !rustudio_core::doc::is_a(class.as_str(), "LuaSourceContainer") {
+        if !studio_core::doc::is_a(class.as_str(), "LuaSourceContainer") {
             return Err(format!("{} is a {class}, not a script", tree::path(&self.game.doc, r)));
         }
         let lines = src.lines().count();
@@ -921,7 +921,7 @@ impl Editor {
                 return Err("Nothing was moved: services and the DataModel stay where they are".into());
             }
             if self.game.doc.dom.get_by_ref(r).map(|i| i.parent()) != Some(p) && self.game.doc.reparent(&[r], p) == 0 {
-                return Err("Nothing was moved: rustudio refused that parent".into());
+                return Err("Nothing was moved: studio refused that parent".into());
             }
         }
         if let Some(n) = name {
@@ -938,7 +938,7 @@ impl Editor {
             None => self.game.doc.workspace().ok_or("no Workspace")?,
         };
         let bytes = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        rustudio_core::doc::Document::decode(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        studio_core::doc::Document::decode(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
         let refs = self.game.doc.paste(&bytes, parent, "Insert model (MCP)");
         Ok(ToolResult::json(&json!({ "inserted": refs.iter().map(|r| tree::path(&self.game.doc, *r)).collect::<Vec<_>>() })))
     }
@@ -958,7 +958,7 @@ impl Editor {
         report["dry_run"] = json!(dry);
         if !dry {
             let (made, set, gone) = project_apply::apply(&mut self.game.doc, plan)?;
-            for r in self.game.doc.dom.descendants().filter(|i| rustudio_core::doc::is_a(i.class.as_str(), "LuaSourceContainer")).map(|i| i.referent()).collect::<Vec<_>>() {
+            for r in self.game.doc.dom.descendants().filter(|i| studio_core::doc::is_a(i.class.as_str(), "LuaSourceContainer")).map(|i| i.referent()).collect::<Vec<_>>() {
                 if let (Some(buf), Some(Variant::String(src))) = (self.scripts.bufs.get_mut(&r), self.game.doc.prop(r, "Source")) {
                     buf.text = src;
                 }
@@ -1143,7 +1143,7 @@ impl Editor {
             let at = now + num(st, "at").unwrap_or(0.0).max(0.0) as f32;
             let bad = |what: &str| format!("Nothing was sent. step {}: {what}", i + 1);
             if let Some(k) = s(st, "key") {
-                let (key, mods) = rustudio_player::run_harness::parse_harness_key(k).ok_or_else(|| bad(&format!("{k:?} isn't a key name (egui names: A, Space, Enter, ArrowUp, F1, ctrl+a…)")))?;
+                let (key, mods) = studio_player::run_harness::parse_harness_key(k).ok_or_else(|| bad(&format!("{k:?} isn't a key name (egui names: A, Space, Enter, ArrowUp, F1, ctrl+a…)")))?;
                 match num(st, "hold") {
                     Some(h) if h > 0.0 => {
                         out.push((at, H::KeyState(key, mods, true)));
@@ -1242,7 +1242,7 @@ impl Editor {
                 return false;
             }
             let dir = d / len;
-            let ray = rustudio_core::math::Ray { origin: from, dir };
+            let ray = studio_core::math::Ray { origin: from, dir };
             let mut blocked = false;
             self.game.scene.raycast_candidates(from, dir, len - 0.5, |_i, sp, max_t| {
                 if blocked || own.contains(&sp.r) || sp.draw.alpha <= 0.02 {
@@ -1265,9 +1265,9 @@ impl Editor {
             let mut t = start;
             while t < len - 1.0 {
                 let p = from + dir * t;
-                let c = (p / rustudio_core::terrain::VOXEL).floor();
+                let c = (p / studio_core::terrain::VOXEL).floor();
                 let (m, occ) = v.get(c.x as i32, c.y as i32, c.z as i32);
-                if m != 0 && !rustudio_core::terrain::is_water(m) && occ > 0.5 {
+                if m != 0 && !studio_core::terrain::is_water(m) && occ > 0.5 {
                     return true;
                 }
                 t += 2.0;
@@ -1423,7 +1423,7 @@ impl Editor {
             self.stop_play();
         }
         self.cloud.open_error = None;
-        rustudio_account::session::set_place_context(place);
+        studio_account::session::set_place_context(place);
         self.perform_open_cloud(place, a.get("version").and_then(|v| v.as_u64()), flag(a, "local_copy", false));
         Ok(Step::Wait(Op::Load { live: false, frames: 0 }, Duration::from_secs(300)))
     }
@@ -1434,7 +1434,7 @@ impl Editor {
         let read_only = a
             .get("read_only")
             .and_then(|v| v.as_bool())
-            .unwrap_or_else(rustudio_core::rustudio_settings::team_create_read_only);
+            .unwrap_or_else(studio_core::studio_settings::team_create_read_only);
         if self.live_team_create_ids() == Some((universe, place)) && self.live_team_create_read_only() == read_only {
             return Ok(Step::Done(ToolResult::text("Already in that Team Create session")));
         }
@@ -1516,7 +1516,7 @@ impl Editor {
             Some(v) => Some(v.as_u64().ok_or("expected_price must be a non-negative integer")?),
         };
         let resolve_image_id = flag(a, "resolve_image_id", true);
-        let (session, user_id) = if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+        let (session, user_id) = if std::env::var_os("STUDIO_NO_SESSION").is_some() {
             None
         } else {
             self.game
@@ -1536,7 +1536,7 @@ impl Editor {
         };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
-            .name("rustudio-mcp-upload".into())
+            .name("studio-mcp-upload".into())
             .spawn(move || {
                 let res = crate::asset_manager::api::upload_import_item_ex(
                     &session,
@@ -1575,7 +1575,7 @@ impl Editor {
             None | Some(J::Null) => None,
             Some(_) => Some(path_arg(a, "manifest_path")?),
         };
-        let (session, user_id) = if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
+        let (session, user_id) = if std::env::var_os("STUDIO_NO_SESSION").is_some() {
             None
         } else {
             self.game
@@ -1589,7 +1589,7 @@ impl Editor {
         let timeout_secs = (total as u64 * 15).clamp(180, 1140);
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
-            .name("rustudio-mcp-upload-batch".into())
+            .name("studio-mcp-upload-batch".into())
             .spawn(move || {
                 use std::sync::atomic::{AtomicUsize, Ordering};
                 use std::sync::{Arc, Mutex};
@@ -1599,7 +1599,7 @@ impl Editor {
                     Arc::new(Mutex::new((0..total).map(|_| None).collect()));
                 let jobs = Arc::new(jobs);
 
-                let run_one = |sess: &rustudio_account::session::Session, idx: usize| -> BatchUploadEntry {
+                let run_one = |sess: &studio_account::session::Session, idx: usize| -> BatchUploadEntry {
                     let (item, asset_id) = &jobs[idx];
                     let t0 = Instant::now();
                     let result = crate::asset_manager::api::upload_import_item_ex(
@@ -1641,7 +1641,7 @@ impl Editor {
                     let jobs = jobs.clone();
                     let slots = slots.clone();
                     let next = next.clone();
-                    let builder = std::thread::Builder::new().name(format!("rustudio-mcp-up-{w}"));
+                    let builder = std::thread::Builder::new().name(format!("studio-mcp-up-{w}"));
                     if let Ok(h) = builder.spawn(move || loop {
                         let idx = next.fetch_add(1, Ordering::Relaxed);
                         if idx >= jobs.len() {
@@ -1714,33 +1714,33 @@ impl Editor {
             Some(_) => Some(path_arg(a, "save_path")?),
         };
 
-        let prev_cfg = rustudio_core::profiler::config();
-        let was_paused = rustudio_core::profiler::status().paused;
-        let prev_script_live = rustudio_engine::script_profiler::live();
-        let prev_script_recording = rustudio_engine::script_profiler::recording();
-        let prev_script_exact = rustudio_engine::script_profiler::exact();
-        let prev_sample_hz = rustudio_engine::script_profiler::sample_hz();
+        let prev_cfg = studio_core::profiler::config();
+        let was_paused = studio_core::profiler::status().paused;
+        let prev_script_live = studio_engine::script_profiler::live();
+        let prev_script_recording = studio_engine::script_profiler::recording();
+        let prev_script_exact = studio_engine::script_profiler::exact();
+        let prev_sample_hz = studio_engine::script_profiler::sample_hz();
 
         let mut cfg = prev_cfg.clone();
         cfg.history_secs = cfg.history_secs.max(seconds as f32 + 2.0);
         cfg.instr_mode = instr;
         cfg.gpu_timing = gpu;
-        rustudio_core::profiler::set_context(&format!("{} · {}", self.mcp_mode(), self.game.doc.title));
-        rustudio_core::profiler::set_config(cfg);
-        rustudio_core::profiler::enable();
-        rustudio_core::profiler::resume();
-        rustudio_core::profiler::clear();
+        studio_core::profiler::set_context(&format!("{} · {}", self.mcp_mode(), self.game.doc.title));
+        studio_core::profiler::set_config(cfg);
+        studio_core::profiler::enable();
+        studio_core::profiler::resume();
+        studio_core::profiler::clear();
 
         if capture_scripts {
             if let Some(hz) = sample_hz {
-                rustudio_engine::script_profiler::set_sample_hz(hz);
+                studio_engine::script_profiler::set_sample_hz(hz);
             }
             if exact {
-                rustudio_engine::script_profiler::set_exact(true);
-                rustudio_engine::script_profiler::clear_recording();
+                studio_engine::script_profiler::set_exact(true);
+                studio_engine::script_profiler::clear_recording();
             } else {
-                rustudio_engine::script_profiler::set_exact(false);
-                rustudio_engine::script_profiler::start_recording(true);
+                studio_engine::script_profiler::set_exact(false);
+                studio_engine::script_profiler::start_recording(true);
             }
         }
 
@@ -2089,10 +2089,10 @@ impl Editor {
                 if started.elapsed() < *duration {
                     return None;
                 }
-                rustudio_core::profiler::pause();
-                let mut cap = rustudio_core::profiler::snapshot();
+                studio_core::profiler::pause();
+                let mut cap = studio_core::profiler::snapshot();
                 if *capture_scripts && !cap.extensions.contains_key("scripts") {
-                    let snap = rustudio_engine::script_profiler::snapshot();
+                    let snap = studio_engine::script_profiler::snapshot();
                     if !snap.scripts.is_empty() || snap.samples > 0 {
                         cap.extensions.insert("scripts".into(), snap.to_json());
                     }
@@ -2105,11 +2105,11 @@ impl Editor {
                             return Some(ToolResult::error(format!("{}: {e}", dir.display())));
                         }
                     }
-                    if let Err(e) = rustudio_core::profiler::export::save(&cap, p) {
+                    if let Err(e) = studio_core::profiler::export::save(&cap, p) {
                         return Some(ToolResult::error(format!("{}: {e}", p.display())));
                     }
                 }
-                let mut report = rustudio_core::profiler::report::report_json(&cap, *top, *spikes);
+                let mut report = studio_core::profiler::report::report_json(&cap, *top, *spikes);
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Some(p) = save_path.as_deref() {
                     report["saved_to"] = json!(p.display().to_string());
@@ -2121,13 +2121,13 @@ impl Editor {
             Op::PixelInspect { uv, include_shader_probe, requested, start_seq } => {
                 if self.app_suspended {
                     return Some(ToolResult::error(
-                        "inspect_pixel is unavailable while Rustudio is in the background",
+                        "inspect_pixel is unavailable while Studio is in the background",
                     ));
                 }
                 if !*requested {
                     *requested = true;
-                    rustudio_core::profiler::pixel_inspect::request_pick(
-                        rustudio_core::profiler::pixel_inspect::PixelPickRequest {
+                    studio_core::profiler::pixel_inspect::request_pick(
+                        studio_core::profiler::pixel_inspect::PixelPickRequest {
                             uv: *uv,
                             include_shader_probe: *include_shader_probe,
                         },
@@ -2135,7 +2135,7 @@ impl Editor {
                     ctx.request_repaint();
                     return None;
                 }
-                if let Some(res) = rustudio_core::profiler::pixel_inspect::latest_result() {
+                if let Some(res) = studio_core::profiler::pixel_inspect::latest_result() {
                     if res.seq > *start_seq {
                         return Some(ToolResult::json(&json!(res)));
                     }
@@ -2153,7 +2153,7 @@ impl Editor {
                     None => {
                         #[cfg(not(target_arch = "wasm32"))]
                         {
-                            let _ = self.plugins.with_edit_vm(&mut self.game.doc, |rt| rustudio_player::luau_eval::forget(&rt.lua, *id));
+                            let _ = self.plugins.with_edit_vm(&mut self.game.doc, |rt| studio_player::luau_eval::forget(&rt.lua, *id));
                             self.game.doc.commit_pending_script_changes("Run Luau (MCP)");
                         }
                     }
@@ -2161,14 +2161,14 @@ impl Editor {
                     Some(_) => {}
                 }
                 let output = self.mcp.output.text_since(*out_from, 200);
-                let mut r = ToolResult::json(&json!({ "error": "still running at the timeout; it keeps running in rustudio, its return values are dropped", "output": output }));
+                let mut r = ToolResult::json(&json!({ "error": "still running at the timeout; it keeps running in studio, its return values are dropped", "output": output }));
                 r.is_error = true;
                 r
             }
             #[cfg(not(target_arch = "wasm32"))]
             Op::ShotPath { next, poses, dir, .. } => ToolResult::error(format!("shot_path ran out of time after {next} of {} frames (saved in {})", poses.len(), dir.display())),
             Op::Shot { .. } => ToolResult::error(if self.app_suspended {
-                "The screenshot didn't come back because Rustudio is in the background; bring Rustudio to the foreground and retry"
+                "The screenshot didn't come back because Studio is in the background; bring Studio to the foreground and retry"
             } else {
                 "The screenshot didn't come back"
             }),
@@ -2192,7 +2192,7 @@ impl Editor {
             Op::BgJson { label, .. } => ToolResult::error(format!("{label} timed out")),
             Op::Profile { .. } => ToolResult::error("Profile capture timed out"),
             Op::PixelInspect { .. } => ToolResult::error(if self.app_suspended {
-                "Pixel inspect timed out because Rustudio is in the background"
+                "Pixel inspect timed out because Studio is in the background"
             } else {
                 "Pixel inspect timed out waiting for the viewport frame"
             }),
@@ -2201,7 +2201,7 @@ impl Editor {
 
     fn mcp_inspect_pixel(&mut self, a: &J) -> R<Step> {
         if self.app_suspended {
-            return Err("Rustudio is in the background; bring it to the foreground and retry".into());
+            return Err("Studio is in the background; bring it to the foreground and retry".into());
         }
         let disp = self
             .game
@@ -2222,7 +2222,7 @@ impl Editor {
             .get("include_shader_probe")
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
-        let start_seq = rustudio_core::profiler::pixel_inspect::latest_result()
+        let start_seq = studio_core::profiler::pixel_inspect::latest_result()
             .map_or(0, |r| r.seq);
         Ok(Step::Wait(
             Op::PixelInspect {
@@ -2252,7 +2252,7 @@ impl Editor {
             let ready = self.game.viewport_rect.is_positive()
                 && !self.place_loading()
                 && self.game.draw_cache.waiting.is_empty()
-                && rustudio_core::assets::content_queue_size() == 0
+                && studio_core::assets::content_queue_size() == 0
                 && !self.game.assets.busy()
                 && !self.game.textures.decoding();
             if !ready && asked.elapsed() < Duration::from_secs(20) {
@@ -2306,7 +2306,7 @@ impl Editor {
             let ready = self.game.viewport_rect.is_positive()
                 && !self.place_loading()
                 && self.game.draw_cache.waiting.is_empty()
-                && rustudio_core::assets::content_queue_size() == 0
+                && studio_core::assets::content_queue_size() == 0
                 && !self.game.assets.busy()
                 && !self.game.textures.decoding();
             if !ready && asked.elapsed() < Duration::from_secs(12) {
@@ -2399,9 +2399,9 @@ fn profile_diff(a: &J) -> R<ToolResult> {
     let before = path_arg(a, "before")?;
     let after = path_arg(a, "after")?;
     let top = num(a, "top").unwrap_or(25.0).clamp(1.0, 200.0) as usize;
-    let ca = rustudio_core::profiler::export::open(&before).map_err(|e| format!("{}: {e}", before.display()))?;
-    let cb = rustudio_core::profiler::export::open(&after).map_err(|e| format!("{}: {e}", after.display()))?;
-    Ok(ToolResult::json(&rustudio_core::profiler::report::diff_json(&ca, &cb, top)))
+    let ca = studio_core::profiler::export::open(&before).map_err(|e| format!("{}: {e}", before.display()))?;
+    let cb = studio_core::profiler::export::open(&after).map_err(|e| format!("{}: {e}", after.display()))?;
+    Ok(ToolResult::json(&studio_core::profiler::report::diff_json(&ca, &cb, top)))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2607,13 +2607,13 @@ mod tests {
 
     #[test]
     fn profile_diff_compares_saved_rsprof_captures() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-prof-diff-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-mcp-prof-diff-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let a_path = dir.join("a.rsprof");
         let b_path = dir.join("b.rsprof");
-        let cap = rustudio_core::profiler::Capture::new();
-        rustudio_core::profiler::export::save(&cap, &a_path).unwrap();
-        rustudio_core::profiler::export::save(&cap, &b_path).unwrap();
+        let cap = studio_core::profiler::Capture::new();
+        studio_core::profiler::export::save(&cap, &a_path).unwrap();
+        studio_core::profiler::export::save(&cap, &b_path).unwrap();
 
         let res = super::profile_diff(&json!({
             "before": a_path.display().to_string(),
@@ -2624,23 +2624,23 @@ mod tests {
         assert!(!res.is_error);
         let text = res.summary();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(v["schema"].as_str(), Some("rustudio-profile-diff/1"));
+        assert_eq!(v["schema"].as_str(), Some("studio-profile-diff/1"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn profile_guard_restores_profiler_on_drop() {
-        let prev_cfg = rustudio_core::profiler::config();
-        let was_enabled = rustudio_core::profiler::is_enabled();
-        let was_paused = rustudio_core::profiler::status().paused;
-        let prev_live = rustudio_engine::script_profiler::live();
-        let prev_rec = rustudio_engine::script_profiler::recording();
-        let prev_exact = rustudio_engine::script_profiler::exact();
-        let prev_hz = rustudio_engine::script_profiler::sample_hz();
+        let prev_cfg = studio_core::profiler::config();
+        let was_enabled = studio_core::profiler::is_enabled();
+        let was_paused = studio_core::profiler::status().paused;
+        let prev_live = studio_engine::script_profiler::live();
+        let prev_rec = studio_engine::script_profiler::recording();
+        let prev_exact = studio_engine::script_profiler::exact();
+        let prev_hz = studio_engine::script_profiler::sample_hz();
 
-        rustudio_core::profiler::enable();
-        rustudio_engine::script_profiler::set_sample_hz(500);
-        rustudio_engine::script_profiler::start_recording(true);
+        studio_core::profiler::enable();
+        studio_engine::script_profiler::set_sample_hz(500);
+        studio_engine::script_profiler::start_recording(true);
         {
             let _guard = super::ProfileGuard::new(
                 prev_cfg.clone(),
@@ -2651,19 +2651,19 @@ mod tests {
                 prev_exact,
                 prev_hz,
             );
-            assert!(rustudio_core::profiler::is_enabled());
-            assert!(rustudio_engine::script_profiler::recording());
+            assert!(studio_core::profiler::is_enabled());
+            assert!(studio_engine::script_profiler::recording());
         }
-        assert_eq!(rustudio_core::profiler::is_enabled(), was_enabled);
-        assert_eq!(rustudio_engine::script_profiler::recording(), prev_rec);
-        assert_eq!(rustudio_engine::script_profiler::live(), prev_live);
-        assert_eq!(rustudio_engine::script_profiler::exact(), prev_exact);
-        assert_eq!(rustudio_engine::script_profiler::sample_hz(), prev_hz);
+        assert_eq!(studio_core::profiler::is_enabled(), was_enabled);
+        assert_eq!(studio_engine::script_profiler::recording(), prev_rec);
+        assert_eq!(studio_engine::script_profiler::live(), prev_live);
+        assert_eq!(studio_engine::script_profiler::exact(), prev_exact);
+        assert_eq!(studio_engine::script_profiler::sample_hz(), prev_hz);
     }
 
     #[test]
     fn collect_batch_upload_items_scans_dir_and_parses_file_objects() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-batch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-mcp-batch-{}", std::process::id()));
         let sub = dir.join("nested");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&sub).unwrap();
@@ -2711,7 +2711,7 @@ mod tests {
     #[test]
     fn mcp_get_bytecode_inline_filter_and_error() {
         let ctx = egui::Context::default();
-        let app = crate::app::RustudioApp::new_in(
+        let app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2776,7 +2776,7 @@ mod tests {
     fn frame_shot_rejects_relative_path_and_frames_point() {
         use crate::mcp::{Op, Step};
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2807,7 +2807,7 @@ mod tests {
     fn shot_path_refuses_overwrite_by_default() {
         use crate::mcp::{Op, Step};
         let ctx = egui::Context::default();
-        let mut app = crate::app::RustudioApp::new_in(
+        let mut app = crate::app::StudioApp::new_in(
             &ctx,
             None,
             None,
@@ -2815,7 +2815,7 @@ mod tests {
             crate::app::Harness::test_empty(),
             false,
         );
-        let dir = std::env::temp_dir().join(format!("rustudio-shot-path-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("studio-shot-path-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("0000.png"), b"existing").unwrap();

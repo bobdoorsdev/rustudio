@@ -137,7 +137,7 @@ for ABI in "${ABIS[@]}"; do
 
     rustup target add "$RUST_TARGET" >/dev/null 2>&1 || true
 
-    echo "==> Building rustudio-android ($ABI / $RUST_TARGET, profile=$PROFILE)"
+    echo "==> Building studio-android ($ABI / $RUST_TARGET, profile=$PROFILE)"
     CC_BIN="$TOOLCHAIN/${CLANG_PREFIX}-clang"
     CXX_BIN="$TOOLCHAIN/${CLANG_PREFIX}-clang++"
     AR_BIN="$TOOLCHAIN/llvm-ar"
@@ -147,7 +147,7 @@ for ABI in "${ABIS[@]}"; do
         "CXX_${ENV_KEY}=$CXX_BIN" \
         "AR_${ENV_KEY}=$AR_BIN" \
         "${CARGO_LINKER_VAR}=$CC_BIN" \
-        cargo build -p rustudio-android --profile "$PROFILE" $LOCKED --target "$RUST_TARGET"
+        cargo build -p studio-android --profile "$PROFILE" $LOCKED --target "$RUST_TARGET"
 
     SO_SRC="$ROOT/target/$RUST_TARGET/$PROFILE/libstudio.so"
     mkdir -p "$STAGE/apk/lib/$ABI"

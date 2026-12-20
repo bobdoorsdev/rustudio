@@ -1,5 +1,5 @@
 //! How long a frame may spend applying replicated changes: Roblox's client
-//! packet budget, used by Play's replication (rustudio-engine
+//! packet budget, used by Play's replication (studio-engine
 //! `replicate.rs`) and open to any other apply of replicated changes.
 //!
 //! The budget has two modes [verified: matches Roblox; values in

@@ -1,12 +1,12 @@
 //! Play and Stop reset process-wide graphics settings. Run this lifecycle
 //! in its own test binary so parallel player tests cannot reset them mid-play.
 
-use rustudio_engine::runtime::{RunMode, Side};
-use rustudio_player::game::Game;
+use studio_engine::runtime::{RunMode, Side};
+use studio_player::game::Game;
 
 #[test]
 fn first_play_hydrates_persisted_saved_quality_level() {
-    use rustudio_engine::runtime::domains::services;
+    use studio_engine::runtime::domains::services;
 
     struct Guard(std::path::PathBuf);
     impl Drop for Guard {
@@ -18,7 +18,7 @@ fn first_play_hydrates_persisted_saved_quality_level() {
     }
 
     let path = std::env::temp_dir().join(format!(
-        "rustudio-test-ugs-quality-{}-{}.json",
+        "studio-test-ugs-quality-{}-{}.json",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -32,7 +32,7 @@ fn first_play_hydrates_persisted_saved_quality_level() {
     .unwrap();
     let _guard = Guard(path.clone());
     services::set_test_ugs_settings_file(Some(path.clone()));
-    // Simulate a fresh Rustudio launch where KEEP_UGS_PERSIST starts false.
+    // Simulate a fresh Studio launch where KEEP_UGS_PERSIST starts false.
     services::set_keep_game_settings(false);
 
     let mut game = Game::new(None);
@@ -52,7 +52,7 @@ fn first_play_hydrates_persisted_saved_quality_level() {
         ),
         None
     );
-    assert_eq!(rustudio_engine::gui::share().saved_quality, Some(10));
+    assert_eq!(studio_engine::gui::share().saved_quality, Some(10));
 
     // Updating SavedQualityLevel persists to disk and survives the next Play.
     assert_eq!(
@@ -62,7 +62,7 @@ fn first_play_hydrates_persisted_saved_quality_level() {
             UserSettings():GetService("UserGameSettings").SavedQualityLevel =
                 Enum.SavedQualitySetting.QualityLevel7
             "#,
-            rustudio_engine::runtime::security::CORE,
+            studio_engine::runtime::security::CORE,
         ),
         None
     );
@@ -83,6 +83,6 @@ fn first_play_hydrates_persisted_saved_quality_level() {
         ),
         None
     );
-    assert_eq!(rustudio_engine::gui::share().saved_quality, Some(7));
+    assert_eq!(studio_engine::gui::share().saved_quality, Some(7));
     game.stop_play(&mut ());
 }

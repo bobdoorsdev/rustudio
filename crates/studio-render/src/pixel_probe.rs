@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use egui_wgpu::wgpu;
-use rustudio_core::profiler::pixel_inspect::{
+use studio_core::profiler::pixel_inspect::{
     ColorSpace, GuiLayerHit, LightingAttribution, PassTap, PixelInspectResult,
     ShaderFragmentSample, ShaderProbeReport, WorldHit,
 };

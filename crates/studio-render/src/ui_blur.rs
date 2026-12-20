@@ -2,7 +2,7 @@
 //! prevents egui from batching adjacent backdrops into a single capture.
 use egui::{Rect, TextureId};
 use egui_wgpu::{Backdrop, BackdropUsage, CallbackResources, wgpu};
-use rustudio_core::{beta, mech};
+use studio_core::{beta, mech};
 use std::sync::atomic::{AtomicU32, Ordering};
 use wgpu::util::DeviceExt;
 
@@ -21,7 +21,7 @@ pub fn marker(rs: &egui_wgpu::RenderState, detail: Option<u8>, strength: u32) ->
     }
     let tier =
         detail.unwrap_or_else(|| {
-            match rustudio_core::rustudio_settings::performance_value("detail") {
+            match studio_core::studio_settings::performance_value("detail") {
                 "low" => 0,
                 "medium" => 1,
                 _ => 2,

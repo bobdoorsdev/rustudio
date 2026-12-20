@@ -2,8 +2,8 @@
 
 use std::{path::PathBuf, time::Instant};
 
-use rustudio_core::{doc::Document, log::LogLine};
-use rustudio_engine::{runtime::RunMode, theme};
+use studio_core::{doc::Document, log::LogLine};
+use studio_engine::{runtime::RunMode, theme};
 
 use crate::{
     game::{build_demo_parts, Game, GameHost},
@@ -30,14 +30,14 @@ struct PlayerApp {
     host: PlayerHost,
     run: RunHarness,
     /// Explicit multi-client count (`--play-multi N`, 0..=8) if passed; when
-    /// `None`, falls back to `rustudio_settings::clients()` (`--clients N` /
-    /// `RUSTUDIO_CLIENTS`) and uses multi-client Play when > 1.
+    /// `None`, falls back to `studio_settings::clients()` (`--clients N` /
+    /// `STUDIO_CLIENTS`) and uses multi-client Play when > 1.
     multi_clients: Option<usize>,
     last_frame: Instant,
     last_work_ms: f32,
     applied_theme_rev: u64,
     /// Ctrl+F6: the profiler over the lower part of the window.
-    profiler: Option<rustudio_profiler_ui::ProfilerWindow>,
+    profiler: Option<studio_profiler_ui::ProfilerWindow>,
 }
 
 impl PlayerApp {
@@ -51,7 +51,7 @@ impl PlayerApp {
         multi_clients: Option<usize>,
         network: Option<Network>,
     ) -> Self {
-        rustudio_engine::ti::install(ctx);
+        studio_engine::ti::install(ctx);
         theme::apply(ctx);
         // Ctrl+Q is the game's, not a quit: egui closes the window on
         // Command+Q by default, which is Ctrl+Q off macOS, and a game bound
@@ -60,14 +60,14 @@ impl PlayerApp {
         if !cfg!(target_os = "macos") {
             ctx.options_mut(|o| o.quit_shortcuts.clear());
         }
-        rustudio_engine::mouse_lock::note_window(wayland);
+        studio_engine::mouse_lock::note_window(wayland);
         let mut game = Game::new(rs);
         game.info(format!(
-            "rustudio {} ready. Reflection database has {} classes.",
+            "studio {} ready. Reflection database has {} classes.",
             env!("CARGO_PKG_VERSION"),
-            rustudio_core::doc::db().classes.len()
+            studio_core::doc::db().classes.len()
         ));
-        for line in rustudio_core::crash::unseen_reports() {
+        for line in studio_core::crash::unseen_reports() {
             game.error(line);
         }
         if game.renderer.is_none() && !run.no_render {
@@ -95,35 +95,35 @@ impl PlayerApp {
             game.cam.pitch = pitch.to_radians();
             game.cam.focus = game.cam.pos + game.cam.forward() * 50.0;
         }
-        game.fixed_dt = rustudio_core::sim_clock::dt().or_else(|| {
-            std::env::var("RUSTUDIO_FIXED_DT").ok()?.parse::<f32>().ok()
+        game.fixed_dt = studio_core::sim_clock::dt().or_else(|| {
+            std::env::var("STUDIO_FIXED_DT").ok()?.parse::<f32>().ok()
                 .filter(|hz| *hz > 0.0).map(|hz| 1.0 / hz)
         });
-        if network.is_none() && (run.bench.is_none() || std::env::var_os("RUSTUDIO_SESSION").is_some())
-            && std::env::var_os("RUSTUDIO_NO_SESSION").is_none()
+        if network.is_none() && (run.bench.is_none() || std::env::var_os("STUDIO_SESSION").is_some())
+            && std::env::var_os("STUDIO_NO_SESSION").is_none()
         {
             game.account.restore();
         }
         game.keep_game_settings = run.bench.is_none() && run.screenshot.is_none()
             && run.input.actions.is_empty() && run.shots.is_empty()
-            && std::env::var_os("RUSTUDIO_NO_LAYOUT").is_none();
+            && std::env::var_os("STUDIO_NO_LAYOUT").is_none();
         game.show_core_gui = run.show_core_gui;
         game.allow_multi_window = false;
         Self { game, host: PlayerHost::default(), run, multi_clients, network, last_frame: Instant::now(), last_work_ms: 0.0, applied_theme_rev: theme::rev(), profiler: None }
     }
 
     fn frame(&mut self, ui: &mut egui::Ui) {
-        rustudio_core::profiler::frame(rustudio_core::profiler::FrameKind::Render);
-        let _frame_scope = rustudio_core::bench::scope("frame");
-        rustudio_core::sim_clock::advance();
-        if std::env::var_os("RUSTUDIO_GAME_CLOCK").is_none() {
-            if let Some(sim_dt) = rustudio_core::sim_clock::dt_f64() {
-                rustudio_engine::runtime::advance_sim_clock_frame(sim_dt);
+        studio_core::profiler::frame(studio_core::profiler::FrameKind::Render);
+        let _frame_scope = studio_core::bench::scope("frame");
+        studio_core::sim_clock::advance();
+        if std::env::var_os("STUDIO_GAME_CLOCK").is_none() {
+            if let Some(sim_dt) = studio_core::sim_clock::dt_f64() {
+                studio_engine::runtime::advance_sim_clock_frame(sim_dt);
             }
         }
         let ctx = ui.ctx().clone();
-        if rustudio_engine::fallback::poll(&ctx) {
-            rustudio_engine::ti::install(&ctx);
+        if studio_engine::fallback::poll(&ctx) {
+            studio_engine::ti::install(&ctx);
         }
         let cur_theme_rev = theme::rev();
         if cur_theme_rev != self.applied_theme_rev {
@@ -135,7 +135,7 @@ impl PlayerApp {
         self.last_frame = frame_start;
         let game = &mut self.game;
         game.frame_no += 1;
-        rustudio_core::load_trace::frame(game.frame_no - 1, dt as f64 * 1000.0);
+        studio_core::load_trace::frame(game.frame_no - 1, dt as f64 * 1000.0);
         game.poll_assets();
         game.game_keys(&ctx, true);
         if let Some(net) = &mut self.network {
@@ -147,7 +147,7 @@ impl PlayerApp {
             }
             if game.is_playing() {
                 self.run.start_play = false;
-                self.run.play_started.get_or_insert_with(rustudio_core::sim_clock::now);
+                self.run.play_started.get_or_insert_with(studio_core::sim_clock::now);
                 if game.fixed_dt.is_some() {
                     self.run.advance_play_game_time(step, game.fixed_dt);
                 }
@@ -157,12 +157,12 @@ impl PlayerApp {
             if game.fixed_dt.is_some() {
                 self.run.advance_play_game_time(step, game.fixed_dt);
             }
-            let _scope = rustudio_core::bench::scope("play_tick");
+            let _scope = studio_core::bench::scope("play_tick");
             game.play_tick(&ctx, step, &mut self.host, true, self.run.input.shift);
-            if rustudio_core::motion_trace::on() {
-                if let (Some(s), Some(p)) = (game.play.as_ref(), rustudio_core::motion_trace::own_root(&game.doc)) {
+            if studio_core::motion_trace::on() {
+                if let (Some(s), Some(p)) = (game.play.as_ref(), studio_core::motion_trace::own_root(&game.doc)) {
                     let c = game.cam.pos;
-                    rustudio_core::motion_trace::record('D', format_args!(
+                    studio_core::motion_trace::record('D', format_args!(
                         "{dt:.6} {:.6} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}", s.time, p.x, p.y, p.z, c.x, c.y, c.z
                     ));
                 }
@@ -180,24 +180,24 @@ impl PlayerApp {
         self.run.end_value = self.host.end_value.take().or(self.run.end_value.take());
         game.scene.sync(&mut game.doc);
         egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::bg())).show(ui, |ui| {
-            let _scope = rustudio_core::bench::scope("viewport");
+            let _scope = studio_core::bench::scope("viewport");
             game.player_viewport(ui, self.run.started);
         });
         // Ctrl+F6 (Studio's MicroProfiler key in a game): the profiler overlay;
-        // RUSTUDIO_PROFILER_OVERLAY=1 opens it from the start (checks).
-        if let Some(on) = rustudio_engine::gui::share().microprofiler_req.take() {
+        // STUDIO_PROFILER_OVERLAY=1 opens it from the start (checks).
+        if let Some(on) = studio_engine::gui::share().microprofiler_req.take() {
             self.profiler = if on {
-                Some(self.profiler.take().unwrap_or_else(rustudio_profiler_ui::ProfilerWindow::new))
+                Some(self.profiler.take().unwrap_or_else(studio_profiler_ui::ProfilerWindow::new))
             } else {
                 None
             };
         }
         let toggle = ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::F6))
-            || (self.profiler.is_none() && game.frame_no == 2 && std::env::var_os("RUSTUDIO_PROFILER_OVERLAY").is_some());
+            || (self.profiler.is_none() && game.frame_no == 2 && std::env::var_os("STUDIO_PROFILER_OVERLAY").is_some());
         if toggle {
             self.profiler = match self.profiler.take() {
                 Some(_) => None,
-                None => Some(rustudio_profiler_ui::ProfilerWindow::new()),
+                None => Some(studio_profiler_ui::ProfilerWindow::new()),
             };
         }
         if let Some(p) = self.profiler.as_mut() {
@@ -219,11 +219,11 @@ impl PlayerApp {
                     ui.allocate_rect(rect, egui::Sense::click_and_drag());
                 });
         }
-        rustudio_engine::runtime::domains::assets_cloud::capture::frame_tick(&ctx, game.viewport_rect);
+        studio_engine::runtime::domains::assets_cloud::capture::frame_tick(&ctx, game.viewport_rect);
         if self.network.is_none() && self.run.start_play && game.viewport_rect.is_positive() && game.frame_no >= 2 {
             self.run.start_play = false;
             let multi = self.multi_clients.or_else(|| {
-                let n = rustudio_core::rustudio_settings::clients();
+                let n = studio_core::studio_settings::clients();
                 (n > 1).then_some(n)
             });
             if let Some(n) = multi {
@@ -237,17 +237,17 @@ impl PlayerApp {
             } else {
                 game.start_play(RunMode::Play, &mut self.host, false, None);
             }
-            self.run.play_started = Some(rustudio_core::sim_clock::now());
+            self.run.play_started = Some(studio_core::sim_clock::now());
         }
         let reason = self.run.tick_before_shot(game, self.last_work_ms)
             .or_else(|| self.run.tick_shots(game, &ctx, |_, _, _| {}));
         self.last_work_ms = frame_start.elapsed().as_secs_f32() * 1000.0;
         crate::profiler_counters::sample(game);
-        if let Some(rs) = game.render_state.as_ref().filter(|_| rustudio_render::gpu_timing::on()) {
+        if let Some(rs) = game.render_state.as_ref().filter(|_| studio_render::gpu_timing::on()) {
             // (after the frame's submits, which may still be on the render
             // thread; a job only while GPU spans are timed)
             let (device, queue) = (rs.device.clone(), rs.queue.clone());
-            rustudio_render::render_thread::run(move || rustudio_render::gpu_timing::end_frame(&device, &queue));
+            studio_render::render_thread::run(move || studio_render::gpu_timing::end_frame(&device, &queue));
         }
         let bench_done = self.run.bench_frame(game, &ctx, self.last_work_ms, dt);
         if let Some(reason) = reason.or(bench_done.then_some("bench")) {
@@ -259,8 +259,8 @@ impl PlayerApp {
             self.run.finish_run(game, &ctx, "leave", []);
         }
         // RunService:setThrottleFramerateEnabled(true): the next frame waits.
-        if rustudio_engine::runtime::THROTTLE_FRAMERATE.load(std::sync::atomic::Ordering::Relaxed) {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / rustudio_core::mech::APP_THROTTLE_FPS));
+        if studio_engine::runtime::THROTTLE_FRAMERATE.load(std::sync::atomic::Ordering::Relaxed) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / studio_core::mech::APP_THROTTLE_FPS));
         } else {
             ctx.request_repaint();
         }
@@ -269,8 +269,8 @@ impl PlayerApp {
 
 impl eframe::App for PlayerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        rustudio_render::gpu_health::check();
-        rustudio_render::pipeline_cache::save(false);
+        studio_render::gpu_health::check();
+        studio_render::pipeline_cache::save(false);
         self.frame(ui);
     }
 
@@ -284,8 +284,8 @@ impl eframe::App for PlayerApp {
     }
 
     fn on_exit(&mut self) {
-        rustudio_render::pipeline_cache::save(true);
-        rustudio_core::telemetry::flush();
+        studio_render::pipeline_cache::save(true);
+        studio_core::telemetry::flush();
     }
 }
 
@@ -303,7 +303,7 @@ pub fn run() -> eframe::Result<()> {
     let mut bench: Option<PathBuf> = None;
     let mut profile_capture: Option<PathBuf> = None;
     let mut profile_instr = false;
-    let mut seconds = rustudio_core::mech::PERF_SECONDS;
+    let mut seconds = studio_core::mech::PERF_SECONDS;
     let mut seconds_given = false;
     let mut shot_after = None;
     let mut shots = Vec::new();
@@ -445,7 +445,7 @@ pub fn run() -> eframe::Result<()> {
             "--clients" => {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<usize>() {
-                    Ok(n) if n >= 1 => rustudio_core::rustudio_settings::set_clients(n),
+                    Ok(n) if n >= 1 => studio_core::studio_settings::set_clients(n),
                     _ => {
                         eprintln!("--clients: expected integer >= 1, got {v:?}");
                         std::process::exit(2);
@@ -489,7 +489,7 @@ pub fn run() -> eframe::Result<()> {
             "--fail-on-error" => fail_on_error = true,
             "--fixed-dt" => {
                 let v = args.next().unwrap_or_default();
-                match rustudio_core::sim_clock::parse_dt(&v) {
+                match studio_core::sim_clock::parse_dt(&v) {
                     Some(dt) => fixed_dt = Some(dt),
                     None => {
                         eprintln!("--fixed-dt: can't read {v:?} (1/60, 0.0166 or 60hz)");
@@ -501,7 +501,7 @@ pub fn run() -> eframe::Result<()> {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<f64>() {
                     Ok(ms) if ms.is_finite() && ms >= 0.0 => {
-                        rustudio_core::rustudio_settings::set_rtt_ms(ms);
+                        studio_core::studio_settings::set_rtt_ms(ms);
                     }
                     _ => {
                         eprintln!("--rtt: expected non-negative milliseconds, got {v:?}");
@@ -531,9 +531,9 @@ pub fn run() -> eframe::Result<()> {
             // (read at the start of main)
             "--audio" | "--play" | "--play-only" | "--no-ui" => {}
             "-h" | "--help" => {
-                println!("usage: rustudio-player [PLACE] [--clients N | --play-multi N] [--luau server|client[:N] FILE@S] [--headless | --no-render] [--device-scale S] [--seconds N] [--result FILE]");
-                println!("       rustudio-player [PLACE] --play-host IP:PORT --play-invite NEW_FILE");
-                println!("       rustudio-player --play-connect IP:PORT --play-invite FILE");
+                println!("usage: studio-player [PLACE] [--clients N | --play-multi N] [--luau server|client[:N] FILE@S] [--headless | --no-render] [--device-scale S] [--seconds N] [--result FILE]");
+                println!("       studio-player [PLACE] --play-host IP:PORT --play-invite NEW_FILE");
+                println!("       studio-player --play-connect IP:PORT --play-invite FILE");
                 return Ok(());
             }
             _ if a.starts_with("--") => {
@@ -556,29 +556,29 @@ pub fn run() -> eframe::Result<()> {
             Network::connect(addr, &key)
         }.unwrap_or_else(|e| invalid(&e))
     });
-    if headless && !argv.iter().any(|a| a == "--audio") && std::env::var_os("RUSTUDIO_NO_AUDIO").is_none() {
-        std::env::set_var("RUSTUDIO_NO_AUDIO", "1");
+    if headless && !argv.iter().any(|a| a == "--audio") && std::env::var_os("STUDIO_NO_AUDIO").is_none() {
+        std::env::set_var("STUDIO_NO_AUDIO", "1");
     }
     if headless && std::env::var_os("DISABLE_LSFGVK").is_none() {
         std::env::set_var("DISABLE_LSFGVK", "1");
     }
-    let place_context = std::env::var("RUSTUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok())
+    let place_context = std::env::var("STUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok())
         .or_else(|| {
             let origin = open.as_ref()?.parent()?.join("origin.json");
             let text = std::fs::read_to_string(origin).ok()?;
             serde_json::from_str::<serde_json::Value>(&text).ok()?.get("place_id")?.as_u64()
         });
     if let Some(place) = place_context {
-        rustudio_account::session::set_place_context(place);
+        studio_account::session::set_place_context(place);
     }
-    rustudio_core::load_trace::init();
-    rustudio_core::crash::install();
-    let _ = rustudio_engine::runtime::process_start();
-    rustudio_engine::runtime::luau_flags();
-    rustudio_render::matpack::init_from_env();
-    rustudio_core::rustudio_settings::init(std::env::var_os("RUSTUDIO_LAYOUT").is_some());
+    studio_core::load_trace::init();
+    studio_core::crash::install();
+    let _ = studio_engine::runtime::process_start();
+    studio_engine::runtime::luau_flags();
+    studio_render::matpack::init_from_env();
+    studio_core::studio_settings::init(std::env::var_os("STUDIO_LAYOUT").is_some());
     if profile_capture.is_none() {
-        rustudio_core::profiler::load_saved_config();
+        studio_core::profiler::load_saved_config();
     }
     // A place played from the start: its client's CoreScripts decode while
     // the window makes its GPU device.
@@ -587,19 +587,19 @@ pub fn run() -> eframe::Result<()> {
         crate::play::prefetch_for_play();
     }
     if let Some(dt) = fixed_dt {
-        rustudio_core::sim_clock::enable(dt);
+        studio_core::sim_clock::enable(dt);
     }
     demo |= network.is_none() && screenshot.is_some() && open.is_none();
     let (show_core_gui, show_core_gui_explicit) = crate::run_harness::resolve_show_core_gui(
         show_core_ui,
-        std::env::var("RUSTUDIO_SHOW_CORE_UI").ok().as_deref(),
+        std::env::var("STUDIO_SHOW_CORE_UI").ok().as_deref(),
         headless,
     );
     let run = RunHarness {
             shot_after,
             log_out,
             input: HarnessInput { actions, pointer: None, shift: false, mods: egui::Modifiers::NONE },
-            started: rustudio_core::sim_clock::now(),
+            started: studio_core::sim_clock::now(),
             held: 0.0,
             screenshot,
             screenshot_requested: false,
@@ -630,22 +630,22 @@ pub fn run() -> eframe::Result<()> {
                     .as_ref()
                     .map(|p| p.display().to_string())
                     .unwrap_or_else(|| "new place".into());
-                rustudio_core::bench::Bench::new(Some(out), &label, true, seconds)
+                studio_core::bench::Bench::new(Some(out), &label, true, seconds)
             }),
-            profile: profile_capture.map(|out| rustudio_core::profiler::cli::CliCapture::new(out, seconds, true, profile_instr)),
+            profile: profile_capture.map(|out| studio_core::profiler::cli::CliCapture::new(out, seconds, true, profile_instr)),
     };
-    let bench_mode = run.bench.is_some() || rustudio_core::sim_clock::on();
+    let bench_mode = run.bench.is_some() || studio_core::sim_clock::on();
     let (width, height) = window_arg(&argv)
         .unwrap_or(if run.bench.is_some() { (1265, 900) } else { (1600, 900) });
     let wgpu_options = offscreen::wgpu_options(bench_mode);
     if headless {
         let code = offscreen::run(
             wgpu_options,
-            // (RUSTUDIO_HEADLESS_HZ paces a bench too: frame work at a display's rate)
+            // (STUDIO_HEADLESS_HZ paces a bench too: frame work at a display's rate)
             offscreen::Options {
                 size: [width, height],
                 render: !no_render,
-                paced: !bench_mode || std::env::var_os("RUSTUDIO_HEADLESS_HZ").is_some(),
+                paced: !bench_mode || std::env::var_os("STUDIO_HEADLESS_HZ").is_some(),
                 scale: device_scale.unwrap_or(1.0),
             },
             move |ctx, rs| PlayerApp::new(ctx, rs, None, open, run, demo, multi_clients, network),
@@ -666,7 +666,7 @@ pub fn run() -> eframe::Result<()> {
         wgpu_options,
         ..Default::default()
     };
-    let result = eframe::run_native("rustudio-player", options, Box::new(move |cc| {
+    let result = eframe::run_native("studio-player", options, Box::new(move |cc| {
         use eframe::egui_wgpu::wgpu::rwh::{HasWindowHandle, RawWindowHandle};
         let wayland = cc.window_handle().ok().map(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
         Ok(Box::new(PlayerApp::new(&cc.egui_ctx, cc.wgpu_render_state.clone(), wayland, open, run, demo, multi_clients, network)))
@@ -686,10 +686,10 @@ pub fn run() -> eframe::Result<()> {
 /// creating buffers crashed the driver at exit. A job's panic, re-raised by
 /// `wait`, doesn't stop the exit.
 fn drain_render_thread() {
-    let _ = std::panic::catch_unwind(rustudio_render::render_thread::wait);
-    let limit = std::time::Duration::from_secs_f32(rustudio_core::mech::GPU_WORKER_EXIT_WAIT_S);
-    if !rustudio_render::render_thread::quiesce(limit) {
-        eprintln!("rustudio: a GPU worker was still busy at exit");
+    let _ = std::panic::catch_unwind(studio_render::render_thread::wait);
+    let limit = std::time::Duration::from_secs_f32(studio_core::mech::GPU_WORKER_EXIT_WAIT_S);
+    if !studio_render::render_thread::quiesce(limit) {
+        eprintln!("studio: a GPU worker was still busy at exit");
     }
 }
 
@@ -702,7 +702,7 @@ fn window_arg(argv: &[String]) -> Option<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustudio_engine::runtime::Side;
+    use studio_engine::runtime::Side;
 
     /// Single-frame key taps (pressed and released within one `RawInput`, like
     /// `--key Backtick@T` or a quick user tap) must reach `UserInputService.InputBegan`

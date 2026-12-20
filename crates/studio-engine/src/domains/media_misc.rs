@@ -23,7 +23,7 @@ use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::ustr;
 
-use rustudio_core::log::Level;
+use studio_core::log::Level;
 use crate::runtime::*;
 
 use std::sync::Arc;
@@ -391,10 +391,10 @@ fn voice_enabled(lua: &Lua, uid: i64) -> Result<bool, String> {
         return Ok(v);
     }
     let reply = outside_budget(lua, || -> Result<(u16, String), String> {
-        if !rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
+        if !studio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
             return Err("HTTP 401 (Unauthorized)".into());
         }
-        let shared = rustudio_core::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
+        let shared = studio_core::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
         let guard = shared.lock().map_err(|_| "account busy".to_string())?;
         let c = guard.as_ref().ok_or("HTTP 401 (Unauthorized)")?;
         c.session.get("https://voice.roblox.com/v1/settings").map_err(|e| e.to_string())
@@ -430,7 +430,7 @@ fn load_video(lua: &Lua, id: &str) -> Result<(VideoInfo, Arc<Track>), String> {
     if id.trim().is_empty() {
         return Err("Invalid Asset identifier or not found".into());
     }
-    let bytes = outside_budget(lua, || rustudio_core::assets::script_content_blocking(id))?;
+    let bytes = outside_budget(lua, || studio_core::assets::script_content_blocking(id))?;
     let t = vid::demux(bytes).ok_or_else(|| "not a WebM video".to_string())?;
     Ok((VideoInfo { len: t.len, w: t.w as f32, h: t.h as f32 }, Arc::new(t)))
 }
@@ -472,7 +472,7 @@ fn samples(lua: &Lua, r: Ref, args: &MultiValue) -> mlua::Result<MultiValue> {
             continue;
         }
         let id = format!("{}video/{n}.png", crate::runtime::editable::OPAQUE_PREFIX);
-        rustudio_core::assets::register_generated(&id, png);
+        studio_core::assets::register_generated(&id, png);
         let e = lua.create_table()?;
         e.set("Time", ft)?;
         e.set("Image", variant_to_lua(lua, &Variant::Content(rbx_dom_weak::types::Content::from(id)), None)?)?;
@@ -609,9 +609,9 @@ pub fn prepare_videos(lua: &Lua) -> mlua::Result<bool> {
                 Some(Variant::String(s)) => s.as_str(),
                 _ => "",
             };
-            let mut id = uri(rustudio_core::ukey!("VideoContent"));
+            let mut id = uri(studio_core::ukey!("VideoContent"));
             if id.is_empty() {
-                id = uri(rustudio_core::ukey!("Video"));
+                id = uri(studio_core::ukey!("Video"));
             }
             if m.misc.videos.get(r).is_some_and(|v| v.content != id) {
                 m.misc.videos.remove(r);
@@ -641,7 +641,7 @@ pub fn prepare_videos(lua: &Lua) -> mlua::Result<bool> {
 /// Studio only spatializes a SurfaceGuiBase whose direct parent is a part
 ///. A ScreenGui or a SurfaceGui using only Adornee stays stereo.
 fn frame_gains(w: &World, r: Ref) -> (f32, f32) {
-    use rustudio_core::doc::{is_a, xform_of};
+    use studio_core::doc::{is_a, xform_of};
     use super::{pe, pf, pref};
     let d = w.d();
     let vol = pf(d, r, "Volume", 1.0).clamp(0.0, 10.0);
@@ -838,7 +838,7 @@ fn show_frames(lua: &Lua) -> mlua::Result<()> {
 mod tests {
     use super::*;
     use crate::audio::Pcm;
-    use rustudio_core::doc::Document;
+    use studio_core::doc::Document;
 
     fn client() -> Runtime {
         let rt = Runtime::new().unwrap();
@@ -943,14 +943,14 @@ mod tests {
     #[test]
     fn video_frame_opus_fixture_without_wires() {
         // Same optional local VP9/Opus test clip as media_video.rs.
-        let path = rustudio_core::paths::data().join("rustudio/assets/8000000000099010.webm");
+        let path = studio_core::paths::data().join("studio/assets/8000000000099010.webm");
         let Ok(bytes) = std::fs::read(path) else { return };
         if vid::demux(Arc::new(bytes.clone())).is_none_or(|t| t.audio.is_none()) {
             return;
         }
         let rt = client();
-        let id = "rbxtemp://rustudio/video-frame-opus-fixture";
-        rustudio_core::assets::register_generated(id, bytes);
+        let id = "rbxtemp://studio/video-frame-opus-fixture";
+        studio_core::assets::register_generated(id, bytes);
         let result = rt.lua.load(format!(r#"
             v = Instance.new("VideoFrame", workspace)
             v.Video = "{id}"
@@ -958,7 +958,7 @@ mod tests {
             v:Play()
             assert(v.IsLoaded and v.Playing and v.TimePosition == 1)
         "#)).exec();
-        rustudio_core::assets::unregister_generated(id);
+        studio_core::assets::unregister_generated(id);
         result.unwrap();
         assert!(prepare_videos(&rt.lua).unwrap());
         let samples = block(&rt.lua, 4800);

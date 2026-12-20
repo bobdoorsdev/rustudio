@@ -26,14 +26,14 @@
 //!   - rides in Globals SkyAmbient.w (Studio → renderer), which
 //!     the Vulkan pack's surface shaders use as: sun diffuse × cover, sun
 //!     specular × cover², SkyAmbientNoIBL × skylight × (2 − cover)
-//!     (DefaultUnified*, SmoothCluster, SmoothWater, Grass). rustudio keeps
+//!     (DefaultUnified*, SmoothCluster, SmoothWater, Grass). studio keeps
 //!     it in Globals.outdoor.w (shader.wgsl `sun_shadow`, `sun_cover`).
 
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 use glam::Vec3;
 use rbx_dom_weak::types::Variant;
 use std::sync::atomic::{AtomicU32, Ordering};
-use rustudio_core::time::Instant;
+use studio_core::time::Instant;
 use egui_wgpu::wgpu;
 
 /// What the place asks for: the active Clouds (the first under Terrain).
@@ -294,7 +294,7 @@ fn try_content_texture(
     id: &str,
     three_d: bool,
 ) -> Option<wgpu::TextureView> {
-    let (dds, rgba) = rustudio_core::assets::read_local_bytes(id, None)
+    let (dds, rgba) = studio_core::assets::read_local_bytes(id, None)
         .and_then(|b| read_dds(&b))?;
     Some(upload_dds_texture(device, queue, id, three_d, dds, rgba))
 }
@@ -310,7 +310,7 @@ fn content_texture(
     if let Some(view) = try_content_texture(device, queue, id, three_d) {
         return (view, true);
     }
-    log::info!(target: "rustudio::gpu", "[clouds] {id} not yet available; will retry once Studio content finishes loading");
+    log::info!(target: "studio::gpu", "[clouds] {id} not yet available; will retry once Studio content finishes loading");
     let standin = Dds { mips: vec![(1, 1, 1, vec![255; 4])] };
     (upload_dds_texture(device, queue, id, three_d, standin, true), false)
 }
@@ -367,7 +367,7 @@ pub struct CloudsGpu {
 
 pub(crate) fn shader(base: &str) -> String {
     format!("{base}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {:?};\n{}",
-        rustudio_core::mech::CLOUD_COMPOSITE_DEPTH, include_str!("clouds.wgsl"))
+        studio_core::mech::CLOUD_COMPOSITE_DEPTH, include_str!("clouds.wgsl"))
 }
 
 impl CloudsGpu {
@@ -435,7 +435,7 @@ impl CloudsGpu {
             wgpu::TextureFormat::Rgba16Float
         } else {
             log::info!(
-                target: "rustudio::gpu",
+                target: "studio::gpu",
                 "[clouds] adapter lacks renderable+filterable Rgba16Float; using Rgba8Unorm cloud intermediates"
             );
             wgpu::TextureFormat::Rgba8Unorm
@@ -530,7 +530,7 @@ impl CloudsGpu {
             adv_ok,
             detail_ok,
             noise_ok,
-            last_tex_retry: (!all_ok).then(rustudio_core::sim_clock::now),
+            last_tex_retry: (!all_ok).then(studio_core::sim_clock::now),
             work_format,
             bsm,
             cover_tex,
@@ -547,8 +547,8 @@ impl CloudsGpu {
             comp_pipe,
             sized: None,
             bsm_key: None,
-            started: rustudio_core::sim_clock::now(),
-            last: rustudio_core::sim_clock::now(),
+            started: studio_core::sim_clock::now(),
+            last: studio_core::sim_clock::now(),
             offset: Vec3::ZERO,
             readback: 0,
             mapped: Default::default(),
@@ -614,7 +614,7 @@ impl CloudsGpu {
             return;
         }
         if let Some(err) = val_err {
-            log::warn!(target: "rustudio::gpu", "clouds target allocation failed ({}x{}): {err}", full[0], full[1]);
+            log::warn!(target: "studio::gpu", "clouds target allocation failed ({}x{}): {err}", full[0], full[1]);
             self.sized = None;
             return;
         }
@@ -641,7 +641,7 @@ impl CloudsGpu {
                             self.cover = self.target;
                             self.have_cover = true;
                         }
-                        if std::env::var_os("RUSTUDIO_CLOUDS_DEBUG").is_some() {
+                        if std::env::var_os("STUDIO_CLOUDS_DEBUG").is_some() {
                             eprintln!("[clouds] sun cover texel {b} target {:.4} smoothed {:.4}", self.target, self.cover);
                         }
                     }
@@ -703,7 +703,7 @@ impl CloudsGpu {
         if loaded_any {
             self.bsm_key = None;
             log::info!(
-                target: "rustudio::gpu",
+                target: "studio::gpu",
                 "[clouds] reloaded Studio cloud textures (dist={} adv={} detail={} noise={})",
                 self.dist_ok, self.adv_ok, self.detail_ok, self.noise_ok
             );
@@ -722,16 +722,16 @@ impl CloudsGpu {
         sun_y: f32,
         full: [u32; 2],
     ) {
-        let now = rustudio_core::sim_clock::now();
+        let now = studio_core::sim_clock::now();
         let dt = now.duration_since(self.last).as_secs_f32().min(1.0);
         self.last = now;
         self.retry_missing_textures(device, queue, now);
         self.active = true;
         self.update_cover(device, dt);
-        let time = std::env::var("RUSTUDIO_CLOUDS_TIME")
+        let time = std::env::var("STUDIO_CLOUDS_TIME")
             .ok()
             .and_then(|s| s.parse::<f32>().ok())
-            .unwrap_or_else(|| rustudio_core::sim_clock::since(self.started).as_secs_f32());
+            .unwrap_or_else(|| studio_core::sim_clock::since(self.started).as_secs_f32());
         let wind = if look.wind.length() > WIND_MAX { look.wind.normalize() * WIND_MAX } else { look.wind };
         // fmodf: the sign follows the dividend.
         self.offset.x = (self.offset.x - WIND_KM * wind.x * dt) % WIND_WRAP;
@@ -918,7 +918,7 @@ mod tests {
             ("rbxasset://sky/cloudAdvection.dds", (256, 256, 1)),
             ("rbxasset://sky/bn.dds", (128, 128, 1)),
         ] {
-            let Some(b) = rustudio_core::assets::resolve(id, None).and_then(|p| std::fs::read(p).ok()) else {
+            let Some(b) = studio_core::assets::resolve(id, None).and_then(|p| std::fs::read(p).ok()) else {
                 eprintln!("{id}: no Studio content here, skipped");
                 continue;
             };

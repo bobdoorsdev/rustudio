@@ -14,7 +14,7 @@
 use crate::runtime::{RunMode, Runtime, Side, World};
 use rbx_dom_weak::types::{Font, FontStyle, FontWeight};
 use rbx_dom_weak::InstanceBuilder;
-use rustudio_core::doc::Document;
+use studio_core::doc::Document;
 
 /// Runs `src` as a client LocalScript with a child TextLabel `L` that has
 /// only a stored FontFace (as a place file from Studio has it).
@@ -62,10 +62,10 @@ fn source_sans() -> Font {
 /// "Sprint" 31x14; SourceSans 16 "G" 8x16, "B" 8x16, "L CTRL" 39x16. With
 /// Enum.Font.Legacy (the wrong read) Studio gives 80x21, 79x21, 50x21 and
 /// 17x24, 15x24, 74x24, which is what the hints were sized to before (and
-/// what rustudio measured for Legacy in Play).
+/// what studio measured for Legacy in Play).
 #[test]
 fn font_reads_from_stored_font_face() {
-    let has_fonts = rustudio_core::assets::resolve("rbxasset://fonts/families/SourceSansPro.json", None)
+    let has_fonts = studio_core::assets::resolve("rbxasset://fonts/families/SourceSansPro.json", None)
         .is_some_and(|p| p.is_file());
     let out = run(
         source_sans(),

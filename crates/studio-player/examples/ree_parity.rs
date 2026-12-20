@@ -1,4 +1,4 @@
-//! In-process differential parity runner comparing rustudio against expected
+//! In-process differential parity runner comparing studio against expected
 //! Roblox Studio outputs from `roblox-engine-emulator` (`tools/parity/`).
 //!
 //! Pass `--ree <path-to-ree-checkout>` or set `REE_PARITY_DIR` to the root of a
@@ -13,11 +13,11 @@ use std::time::{Duration, Instant};
 
 use rbx_dom_weak::types::{CFrame, Enum, Variant, Vector3};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use rustudio_core::doc::Document;
-use rustudio_core::log::Level;
-use rustudio_engine::runtime::signal_timing::SignalMode;
-use rustudio_engine::runtime::{security, RunMode, Runtime, Side, World};
-use rustudio_player::game::Game;
+use studio_core::doc::Document;
+use studio_core::log::Level;
+use studio_engine::runtime::signal_timing::SignalMode;
+use studio_engine::runtime::{security, RunMode, Runtime, Side, World};
+use studio_player::game::Game;
 
 const RESULT_PREFIX: &str = "@@WORKER_RESULT@@";
 const PARITY_LINE_PREFIX: &str = "@@P@@";
@@ -88,8 +88,8 @@ impl ProbeOpts {
                             match k {
                                 "identity" => {
                                     // Roblox Studio identity 4 is the command bar (Plugin without
-                                    // RobloxScript), which corresponds to rustudio's `COMMAND` (1)
-                                    // (rustudio uses 4 for `CORE`/RobloxScript).
+                                    // RobloxScript), which corresponds to studio's `COMMAND` (1)
+                                    // (studio uses 4 for `CORE`/RobloxScript).
                                     opts.identity = v.parse::<u8>().ok().map(|id| match id {
                                         4 => security::COMMAND,
                                         other => other,
@@ -255,7 +255,7 @@ fn list_probes(ree: &Path, mode: Mode) -> Vec<String> {
 }
 
 fn ensure_combined_assets(ree: &Path) -> PathBuf {
-    let out = std::env::temp_dir().join("rustudio-ree-parity-assets");
+    let out = std::env::temp_dir().join("studio-ree-parity-assets");
     let _ = std::fs::create_dir_all(&out);
     for sub in ["tools/parity/animations", "tools/parity/clips"] {
         let src_dir = ree.join(sub);
@@ -389,7 +389,7 @@ fn extract_parity_line(body: &str, lines: &mut Vec<String>, done: &mut bool) {
 }
 
 fn drain_parity_logs(
-    log: &mut Vec<rustudio_core::log::LogLine>,
+    log: &mut Vec<studio_core::log::LogLine>,
     lines: &mut Vec<String>,
     done: &mut bool,
 ) {
@@ -540,25 +540,25 @@ fn run_edit_probe(code: &str, opts: &ProbeOpts, limits: &Limits) -> (Vec<String>
     w.signal_mode = SignalMode::Deferred;
     rt.enter(w);
     if let Err(e) = rt.bind_globals().and_then(|()| {
-        rustudio_engine::runtime::domains::services::wrap_post_bind(&rt.lua)
+        studio_engine::runtime::domains::services::wrap_post_bind(&rt.lua)
     }) {
         return (Vec::new(), false, Some(format!("bind_globals failed: {e}")));
     }
     let ident = opts.identity.unwrap_or(security::PLUGIN_IDENT);
     let err = security::with_main_identity(&rt.lua, ident, || {
-        let env = rustudio_engine::globals_parity::harness_env(&rt.lua)?;
-        if let Ok(sv) = rustudio_engine::runtime::inst_value(&rt.lua, script_ref) {
+        let env = studio_engine::globals_parity::harness_env(&rt.lua)?;
+        if let Ok(sv) = studio_engine::runtime::inst_value(&rt.lua, script_ref) {
             let _ = env.set("script", sv);
         }
         let f = rt.lua.load(code).set_name("=ServerScriptService.Probe").set_environment(env).into_function()?;
-        let th = rustudio_engine::runtime::domains::assets_cloud::scene::create_thread(&rt.lua, f)?;
+        let th = studio_engine::runtime::domains::assets_cloud::scene::create_thread(&rt.lua, f)?;
         security::set(&th, ident);
         security::set_script(&rt.lua, &th, Some(script_ref));
         th.resume::<mlua::MultiValue>(()).map(|_| ())
     })
     .err()
-    .map(|e| rustudio_engine::runtime::describe_error(&e));
-    rustudio_engine::runtime::domains::services::flush_output(&rt.lua);
+    .map(|e| studio_engine::runtime::describe_error(&e));
+    studio_engine::runtime::domains::services::flush_output(&rt.lua);
     rt.dispatch();
 
     let mut lines = Vec::new();
@@ -581,7 +581,7 @@ fn run_edit_probe(code: &str, opts: &ProbeOpts, limits: &Limits) -> (Vec<String>
         if done || limits.expired() {
             break;
         }
-        rustudio_core::sim_clock::advance();
+        studio_core::sim_clock::advance();
         rt.edit_frame(dt, true);
         collect_out(&rt, &mut out_cursor, &mut lines, &mut done);
     }
@@ -589,16 +589,16 @@ fn run_edit_probe(code: &str, opts: &ProbeOpts, limits: &Limits) -> (Vec<String>
     (lines, done, err)
 }
 
-fn make_parity_device(id: &str, name: &str, form: rustudio_core::devices::Form, platform: rustudio_core::devices::Platform, size: [u32; 2], display_size: rustudio_core::devices::DisplaySize) -> rustudio_player::device_view::DeviceView {
-    let dev = rustudio_core::devices::Device {
+fn make_parity_device(id: &str, name: &str, form: studio_core::devices::Form, platform: studio_core::devices::Platform, size: [u32; 2], display_size: studio_core::devices::DisplaySize) -> studio_player::device_view::DeviceView {
+    let dev = studio_core::devices::Device {
         id: id.to_string(),
         name: name.to_string(),
         form,
         platform,
         // (a phone has a tier: one without is a TV, which has a gamepad;
         // REE style_devices "gamepad false")
-        tier: matches!(form, rustudio_core::devices::Form::Phone | rustudio_core::devices::Form::Tablet)
-            .then_some(rustudio_core::devices::Tier::MidRange),
+        tier: matches!(form, studio_core::devices::Form::Phone | studio_core::devices::Form::Tablet)
+            .then_some(studio_core::devices::Tier::MidRange),
         memory_mb: 8192,
         size,
         ppi: 96.0,
@@ -612,11 +612,11 @@ fn make_parity_device(id: &str, name: &str, form: rustudio_core::devices::Form, 
         custom: false,
     };
     let panel = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(size[0] as f32, size[1] as f32));
-    rustudio_player::device_view::DeviceView::layout(
+    studio_player::device_view::DeviceView::layout(
         panel,
         &dev,
-        rustudio_core::devices::Orientation::Landscape,
-        rustudio_player::device_view::Scaling::ActualResolution,
+        studio_core::devices::Orientation::Landscape,
+        studio_player::device_view::Scaling::ActualResolution,
         Default::default(),
         96.0,
         1.0,
@@ -624,7 +624,7 @@ fn make_parity_device(id: &str, name: &str, form: rustudio_core::devices::Form, 
 }
 
 fn configure_game_for_opts(game: &mut Game, opts: &ProbeOpts) {
-    use rustudio_core::devices::{DisplaySize, Form, Platform};
+    use studio_core::devices::{DisplaySize, Form, Platform};
     game.fixed_dt = Some(1.0 / 60.0);
     // (a fresh client's settings: never the person's saved menu settings)
     game.keep_game_settings = false;
@@ -669,7 +669,7 @@ fn run_single_probe(
         return run_edit_probe(&code, &opts, limits);
     }
 
-    rustudio_core::sim_clock::set_active(opts.timeout.is_none());
+    studio_core::sim_clock::set_active(opts.timeout.is_none());
     limits.last.set(Instant::now());
     let mut game = Game::new(None);
     game.doc = make_parity_doc(opts.physics_on, opts.joints_off, mode == Mode::Server, false);
@@ -694,7 +694,7 @@ fn run_single_probe(
             // (matches Roblox Studio's playing client, where the character and
             // default camera have already spawned before the probe runs).
             for _ in 0..8 {
-                rustudio_core::sim_clock::advance();
+                studio_core::sim_clock::advance();
                 game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
             }
             game.log.clear();
@@ -712,7 +712,7 @@ fn run_single_probe(
         if done || limits.expired() {
             break;
         }
-        rustudio_core::sim_clock::advance();
+        studio_core::sim_clock::advance();
         game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         drain_parity_logs(&mut game.log, &mut lines, &mut done);
     }
@@ -749,7 +749,7 @@ fn run_loopback_probe(
     );
 
     let include_baseplate = opts.physics_on || name == "character_tools" || name == "character_spawn";
-    rustudio_core::sim_clock::set_active(opts.timeout.is_none());
+    studio_core::sim_clock::set_active(opts.timeout.is_none());
     limits.last.set(Instant::now());
     let mut game = Game::new(None);
     game.doc = make_parity_doc(include_baseplate, opts.joints_off, true, true);
@@ -794,7 +794,7 @@ fn run_loopback_probe(
         if done || limits.expired() {
             break;
         }
-        rustudio_core::sim_clock::advance();
+        studio_core::sim_clock::advance();
         game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         drain_parity_logs(&mut game.log, &mut lines, &mut done);
     }
@@ -937,7 +937,7 @@ fn evaluate_probe(
 }
 
 fn worker_loop(ree: &Path, stall_s: f64, cap_s: f64, want_diff: bool) {
-    rustudio_core::sim_clock::enable(1.0 / 60.0);
+    studio_core::sim_clock::enable(1.0 / 60.0);
     let prelude = std::fs::read_to_string(ree.join("tools/parity/prelude.luau"))
         .expect("read prelude.luau");
     let loopback_helpers = std::fs::read_to_string(ree.join("tools/parity/loopback.luau"))
@@ -989,12 +989,12 @@ impl WorkerProc {
         if want_diff {
             cmd.arg("--diff");
         }
-        cmd.env("RUSTUDIO_LOCAL_ASSETS", assets_dir)
-            .env("RUSTUDIO_OFFLINE", "1")
-            .env("RUSTUDIO_CORE_SCRIPTS", "0")
-            .env("RUSTUDIO_LOCAL_DATASTORE", "1")
-            .env("RUSTUDIO_NO_HOST_GAMEPADS", "1")
-            .env("RUSTUDIO_DETERMINISTIC", "1")
+        cmd.env("STUDIO_LOCAL_ASSETS", assets_dir)
+            .env("STUDIO_OFFLINE", "1")
+            .env("STUDIO_CORE_SCRIPTS", "0")
+            .env("STUDIO_LOCAL_DATASTORE", "1")
+            .env("STUDIO_NO_HOST_GAMEPADS", "1")
+            .env("STUDIO_DETERMINISTIC", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());

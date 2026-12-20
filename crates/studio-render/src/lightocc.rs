@@ -9,7 +9,7 @@
 // off go through everything in both. Measured on corpus lightwall-soft /
 // lightwall-real (make_lightwall_place.py).
 //
-// rustudio fills the grid from the built-in parts' boxes (MeshParts and
+// studio fills the grid from the built-in parts' boxes (MeshParts and
 // unions are left out: their box is no guide to their shape) on a worker
 // thread, and the part shader marches from the surface toward each shadowed
 // light through it (`light_occlusion` in shader.wgsl), one nearest sample
@@ -18,7 +18,7 @@
 
 use glam::{Mat3, Vec3};
 
-use rustudio_core::mech;
+use studio_core::mech;
 use crate::render::MeshKind;
 
 /// The grid's size in voxels: (X, Y, Z).

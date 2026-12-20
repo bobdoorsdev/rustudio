@@ -3,9 +3,9 @@
 //! as names for objects in a different DataModel.
 use super::*;
 use rbx_dom_weak::{Ustr, WeakDom};
-use rustudio_core::doc::{Mark, Marks, Reader};
-use rustudio_core::{terrain::Voxels, terrain_store};
-use rustudio_engine::runtime::{RemoteMsg, Xfer};
+use studio_core::doc::{Mark, Marks, Reader};
+use studio_core::{terrain::Voxels, terrain_store};
+use studio_engine::runtime::{RemoteMsg, Xfer};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -28,7 +28,7 @@ pub(super) struct Call {
 }
 
 impl Call {
-    pub fn from_vm(msg: RemoteMsg, refs: &rustudio_core::RefMap) -> Option<Self> {
+    pub fn from_vm(msg: RemoteMsg, refs: &studio_core::RefMap) -> Option<Self> {
         let kind = match msg.kind {
             RemoteKind::Event => CallKind::Event,
             RemoteKind::UnreliableEvent => CallKind::Unreliable,
@@ -87,7 +87,7 @@ pub(super) struct CharacterState {
     pub root_anchored: Option<bool>,
     pub in_workspace: bool,
     pub collision_group: Option<String>,
-    pub movers: Vec<rustudio_physics::physics::ClientMoverSpec>,
+    pub movers: Vec<studio_physics::physics::ClientMoverSpec>,
     pub vehicle_input: Option<(Ref, f32, f32)>,
 }
 
@@ -181,16 +181,16 @@ pub(in crate::play) enum GuestAction {
 pub(super) enum ToHost {
     Simulated(Vec<super::bodies::State>),
     Predict(Vec<Ref>),
-    Input(rustudio_engine::input_stream::InputFrame),
+    Input(studio_engine::input_stream::InputFrame),
     Bodies(Vec<(Ref, Motion)>),
     Calls(Vec<Call>),
     Movement([f32; 3], bool),
     CharacterControl(Box<CharacterControl>),
-    ClientLinkSync(Box<rustudio_physics::physics::ClientLinkSync>),
+    ClientLinkSync(Box<studio_physics::physics::ClientLinkSync>),
     Action(Vec<GuestAction>),
     Stream(u64, [f32; 3]),
     CancelStream(u64),
-    Tracks(Ref, Vec<rustudio_engine::anim_replicate::ClientTrackSnap>),
+    Tracks(Ref, Vec<studio_engine::anim_replicate::ClientTrackSnap>),
     MemoryPressure(bool),
     TouchInterest(Vec<Ref>),
     Collected(Vec<(Ref, u64)>),
@@ -398,7 +398,7 @@ impl Publisher {
             Some(Variant::String(i.name.clone()))
         } else if key == "Source"
             && i.class == "Script"
-            && rustudio_render::scene::enum_u32(d.prop(r, "RunContext")) != Some(2)
+            && studio_render::scene::enum_u32(d.prop(r, "RunContext")) != Some(2)
         {
             None
         } else {
@@ -644,7 +644,7 @@ impl Publisher {
                         // Studio physics replication:
                         // skip physics CFrame replication if this part's AssemblyRootPart has
                         // not been replicated to the peer (e.g. server-only Camera CFrameLock).
-                        let asm_root = rustudio_engine::runtime::domains::world::part::with_graph(d, |g| g.root(d, r));
+                        let asm_root = studio_engine::runtime::domains::world::part::with_graph(d, |g| g.root(d, r));
                         if asm_root != r && !self.parents.contains_key(&asm_root) {
                             continue;
                         }
@@ -1097,10 +1097,10 @@ mod tests {
     /// replicate.rs `own_grip`).
     #[test]
     fn a_guest_grip_crosses_the_wire_with_its_holder() {
-        use rustudio_engine::runtime::{RemoteKind, RemoteMsg, Xfer};
+        use studio_engine::runtime::{RemoteKind, RemoteMsg, Xfer};
         let (tool, holder, grip) = (Ref::new(), Ref::new(), Ref::new());
         let (wire_tool, wire_holder) = (Ref::new(), Ref::new());
-        let refs: rustudio_core::RefMap = [(tool, wire_tool), (holder, wire_holder)].into_iter().collect();
+        let refs: studio_core::RefMap = [(tool, wire_tool), (holder, wire_holder)].into_iter().collect();
         let msg = RemoteMsg { inst: tool, target: None, kind: RemoteKind::ToolGrip, args: vec![Xfer::Inst(holder), Xfer::Inst(grip)] };
         let call = Call::from_vm(msg, &refs).unwrap();
         let bytes = encode(&ToHost::Calls(vec![call])).unwrap();
@@ -1268,7 +1268,7 @@ mod tests {
         let mut d = scene();
         let ws = d.dom.insert(d.dom.root_ref(), InstanceBuilder::new("Workspace"));
         let id = d.dom.insert(ws, InstanceBuilder::new("Terrain"));
-        let rock = rustudio_core::terrain::material_index("Rock").unwrap();
+        let rock = studio_core::terrain::material_index("Rock").unwrap();
         let shared = terrain_store::Shared::new();
         assert!(shared.write((-128..128).map(|x| ([x * 32, 0, 0], (rock, 255, 0)))));
         let publish = |d: &mut Document, grid: &terrain_store::Shared| {

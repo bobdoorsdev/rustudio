@@ -1,7 +1,7 @@
 //! Smallest complete a5 transfer in the recorded 0.746 join. Geometry only:
 //! three frames, no instance names, account data, tickets or stream keys.
 use blake2::{Blake2b, Digest, digest::consts::U16};
-use rustudio_net::{model::LiveModel, replicator::{split_stream, Decoder, NetAssetId, PropValue, RepOp}};
+use studio_net::{model::LiveModel, replicator::{split_stream, Decoder, NetAssetId, PropValue, RepOp}};
 use rbx_dom_weak::types::Variant;
 
 fn frames() -> Vec<&'static [u8]> {

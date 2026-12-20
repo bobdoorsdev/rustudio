@@ -1079,7 +1079,7 @@ pub mod web_http {
         content_type: &str,
         bytes: &[u8],
     ) -> (String, Vec<u8>) {
-        let mut boundary = "----rustudio-asset-upload-7c1f".to_owned();
+        let mut boundary = "----studio-asset-upload-7c1f".to_owned();
         while bytes
             .windows(boundary.len())
             .any(|part| part == boundary.as_bytes())
@@ -1187,7 +1187,7 @@ pub mod web_http {
 pub mod store {
     use super::Result;
 
-    const PREFIX: &str = "rustudio_rbx_sec_";
+    const PREFIX: &str = "studio_rbx_sec_";
 
     fn storage() -> Option<web_sys::Storage> {
         web_sys::window().and_then(|w| w.local_storage().ok().flatten())
@@ -2612,7 +2612,7 @@ pub mod cloud {
             };
             if bytes.len() > WEB_SINGLE_PART_LIMIT {
                 return Err(Error(format!(
-                    "Place Publishing: the place is {:.1} MB; browser publishing currently supports places up to 50 MB (use desktop Rustudio for larger places)",
+                    "Place Publishing: the place is {:.1} MB; browser publishing currently supports places up to 50 MB (use desktop Studio for larger places)",
                     bytes.len() as f64 / 1_048_576.0
                 )));
             }

@@ -289,7 +289,7 @@ impl WindowFlags {
         if self.contains(WindowFlags::CHILD) {
             style |= WS_CHILD; // This is incompatible with WS_POPUP if that gets added eventually.
         }
-        // rustudio: strip WS_CAPTION, WS_BORDER, and WS_EX_WINDOWEDGE for all undecorated
+        // studio: strip WS_CAPTION, WS_BORDER, and WS_EX_WINDOWEDGE for all undecorated
         // windows (not just child windows) while keeping WS_SIZEBOX / WS_MAXIMIZEBOX /
         // WS_MINIMIZEBOX / WS_SYSMENU for Aero Snap, Win11 Snap Layouts, and resizing.
         // Keeping WS_CAPTION causes DWM and GPU drivers to reserve a ~31-32px titlebar
@@ -437,7 +437,7 @@ impl WindowFlags {
                 SetWindowPos(window, 0, 0, 0, 0, 0, flags);
                 SendMessageW(window, event_loop::SET_RETAIN_STATE_ON_SIZE_MSG_ID.get(), 0, 0);
 
-                // rustudio: provide native DWM drop shadow and Win11 rounded corners for
+                // studio: provide native DWM drop shadow and Win11 rounded corners for
                 // undecorated windows without corrupting rcClient in WM_NCCALCSIZE.
                 let old_fullscreen = self.intersects(
                     WindowFlags::MARKER_EXCLUSIVE_FULLSCREEN
@@ -509,7 +509,7 @@ impl WindowFlags {
     }
 
     pub fn adjust_rect(self, hwnd: HWND, mut rect: RECT) -> Result<RECT, io::Error> {
-        // rustudio: undecorated windows have zero non-client insets in WM_NCCALCSIZE,
+        // studio: undecorated windows have zero non-client insets in WM_NCCALCSIZE,
         // so outer and inner rects are identical.
         if !self.contains(WindowFlags::MARKER_DECORATIONS) {
             return Ok(rect);

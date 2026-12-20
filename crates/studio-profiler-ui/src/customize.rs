@@ -1,9 +1,9 @@
 //! The Customize popup: categories and their colours, lanes (drag to
 //! reorder), tabs, display settings and presets. Everything persists with
-//! the rustudio settings.
+//! the studio settings.
 
 use egui::{Align, Align2, Color32, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
-use rustudio_core::profiler::{analysis, Capture, Cat};
+use studio_core::profiler::{analysis, Capture, Cat};
 
 use crate::prefs::{Labels, Preset, TabId, TooltipDetail};
 use crate::theme::*;
@@ -286,7 +286,7 @@ fn display(w: &mut ProfilerWindow, ui: &mut Ui, acts: &mut Vec<Act>) -> bool {
         if button(ui, "Reset to defaults").clicked() {
             let keep_tab = w.prefs.tab;
             w.prefs = crate::prefs::Prefs { tab: keep_tab, ..Default::default() };
-            acts.push(Act::Config(rustudio_core::profiler::Config::default()));
+            acts.push(Act::Config(studio_core::profiler::Config::default()));
             w.breakdown.clear();
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

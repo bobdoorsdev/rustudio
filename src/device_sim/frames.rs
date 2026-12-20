@@ -1,11 +1,11 @@
-//! The device frame round the simulated screen, drawn by Rustudio from the
+//! The device frame round the simulated screen, drawn by Studio from the
 //! measurements in `devices::frame_art` (Studio's own frame images are
 //! Roblox's art and aren't ), and the letterbox round it.
 
 use egui::{epaint::Mesh, pos2, vec2, Color32, CornerRadius, Painter, Pos2, Rect, Shape};
-use rustudio_core::devices::{FrameArt, FrameFamily, Orientation};
-use rustudio_engine::theme;
-use rustudio_player::device_view::DeviceView;
+use studio_core::devices::{FrameArt, FrameFamily, Orientation};
+use studio_engine::theme;
+use studio_player::device_view::DeviceView;
 
 /// Maps the frame art (landscape, device points from the screen's top-left)
 /// to window points: portrait turns it a quarter turn clockwise, so the
@@ -57,7 +57,7 @@ pub fn paint_letterbox(p: &Painter, panel: Rect, scroll: f32, over: f32) {
 }
 
 pub fn scrollbar_track(panel: Rect) -> Rect {
-    let w = rustudio_core::mech::DEVICE_SCROLLBAR;
+    let w = studio_core::mech::DEVICE_SCROLLBAR;
     Rect::from_min_max(pos2(panel.max.x - w, panel.min.y), panel.max)
 }
 

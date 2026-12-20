@@ -24,16 +24,16 @@ use super::{TextEditOutput, TextEditState};
 /// Temp data key for the currently focused [`TextEdit`]'s laid-out text & row geometry,
 /// published each frame for native mobile text-selection bridges (e.g. iOS `UITextInput` /
 /// `UITextInteraction`).
-pub const RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY: &str = "rustudio_focused_text_snapshot";
+pub const STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY: &str = "studio_focused_text_snapshot";
 
 /// Temp data key for queued native text-selection / range-replacement commands coming back
 /// from the platform bridge (e.g. iOS `UITextInteraction` grabber drags, double-tap word
 /// select, loupe cursor moves, and `replace(_:withText:)`).
-pub const RUSTUDIO_NATIVE_TEXT_CMDS_KEY: &str = "rustudio_native_text_cmds";
+pub const STUDIO_NATIVE_TEXT_CMDS_KEY: &str = "studio_native_text_cmds";
 
 /// One visible visual row of a focused [`TextEdit`] in global egui points.
 #[derive(Clone, Debug)]
-pub struct RustudioFocusedTextRow {
+pub struct StudioFocusedTextRow {
     pub rect: Rect,
     pub start_utf16: u32,
     pub end_utf16: u32,
@@ -45,7 +45,7 @@ pub struct RustudioFocusedTextRow {
 /// Snapshot of the focused [`TextEdit`]'s visible text window, selection range, and per-row
 /// glyph geometry in global egui points.
 #[derive(Clone, Debug)]
-pub struct RustudioFocusedTextSnapshot {
+pub struct StudioFocusedTextSnapshot {
     pub frame: u64,
     pub widget_id: Id,
     pub layer_id: LayerId,
@@ -60,7 +60,7 @@ pub struct RustudioFocusedTextSnapshot {
     pub sel_end_utf16: u32,
     pub sel_start_char: usize,
     pub sel_end_char: usize,
-    pub rows: Vec<RustudioFocusedTextRow>,
+    pub rows: Vec<StudioFocusedTextRow>,
     /// Keep UIKit first responder in selection-only (0pt `inputView`) mode even when
     /// `sel_start == sel_end` and the keyboard is hidden (e.g. Script Editor `Text Select`
     /// mode, Output Panel, or read-only selectable boxes).
@@ -74,7 +74,7 @@ pub struct RustudioFocusedTextSnapshot {
 /// Command emitted by a native platform text-selection bridge (e.g. iOS `UITextInteraction`)
 /// to update a focused [`TextEdit`]'s selection or replace a character range.
 #[derive(Clone, Debug)]
-pub enum RustudioNativeTextCommand {
+pub enum StudioNativeTextCommand {
     SetSelection {
         widget_id_raw: u64,
         start_char: usize,
@@ -88,11 +88,11 @@ pub enum RustudioNativeTextCommand {
     },
 }
 
-/// Builds a [`RustudioFocusedTextSnapshot`] from an already laid-out [`Galley`] and its
+/// Builds a [`StudioFocusedTextSnapshot`] from an already laid-out [`Galley`] and its
 /// screen transform. Shared by `egui::TextEdit` and custom text widgets (e.g. Play-mode
 /// Roblox `TextBox`).
 #[allow(clippy::too_many_arguments)]
-pub fn build_rustudio_text_snapshot_from_galley(
+pub fn build_studio_text_snapshot_from_galley(
     frame: u64,
     widget_id: Id,
     layer_id: LayerId,
@@ -106,7 +106,7 @@ pub fn build_rustudio_text_snapshot_from_galley(
     row_height: f32,
     sel_lo_char: usize,
     sel_hi_char: usize,
-) -> RustudioFocusedTextSnapshot {
+) -> StudioFocusedTextSnapshot {
     let total_rows = galley.rows.len();
     let total_chars: usize = galley
         .rows
@@ -194,7 +194,7 @@ pub fn build_rustudio_text_snapshot_from_galley(
 
         if is_vis {
             x_offsets.push(row_origin.x + row_w);
-            rows.push(RustudioFocusedTextRow {
+            rows.push(StudioFocusedTextRow {
                 rect: row_rect,
                 start_utf16: row_start_utf16,
                 end_utf16: row_end_utf16,
@@ -213,7 +213,7 @@ pub fn build_rustudio_text_snapshot_from_galley(
     let sel_start_utf16 = sel_start_utf16.unwrap_or(cur_utf16);
     let sel_end_utf16 = sel_end_utf16.unwrap_or(cur_utf16).max(sel_start_utf16);
 
-    RustudioFocusedTextSnapshot {
+    StudioFocusedTextSnapshot {
         frame,
         widget_id,
         layer_id,
@@ -370,7 +370,7 @@ impl<'t> TextEdit<'t> {
         }
     }
 
-    /// rustudio patch: explicitly override drag-to-select on touch screens:
+    /// studio patch: explicitly override drag-to-select on touch screens:
     /// - `Some(false)`: scroll-first mode — never steal pointer drags for text
     ///   selection (even while focused) so an enclosing [`crate::ScrollArea`]
     ///   scrolls smoothly on touch; clean taps still place the caret and focus.
@@ -782,10 +782,10 @@ impl TextEdit<'_> {
         let mut cursor_range = None;
         let mut prev_cursor_range = None;
 
-        // rustudio patch: protect focus & prevent underlying TextEdit click-collapse
+        // studio patch: protect focus & prevent underlying TextEdit click-collapse
         // while the user is touching or dragging one of this widget's touch selection
         // handles or interacting with its floating Cut/Copy/Paste/Select All bar.
-        let handle_drag_key = id.with("rustudio_sel_handle_drag");
+        let handle_drag_key = id.with("studio_sel_handle_drag");
         let cur_frame_nr = ui.ctx().cumulative_frame_nr();
         let touching_own_sel_handle = if interactive {
             let drag_active = ui
@@ -793,16 +793,16 @@ impl TextEdit<'_> {
                 .data(|d| d.get_temp::<(bool, usize)>(handle_drag_key).is_some())
                 && ui.input(|i| i.pointer.primary_down());
             let keep_focus_active = ui.ctx().data(|d| {
-                d.get_temp::<(Id, u64)>(Id::new("rustudio_touch_text_keep_focus"))
+                d.get_temp::<(Id, u64)>(Id::new("studio_touch_text_keep_focus"))
                     .is_some_and(|(owner, until)| owner == id && cur_frame_nr <= until)
             });
             let press_on_handle = ui.ctx().data(|d| {
-                let owner = d.get_temp::<Id>(Id::new("rustudio_touch_sel_handles_owner"));
+                let owner = d.get_temp::<Id>(Id::new("studio_touch_sel_handles_owner"));
                 let prev_f = d
-                    .get_temp::<u64>(Id::new("rustudio_touch_sel_handles_frame"))
+                    .get_temp::<u64>(Id::new("studio_touch_sel_handles_frame"))
                     .unwrap_or(0);
                 if owner == Some(id) && cur_frame_nr.saturating_sub(prev_f) <= 2 {
-                    d.get_temp::<Vec<Rect>>(Id::new("rustudio_touch_sel_handles"))
+                    d.get_temp::<Vec<Rect>>(Id::new("studio_touch_sel_handles"))
                 } else {
                     None
                 }
@@ -815,12 +815,12 @@ impl TextEdit<'_> {
                 })
             });
             let press_on_action_bar = ui.ctx().data(|d| {
-                let owner = d.get_temp::<Id>(Id::new("rustudio_touch_text_menu_owner"));
+                let owner = d.get_temp::<Id>(Id::new("studio_touch_text_menu_owner"));
                 let prev_f = d
-                    .get_temp::<u64>(Id::new("rustudio_touch_text_menu_frame"))
+                    .get_temp::<u64>(Id::new("studio_touch_text_menu_frame"))
                     .unwrap_or(0);
                 if owner == Some(id) && cur_frame_nr.saturating_sub(prev_f) <= 2 {
-                    d.get_temp::<Rect>(Id::new("rustudio_touch_text_menu_rect"))
+                    d.get_temp::<Rect>(Id::new("studio_touch_text_menu_rect"))
                 } else {
                     None
                 }
@@ -844,15 +844,15 @@ impl TextEdit<'_> {
             false
         };
 
-        // rustudio patch: drain native platform text-selection / replacement commands
+        // studio patch: drain native platform text-selection / replacement commands
         // targeting this focused TextEdit (e.g. from iOS UITextInteraction).
         let mut pending_native_selection: Option<(usize, usize)> = None;
         let mut text_changed = false;
         if interactive && ui.memory(|mem| mem.has_focus(id)) {
             let my_raw_id = id.value();
-            let cmds: Vec<RustudioNativeTextCommand> = ui.ctx().data_mut(|d| {
+            let cmds: Vec<StudioNativeTextCommand> = ui.ctx().data_mut(|d| {
                 let Some(mut all) =
-                    d.get_temp::<Vec<RustudioNativeTextCommand>>(Id::new(RUSTUDIO_NATIVE_TEXT_CMDS_KEY))
+                    d.get_temp::<Vec<StudioNativeTextCommand>>(Id::new(STUDIO_NATIVE_TEXT_CMDS_KEY))
                 else {
                     return Vec::new();
                 };
@@ -860,8 +860,8 @@ impl TextEdit<'_> {
                 let mut rest = Vec::new();
                 for cmd in all.drain(..) {
                     let target = match &cmd {
-                        RustudioNativeTextCommand::SetSelection { widget_id_raw, .. }
-                        | RustudioNativeTextCommand::ReplaceRange { widget_id_raw, .. } => {
+                        StudioNativeTextCommand::SetSelection { widget_id_raw, .. }
+                        | StudioNativeTextCommand::ReplaceRange { widget_id_raw, .. } => {
                             *widget_id_raw
                         }
                     };
@@ -872,24 +872,24 @@ impl TextEdit<'_> {
                     }
                 }
                 if rest.is_empty() {
-                    d.remove_temp::<Vec<RustudioNativeTextCommand>>(Id::new(
-                        RUSTUDIO_NATIVE_TEXT_CMDS_KEY,
+                    d.remove_temp::<Vec<StudioNativeTextCommand>>(Id::new(
+                        STUDIO_NATIVE_TEXT_CMDS_KEY,
                     ));
                 } else {
-                    d.insert_temp(Id::new(RUSTUDIO_NATIVE_TEXT_CMDS_KEY), rest);
+                    d.insert_temp(Id::new(STUDIO_NATIVE_TEXT_CMDS_KEY), rest);
                 }
                 mine
             });
             for cmd in cmds {
                 match cmd {
-                    RustudioNativeTextCommand::SetSelection {
+                    StudioNativeTextCommand::SetSelection {
                         start_char,
                         end_char,
                         ..
                     } => {
                         pending_native_selection = Some((start_char, end_char));
                     }
-                    RustudioNativeTextCommand::ReplaceRange {
+                    StudioNativeTextCommand::ReplaceRange {
                         start_char,
                         end_char,
                         text: replacement,
@@ -924,7 +924,7 @@ impl TextEdit<'_> {
 
         let owns_ime_events = ui.memory(|mem| mem.owns_ime_events(id));
         if !owns_ime_events && !state.cursor_purpose.is_selection() {
-            // rustudio patch: only collapse cursor range when cancelling an
+            // studio patch: only collapse cursor range when cancelling an
             // active IME preedit composition, never discard a normal selection
             // when scrolling or briefly losing focus before Shift+Click.
             state.cursor_purpose = TextEditCursorPurpose::Selection;
@@ -951,7 +951,7 @@ impl TextEdit<'_> {
                 };
                 prev_cursor_range = state.cursor.range(galley);
 
-                // rustudio patch: apply pending native selection/replacement cursor BEFORE
+                // studio patch: apply pending native selection/replacement cursor BEFORE
                 // handling `raw.events` so same-frame autocorrect (`ReplaceRange` followed
                 // by `Event::Text(" ")`) inserts at the post-replacement caret.
                 if let Some((start_c, end_c)) = pending_native_selection {
@@ -1352,7 +1352,7 @@ impl TextEdit<'_> {
                     }
                 }
 
-                // rustudio patch: publish focused TextEdit geometry & text window for native
+                // studio patch: publish focused TextEdit geometry & text window for native
                 // iOS UIKit `UITextInput` / `UITextInteraction` text selection.
                 if interactive && let Some(cr) = state.cursor.char_range() {
                     let to_global = ui
@@ -1362,7 +1362,7 @@ impl TextEdit<'_> {
                     let vis_clip = to_global * ui.clip_rect().intersect(inner_rect.expand(4.0));
                     let lo_c = cr.primary.index.0.min(cr.secondary.index.0);
                     let hi_c = cr.primary.index.0.max(cr.secondary.index.0);
-                    let snap = build_rustudio_text_snapshot_from_galley(
+                    let snap = build_studio_text_snapshot_from_galley(
                         cur_frame_nr,
                         id,
                         ui.layer_id(),
@@ -1378,11 +1378,11 @@ impl TextEdit<'_> {
                         hi_c,
                     );
                     ui.ctx().data_mut(|d| {
-                        d.insert_temp(Id::new(RUSTUDIO_FOCUSED_TEXT_SNAPSHOT_KEY), snap);
+                        d.insert_temp(Id::new(STUDIO_FOCUSED_TEXT_SNAPSHOT_KEY), snap);
                     });
                 }
 
-                // rustudio patch: iOS/Android-style draggable teardrop selection handles
+                // studio patch: iOS/Android-style draggable teardrop selection handles
                 // whenever a non-empty text selection is active on a touch screen
                 // (works for both editable inputs and read-only selectable boxes).
                 // On native iOS, Apple's official UIKit `UITextInteraction` provides native
@@ -1390,7 +1390,7 @@ impl TextEdit<'_> {
                 // custom egui handles unless explicitly disabled.
                 let native_ios_handles = cfg!(target_os = "ios")
                     && ui.ctx().data(|d| {
-                        d.get_temp::<bool>(Id::new("rustudio_ios_native_sel_enabled"))
+                        d.get_temp::<bool>(Id::new("studio_ios_native_sel_enabled"))
                             .unwrap_or(true)
                     });
                 let touch_handles_enabled = !native_ios_handles
@@ -1435,9 +1435,9 @@ impl TextEdit<'_> {
                         let handle_col = Color32::from_rgb(10, 132, 255); // iOS tint blue
                         let hit_r = 22.0_f32;
                         let knob_r = 6.0_f32;
-                        let handles_key = crate::Id::new("rustudio_touch_sel_handles");
-                        let handles_frame_key = crate::Id::new("rustudio_touch_sel_handles_frame");
-                        let handles_owner_key = crate::Id::new("rustudio_touch_sel_handles_owner");
+                        let handles_key = crate::Id::new("studio_touch_sel_handles");
+                        let handles_frame_key = crate::Id::new("studio_touch_sel_handles_frame");
+                        let handles_owner_key = crate::Id::new("studio_touch_sel_handles_owner");
 
                         let mut drag_scroll_rect: Option<Rect> = None;
                         let mut paint_handle = |is_start_id: bool, caret: Rect, is_top_visual: bool, opp_idx: usize| {
@@ -1466,9 +1466,9 @@ impl TextEdit<'_> {
                                 d.insert_temp(handles_owner_key, id);
                             });
                             let h_id = id.with(if is_start_id {
-                                "rustudio_sel_handle_start"
+                                "studio_sel_handle_start"
                             } else {
-                                "rustudio_sel_handle_end"
+                                "studio_sel_handle_end"
                             });
                             crate::Area::new(h_id)
                                 .order(crate::Order::Foreground)

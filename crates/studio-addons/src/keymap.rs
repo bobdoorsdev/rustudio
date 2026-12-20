@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// A declarative keymap preset mapping RusTudio action IDs to shortcut strings.
+/// A declarative keymap preset mapping Studio action IDs to shortcut strings.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeymapPreset {
     pub id: String,

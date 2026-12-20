@@ -1,5 +1,5 @@
-//! rustudio's engine: the Luau runtime, its API domains, replication, GUI
-//! objects, audio and rigs. It sits on rustudio-core, -physics, -render and
+//! studio's engine: the Luau runtime, its API domains, replication, GUI
+//! objects, audio and rigs. It sits on studio-core, -physics, -render and
 //! -account. Studio and the player binary use the engine. Studio's plugin API
 //! domain is registered into it at start-up (`runtime::domains::register`).
 //!
@@ -8,7 +8,7 @@
 //! — those do not compile. Studio's own pieces arrive through hooks: the
 //! plugin domain through `domains::register`, the settings store through
 //! `domains::settings_host`, editable content through `editable_source`.
-//! `cargo test -p rustudio-engine` builds without egui-wgpu's surface or the
+//! `cargo test -p studio-engine` builds without egui-wgpu's surface or the
 //! editor.
 
 pub mod lua_bridge;

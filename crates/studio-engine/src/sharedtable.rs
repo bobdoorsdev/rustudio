@@ -763,8 +763,8 @@ pub fn seal(lua: &Lua) -> mlua::Result<()> {
 #[cfg(test)]
 mod tests {
     use crate::runtime::{RunMode, Runtime};
-    use rustudio_core::doc::Document;
-    use rustudio_core::log::Level;
+    use studio_core::doc::Document;
+    use studio_core::log::Level;
 
     fn run(src: &str) -> Vec<(Level, String)> {
         let rt = Runtime::new().unwrap();
