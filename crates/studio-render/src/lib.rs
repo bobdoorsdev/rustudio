@@ -10,6 +10,7 @@
 //! `cargo build -p studio-render --example dof_regression` build without
 //! the editor.
 
+pub(crate) mod shader_pack;
 pub mod quality;
 pub mod ui_blur;
 pub mod postfx;
