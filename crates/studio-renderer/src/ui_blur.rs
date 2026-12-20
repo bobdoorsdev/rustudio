@@ -71,10 +71,7 @@ struct Filter {
 
 impl Filter {
     fn new(device: &wgpu::Device) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("UI blur"),
-            source: wgpu::ShaderSource::Wgsl(crate::shader_pack::source("ui_blur.wgsl").into()),
-        });
+        let shader = crate::shader_pack::module(device, "UI blur", "ui_blur.wgsl");
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("UIBlur"),
             layout: None,
