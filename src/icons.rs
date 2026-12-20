@@ -3,9 +3,9 @@
 use egui::{Painter, Rect, Sense, Vec2};
 
 /// The same embedded artwork is used in the chrome and native window icon.
-const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/studio-256.png");
-/// Compact 64x64 December logo variant (~8 KB) used for the corner logo and window icon.
-const CHRISTMAS_LOGO_PNG: &[u8] = include_bytes!("../assets/icons/studio-christmas-64.png");
+const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/app-icon.png");
+/// The current brand artwork is shared with the seasonal window-icon path.
+const CHRISTMAS_LOGO_PNG: &[u8] = include_bytes!("../assets/icons/app-icon.png");
 
 /// Recolor the regular app icon for the menu. Preserve its silhouette and
 /// use the original shading as opacity so the eyes and tile edges stay visible.
