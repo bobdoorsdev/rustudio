@@ -158,10 +158,37 @@ for ABI in "${ABIS[@]}"; do
         "$TOOLCHAIN/llvm-strip" --strip-unneeded "$STAGE/apk/lib/$ABI/libstudio.so"
     fi
 
-    # Bundle libc++_shared.so if libstudio.so links against it.
+    # Bundle the C++ runtime under the Studio-facing name. Update both ELF
+    # DT_NEEDED and SONAME strings so Android's dynamic linker resolves it.
     if "$TOOLCHAIN/llvm-readelf" -d "$STAGE/apk/lib/$ABI/libstudio.so" | grep -q "libc++_shared.so"; then
         CXX_SHARED="$NDK/toolchains/llvm/prebuilt/$HOST_TAG/sysroot/usr/lib/$SYSROOT_TRIPLE/libc++_shared.so"
-        cp "$CXX_SHARED" "$STAGE/apk/lib/$ABI/libc++_shared.so"
+        RUNTIME_LIB="$STAGE/apk/lib/$ABI/libruntime.so"
+        cp "$CXX_SHARED" "$RUNTIME_LIB"
+        python3 - "$STAGE/apk/lib/$ABI/libstudio.so" "$RUNTIME_LIB" <<'PY'
+import pathlib, sys
+
+old = b"libc++_shared.so"
+new = b"libruntime.so"
+padding = len(old) - len(new)
+if padding < 0:
+    raise SystemExit("replacement runtime SONAME is longer than the original")
+
+for filename in sys.argv[1:]:
+    path = pathlib.Path(filename)
+    data = path.read_bytes()
+    needle = old + bytes([0])
+    replacement = new + (bytes([0]) * (padding + 1))
+    count = data.count(needle)
+    if count == 0:
+        raise SystemExit(f"expected ELF dynamic string not found in {path}")
+    path.write_bytes(data.replace(needle, replacement))
+PY
+        if "$TOOLCHAIN/llvm-readelf" -d "$STAGE/apk/lib/$ABI/libstudio.so" | grep -q "libc++_shared.so"; then
+            echo "Failed to rename the C++ runtime dependency in libstudio.so" >&2
+            exit 1
+        fi
+        "$TOOLCHAIN/llvm-readelf" -d "$STAGE/apk/lib/$ABI/libstudio.so" | grep -q "libruntime.so"
+        "$TOOLCHAIN/llvm-readelf" -d "$RUNTIME_LIB" | grep -q "libruntime.so"
     fi
 done
 

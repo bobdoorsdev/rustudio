@@ -132,12 +132,12 @@ public class StudioActivity extends NativeActivity {
 
     static {
         try {
-            // Register libstudio_android.so with this ClassLoader so ART resolves
+            // Register libstudio.so with this ClassLoader so ART resolves
             // our native* JNI methods (NativeActivity's internal dlopen does not).
-            System.loadLibrary("studio_android");
+            System.loadLibrary("studio");
             nativeLibLoaded = true;
         } catch (UnsatisfiedLinkError e) {
-            Log.w(TAG, "System.loadLibrary(studio_android) deferred", e);
+            Log.w(TAG, "System.loadLibrary(studio) deferred", e);
         }
     }
 
