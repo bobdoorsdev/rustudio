@@ -1,0 +1,38 @@
+name: Rename project references to Studio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Replace remaining identifiers and references
+        run: python3 tools/rename-studio.py
+
+      - name: Commit and push the complete rename
+        run: |
+          git diff --check
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No remaining changes."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Replace remaining project references with Studio"
+          git push origin HEAD:main
