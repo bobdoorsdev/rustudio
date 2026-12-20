@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Keep only the newest main-branch build running; tag releases use a distinct ref.
+  cancel-in-progress: true
 
 env:
   # Skip full DWARF/PDB debug info on CI test/check builds (cuts Windows/macOS
