@@ -367,7 +367,7 @@ pub struct CloudsGpu {
 
 pub(crate) fn shader(base: &str) -> String {
     format!("{base}\nconst CLOUD_COMPOSITE_DEPTH: f32 = {:?};\n{}",
-        studio_core::mech::CLOUD_COMPOSITE_DEPTH, include_str!("clouds.wgsl"))
+        studio_core::mech::CLOUD_COMPOSITE_DEPTH, crate::shader_pack::source("clouds.wgsl"))
 }
 
 impl CloudsGpu {
