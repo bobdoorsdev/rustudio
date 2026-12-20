@@ -14,7 +14,7 @@ CRATES = (
     ("studio-net", "studio-network"),
     ("studio-render", "studio-renderer"),
     ("studio-web", "studio-website"),
-    ("studio-player", "studio-user"),
+    ("studio-user", "studio-users"),
 )
 IDENTIFIERS = (
     ("studio_profiler_ui", "studio_profiler"),
@@ -22,7 +22,7 @@ IDENTIFIERS = (
     ("studio_net", "studio_network"),
     ("studio_render", "studio_renderer"),
     ("studio_web", "studio_website"),
-    ("studio_player", "studio_user"),
+    ("studio_user", "studio_users"),
 )
 SKIP = {".git", "target", "node_modules", ".venv", "venv", "dist", "build"}
 WGSL_MARKERS = ("@group(", "@vertex", "@fragment", "@compute", "@builtin(", "@workgroup_size", "var<storage", "var<uniform", "fn vs_", "fn fs_")
