@@ -1,6 +1,6 @@
 name: Android APK
 
-# Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
+# Manual Android builds plus the isolated rename-build branch trigger.
 on:
   # Temporary branch trigger for the requested crate rename + APK-only build.
   push:
@@ -21,6 +21,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_INCREMENTAL: 0
 
@@ -37,6 +41,8 @@ jobs:
 
       - name: Rename studio-user to studio-users and refresh Cargo.lock
         run: |
+          git fetch origin main
+          git rebase origin/main
           python3 tools/rename-studio.py
           cargo metadata --format-version 1 > /dev/null
           python3 tools/rename-studio.py --check
@@ -92,9 +98,9 @@ jobs:
           test -f "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
-          if [ "${{ inputs.abi }}" = "x86_64" ]; then
+          if [ "${{ inputs.abi || 'arm64-v8a' }}" = "x86_64" ]; then
             unzip -l "$APK" | grep -q 'lib/x86_64/libstudio.so'
-          elif [ "${{ inputs.abi }}" = "armeabi-v7a" ]; then
+          elif [ "${{ inputs.abi || 'arm64-v8a' }}" = "armeabi-v7a" ]; then
             unzip -l "$APK" | grep -q 'lib/armeabi-v7a/libstudio.so'
           else
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/libstudio.so'
@@ -103,5 +109,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: roblox-studio-android-${{ inputs.abi || 'arm64-v8a' }}
-          path: target/android/roblox-studio-*-${{ inputs.abi }}.apk
+          path: target/android/roblox-studio-*-${{ inputs.abi || 'arm64-v8a' }}.apk
           retention-days: 14
