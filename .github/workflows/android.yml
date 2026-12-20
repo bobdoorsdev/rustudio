@@ -2,6 +2,8 @@ name: Android APK
 
 # Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
 on:
+  push:
+    branches: [apk-shader-packs]
   workflow_dispatch:
     inputs:
       abi:
@@ -17,6 +19,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_INCREMENTAL: 0
@@ -93,6 +99,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: roblox-studio-android-${{ inputs.abi }}
-          path: target/android/roblox-studio-*-${{ inputs.abi }}.apk
+          name: roblox-studio-android-${{ inputs.abi || 'arm64-v8a' }}
+          path: target/android/roblox-studio-*-${{ inputs.abi || 'arm64-v8a' }}.apk
           retention-days: 14
