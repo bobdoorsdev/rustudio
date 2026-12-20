@@ -137,6 +137,11 @@ pub(crate) fn module(device: &wgpu::Device, label: &'static str, name: &str) -> 
             .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
             .collect();
         wgpu::ShaderSource::SpirV(Cow::Owned(words))
+    } else if backend == GLES3 {
+        // The GLES pack stores the full pipeline variant; apply the same
+        // depth-texture / sampler lowering the live GL adapter requires.
+        let source = crate::gpu_caps::shader_for(device, asset.source);
+        wgpu::ShaderSource::Wgsl(Cow::Owned(source))
     } else {
         wgpu::ShaderSource::Wgsl(Cow::Borrowed(asset.source))
     };
