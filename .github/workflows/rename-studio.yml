@@ -7,7 +7,7 @@ on:
     paths:
       - ".github/workflows/rename-studio.yml"
       - "tools/rename-studio.py"
-      - "crates/studio-render/**"
+      - "crates/studio-renderer/**"
 
 permissions:
   contents: write
