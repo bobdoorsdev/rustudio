@@ -28,14 +28,7 @@ const METAL: u8 = 3;
 const DX12: u8 = 4;
 const WEBGPU: u8 = 5;
 
-const DEFAULT_BACKEND: u8 = match env!("STUDIO_SHADER_DEFAULT_BACKEND") {
-    "gles3" => GLES3,
-    "vulkan" => VULKAN,
-    "metal" => METAL,
-    "dx12" => DX12,
-    "webgpu" => WEBGPU,
-    _ => VULKAN,
-};
+const DEFAULT_BACKEND: u8 = VULKAN;
 
 static ACTIVE_BACKEND: AtomicU8 = AtomicU8::new(DEFAULT_BACKEND);
 static GLES3_SHADERS: OnceLock<HashMap<&'static str, ShaderAsset>> = OnceLock::new();
