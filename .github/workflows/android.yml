@@ -46,6 +46,16 @@ jobs:
           git fetch origin main
           git reset --soft origin/main
           python3 tools/rename-studio.py
+          # These are Roblox REST endpoint identifiers, not this workspace crate.
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ("crates/studio-account/src/plugins.rs", "crates/studio-account/src/web.rs"):
+              path = Path(name)
+              source = path.read_text(encoding="utf-8")
+              source = source.replace("studio-users-data-api", "studio-user-data-api")
+              source = source.replace("studio-users-settings", "studio-user-settings")
+              path.write_text(source, encoding="utf-8")
+          PY
           cargo metadata --no-deps --format-version 1 --locked > /dev/null
           python3 tools/rename-studio.py --check
           git diff --check
