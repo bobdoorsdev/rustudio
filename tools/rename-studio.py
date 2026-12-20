@@ -100,7 +100,7 @@ def extract_inline_wgsl() -> int:
         for start, end, replacement in reversed(edits):
             updated = updated[:start] + replacement + updated[end:]
         for name, helper in references:
-            updated = re.sub(rf"\\b{re.escape(name)}\\b", helper + "()", updated)
+            updated = re.sub(rf"\b{re.escape(name)}\b", helper + "()", updated)
         if updated != original:
             path.write_text(updated, encoding="utf-8")
     return count
@@ -137,7 +137,7 @@ def rewrite_inline_references() -> int:
         original = path.read_text(encoding="utf-8")
         updated = original
         for symbol, helper in symbols.items():
-            updated = re.sub(rf"\\b{re.escape(symbol)}\\b", helper + "()", updated)
+            updated = re.sub(rf"\b{re.escape(symbol)}\b", helper + "()", updated)
         if updated != original:
             path.write_text(updated, encoding="utf-8")
             changed += 1
