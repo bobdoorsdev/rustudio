@@ -422,6 +422,23 @@ fn compile_backend(backend: &str, source: &str) -> Result<Vec<u8>, String> {
     .validate(&module)
     .map_err(|error| format!("WGSL validation failed: {error:?}"))?;
 
+    // Offline backend writers need concrete values for WGSL pipeline overrides.
+    // These are the shader's declared defaults; runtime pipelines that use
+    // TERRAIN_LOW=true continue to specialize the packed WGSL through wgpu.
+    let pipeline_constants = std::collections::HashMap::from([
+        ("TERRAIN_LOW".to_owned(), 0.0f64),
+        ("SHADOW_DEPTH_CLAMP".to_owned(), 0.0f64),
+    ]);
+    let (module, info) = naga::back::pipeline_constants::process_overrides(
+        &module,
+        &info,
+        None,
+        &pipeline_constants,
+    )
+    .map_err(|error| format!("WGSL override specialization failed: {error:?}"))?;
+    let module = module.as_ref();
+    let info = info.as_ref();
+
     match backend {
         "vulkan" => {
             let words = naga::back::spv::write_vec(
