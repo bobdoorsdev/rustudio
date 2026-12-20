@@ -294,6 +294,100 @@ fn add_runtime_variants(root: &Path, shaders: &mut Vec<ShaderAsset>) {
     ));
 }
 
+/// Build-time equivalent of gpu_caps::depth_as_float: GLES has no WGSL depth
+/// textureLoad lowering in Naga's GLSL writer, so represent depth as float and
+/// extract the red/depth component from each load.
+fn depth_as_float(source: &str) -> String {
+    let mut names = Vec::<String>::new();
+    for line in source.lines() {
+        let line = line.trim_start();
+        if !(line.contains(": texture_depth_2d")
+            || line.contains(": texture_depth_multisampled_2d"))
+        {
+            continue;
+        }
+        let Some(var) = line.find("var") else { continue };
+        let rest = &line[var + 3..];
+        let rest = match rest.strip_prefix('<') {
+            Some(r) => &r[r.find('>').map_or(0, |i| i + 1)..],
+            None => rest,
+        };
+        let name = rest.trim_start()
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .next()
+            .unwrap_or("");
+        if !name.is_empty() {
+            names.push(name.to_owned());
+        }
+    }
+    let mut out = source
+        .replace("texture_depth_multisampled_2d", "texture_multisampled_2d<f32>")
+        .replace("texture_depth_2d", "texture_2d<f32>");
+    for name in &names {
+        let mut at = 0usize;
+        while let Some(found) = out[at..].find("textureLoad(") {
+            let open = at + found + "textureLoad(".len();
+            let arg = out[open..].trim_start();
+            let end = arg.find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .unwrap_or(arg.len());
+            if &arg[..end] != name {
+                at = open;
+                continue;
+            }
+            let mut nesting = 1usize;
+            let mut close = None;
+            for (offset, ch) in out[open..].char_indices() {
+                match ch {
+                    '(' => nesting += 1,
+                    ')' => {
+                        nesting -= 1;
+                        if nesting == 0 {
+                            close = Some(open + offset);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let Some(close) = close else {
+                panic!("unbalanced textureLoad for depth texture {name}");
+            };
+            if !out[close + 1..].starts_with(".x") {
+                out.insert_str(close + 1, ".x");
+            }
+            at = close + 3;
+        }
+    }
+    out
+}
+
+fn rewrite_texture_num_levels(source: String) -> String {
+    source
+        .replace(
+            "f32(textureNumLevels(sky_tex))",
+            "(floor(log2(max(f32(textureDimensions(sky_tex).x), 1.0))) + 1.0)",
+        )
+        .replace(
+            "f32(textureNumLevels(indoor_tex))",
+            "(floor(log2(max(f32(textureDimensions(indoor_tex).x), 1.0))) + 1.0)",
+        )
+}
+
+fn gles3_shader(source: &str) -> String {
+    rewrite_texture_num_levels(
+        depth_as_float(source)
+            .replace("@invariant ", "")
+            .replace(" @invariant", "")
+            .replace("@invariant", "")
+            .replace(", low_material_sampler,", ", studs_sampler,")
+            .replace("texture_multisampled_2d<f32>", "texture_2d<f32>")
+            .replace(", @builtin(sample_index) s: u32", "")
+            .replace("vec2<i32>(p.xy), i32(s)", "vec2<i32>(p.xy), 0")
+            .replace("textureLoad(ssao_depth_ms, pixel, i)", "textureLoad(ssao_depth_ms, pixel, 0)")
+            .replace("textureLoad(ssao_depth_ms, p, sample)", "textureLoad(ssao_depth_ms, p, 0)"),
+    )
+}
+
 /// Compile one complete WGSL module for the requested renderer backend.
 /// Runtime-composed fragments are also emitted above as complete pipeline
 /// variants, while the original fragments remain in the pack for diagnostics.
@@ -301,12 +395,12 @@ fn compile_backend(backend: &str, source: &str) -> Result<Vec<u8>, String> {
     // Naga's MSL writer currently rejects WGSL's invariant position marker.
     // Metal doesn't expose a matching MSL attribute; preserve the original
     // WGSL in the pack, but strip it from the MSL translation input only.
-    let metal_source = if backend == "metal" {
-        source.replace("@invariant ", "").replace(" @invariant", "").replace("@invariant", "")
-    } else {
-        source.to_owned()
+    let backend_source = match backend {
+        "gles3" => gles3_shader(source),
+        "metal" => source.replace("@invariant ", "").replace(" @invariant", "").replace("@invariant", ""),
+        _ => source.to_owned(),
     };
-    let parse_source = if backend == "metal" { metal_source.as_str() } else { source };
+    let parse_source = backend_source.as_str();
     let module = match naga::front::wgsl::parse_str(parse_source) {
         Ok(module) => module,
         Err(error) => return Err(format!("WGSL is a source fragment or invalid variant: {}", error.emit_to_string(parse_source))),
