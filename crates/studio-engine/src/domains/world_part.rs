@@ -33,9 +33,9 @@ use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::ustr;
 
 use super::util::*;
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 use crate::ltypes::*;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 // ------------------------------------------------------------- assemblies
@@ -221,7 +221,7 @@ fn joint_rec(d: &Document, wr: Ref, r: Ref, kind: u8, class: &str) -> JointRec {
                 rec.atts.push(a);
             }
         }
-        let pp = |k: &str| refp(d, r, k).and_then(|a| studio_core::body::attachment_part(d, a));
+        let pp = |k: &str| refp(d, r, k).and_then(|a| studio_server::body::attachment_part(d, a));
         let a0 = pp("Attachment0");
         (a0, if single { a0 } else { pp("Attachment1") })
     };
@@ -236,7 +236,7 @@ fn joint_rec(d: &Document, wr: Ref, r: Ref, kind: u8, class: &str) -> JointRec {
     if let (Some(a), Some(b)) = pair {
         let kinematic_ac = class == "AnimationConstraint" && boolp(d, r, "IsKinematic", false);
         let active_endpoints = (a != b || single)
-            && studio_core::body::joint_enabled(d, r)
+            && studio_server::body::joint_enabled(d, r)
             && is_part(d, a)
             && is_part(d, b)
             && world_root_of(d, a) == Some(wr)
@@ -265,7 +265,7 @@ fn joint_rec(d: &Document, wr: Ref, r: Ref, kind: u8, class: &str) -> JointRec {
 /// velocity not relative to Attachment1, an alignment in OneAttachment mode
 /// (REE tools/parity/expected/part_connected.txt "one-attachment").
 fn one_ended(d: &Document, r: Ref, class: &str) -> bool {
-    let mode = |k: &str| studio_render::scene::enum_u32(d.prop(r, k));
+    let mode = |k: &str| studio_renderer::scene::enum_u32(d.prop(r, k));
     match class {
         "VectorForce" | "Torque" => refp(d, r, "Attachment1").is_none(),
         // ActuatorRelativeTo: Attachment1 = 1 (World, the default, = 2).
@@ -396,7 +396,7 @@ impl MemberKeys {
 }
 
 fn build(d: &Document) -> Graph {
-    let _b = studio_core::bench::scope("joint_graph");
+    let _b = studio_server::bench::scope("joint_graph");
     let mut g = Graph::default();
     let mut kinds: rustc_hash::FxHashMap<rbx_dom_weak::Ustr, u8> = Default::default();
     let mut edges: Vec<(Ref, Ref)> = Vec::new();
@@ -488,7 +488,7 @@ fn build(d: &Document) -> Graph {
 fn part_root_key(d: &Document, r: Ref, stamps: &HashMap<Ref, u64>) -> (bool, i32, f32, u64) {
     (
         !boolp(d, r, "Massless", false),
-        studio_render::scene::f32_of(d.prop(r, "RootPriority")).unwrap_or(0.0) as i32,
+        studio_renderer::scene::f32_of(d.prop(r, "RootPriority")).unwrap_or(0.0) as i32,
         studio_physics::physics::root_weight(d, r),
         stamps.get(&r).copied().unwrap_or(0),
     )
@@ -747,7 +747,7 @@ impl Graph {
         // subtree marked again (or inside an earlier marked one) has nothing
         // new to give.
         let mut walked: rustc_hash::FxHashSet<Ref> = rustc_hash::FxHashSet::default();
-        let touching = studio_core::bench::scope("jg_touch");
+        let touching = studio_server::bench::scope("jg_touch");
         for m in marks {
             match *m {
                 doc::Mark::Prop(r, name) => {
@@ -837,11 +837,11 @@ impl Graph {
             return;
         }
         self.mechanisms.take();
-        let _b = studio_core::bench::scope("joint_graph_update");
-        studio_core::bench::add("count: jg_marks", marks.len() as f64, 1);
-        studio_core::bench::add("count: jg_joints", dj.len() as f64, 1);
-        studio_core::bench::add("count: jg_parts", dp.len() as f64, 1);
-        let recs = studio_core::bench::scope("jg_recs");
+        let _b = studio_server::bench::scope("joint_graph_update");
+        studio_server::bench::add("count: jg_marks", marks.len() as f64, 1);
+        studio_server::bench::add("count: jg_joints", dj.len() as f64, 1);
+        studio_server::bench::add("count: jg_parts", dp.len() as f64, 1);
+        let recs = studio_server::bench::scope("jg_recs");
         let ws = d.workspace();
         // Rigid edges that went away (assemblies may split: redone whole)
         // and edges new to the graph (assemblies only merge: `merge_in`).
@@ -913,9 +913,9 @@ impl Graph {
             }
         }
         drop(recs);
-        let _r = studio_core::bench::scope("jg_regroup");
+        let _r = studio_server::bench::scope("jg_regroup");
         if removed {
-            studio_core::bench::add("count: jg_removed", 1.0, 1);
+            studio_server::bench::add("count: jg_removed", 1.0, 1);
             self.regroup(d, dp, &dj);
         } else {
             self.merge_in(d, dp, &dj, &added);
@@ -958,8 +958,8 @@ impl Graph {
                     }
                 }
             }
-            studio_core::bench::add("count: jg_regrouped", comp.len() as f64, 1);
-            let sorting = studio_core::bench::scope("jg_sort");
+            studio_server::bench::add("count: jg_regrouped", comp.len() as f64, 1);
+            let sorting = studio_server::bench::scope("jg_sort");
             let comp = self.order_split(d, comp, &dp, dj, &was, &mut keys);
             drop(sorting);
             let gi = match self.free.pop() {
@@ -1165,7 +1165,7 @@ impl Graph {
             for p in inserts {
                 keyed.push((keys.cached(self, d, p, dj), p));
             }
-            studio_core::bench::add("count: jg_regrouped", keyed.len() as f64, 1);
+            studio_server::bench::add("count: jg_regrouped", keyed.len() as f64, 1);
             let members = if keyed.len() * 8 > base.len() {
                 // (much of it new: one sort)
                 base.extend(keyed.into_iter().map(|(_, p)| p));
@@ -1713,7 +1713,7 @@ fn arrival_pose_matches(
     edit: &JointPoseEdit,
     arrived: &HashSet<Ref>,
 ) -> bool {
-    use studio_core::body::joint_frames;
+    use studio_server::body::joint_frames;
     let Some((p0, p1)) = g.recs.get(&joint).and_then(|rec| rec.edge) else { return false };
     let (arrived0, arrived1) = (arrived.contains(&p0), arrived.contains(&p1));
     if arrived0 == arrived1 {
@@ -1761,7 +1761,7 @@ fn pose_walk(
     posed: &mut HashSet<Ref>,
     writes: &mut Vec<(Ref, Xform)>,
 ) {
-    use studio_core::body::joint_frames;
+    use studio_server::body::joint_frames;
     let mut queue = VecDeque::new();
     for root in starts {
         posed.insert(root);
@@ -1790,7 +1790,7 @@ fn pose_walk(
                 continue;
             }
             if posed.contains(&child) || g.joints.get(&child).is_some_and(|links| {
-                studio_core::body::redundant_manual_weld(d, *j, child, links, |p| posed.contains(&p))
+                studio_server::body::redundant_manual_weld(d, *j, child, links, |p| posed.contains(&p))
             }) {
                 continue;
             }
@@ -1834,7 +1834,7 @@ fn pose_walk(
             walked += 1;
         }
     }
-    studio_core::bench::add("count: jp_walked", walked as f64, 1);
+    studio_server::bench::add("count: jp_walked", walked as f64, 1);
 }
 
 pub(crate) fn joint_property_moves(
@@ -1861,10 +1861,10 @@ pub(crate) fn joint_property_moves_opts(
     // welded map geometry), skip `with_graph` whenever the joint cannot pose
     // anything (disabled, incomplete, outside Workspace, or both parts Anchored).
     if name != "Anchored" {
-        if !studio_core::body::joint_enabled(d, r) {
+        if !studio_server::body::joint_enabled(d, r) {
             return Vec::new();
         }
-        let Some((a, b)) = studio_core::body::joint_parts(d, r) else {
+        let Some((a, b)) = studio_server::body::joint_parts(d, r) else {
             return Vec::new();
         };
         if a == b
@@ -1913,7 +1913,7 @@ pub(crate) fn attachment_rigid_moves(d: &Document, att: Ref) -> Vec<(Ref, Xform)
             .copied()
             .filter(|j| {
                 d.class_of(*j).is_some_and(|c| c == "RigidConstraint")
-                    && studio_core::body::joint_enabled(d, *j)
+                    && studio_server::body::joint_enabled(d, *j)
             })
             .map(|j| (j, JointPoseEdit::Activate))
             .collect();
@@ -1941,7 +1941,7 @@ pub enum EnterPose {
 /// were already there and posed by the sender, would otherwise walk the
 /// whole assembly (and force `Graph::sync`) on every arriving weld.
 fn replicated_joint_needs_pose(d: &Document, j: Ref) -> bool {
-    let Some((p0, p1, c0, c1)) = studio_core::body::joint_frames(d, j) else {
+    let Some((p0, p1, c0, c1)) = studio_server::body::joint_frames(d, j) else {
         return false;
     };
     if p0 == p1 || !in_workspace(d, p0) || !in_workspace(d, p1) {
@@ -2510,7 +2510,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
         "ScaleTo" if doc::is_a(class, "Model") => scale_to(lua, this, args),
         "GetScale" if doc::is_a(class, "Model") => {
             let s = world(lua).ok()?.d().prop(this, "Scale");
-            one(Value::Number(studio_render::scene::f32_of(s).unwrap_or(1.0) as f64))
+            one(Value::Number(studio_renderer::scene::f32_of(s).unwrap_or(1.0) as f64))
         }
         "SetIdentityOrientation" if doc::is_a(class, "Model") => (|| {
             let w = world(lua)?;
@@ -2783,7 +2783,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
             "InsertPoint" => vec3(lua, v3p(world(lua)?.d(), r, "InsertPoint").unwrap_or(Vec3::ZERO))?,
             "InterpolationThrottling" => enum_item(lua, "InterpolationThrottlingMode", "Default")?,
             "ReplicationFrequency" | "ReplicationThroughput" => {
-                let v = studio_render::scene::enum_u32(world(lua)?.d().prop(r, key)).unwrap_or(0);
+                let v = studio_renderer::scene::enum_u32(world(lua)?.d().prop(r, key)).unwrap_or(0);
                 match LEnumItem::from_value("ReplicationMode", v) {
                     Some(e) => enum_value(lua, e)?,
                     None => enum_item(lua, "ReplicationMode", "Automatic")?,
@@ -2845,7 +2845,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
         }
         ("TrussPart", "Size") => {
             if let Some(v) = ud::<LVector3>(value) {
-                store_prop(lua, r, "Size", Variant::Vector3(studio_core::math::rv3(v.0)))?;
+                store_prop(lua, r, "Size", Variant::Vector3(studio_server::math::rv3(v.0)))?;
                 return Ok(true);
             }
             Ok(false)
@@ -2972,7 +2972,7 @@ fn scale_to(lua: &Lua, model: Ref, args: &MultiValue) -> mlua::Result<MultiValue
     let s = num_arg(args, 1).ok_or_else(|| missing(1))? as f32;
     if s.is_nan() {
         world(lua)?.output.push((
-            studio_core::log::Level::Warn,
+            studio_server::log::Level::Warn,
             "Ignoring ScaleTo(NaN) call, check your code for divide by zero errors".into(),
         ));
         return none();
@@ -2983,7 +2983,7 @@ fn scale_to(lua: &Lua, model: Ref, args: &MultiValue) -> mlua::Result<MultiValue
     let (writes, old) = {
         let w = world(lua)?;
         let d = w.d();
-        let old = studio_render::scene::f32_of(d.prop(model, "Scale")).unwrap_or(1.0);
+        let old = studio_renderer::scene::f32_of(d.prop(model, "Scale")).unwrap_or(1.0);
         let k = s / old;
         let pivot = model_pivot(&w, model);
         let mut writes: Vec<(Ref, &'static str, Variant)> = Vec::new();
@@ -3012,7 +3012,7 @@ fn scale_to(lua: &Lua, model: Ref, args: &MultiValue) -> mlua::Result<MultiValue
                 // A nested model scales with it: its own scale, and its stored
                 // pivot moves about the pivot (REE loopback
                 // replicated_model_moves "inner 3 22.000,20.000,0.000").
-                let own = studio_render::scene::f32_of(d.prop(r, "Scale")).unwrap_or(1.0);
+                let own = studio_renderer::scene::f32_of(d.prop(r, "Scale")).unwrap_or(1.0);
                 writes.push((r, "Scale", Variant::Float32(own * k)));
                 if let Some(Variant::OptionalCFrame(Some(cf))) = d.prop(r, "WorldPivotData") {
                     let x = Xform::from_cframe(&cf);
@@ -3038,7 +3038,7 @@ fn scale_to(lua: &Lua, model: Ref, args: &MultiValue) -> mlua::Result<MultiValue
                     _ => &[],
                 };
                 for key in lengths {
-                    if let Some(f) = studio_render::scene::f32_of(d.prop(r, key)) {
+                    if let Some(f) = studio_renderer::scene::f32_of(d.prop(r, key)) {
                         writes.push((r, key, Variant::Float32(f * k)));
                     }
                 }
@@ -3424,7 +3424,7 @@ pub fn make_explicit_surface_joints_in_doc(d: &mut Document) {
         if doc::is_a(&inst.class, "BasePart") && inst.class != "Terrain" {
             let Some(obb) = part_obb(d, r) else { continue };
             let shape = if inst.class == "Part" {
-                studio_render::scene::enum_u32(d.prop(r, "Shape")).unwrap_or(1)
+                studio_renderer::scene::enum_u32(d.prop(r, "Shape")).unwrap_or(1)
             } else {
                 1
             };
@@ -3437,7 +3437,7 @@ pub fn make_explicit_surface_joints_in_doc(d: &mut Document) {
                 let s = if curved {
                     0
                 } else {
-                    studio_render::scene::enum_u32(d.prop(r, surface_prop(f))).unwrap_or(0)
+                    studio_renderer::scene::enum_u32(d.prop(r, surface_prop(f))).unwrap_or(0)
                 };
                 surfs[f] = s;
                 if is_joinable(s) {
@@ -3607,8 +3607,8 @@ fn join_weld_frames(
 /// Exact face-touching test for `Workspace:JoinToOutsiders` (adapted from
 /// `roblox-engine-emulator` `src/world/faces.rs`).
 mod join_faces {
-    use studio_core::doc::Document;
-    use studio_core::math::Xform;
+    use studio_server::doc::Document;
+    use studio_server::math::Xform;
     use rbx_dom_weak::types::Ref;
 
     #[derive(Clone, Copy, PartialEq, Eq)]
@@ -3644,7 +3644,7 @@ mod join_faces {
             "Terrain" => Shape::Faceless,
             "WedgePart" => Shape::Wedge,
             "CornerWedgePart" => Shape::CornerWedge,
-            "Part" => match studio_render::scene::enum_u32(d.prop(r, "Shape")).unwrap_or(1) {
+            "Part" => match studio_renderer::scene::enum_u32(d.prop(r, "Shape")).unwrap_or(1) {
                 0 => Shape::Ball,
                 2 => Shape::Cylinder,
                 3 => Shape::Wedge,
@@ -3875,7 +3875,7 @@ fn weld_touching(lua: &Lua, set: &[Ref], others: &[Ref], mode: u32) -> mlua::Res
                     touching_faces(&oa, &ob)
                 };
                 if let Some((fa, fb)) = hit {
-                    let st = |r: Ref, f: usize| studio_render::scene::enum_u32(d.prop(r, surface_prop(f))).unwrap_or(0);
+                    let st = |r: Ref, f: usize| studio_renderer::scene::enum_u32(d.prop(r, surface_prop(f))).unwrap_or(0);
                     if mode == 0 || JOINABLE.contains(&st(*a, fa)) || JOINABLE.contains(&st(*b, fb)) {
                         let (c0, c1) = if mode == 0 {
                             join_weld_frames(&oa, fa, &ob)

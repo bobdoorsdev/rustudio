@@ -64,7 +64,7 @@ pub struct UiState {
     /// it, the wall-clock deadline). Downloads take wall time while
     /// --fixed-dt frames run as fast as they can, so a dialog that follows
     /// a download has no fixed harness time.
-    pub await_ask: Option<(f32, f32, studio_core::time::Instant, f32)>,
+    pub await_ask: Option<(f32, f32, studio_server::time::Instant, f32)>,
     /// Harness: `toolbox:suggest-pick:<n>` waiting for the autocomplete
     /// reply to the text typed (the action that came before it).
     pub pick_waiting: Option<usize>,
@@ -80,7 +80,7 @@ pub struct UiState {
     pub action_seq: u64,
     pub drawn_seq: u64,
     pub layout_waiting: Vec<String>,
-    pub session_checked: Option<studio_core::time::Instant>,
+    pub session_checked: Option<studio_server::time::Instant>,
     /// Cards / rows drawn this frame (asset id, rect) and the open dialog's
     /// buttons (label, rect): where the harness's `ptr:` actions point.
     pub card_rects: Vec<(u64, Rect)>,
@@ -123,7 +123,7 @@ pub fn open_url(url: &str) {
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    let _ = studio_core::platform::open_url(url);
+    let _ = studio_server::platform::open_url(url);
 }
 
 /// Popups drawn in the panel's dark style (Areas take the context's
@@ -228,7 +228,7 @@ enum Cmd {
 impl Editor {
     /// The Toolbox panel.
     pub fn toolbox_ui(&mut self, ui: &mut egui::Ui) {
-        let t0 = studio_core::time::Instant::now();
+        let t0 = studio_server::time::Instant::now();
         let mut cmds: Vec<Cmd> = Vec::new();
         self.toolbox.ui.drawn_seq = self.toolbox.ui.action_seq;
         self.toolbox.ui.layout.width = ui.available_width();
@@ -612,8 +612,8 @@ impl Editor {
     fn scroll_view(&mut self, ui: &mut egui::Ui, add: impl FnOnce(&mut Self, &mut egui::Ui, Rect) -> ()) -> bool {
         let key = self.view_key();
         let touch_scroll = cfg!(any(target_os = "android", target_os = "ios"))
-            || studio_core::studio_settings::mobile_ui()
-            || studio_core::studio_settings::touch_device();
+            || studio_server::studio_settings::mobile_ui()
+            || studio_server::studio_settings::touch_device();
         let mut sa = egui::ScrollArea::vertical()
             .id_salt(("tbscroll", key.clone()))
             .scroll_source(egui::scroll_area::ScrollSource {
@@ -1044,7 +1044,7 @@ impl Editor {
         if !ui.is_rect_visible(r) {
             return;
         }
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let resp = ui.interact(
             r,
             ui.id().with(("tbcard", id, small)),
@@ -1141,7 +1141,7 @@ impl Editor {
         if !ui.is_rect_visible(r) {
             return;
         }
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let resp = ui.interact(
             r,
             ui.id().with(("tbaudiorow", id, index)),
@@ -1451,8 +1451,8 @@ impl Editor {
         let id = a.id;
         let side = w.max(80.0);
         let touch_scroll = cfg!(any(target_os = "android", target_os = "ios"))
-            || studio_core::studio_settings::mobile_ui()
-            || studio_core::studio_settings::touch_device();
+            || studio_server::studio_settings::mobile_ui()
+            || studio_server::studio_settings::touch_device();
         let sense = if !three_d && touch_scroll {
             Sense::click()
         } else {
@@ -1678,7 +1678,7 @@ impl Editor {
                         if !ui.is_rect_visible(r) {
                             continue;
                         }
-                        let mobile = studio_core::studio_settings::mobile_ui();
+                        let mobile = studio_server::studio_settings::mobile_ui();
                         let resp = ui.interact(
                             r,
                             ui.id().with(("tbsmall", id, i)),
@@ -1781,9 +1781,9 @@ impl Editor {
         let mut f = self.toolbox.st.filters.clone();
         let kind = self.toolbox.current_cat().and_then(|c| categories::find(&c)).map(|c| c.kind).unwrap_or(Kind::Model);
         let touch_scroll = cfg!(any(target_os = "android", target_os = "ios"))
-            || studio_core::studio_settings::mobile_ui()
-            || studio_core::studio_settings::touch_device();
-        let sheet_order = if studio_core::studio_settings::mobile_ui() {
+            || studio_server::studio_settings::mobile_ui()
+            || studio_server::studio_settings::touch_device();
+        let sheet_order = if studio_server::studio_settings::mobile_ui() {
             egui::Order::Tooltip
         } else {
             egui::Order::Foreground
@@ -1955,7 +1955,7 @@ impl Editor {
                 vec![("Open Store Page", true, false), ("Cancel", false, false)],
             ),
         };
-        let ask_order = if studio_core::studio_settings::mobile_ui() {
+        let ask_order = if studio_server::studio_settings::mobile_ui() {
             egui::Order::Tooltip
         } else {
             egui::Order::Foreground

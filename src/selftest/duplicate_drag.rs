@@ -11,9 +11,9 @@ impl Editor {
         for tool in [Tool::Select, Tool::Move, Tool::Scale, Tool::Rotate] {
             for model in [false, true] {
               for count in [1, 2] {
-                self.game.doc = studio_core::doc::Document::new_place();
-                self.game.scene = studio_render::scene::Scene::default();
-                self.game.cam = studio_render::camera::Camera::default();
+                self.game.doc = studio_server::doc::Document::new_place();
+                self.game.scene = studio_renderer::scene::Scene::default();
+                self.game.cam = studio_renderer::camera::Camera::default();
                 self.game.cam.pos = Vec3::new(0.0, 20.0, 30.0);
                 self.game.cam.yaw = 0.0;
                 self.game.cam.pitch = -0.5;
@@ -26,7 +26,7 @@ impl Editor {
                 for i in 0..count {
                     let x = i as f32 * 6.0;
                     let root = if model { self.game.doc.insert(parent, rbx_dom_weak::InstanceBuilder::new("Model")) } else { parent };
-                    let r = self.game.doc.insert(root, studio_core::doc::new_part("DragRegression", 1,
+                    let r = self.game.doc.insert(root, studio_server::doc::new_part("DragRegression", 1,
                         Vec3::new(x, 3.0, 0.0), Vec3::splat(2.0), [160, 160, 160]));
                     parts.push(r);
                     selected.push(if model { root } else { r });

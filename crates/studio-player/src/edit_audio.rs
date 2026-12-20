@@ -23,9 +23,9 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::assets::Fetch;
-use studio_core::doc::{self, Document, Mark, Marks};
-use studio_core::math::Xform;
+use studio_server::assets::Fetch;
+use studio_server::doc::{self, Document, Mark, Marks};
+use studio_server::math::Xform;
 use studio_engine::audio::{Audio, Region};
 use studio_engine::runtime::ext::SoundCmd;
 
@@ -273,26 +273,26 @@ impl Game {
             .as_ref()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf());
-        if let Some(b) = studio_core::assets::generated(id) {
+        if let Some(b) = studio_server::assets::generated(id) {
             return Fetch::Ready(b);
         }
-        if let Some(b) = studio_core::studio_vfs::read_uri(id) {
+        if let Some(b) = studio_server::studio_vfs::read_uri(id) {
             return Fetch::Ready(b);
         }
-        if let Some(a) = studio_core::assets::asset_ref(id) {
+        if let Some(a) = studio_server::assets::asset_ref(id) {
             return self.assets.fetch(a);
         }
         #[cfg(target_arch = "wasm32")]
         if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
-            if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
+            if studio_server::studio_vfs::is_bg_loading() || !studio_server::studio_vfs::is_loaded() {
                 return Fetch::Pending;
             }
-            if id.starts_with("rbxasset://sounds/") && studio_core::studio_vfs::ensure_sounds_loading() {
+            if id.starts_with("rbxasset://sounds/") && studio_server::studio_vfs::ensure_sounds_loading() {
                 return Fetch::Pending;
             }
             return Fetch::Unavailable(format!("{id}: not in loaded web Studio bundle"));
         }
-        if let Some(path) = studio_core::assets::resolve(id, dir.as_deref()) {
+        if let Some(path) = studio_server::assets::resolve(id, dir.as_deref()) {
             return match std::fs::read(&path) {
                 Ok(b) => Fetch::Ready(Arc::new(b)),
                 Err(e) => Fetch::Unavailable(format!("{}: {e}", path.display())),
@@ -856,7 +856,7 @@ mod tests {
     }
 
     fn write_test_sound(name: &str, secs: f64) -> String {
-        let dir = studio_core::assets::content_dir().join("sounds");
+        let dir = studio_server::assets::content_dir().join("sounds");
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join(name), wav_bytes(secs, 16000));
         format!("rbxasset://sounds/{name}")

@@ -11,7 +11,7 @@ use egui::{Color32, Rect};
 use super::*;
 use studio_engine::audio::Audio;
 use studio_engine::runtime::ext::SoundCmd;
-use studio_render::scene::vec3_of;
+use studio_renderer::scene::vec3_of;
 
 #[path = "game_menu.rs"]
 pub mod game_menu;
@@ -679,7 +679,7 @@ fn scroll_range(rt: &studio_engine::runtime::Runtime, r: Ref) -> Option<(glam::V
         Some(Variant::UDim2(u)) => Some([u.x.scale, u.x.offset as f32, u.y.scale, u.y.offset as f32]),
         _ => None,
     };
-    let sd = studio_render::scene::enum_u32(doc.prop(r, "ScrollingDirection")).unwrap_or(4);
+    let sd = studio_renderer::scene::enum_u32(doc.prop(r, "ScrollingDirection")).unwrap_or(4);
     // The drawn canvas (AutomaticCanvasSize included), redone with the
     // current CanvasSize when the layout recorded how.
     let cs = match (laid.and_then(|b| cs_prop.and_then(|c| b.canvas_for(c))), laid.and_then(|b| b.canvas), cs_prop) {
@@ -1255,7 +1255,7 @@ impl Game {
             let root = self
                 .doc
                 .find_named(c.model, "HumanoidRootPart")
-                .and_then(|r| studio_render::scene::xform_of(&self.doc, r));
+                .and_then(|r| studio_renderer::scene::xform_of(&self.doc, r));
             return Some(root.map_or(c.body.pos, |xf| xf.pos));
         }
         if s.server.is_none() {
@@ -1268,7 +1268,7 @@ impl Game {
                     Some(Variant::Ref(r)) if r.is_some() && cd.exists(r) => Some(r),
                     _ => None,
                 })?;
-            return studio_render::scene::xform_of(cd, root).map(|xf| xf.pos);
+            return studio_renderer::scene::xform_of(cd, root).map(|xf| xf.pos);
         }
         None
     }
@@ -2418,12 +2418,12 @@ impl Game {
             .filter(|i| doc::is_a(&i.class, "BasePart"))
             .map(|i| i.referent())
             .collect();
-        let base = handle.and_then(|h| studio_render::scene::xform_of(&self.doc, h));
+        let base = handle.and_then(|h| studio_renderer::scene::xform_of(&self.doc, h));
         let offsets: Vec<(Ref, Xform)> = match base {
             Some(b) => parts
                 .iter()
                 .filter_map(|p| {
-                    studio_render::scene::xform_of(&self.doc, *p)
+                    studio_renderer::scene::xform_of(&self.doc, *p)
                         .map(|x| (*p, studio_engine::ltypes::cf_mul(&studio_engine::ltypes::cf_inv(&b), &x)))
                 })
                 .collect(),
@@ -2463,11 +2463,11 @@ impl Game {
         let Some(cd) = s.other_doc.as_ref() else { return };
         let parts: Vec<Ref> = cd.dom.descendants_of(tool).filter(|i| doc::is_a(&i.class, "BasePart")).map(|i| i.referent()).collect();
         let handle = tool_handle(cd, tool);
-        let base = handle.and_then(|h| studio_render::scene::xform_of(cd, h));
+        let base = handle.and_then(|h| studio_renderer::scene::xform_of(cd, h));
         let offsets: Vec<(Ref, Xform)> = match base {
             Some(b) => parts
                 .iter()
-                .filter_map(|p| studio_render::scene::xform_of(cd, *p).map(|x| (*p, studio_engine::ltypes::cf_mul(&studio_engine::ltypes::cf_inv(&b), &x))))
+                .filter_map(|p| studio_renderer::scene::xform_of(cd, *p).map(|x| (*p, studio_engine::ltypes::cf_mul(&studio_engine::ltypes::cf_inv(&b), &x))))
                 .collect(),
             None => Vec::new(),
         };
@@ -2519,7 +2519,7 @@ impl Game {
         let model = ch.model;
         let d = &self.doc;
         let Some(hand) = d.find_named(model, "RightHand").or_else(|| d.find_named(model, "Right Arm")) else { return };
-        let Some(hx) = studio_render::scene::xform_of(d, hand) else { return };
+        let Some(hx) = studio_renderer::scene::xform_of(d, hand) else { return };
         let posed = self.client_tool_pose(&[(hand, hx)]);
         if let Some(cd) = self.play.as_mut().and_then(|s| s.other_doc.as_mut()) {
             studio_engine::rig::write_pose(cd, &posed, None);
@@ -2534,15 +2534,15 @@ impl Game {
         let Some(s) = self.play.as_mut() else { return };
         let (Some(e), Some(cd)) = (s.game.client_tool.as_mut(), s.other_doc.as_ref()) else { return };
         let Some(handle) = tool_handle(cd, e.tool) else { return };
-        let Some(hx) = studio_render::scene::xform_of(cd, handle) else { return };
+        let Some(hx) = studio_renderer::scene::xform_of(cd, handle) else { return };
         let mut edges: Vec<(Ref, Ref)> = Vec::new();
         let mut in_tool: HashSet<Ref> = HashSet::new();
         for i in cd.dom.descendants_of(e.tool) {
             let r = i.referent();
             if doc::is_a(&i.class, "BasePart") {
                 in_tool.insert(r);
-            } else if studio_core::body::is_rigid_joint(&i.class) && studio_core::body::joint_enabled(cd, r) {
-                if let Some(ends) = studio_core::body::joint_parts(cd, r) {
+            } else if studio_server::body::is_rigid_joint(&i.class) && studio_server::body::joint_enabled(cd, r) {
+                if let Some(ends) = studio_server::body::joint_parts(cd, r) {
                     edges.push(ends);
                 }
             }
@@ -2563,7 +2563,7 @@ impl Game {
         let inv = studio_engine::ltypes::cf_inv(&hx);
         let mut added = Vec::new();
         for r in reach.iter().filter(|r| !known.contains(r)) {
-            if let Some(x) = studio_render::scene::xform_of(cd, *r) {
+            if let Some(x) = studio_renderer::scene::xform_of(cd, *r) {
                 e.offsets.push((*r, studio_engine::ltypes::cf_mul(&inv, &x)));
                 added.push(*r);
             }
@@ -3032,12 +3032,12 @@ impl Game {
             .find_named(model, "HumanoidRootPart")
             .or_else(|| self.doc.find_named(model, "Torso"))
             .or_else(|| self.doc.find_named(model, "UpperTorso"));
-        if let Some(r) = root.and_then(|p| studio_render::scene::xform_of(&self.doc, p)) {
+        if let Some(r) = root.and_then(|p| studio_renderer::scene::xform_of(&self.doc, p)) {
             let look = (-r.rot.z_axis).normalize_or_zero();
             let pos = r.pos + look * 4.5 + Vec3::Y * 0.5;
             return Some(Xform { pos, rot: r.rot });
         }
-        tool_handle(&self.doc, tool).and_then(|h| studio_render::scene::xform_of(&self.doc, h))
+        tool_handle(&self.doc, tool).and_then(|h| studio_renderer::scene::xform_of(&self.doc, h))
     }
 
     /// Where the equipped tool's parts go, given this frame's body pose.
@@ -3165,7 +3165,7 @@ impl Game {
         }
 
         /// Sphere-vs-OBB overlap test.
-        fn sphere_intersects_obb(center: Vec3, radius: f32, xf: &studio_core::math::Xform, size: Vec3) -> bool {
+        fn sphere_intersects_obb(center: Vec3, radius: f32, xf: &studio_server::math::Xform, size: Vec3) -> bool {
             let half = size.max(Vec3::splat(0.05)) * 0.5;
             let local = xf.rot.transpose() * (center - xf.pos);
             let closest = local.clamp(-half, half);
@@ -3208,7 +3208,7 @@ impl Game {
             };
             let time_scale = f32_prop(d, e, "TimeScale", 1.0);
 
-            let mut hits: Vec<(Ref, f32, studio_core::math::Xform, Vec3, f32)> = Vec::new();
+            let mut hits: Vec<(Ref, f32, studio_server::math::Xform, Vec3, f32)> = Vec::new();
             if radius > 0.0 {
                 let max_prim_r = mech::EXPLOSION_MAX_PART_RADIUS_RATIO * radius;
                 let cg_guard = groups.as_ref().and_then(|g| g.lock().ok());
@@ -3228,13 +3228,13 @@ impl Game {
                         let cg_prop = d.prop(r, "CollisionGroup");
                         let part_group = match cg_prop.as_ref() {
                             Some(Variant::String(s)) => s.as_str(),
-                            _ => studio_core::collision_groups::DEFAULT,
+                            _ => studio_server::collision_groups::DEFAULT,
                         };
-                        if !cg.collidable(studio_core::collision_groups::DEFAULT, part_group) {
+                        if !cg.collidable(studio_server::collision_groups::DEFAULT, part_group) {
                             continue;
                         }
                     }
-                    let Some(xf) = studio_render::scene::xform_of(d, r) else {
+                    let Some(xf) = studio_renderer::scene::xform_of(d, r) else {
                         continue;
                     };
                     let size = vec3_of(d.prop(r, "Size")).unwrap_or(Vec3::ONE);
@@ -3385,7 +3385,7 @@ impl Game {
                 if in_bounds {
                     let carve_on = |d: &mut Document| -> Option<Ref> {
                         let terrain_ref = d.find_child(ws, "Terrain")?;
-                        let mut voxels = match studio_core::terrain::Voxels::from_dom(&d.dom) {
+                        let mut voxels = match studio_server::terrain::Voxels::from_dom(&d.dom) {
                             Some(Ok(v)) => v,
                             _ => return None,
                         };
@@ -3432,9 +3432,9 @@ impl Game {
 
     // ------------------------------------------------------------- sounds
 
-    fn sound_bytes(&mut self, id: &str) -> studio_core::assets::Fetch {
-        use studio_core::assets::Fetch;
-        if !studio_core::assets::place_content_ok(id) {
+    fn sound_bytes(&mut self, id: &str) -> studio_server::assets::Fetch {
+        use studio_server::assets::Fetch;
+        if !studio_server::assets::place_content_ok(id) {
             return Fetch::Unavailable(format!("{id}: local files aren't place content while scripts run"));
         }
         let dir = self
@@ -3443,23 +3443,23 @@ impl Game {
             .as_ref()
             .and_then(|p| p.parent())
             .map(|p| p.to_path_buf());
-        if let Some(b) = studio_core::studio_vfs::read_uri(id) {
+        if let Some(b) = studio_server::studio_vfs::read_uri(id) {
             return Fetch::Ready(b);
         }
-        if let Some(a) = studio_core::assets::asset_ref(id) {
+        if let Some(a) = studio_server::assets::asset_ref(id) {
             return self.assets.fetch(a);
         }
         #[cfg(target_arch = "wasm32")]
         if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
-            if studio_core::studio_vfs::is_bg_loading() || !studio_core::studio_vfs::is_loaded() {
+            if studio_server::studio_vfs::is_bg_loading() || !studio_server::studio_vfs::is_loaded() {
                 return Fetch::Pending;
             }
-            if id.starts_with("rbxasset://sounds/") && studio_core::studio_vfs::ensure_sounds_loading() {
+            if id.starts_with("rbxasset://sounds/") && studio_server::studio_vfs::ensure_sounds_loading() {
                 return Fetch::Pending;
             }
             return Fetch::Unavailable(format!("{id}: not in loaded web Studio bundle"));
         }
-        if let Some(path) = studio_core::assets::resolve(id, dir.as_deref()) {
+        if let Some(path) = studio_server::assets::resolve(id, dir.as_deref()) {
             return match std::fs::read(&path) {
                 Ok(b) => Fetch::Ready(Arc::new(b)),
                 Err(e) => Fetch::Unavailable(format!("{}: {e}", path.display())),
@@ -3574,7 +3574,7 @@ impl Game {
                         Some(Variant::Ref(r)) if cd.exists(r) => Some(r),
                         _ => cd.find_child(ws, "Camera"),
                     };
-                    if let Some(xf) = cam.and_then(|c| studio_render::scene::xform_of(cd, c)) {
+                    if let Some(xf) = cam.and_then(|c| studio_renderer::scene::xform_of(cd, c)) {
                         return (xf.pos, xf.rot.x_axis);
                     }
                 }
@@ -3703,7 +3703,7 @@ impl Game {
         None
     }
 
-    fn audio_listener(&self) -> Option<(u32, Option<studio_core::math::Xform>, Option<Ref>)> {
+    fn audio_listener(&self) -> Option<(u32, Option<studio_server::math::Xform>, Option<Ref>)> {
         let s = self.play.as_ref()?;
         s.client
             .as_ref()
@@ -3798,7 +3798,7 @@ impl Game {
             *s.game.sound_fetches.entry(id.clone()).or_insert(0) += 1;
         }
         match self.sound_bytes(&id) {
-            studio_core::assets::Fetch::Ready(bytes) => {
+            studio_server::assets::Fetch::Ready(bytes) => {
                 let (cam_pos, cam_right) = self.active_client_cam_pos_right();
                 let graph = self.sound_doc(server, client).map(|(d, r)| {
                     studio_engine::audio_scene::settings(
@@ -3849,12 +3849,12 @@ impl Game {
                     self.reset_sound_doc_time(server, client);
                 }
             }
-            studio_core::assets::Fetch::Pending => {
+            studio_server::assets::Fetch::Pending => {
                 if let Some(t) = self.play.as_mut().and_then(|s| s.game.tracks.get_mut(&key)) {
                     t.pending = Some(id);
                 }
             }
-            studio_core::assets::Fetch::Unavailable(why) => {
+            studio_server::assets::Fetch::Unavailable(why) => {
                 // Given up on: no per-frame retry, one warning, the game goes on.
                 if let Some(s) = self.play.as_mut() {
                     s.game.tracks.remove(&key);
@@ -3875,7 +3875,7 @@ impl Game {
         let Some(s) = self.play.as_mut() else { return };
         let removed = std::mem::take(&mut s.game.removed_sounds);
         for sound in removed {
-            use studio_core::assets::Fetch;
+            use studio_server::assets::Fetch;
             match self.sound_bytes(&sound.id) {
                 Fetch::Ready(bytes) => {
                     let audible = self.active_client_audible();
@@ -4054,11 +4054,11 @@ impl Game {
                         p.children().iter().copied().find(|c| {
                             doc.dom.get_by_ref(*c).is_some_and(|i| {
                                 (i.name == "HumanoidRootPart" || i.name == "Torso" || i.name == "UpperTorso")
-                                    && studio_core::doc::is_a(&i.class, "BasePart")
+                                    && studio_server::doc::is_a(&i.class, "BasePart")
                             })
                         })
                     });
-                    let pos = root.and_then(|r| studio_render::scene::xform_of(doc, r).map(|x| x.pos));
+                    let pos = root.and_then(|r| studio_renderer::scene::xform_of(doc, r).map(|x| x.pos));
                     let spd = f32_prop(doc, h, "WalkSpeed", mech::WALK_SPEED);
                     let wp = match doc.prop(h, "WalkToPart") {
                         Some(Variant::Ref(pr)) if !pr.is_none() => Some(pr),
@@ -4068,8 +4068,8 @@ impl Game {
                         Some(pr) => {
                             if !doc.exists(pr) || !under_workspace(doc, pr) {
                                 None
-                            } else if let Some(xf) = studio_render::scene::xform_of(doc, pr) {
-                                let lp = studio_render::scene::vec3_of(doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
+                            } else if let Some(xf) = studio_renderer::scene::xform_of(doc, pr) {
+                                let lp = studio_renderer::scene::vec3_of(doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
                                 Some(xf.pos + xf.rot * lp)
                             } else {
                                 Some(target)
@@ -4082,7 +4082,7 @@ impl Game {
                 .unwrap_or((None, None, None, mech::WALK_SPEED, None))
             } else {
                 let root = self.npc_root(h);
-                let pos = root.and_then(|r| studio_render::scene::xform_of(&self.doc, r).map(|x| x.pos));
+                let pos = root.and_then(|r| studio_renderer::scene::xform_of(&self.doc, r).map(|x| x.pos));
                 let spd = f32_prop(&self.doc, h, "WalkSpeed", mech::WALK_SPEED);
                 let wp = match self.doc.prop(h, "WalkToPart") {
                     Some(Variant::Ref(pr)) if !pr.is_none() => Some(pr),
@@ -4092,8 +4092,8 @@ impl Game {
                     Some(pr) => {
                         if !self.doc.exists(pr) || !under_workspace(&self.doc, pr) {
                             None
-                        } else if let Some(xf) = studio_render::scene::xform_of(&self.doc, pr) {
-                            let lp = studio_render::scene::vec3_of(self.doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
+                        } else if let Some(xf) = studio_renderer::scene::xform_of(&self.doc, pr) {
+                            let lp = studio_renderer::scene::vec3_of(self.doc.prop(h, "WalkToPoint")).unwrap_or(Vec3::ZERO);
                             Some(xf.pos + xf.rot * lp)
                         } else {
                             Some(target)
@@ -4681,7 +4681,7 @@ impl Game {
             .filter(|p| {
                 p.mode == RunMode::Play
                     && p.showing == Side::Client
-                    && !studio_core::profiler::pixel_inspect::armed()
+                    && !studio_server::profiler::pixel_inspect::armed()
             })
             .map(|p| p.showing)
         else {
@@ -5404,7 +5404,7 @@ impl Game {
                 .filter_map(|&tool| {
                     let inst = cd.dom.get_by_ref(tool)?;
                     let name = inst.name.clone();
-                    let texture = studio_render::scene::content_string(cd.prop(tool, "TextureId"))
+                    let texture = studio_renderer::scene::content_string(cd.prop(tool, "TextureId"))
                         .unwrap_or_default();
                     let is_eq = cmodel.is_some() && Some(inst.parent()) == cmodel;
                     Some((name, texture, is_eq))
@@ -5416,7 +5416,7 @@ impl Game {
             // Slots hold server refs even when the client is shown.
             let d = if self.doc.exists(tool) { Some(&self.doc) } else { self.play_other_doc() };
             let name = d.and_then(|d| d.dom.get_by_ref(tool)).map(|i| i.name.clone()).unwrap_or_default();
-            let texture = studio_render::scene::content_string(d.and_then(|d| d.prop(tool, "TextureId")))
+            let texture = studio_renderer::scene::content_string(d.and_then(|d| d.prop(tool, "TextureId")))
                 .unwrap_or_default();
             (name, texture, Some(tool) == equipped)
         }).collect()
@@ -5435,11 +5435,11 @@ impl Game {
     }
 
     pub(crate) fn resolve_play_pointer(&mut self, mut pointer: Pointer) -> Pointer {
-        let ray = studio_core::math::Ray { origin: pointer.origin, dir: pointer.dir };
+        let ray = studio_server::math::Ray { origin: pointer.origin, dir: pointer.dir };
         pointer.hit = self.mouse_pick(pointer.side, &ray).map(|(r, t)| (r, ray.at(t)));
         let terrain = self.with_play_side(pointer.side, |rt, _, _| {
             studio_engine::runtime::ext::mouse_terrain_hit(
-                &rt.lua, ray.origin, ray.dir, studio_core::mech::MOUSE_RAY_LENGTH,
+                &rt.lua, ray.origin, ray.dir, studio_server::mech::MOUSE_RAY_LENGTH,
             )
         }).flatten();
         let near = |hit: Option<(Ref, Vec3)>| match terrain {
@@ -5455,7 +5455,7 @@ impl Game {
     /// Transparency above 0.95 and no ClickDetector (Studio: a 0.95 part in
     /// front blocks the click, a 0.96 one doesn't; a Transparency 1 part
     /// with its own ClickDetector is still clicked).
-    fn click_pick(&mut self, side: Side, ray: &studio_core::math::Ray, first: Option<(Ref, Vec3)>) -> Option<(Ref, Vec3)> {
+    fn click_pick(&mut self, side: Side, ray: &studio_server::math::Ray, first: Option<(Ref, Vec3)>) -> Option<(Ref, Vec3)> {
         let mut hit = first;
         let mut skip = self.own_parts();
         for _ in 0..32 {
@@ -5467,7 +5467,7 @@ impl Game {
             let (o, d) = (ray.origin, ray.dir);
             self.server_front();
             let next = self.with_side(side, |rt, _, _| {
-                studio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, studio_core::mech::MOUSE_RAY_LENGTH, skip.clone())
+                studio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, studio_server::mech::MOUSE_RAY_LENGTH, skip.clone())
             });
             self.shown_front();
             hit = next.flatten().map(|(r, t)| (r, ray.at(t)));
@@ -5489,13 +5489,13 @@ impl Game {
     /// The part under the game's mouse: the shown side's world query, as
     /// workspace:Raycast meets it; the drawn boxes only when that side has no
     /// runtime.
-    fn mouse_pick(&mut self, side: Side, ray: &studio_core::math::Ray) -> Option<(Ref, f32)> {
+    fn mouse_pick(&mut self, side: Side, ray: &studio_server::math::Ray) -> Option<(Ref, f32)> {
         let skip = self.own_parts();
         let (o, d) = (ray.origin, ray.dir);
         // (with_side wants the server in front; the viewport has the shown side there)
         self.server_front();
         let hit = self.with_side(side, |rt, _, _| {
-            studio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, studio_core::mech::MOUSE_RAY_LENGTH, skip)
+            studio_engine::runtime::ext::mouse_part_hit(&rt.lua, o, d, studio_server::mech::MOUSE_RAY_LENGTH, skip)
         });
         self.shown_front();
         match hit {
@@ -5541,7 +5541,7 @@ impl Game {
     }
 
     /// The nearest drawn part box along a ray (any part, locked or not).
-    fn pick_any(&self, ray: &studio_core::math::Ray) -> Option<(Ref, f32)> {
+    fn pick_any(&self, ray: &studio_server::math::Ray) -> Option<(Ref, f32)> {
         let own = self.own_parts();
         let mut best: Option<(f32, Ref)> = None;
         for (sp, b) in self.scene.parts.iter().zip(&self.scene.bounds) {
@@ -5615,7 +5615,7 @@ fn error_prompt_font(painter: &egui::Painter, text_size: f32, semibold: bool) ->
         .ctx()
         .fonts_mut(|f| f.row_height(&egui::FontId::new(100.0, fam.clone())))
         / 100.0;
-    let em = (text_size * studio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5)).max(1.0);
+    let em = (text_size * studio_server::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5)).max(1.0);
     egui::FontId::new(em, fam)
 }
 
@@ -6011,8 +6011,8 @@ script.Parent.Activated:Connect(function() print("gui activated") end)
 
         let ctx = egui::Context::default();
         let mut gui = Gui::default();
-        let cam = studio_render::camera::Camera::default();
-        let mut store = studio_core::assets::AssetStore::default();
+        let cam = studio_renderer::camera::Camera::default();
+        let mut store = studio_server::assets::AssetStore::default();
         let rect = Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
         let mut t = 0.0;
         let mut frame = |gui: &mut Gui, events: Vec<egui::Event>| {
@@ -6228,12 +6228,12 @@ mod world_mouse_tests {
         let terrain_ref = game.doc.find_child(ws, "Terrain").unwrap_or_else(|| {
             game.doc.dom.insert(ws, InstanceBuilder::new("Terrain"))
         });
-        let mut vox = studio_core::terrain::Voxels::empty();
+        let mut vox = studio_server::terrain::Voxels::empty();
         const ROCK: u8 = 8; // MATERIALS[8] == "Rock"
         vox.fill([-12.0, -4.0, -12.0], [12.0, 8.0, 12.0], ROCK, |p| {
             (p[0].abs() - 12.0).max(p[1] - 8.0).max(-4.0 - p[1]).max(p[2].abs() - 12.0)
         });
-        vox.fill([4.0, -4.0, -12.0], [12.0, 8.0, 12.0], studio_core::terrain::WATER, |p| {
+        vox.fill([4.0, -4.0, -12.0], [12.0, 8.0, 12.0], studio_server::terrain::WATER, |p| {
             (4.0 - p[0]).max(p[0] - 12.0).max(p[1] - 8.0).max(-4.0 - p[1]).max(p[2].abs() - 12.0)
         });
         let blob = vox.encode();
@@ -6408,15 +6408,15 @@ mod world_mouse_tests {
         );
 
         // Verify terrain crater carved Rock at (-2, 2, 0) while preserving Water at (6, 2, 0).
-        let after = studio_core::terrain::Voxels::from_dom(&game.doc.dom)
+        let after = studio_server::terrain::Voxels::from_dom(&game.doc.dom)
             .expect("terrain SmoothGrid")
             .expect("decode SmoothGrid");
-        let rock_cell = studio_core::terrain::Voxels::world_to_cell([-2.0, 2.0, 0.0]);
-        let water_cell = studio_core::terrain::Voxels::world_to_cell([6.0, 2.0, 0.0]);
+        let rock_cell = studio_server::terrain::Voxels::world_to_cell([-2.0, 2.0, 0.0]);
+        let water_cell = studio_server::terrain::Voxels::world_to_cell([6.0, 2.0, 0.0]);
         assert_eq!(after.get_raw(rock_cell).0, 0, "Rock voxel inside crater should be carved to Air");
         assert_eq!(
             after.get_raw(water_cell).0,
-            studio_core::terrain::WATER,
+            studio_server::terrain::WATER,
             "Water voxel inside crater must be preserved"
         );
         game.stop_play(&mut ());
@@ -7156,8 +7156,8 @@ end)
     #[test]
     fn fire_gui_events_skips_stale_mouse_enter_on_hidden_ancestor() {
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::doc::Document;
-        use studio_core::log::Level;
+        use studio_server::doc::Document;
+        use studio_server::log::Level;
         use studio_engine::gui::{GuiArg, GuiEvent};
         use studio_engine::runtime::{RunMode, Runtime, Side, World, security};
 

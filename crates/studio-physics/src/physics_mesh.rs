@@ -36,7 +36,7 @@ use glam::{DVec3, Vec3};
 use rbx_dom_weak::types::{Ref, SharedString, Variant, Vector3};
 use rbx_dom_weak::ustr;
 
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Enum.CollisionFidelity values.
 pub const FIDELITY_DEFAULT: u32 = 0;
@@ -713,7 +713,7 @@ pub const SWEEP_SHRINK: f32 = 0.05;
 /// (distance, world normal). A ray that starts inside any piece misses the
 /// whole part, as it misses a box it starts in (Studio: from inside one of
 /// Doorframe_a's pieces a ray passes the pieces beside it).
-pub fn ray(p: &Pieces, xf: &studio_core::math::Xform, scale: Vec3, o: Vec3, dir: Vec3, len: f32) -> Option<(f32, Vec3)> {
+pub fn ray(p: &Pieces, xf: &studio_server::math::Xform, scale: Vec3, o: Vec3, dir: Vec3, len: f32) -> Option<(f32, Vec3)> {
     let inv = xf.rot.transpose();
     let s = scale.max(Vec3::splat(1e-6));
     let lo = (inv * (o - xf.pos)) / s;
@@ -984,7 +984,7 @@ fn canonicalize_hull(points: &[Vec3]) -> Option<CanonicalHull> {
         return None;
     }
     let Ok(Ok((raw_verts, raw_faces))) =
-        studio_core::crash::recoverable(|| rapier3d::parry::transformation::try_convex_hull(&pts))
+        studio_server::crash::recoverable(|| rapier3d::parry::transformation::try_convex_hull(&pts))
     else {
         return None;
     };
@@ -1640,7 +1640,7 @@ pub(crate) mod tests {
         };
         assert_eq!(p.fidelity, FIDELITY_PRECISE);
         assert_eq!(p.tris.len(), 1);
-        let xf = studio_core::math::Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY };
+        let xf = studio_server::math::Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY };
         let hit = ray(&p, &xf, Vec3::ONE, Vec3::new(0.0, 5.0, 0.0), Vec3::NEG_Y, 10.0);
         let (dist, n) = hit.expect("ray must hit 3-vertex hull triangle");
         assert!((dist - 5.0).abs() < 1e-4, "dist={dist}");
@@ -1733,7 +1733,7 @@ pub(crate) mod tests {
     #[test]
     fn encode_decode_concave_l_prism_splits_hulls_for_default_and_precise() {
         let obj = crate::collision::l_prism_obj();
-        let mesh = studio_core::mesh::parse(obj.as_bytes()).expect("parse L prism");
+        let mesh = studio_server::mesh::parse(obj.as_bytes()).expect("parse L prism");
         let positions = &mesh.positions;
         let size = (mesh.max - mesh.min).max(Vec3::splat(0.05));
 

@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use super::ProjectState;
-use studio_core::doc::{self, Document, Marks};
+use studio_server::doc::{self, Document, Marks};
 use crate::project::{self, data_path_for_file, FileKind, Origin};
-use studio_core::project_values::to_json;
+use studio_server::project_values::to_json;
 
 /// The line endings to write over a file's bytes: the project's setting,
 /// else the file's own (CRLF when it has any).
@@ -179,7 +179,7 @@ impl ProjectState {
         // STUDIO_TRASH_DIR: an XDG-layout trash folder used on every
         // system instead of the desktop's own (tests).
         let own = std::env::var_os("STUDIO_TRASH_DIR").filter(|d| !d.is_empty()).map(PathBuf::from);
-        if let Some(r) = own.is_none().then(|| studio_core::platform::native_trash(path)).flatten() {
+        if let Some(r) = own.is_none().then(|| studio_server::platform::native_trash(path)).flatten() {
             match r {
                 Ok(()) => {
                     self.log.push(format!("moved to trash: {}", path.display()));
@@ -191,7 +191,7 @@ impl ProjectState {
             return;
         }
         let base = own.unwrap_or_else(|| {
-            std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(studio_core::paths::data).join("Trash")
+            std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(studio_server::paths::data).join("Trash")
         });
         let (files, info) = (base.join("files"), base.join("info"));
         let _ = std::fs::create_dir_all(&files);
@@ -441,7 +441,7 @@ impl ProjectState {
             let ok = if name.ends_with(".rbxmx") {
                 rbx_xml::to_writer_default(&mut out, &doc.dom, &[root]).is_ok()
             } else {
-                studio_core::doc::binary_to_writer(&mut out, &doc.dom, &[root]).is_ok()
+                studio_server::doc::binary_to_writer(&mut out, &doc.dom, &[root]).is_ok()
             };
             if !ok {
                 return;
@@ -664,7 +664,7 @@ impl ProjectState {
         };
         // A case-only rename finds `to` already there on a case-insensitive
         // disk: it is the same file, and renaming it changes the case.
-        if from == to || (to.exists() && !studio_core::platform::same_file(&from, &to)) || !self.writable(&from) || !self.writable(&to.parent().unwrap_or(Path::new("/")).join("")) {
+        if from == to || (to.exists() && !studio_server::platform::same_file(&from, &to)) || !self.writable(&from) || !self.writable(&to.parent().unwrap_or(Path::new("/")).join("")) {
             return;
         }
         if std::fs::rename(&from, &to).is_err() {

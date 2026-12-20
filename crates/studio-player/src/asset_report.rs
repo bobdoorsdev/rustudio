@@ -41,7 +41,7 @@ fn kind_of(prop: &str) -> Option<Kind> {
 }
 
 /// Workspace.Model.Part, as GetFullName.
-fn full_name(doc: &studio_core::doc::Document, r: rbx_dom_weak::types::Ref) -> String {
+fn full_name(doc: &studio_server::doc::Document, r: rbx_dom_weak::types::Ref) -> String {
     let root = doc.dom.root_ref();
     let mut names = Vec::new();
     let mut at = r;
@@ -91,7 +91,7 @@ impl Game {
             let (status, why) = status_of(
                 state,
                 self.assets.why_not(id),
-                studio_core::assets::content_fetch_status(id),
+                studio_server::assets::content_fetch_status(id),
             );
             let k = if *kind == Kind::Mesh { "mesh" } else { "image" };
             *summary.entry(k).or_default().entry(status.to_string()).or_default() += 1;

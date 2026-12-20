@@ -141,7 +141,7 @@ impl Throttle {
     pub fn max_world_steps(&self) -> usize {
         let throttled = matches!(self.mode, Mode::Default | Mode::Skip(_)) && self.fraction() <= THROTTLED_STEPS_FRACTION;
         if throttled {
-            studio_core::mech::THROTTLED_MAX_PHYSICS_STEPS
+            studio_server::mech::THROTTLED_MAX_PHYSICS_STEPS
         } else if cfg!(target_arch = "wasm32") {
             // Single-threaded WASM: keep physics catch-up tight (4 steps = one
             // 60 Hz frame once heavy, 6 otherwise) so physics shares the 16.7 ms
@@ -152,7 +152,7 @@ impl Throttle {
                 6
             }
         } else {
-            studio_core::mech::MAX_PHYSICS_STEPS
+            studio_server::mech::MAX_PHYSICS_STEPS
         }
     }
 

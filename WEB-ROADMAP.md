@@ -9,20 +9,20 @@
 ### Codebase Reality (`rippelz/studio` v0.6.0)
 | Crate | Files | Rust LOC | Role |
 |---|---:|---:|---|
-| `studio-core` | 54 | 35,333 | Document (`rbx_dom_weak`), `.rbxl`/`.rbxm` I/O, math, terrain, meshes, assets |
+| `studio-server` | 54 | 35,333 | Document (`rbx_dom_weak`), `.rbxl`/`.rbxm` I/O, math, terrain, meshes, assets |
 | `studio-physics` | 32 | 30,159 | Rapier3D collision, Studio solver port, humanoid physics, queries |
-| `studio-render` | 35 | 34,120 | `wgpu` renderer + 4,715 LOC of WGSL shaders, lighting, clouds, postfx |
+| `studio-renderer` | 35 | 34,120 | `wgpu` renderer + 4,715 LOC of WGSL shaders, lighting, clouds, postfx |
 | `studio-engine` | 132 | 107,763 | Luau (`mlua` + `luau0-src`), API domains, replication, GUI, audio, rigs |
 | `studio-player` | 24 | 22,746 | Play session, character control, game menu, input |
 | `studio-account` | 23 | 9,453 | Roblox session, asset delivery, Open Cloud, publishing |
-| `studio-net` | 35 | 12,129 | Team Create QUIC (`quinn`) client & CloudEdit replication |
-| `studio-profiler-ui` | 13 | 5,007 | MicroProfiler & script profiler UI |
+| `studio-network` | 35 | 12,129 | Team Create QUIC (`quinn`) client & CloudEdit replication |
+| `studio-profiler` | 13 | 5,007 | MicroProfiler & script profiler UI |
 | `studio` (`src/`) | 197 | 126,777 | Studio editor, `egui_dock` panels, Explorer, Properties, Gizmos, Terrain, Plugins |
 | **Total** | **545** | **383,487** | **+ 4,715 LOC WGSL** |
 
 ### Why **Rust → WASM + WebGPU/WebGL2 + `eframe`/`egui`** is the fastest path (both to build and to run)
 1. **Fastest to ship:** Reuses ~90% of the existing 383k lines of Rust and 4.7k lines of WGSL shaders instead of rewriting an entire Roblox-compatible editor, renderer, physics solver, and 1,500+ Luau APIs in TypeScript.
-2. **Renderer is already browser-ready in spirit:** `studio-render` uses `wgpu` + WGSL, and [`crates/studio-render/src/gpu_caps.rs`](crates/studio-render/src/gpu_caps.rs) *already* implements:
+2. **Renderer is already browser-ready in spirit:** `studio-renderer` uses `wgpu` + WGSL, and [`crates/studio-renderer/src/gpu_caps.rs`](crates/studio-renderer/src/gpu_caps.rs) *already* implements:
    - `reduced_bindings()` for GPUs with `< 24` sampled textures/stage (WebGPU default is 16; WebGL2 is 16),
    - `sampled_msaa()` fallback for single-sample GL targets,
    - `compute()` capability checks (full GPU compute on WebGPU; CPU fallback on WebGL2).
@@ -33,7 +33,7 @@
 ### Known Technical Pivots (Accounted for Early)
 | Area | Desktop Dependency | Hits | Browser Strategy |
 |---|---|---:|---|
-| Clocks | `std::time::Instant` | 164 | Re-export `web_time::Instant` via `studio_core::time` |
+| Clocks | `std::time::Instant` | 164 | Re-export `web_time::Instant` via `studio_server::time` |
 | Filesystem / Paths | `std::fs`, `dirs::`, `rfd::` | 856 | Virtual FS / OPFS + IndexedDB cache; `rfd::AsyncFileDialog` byte reads + browser download + drag-and-drop |
 | Threading | `std::thread`, `rayon`, `pollster::block_on` | 239 | `wasm_bindgen_futures::spawn_local` + async job queue; single-threaded `rapier3d` first, optional `wasm-bindgen-rayon` (COOP/COEP) later |
 | Compression | `zstd` (`zstd-sys` C) | — | Pure-Rust `ruzstd` for decode (+ pure-Rust/JS or WASI-clang for encode) on `wasm32` |
@@ -49,7 +49,7 @@
 - **`upstream`:** `https://github.com/studio-org/studio.git`
 
 Planned new workspace crate/folder structure (additive, preserving desktop build):
-- `crates/studio-web/` — WASM entry point (`wasm-bindgen`, `eframe::WebRunner`, JS/DOM bridge for file drop, clipboard, pointer lock, URL params, OPFS/IndexedDB).
+- `crates/studio-website/` — WASM entry point (`wasm-bindgen`, `eframe::WebRunner`, JS/DOM bridge for file drop, clipboard, pointer lock, URL params, OPFS/IndexedDB).
 - `web/` — Static web shell (`index.html`, `Trunk.toml` or Vite/esbuild wrapper, service worker, COOP/COEP headers config, loading screen, WebGPU/WebGL2 capability banner).
 - `proxy/` (M6+) — Optional lightweight edge/proxy server (Cloudflare Worker or Rust Axum) for CORS-free Roblox asset delivery, `HttpService`, auth, and Team Create relay.
 
@@ -67,25 +67,25 @@ Planned new workspace crate/folder structure (additive, preserving desktop build
 ### Milestone 0 — Fork, Web Toolchain & Platform Abstraction Layer ✅
 **Goal:** Establish the web fork, local dev loop, CI check, and thin platform-abstraction seams without breaking native desktop builds.
 
-- [x] Fork `rippelz/studio` into private `rippelz/studio-web` with `upstream` remote configured.
-- [x] Add `Trunk.toml` + `web/index.html` + `crates/studio-web` minimal `eframe::WebRunner` "hello canvas" boot shell (`wasm32-unknown-unknown`).
-- [x] Add `studio_core::time` (`web-time` on `wasm32`, `std::time` on native) and `studio_core::task` (async/background work abstraction replacing raw `std::thread::spawn` + `pollster::block_on`).
-- [x] Add Cargo feature flags on `studio` / `studio-core` so `web-editor` can initially compile without `studio-engine` / `studio-net` / `studio-player` (unblocking M1–M2 immediately).
+- [x] Fork `rippelz/studio` into private `rippelz/studio-website` with `upstream` remote configured.
+- [x] Add `Trunk.toml` + `web/index.html` + `crates/studio-website` minimal `eframe::WebRunner` "hello canvas" boot shell (`wasm32-unknown-unknown`).
+- [x] Add `studio_server::time` (`web-time` on `wasm32`, `std::time` on native) and `studio_server::task` (async/background work abstraction replacing raw `std::thread::spawn` + `pollster::block_on`).
+- [x] Add Cargo feature flags on `studio` / `studio-server` so `web-editor` can initially compile without `studio-engine` / `studio-network` / `studio-player` (unblocking M1–M2 immediately).
 - [x] Add GitHub Actions workflow checking `cargo check --target wasm32-unknown-unknown` on every push.
 
-**Done when:** `trunk serve` boots a `studio-web` `eframe` canvas in a browser at 60 fps and native `cargo check` remains green.
+**Done when:** `trunk serve` boots a `studio-website` `eframe` canvas in a browser at 60 fps and native `cargo check` remains green.
 
 ---
 
-### Milestone 1 — Browser 3D Place Viewer (`studio-core` + `studio-render` on WASM) ✅
-**Goal:** Compile `studio-core` and `studio-render` to `wasm32-unknown-unknown` and render real Roblox places in the browser with WebGPU (and WebGL2 fallback).
+### Milestone 1 — Browser 3D Place Viewer (`studio-server` + `studio-renderer` on WASM) ✅
+**Goal:** Compile `studio-server` and `studio-renderer` to `wasm32-unknown-unknown` and render real Roblox places in the browser with WebGPU (and WebGL2 fallback).
 
-- [x] Port `studio-core` to `wasm32`:
-  - Replace `std::time::Instant` with `studio_core::time::Instant`.
+- [x] Port `studio-server` to `wasm32`:
+  - Replace `std::time::Instant` with `studio_server::time::Instant`.
   - Compile `zstd` via `zstd-sys` built-in `wasm-shim` (preserving full `rbx_binary` `.rbxl`/`.rbxm` support).
   - Gate `paths.rs`, `platform.rs`, `libc`, `dirs`, `ureq`, and `studio-account` cleanly behind `#[cfg(not(target_arch = "wasm32"))]` with browser-safe stubs.
   - Enable `getrandom` (`js`/`wasm_js`) and `chrono` `wasmbind`.
-- [x] Port `studio-render` to `wasm32`:
+- [x] Port `studio-renderer` to `wasm32`:
   - Rewrite storage-buffer light bindings to UBO (`array<Light, 64>`) + remove `textureNumLevels` on WebGL2 (`max_storage_buffers_per_shader_stage == 0`), while preserving full storage buffers on WebGPU.
   - Wire `GpuCaps` + `required_limits` for `BrowserWebGpu` and WebGL2 (`Backend::Gl`).
   - Gate native threads (`std::thread::scope` / `Builder::spawn`) cleanly for single-threaded WASM.
@@ -118,10 +118,10 @@ Planned new workspace crate/folder structure (additive, preserving desktop build
 
 - [x] **In-process Luau 745 C++17 VM on `wasm32-unknown-unknown`:**
   - Built all 9 vendored `luau0-src` C++17 libraries (`enable_codegen = false`) using `wasi-sdk` `clang++` + `libc++` + standard Wasm EH (`-fwasm-exceptions -mllvm -wasm-use-legacy-eh=false`) + browser WASI shim (`vendor/luau0-src/wasi_shim.c`) with zero external `wasi_snapshot_preview1` imports.
-  - Explicitly invoked `__wasm_call_ctors()` once in `studio-web` `main()` so `wasm-ld` emits direct exports with zero `.command_export` wrappers.
+  - Explicitly invoked `__wasm_call_ctors()` once in `studio-website` `main()` so `wasm-ld` emits direct exports with zero `.command_export` wrappers.
 - [x] Port full `studio-engine` (108k LOC) to `wasm32`:
   - Disabled `luau-jit` / `compile_native` on `wasm32`; added sampled `lua.set_interrupt` script-timeout watchdog without OS threads.
-  - Replaced `std::time::Instant`/`SystemTime` with `studio_core::time` and added browser-safe offline seams for cloud/chat/HTTP/datastore/audio domains.
+  - Replaced `std::time::Instant`/`SystemTime` with `studio_server::time` and added browser-safe offline seams for cloud/chat/HTTP/datastore/audio domains.
   - Wired virtual Studio VFS (`studio_vfs`) for `PlayerScripts`, CoreScripts, avatar rigs, and local assets.
 - [x] Wired Script Editor live Luau syntax diagnostics and runtime execution in the browser.
 
@@ -190,6 +190,6 @@ Planned new workspace crate/folder structure (additive, preserving desktop build
   - GitHub Actions builds release WASM (`wasm-opt` + brotli) and deploys preview + production builds to Cloudflare Pages (with COOP/COEP headers) + optional Worker proxy.
   - Automated **Playwright** browser tests (WebGPU/SwiftShader WebGL2): boot canvas, load demo place, open `.rbxl`, run Luau test script, enter/exit Play mode, verify zero console/Output errors and screenshot diff.
 - [ ] **Team Create over the Web (optional stretch / post-launch):**
-  - Because browsers cannot open raw UDP sockets for `quinn` QUIC (`studio-net`), add a WebTransport / WebSocket ↔ QUIC relay in `proxy/` so `studio-net` can join live Team Create sessions from the browser.
+  - Because browsers cannot open raw UDP sockets for `quinn` QUIC (`studio-network`), add a WebTransport / WebSocket ↔ QUIC relay in `proxy/` so `studio-network` can join live Team Create sessions from the browser.
 
 **Done when:** Every PR gets an automated preview URL and passing Playwright browser smoke suite, and production stays green across Chrome, Edge, Firefox, and Safari (WebGPU + WebGL2).

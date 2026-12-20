@@ -28,7 +28,7 @@ use studio_account::{
 
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 const BASEPLATE: u64 = 95206881;
 const BASEPLATE_UNIVERSE: u64 = 28220420;

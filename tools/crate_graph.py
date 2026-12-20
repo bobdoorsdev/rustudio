@@ -121,9 +121,9 @@ ALLOWED = {
 # name). The account and network crates are outside this graph.
 CRATE_TREES = (
     ('src', None, 'studio'),
-    ('crates/studio-core/src', 'core', 'studio_core'),
+    ('crates/studio-server/src', 'core', 'studio_server'),
     ('crates/studio-physics/src', 'physics', 'studio_physics'),
-    ('crates/studio-render/src', 'render', 'studio_render'),
+    ('crates/studio-renderer/src', 'render', 'studio_renderer'),
     ('crates/studio-engine/src', 'engine', 'studio_engine'),
     ('crates/studio-player/src', 'player', 'studio_player'),
 )
@@ -141,7 +141,7 @@ EXTERNAL_CRATES = (
     'egui', 'eframe', 'egui_dock', 'egui_wgpu', 'wgpu', 'mlua', 'rapier3d',
     'parry3d', 'rbx_dom_weak', 'rbx_binary', 'rbx_xml', 'rbx_reflection',
     'rbx_reflection_database', 'rbx_types', 'rodio', 'ureq', 'tungstenite',
-    'rfd', 'notify', 'studio_net', 'studio_account', 'image', 'glam',
+    'rfd', 'notify', 'studio_network', 'studio_account', 'image', 'glam',
     'serde_json', 'winit', 'draco_core', 'zstd',
 )
 
@@ -475,7 +475,7 @@ class Graph:
         self.orphans = sorted(set().union(*(
             self._all_sources(tree) for tree, _, _ in self.trees)) - set(self.files))
         # The tree a module lives in and the table must agree: core's modules
-        # are under crates/studio-core and no longer under the root src/.
+        # are under crates/studio-server and no longer under the root src/.
         moved = {crate for _, crate, _ in self.trees if crate}
         for path, mp in self.files.items():
             if not mp:
@@ -1112,7 +1112,7 @@ use crate::StudioApp as Aliases;
             assert bool(graph.wrong_way().get(('core', 'studio'))) == prod, name
             assert bool(graph.wrong_way(True).get(('core', 'studio'))) == tests, name
         (studio / 'doc.rs').write_text('')
-        core = root / 'crates/studio-core/src/lib.rs'
+        core = root / 'crates/studio-server/src/lib.rs'
         core.write_text('fn boundary() { studio::studio_function(); }')
         assert Graph(temp).build().wrong_way().get(('core', 'studio')), 'root caller'
     print(f'{len(sources) + 1} scanner fixtures passed')

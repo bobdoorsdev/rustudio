@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rbx_dom_weak::types::{Ref, Variant};
 
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Per-instance ids Studio makes fresh on every load or save.
 const VOLATILE: &[&str] = &["UniqueId", "HistoryId", "SourceAssetId", "Capabilities", "DefinesCapabilities"];
@@ -178,7 +178,7 @@ fn same(a: &str, b: &str) -> bool {
 /// Terrain voxels compared cell by cell (material, occupancy byte, water):
 /// None when they agree, else a summary of where they don't.
 fn voxel_diff(studio: &Variant, ours: Option<&Variant>) -> Option<String> {
-    use studio_core::terrain::Voxels;
+    use studio_server::terrain::Voxels;
     let bytes = |v: Option<&Variant>| match v {
         Some(Variant::BinaryString(b)) => Some(AsRef::<[u8]>::as_ref(b).to_vec()),
         _ => None,
@@ -219,7 +219,7 @@ fn voxel_diff(studio: &Variant, ours: Option<&Variant>) -> Option<String> {
 /// and how many cells have it (for working out how a template's terrain
 /// was made).
 pub fn voxel_layers(bytes: &[u8]) -> Vec<(i32, Vec<((u8, u8, u16), usize)>)> {
-    let v = studio_core::terrain::Voxels::decode(bytes).unwrap();
+    let v = studio_server::terrain::Voxels::decode(bytes).unwrap();
     let Some((lo, hi)) = v.bounds() else { return Vec::new() };
     (lo[1]..=hi[1])
         .map(|y| {

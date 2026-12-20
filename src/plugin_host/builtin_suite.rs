@@ -8,7 +8,7 @@
 
 use std::any::Any;
 
-use studio_core::studio_settings::BuiltinTool;
+use studio_server::studio_settings::BuiltinTool;
 
 use super::native::{NativePlugin, NativePluginEntry, NativePluginHost, NativePluginMeta};
 

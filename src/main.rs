@@ -12,10 +12,10 @@
 // Counts bytes allocated per profiler scope while the profiler asks for it
 // (one atomic load per allocation otherwise).
 #[global_allocator]
-static ALLOC: studio_core::profiler::alloc::CountingAlloc = studio_core::profiler::alloc::CountingAlloc;
+static ALLOC: studio_server::profiler::alloc::CountingAlloc = studio_server::profiler::alloc::CountingAlloc;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 fn should_show_startup_dialog() -> bool {
     if std::env::var_os("STUDIO_NO_DIALOG").is_some() {
@@ -48,7 +48,7 @@ fn should_show_startup_dialog() -> bool {
 
 fn show_startup_error(error: &eframe::Error) {
     let mut body = format!("Studio could not start:\n\n{error}");
-    if let Some(log_path) = studio_core::diagnostics::path() {
+    if let Some(log_path) = studio_server::diagnostics::path() {
         body.push_str(&format!("\n\nDiagnostic log:\n{}", log_path.display()));
     }
     rfd::MessageDialog::new()
@@ -60,8 +60,8 @@ fn show_startup_error(error: &eframe::Error) {
 }
 
 fn main() -> eframe::Result<()> {
-    studio_core::profiler::alloc::CountingAlloc::mark_installed();
-    studio_core::profiler::set_build(option_env!("STUDIO_GIT_SHA").unwrap_or(""));
+    studio_server::profiler::alloc::CountingAlloc::mark_installed();
+    studio_server::profiler::set_build(option_env!("STUDIO_GIT_SHA").unwrap_or(""));
     let result = studio::run();
     match &result {
         Ok(()) => log::info!("Studio exited"),

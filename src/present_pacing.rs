@@ -15,7 +15,7 @@
 //! vblank the compositor latches on, so one frame is shown each refresh.
 //! Without the protocol the window keeps winit's one-callback pacing.
 
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use eframe::egui_wgpu::{self, winit::PresentStage};
 
@@ -168,7 +168,7 @@ mod wayland {
         let want = if BYPASS_FRAME_CALLBACK.load(Ordering::Relaxed) {
             0
         } else if vblank().is_some() {
-            studio_core::mech::PRESENT_FRAMES_IN_FLIGHT
+            studio_server::mech::PRESENT_FRAMES_IN_FLIGHT
         } else {
             1
         };

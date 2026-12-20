@@ -155,7 +155,7 @@ pub(crate) fn panel(ui: &egui::Ui, rect: egui::Rect, state: &mut EditorState) ->
     let targeted = from_virtual_keyboard(ui.ctx())
         || ui.rect_contains_pointer(rect)
         || (ui.ctx().pointer_hover_pos().is_none()
-            && studio_core::studio_settings::mobile_ui());
+            && studio_server::studio_settings::mobile_ui());
     targeted && handle(ui.ctx(), state, true)
 }
 

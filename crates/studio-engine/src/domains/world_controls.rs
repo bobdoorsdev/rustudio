@@ -45,9 +45,9 @@ use mlua::{Lua, MultiValue, Table, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use super::util::*;
-use studio_core::doc;
+use studio_server::doc;
 use crate::ltypes::*;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 #[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
@@ -362,7 +362,7 @@ fn sensor_extents(d: &doc::Document, sensor: Ref) -> (Vec3, Vec3) {
     let size = v3p(d, part, "Size").unwrap_or(Vec3::ONE).max(Vec3::splat(0.05));
     let search = f32p(d, sensor, "SearchDistance", 0.0);
     let pad = 0.01;
-    let (offset, lo, hi) = match studio_render::scene::enum_u32(d.prop(sensor, "SensorMode")).unwrap_or(0) {
+    let (offset, lo, hi) = match studio_renderer::scene::enum_u32(d.prop(sensor, "SensorMode")).unwrap_or(0) {
         0 => {
             let h = size * 0.5 * 0.95;
             (
@@ -514,7 +514,7 @@ impl BoardList {
 
 /// Server: mounts, drives, and dismounts SkateboardPlatforms.
 fn skateboards(lua: &Lua) -> mlua::Result<()> {
-    let _scope = studio_core::bench::scope("control_skateboards");
+    let _scope = studio_server::bench::scope("control_skateboards");
     if lua.app_data_ref::<BoardList>().is_none() {
         lua.set_app_data(BoardList::default());
     }
@@ -761,7 +761,7 @@ fn skateboards(lua: &Lua) -> mlua::Result<()> {
                 w.fire(b, "equipped", args);
             }
             None => world(lua)?.output.push((
-                studio_core::log::Level::Error,
+                studio_server::log::Level::Error,
                 "Error mounting skateboard platform. Both Humanoid and SkateboardPlatform must be direct children of a Model".into(),
             )),
         }

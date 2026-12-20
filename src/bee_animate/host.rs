@@ -9,8 +9,8 @@ use std::any::Any;
 use std::path::PathBuf;
 
 use egui::{Ui, UiBuilder, Vec2};
-use studio_core::doc::Document;
-use studio_render::render::LineVertex;
+use studio_server::doc::Document;
+use studio_renderer::render::LineVertex;
 
 use crate::anim_editor::host::AnimationEditorPlugin;
 use crate::anim_editor::ops as ace_ops;
@@ -174,7 +174,7 @@ impl BeeAnimatePlugin {
             match ctx.doc.class_of(effect.target).as_deref() {
                 Some("Sound") if effect.count == 0 => sounds.push(effect.target),
                 Some("ParticleEmitter") if effect.count > 0 => {
-                    studio_render::effects::emit(
+                    studio_renderer::effects::emit(
                         ctx.doc.id,
                         effect.target,
                         effect.count.min(1000),
@@ -192,7 +192,7 @@ impl BeeAnimatePlugin {
         }
     }
 
-    fn restore_view(&mut self, c: &mut studio_render::camera::Camera) {
+    fn restore_view(&mut self, c: &mut studio_renderer::camera::Camera) {
         if let Some(before) = self.project.camera_before.take() {
             before.apply(c)
         }
@@ -200,7 +200,7 @@ impl BeeAnimatePlugin {
     pub(crate) fn suspend(
         &mut self,
         doc: &mut Document,
-        cam: &mut studio_render::camera::Camera,
+        cam: &mut studio_renderer::camera::Camera,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         self.snapshot(doc, true);
@@ -226,7 +226,7 @@ impl BeeAnimatePlugin {
     pub fn step_all(
         &mut self,
         doc: &mut Document,
-        cam: Option<&mut studio_render::camera::Camera>,
+        cam: Option<&mut studio_renderer::camera::Camera>,
     ) {
         self.inner.step_rig(doc);
         let t = self.inner.state.playback.playhead;
@@ -377,8 +377,8 @@ impl NativePlugin for BeeAnimatePlugin {
             self.sync_modules(ctx, false);
             #[cfg(not(target_arch = "wasm32"))]
             self.snapshot(ctx.doc, false);
-            let now = studio_core::time::SystemTime::now()
-                .duration_since(studio_core::time::UNIX_EPOCH)
+            let now = studio_server::time::SystemTime::now()
+                .duration_since(studio_server::time::UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_secs_f64();
             for a in &mut self.project.actors {

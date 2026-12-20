@@ -4,8 +4,8 @@
 
 use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::doc::Document;
-use studio_core::math::Xform;
+use studio_server::doc::Document;
+use studio_server::math::Xform;
 
 use crate::anim_editor::constants::{
     facs_controls_in_region, facs_slider_partner, facs_symmetry_partner, is_facs_name, FacsRegion,

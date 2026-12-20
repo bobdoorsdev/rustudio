@@ -3,7 +3,7 @@
 //!
 //! No proprietary Studio icons are embedded in the repository; all textures and
 //! metadata are read lazily at runtime from the user's local Studio content
-//! directory via `studio_core::assets::read_studio_file` / `read_studio_text`.
+//! directory via `studio_server::assets::read_studio_file` / `read_studio_text`.
 //! When local Studio assets are unavailable (e.g. on Web or without a local
 //! install), every resolver returns `None` and Studio falls back cleanly to
 //! its bundled Tabler icon set.
@@ -24,7 +24,7 @@ static CLASSIC_INDICES: OnceLock<HashMap<String, u32>> = OnceLock::new();
 static MODERN_AVAILABLE: OnceLock<bool> = OnceLock::new();
 
 fn read_studio_arc(rel: &str) -> Option<Arc<[u8]>> {
-    let v = studio_core::assets::read_studio_file(rel)?;
+    let v = studio_server::assets::read_studio_file(rel)?;
     Some(Arc::from(v.as_slice()))
 }
 
@@ -36,7 +36,7 @@ fn theme_dir(dark: bool) -> &'static str {
 /// loaded API dump when available.
 fn class_chain(class: &str) -> Vec<String> {
     let mut out = vec![class.to_string()];
-    if let Some(api) = studio_core::api::get() {
+    if let Some(api) = studio_server::api::get() {
         let mut cur = class;
         for _ in 0..16 {
             let Some(k) = api.classes.get(cur) else {
@@ -211,7 +211,7 @@ fn classic_sheet() -> Option<Arc<[u8]>> {
 
 fn classic_indices() -> &'static HashMap<String, u32> {
     CLASSIC_INDICES.get_or_init(|| {
-        let Some(xml) = studio_core::assets::read_studio_text("ReflectionMetadata.xml") else {
+        let Some(xml) = studio_server::assets::read_studio_text("ReflectionMetadata.xml") else {
             return HashMap::new();
         };
         parse_reflection_metadata_indices(&xml)
@@ -278,7 +278,7 @@ pub fn resolve_classic_class_icon(class: &str) -> Option<(Arc<[u8]>, u32)> {
 pub fn studio_source_available(source: StudioIconSource) -> bool {
     match source {
         StudioIconSource::Modern => *MODERN_AVAILABLE.get_or_init(|| {
-            studio_core::assets::read_studio_file(
+            studio_server::assets::read_studio_file(
                 "content/studio_svg_textures/Shared/InsertableObjects/Dark/Standard/Part.png",
             )
             .is_some()

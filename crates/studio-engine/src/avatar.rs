@@ -7,8 +7,8 @@ use rbx_dom_weak::types::{Content, ContentId, Enum, Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
 use studio_account::avatar::{parse_avatar, AccessoryMeta, AvatarInfo};
 
-use studio_core::assets::SharedClient;
-use studio_core::doc;
+use studio_server::assets::SharedClient;
+use studio_server::doc;
 use crate::rig::{BodyColors, Scales};
 
 /// What a character should look like.
@@ -378,7 +378,7 @@ pub async fn load_async(client: SharedClient) -> Result<(AvatarLook, Vec<String>
             fetched.push(item);
         }
         if fetched.len() < expected {
-            studio_core::studio_vfs::sleep_ms(10).await;
+            studio_server::studio_vfs::sleep_ms(10).await;
         }
     }
     fetched.sort_by_key(|(idx, ..)| *idx);
@@ -482,7 +482,7 @@ pub async fn load_async(client: SharedClient) -> Result<(AvatarLook, Vec<String>
     // Also pre-warm the 15 default R15 body MeshParts + avatar textures/meshes in
     // the background so pressing Play shows the dressed character immediately.
     if let Some(rig_bytes) =
-        studio_core::assets::read_studio_file("content/avatar/characterR15DynamicHeadV2.rbxm")
+        studio_server::assets::read_studio_file("content/avatar/characterR15DynamicHeadV2.rbxm")
     {
         if let Ok(rig_dom) = decode_model(&rig_bytes) {
             collect_dom_assets(&rig_dom, &mut prefetch_ids);
@@ -493,7 +493,7 @@ pub async fn load_async(client: SharedClient) -> Result<(AvatarLook, Vec<String>
     if !prefetch_ids.is_empty() {
         for uri in prefetch_ids {
             wasm_bindgen_futures::spawn_local(async move {
-                let _ = studio_core::assets::prefetch_content_async(&uri).await;
+                let _ = studio_server::assets::prefetch_content_async(&uri).await;
             });
         }
     }
@@ -1037,7 +1037,7 @@ pub fn place_allows_animation_packs(doc: &doc::Document) -> bool {
             .map(|i| i.referent())
     });
     match rules {
-        Some(r) => studio_render::scene::enum_u32(doc.prop(r, "AnimationPacksMode")).unwrap_or(0) == 0,
+        Some(r) => studio_renderer::scene::enum_u32(doc.prop(r, "AnimationPacksMode")).unwrap_or(0) == 0,
         None => true,
     }
 }
@@ -1355,7 +1355,7 @@ fn refinement_scale(scale: [f32; 3]) -> glam::Vec3 {
     )
 }
 
-fn refinement_xform(meta: &AccessoryMeta) -> studio_core::math::Xform {
+fn refinement_xform(meta: &AccessoryMeta) -> studio_server::math::Xform {
     let pos = glam::Vec3::from(meta.position);
     let rot = glam::Mat3::from_euler(
         glam::EulerRot::YXZ,
@@ -1363,7 +1363,7 @@ fn refinement_xform(meta: &AccessoryMeta) -> studio_core::math::Xform {
         meta.rotation[0].to_radians(),
         meta.rotation[2].to_radians(),
     );
-    studio_core::math::Xform {
+    studio_server::math::Xform {
         pos: if pos.is_finite() { pos } else { glam::Vec3::ZERO },
         rot: if rot.is_finite() { rot } else { glam::Mat3::IDENTITY },
     }
@@ -1385,7 +1385,7 @@ pub fn weld_accessory_refined(
     head_scale: glam::Vec3,
     meta: &AccessoryMeta,
 ) {
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
     let ident = Xform {
         pos: glam::Vec3::ZERO,
         rot: glam::Mat3::IDENTITY,
@@ -1500,7 +1500,7 @@ pub fn hold_accessory(dom: &mut WeakDom, model: Ref, acc: Ref) {
 }
 
 pub fn hold_accessory_refined(dom: &mut WeakDom, model: Ref, acc: Ref, meta: &AccessoryMeta) {
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
     let ident = Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY };
     let compose = |a: &Xform, b: &Xform| Xform {
         pos: a.apply(b.pos),
@@ -1606,7 +1606,7 @@ pub fn asset_in_format(id: u64, format: &str) -> Option<Vec<u8>> {
     #[cfg(not(target_arch = "wasm32"))]
     {
     use std::io::Read;
-    let cache = studio_core::assets::cache_dir().join(format!("assets/{id}_{format}.bin"));
+    let cache = studio_server::assets::cache_dir().join(format!("assets/{id}_{format}.bin"));
     if let Ok(b) = std::fs::read(&cache) {
         if !b.is_empty() {
             return Some(b);
@@ -1652,7 +1652,7 @@ fn meshpart_head(client: &SharedClient, id: u64) -> Option<Vec<u8>> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-    let cache = studio_core::assets::cache_dir().join(format!("assets/{id}_avatar_meshpart_head.bin"));
+    let cache = studio_server::assets::cache_dir().join(format!("assets/{id}_avatar_meshpart_head.bin"));
     if let Ok(b) = std::fs::read(&cache) {
         if !b.is_empty() {
             return Some(b);
@@ -2426,7 +2426,7 @@ mod tests {
             .find(|c| doc.dom.get_by_ref(*c).is_some_and(|i| i.name == "HatAttachment"))
             .unwrap();
         let body_att_before = match doc.dom.get_by_ref(body_att).unwrap().properties.get(&ustr("CFrame")) {
-            Some(Variant::CFrame(c)) => studio_core::math::Xform::from_cframe(c),
+            Some(Variant::CFrame(c)) => studio_server::math::Xform::from_cframe(c),
             _ => panic!("missing HatAttachment"),
         };
 
@@ -2475,7 +2475,7 @@ mod tests {
             _ => panic!("missing {k}"),
         };
         let cf = |r: Ref, k: &str| match doc.dom.get_by_ref(r).unwrap().properties.get(&ustr(k)) {
-            Some(Variant::CFrame(c)) => studio_core::math::Xform::from_cframe(c),
+            Some(Variant::CFrame(c)) => studio_server::math::Xform::from_cframe(c),
             _ => panic!("missing {k}"),
         };
 

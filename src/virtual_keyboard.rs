@@ -494,7 +494,7 @@ fn virtual_keyboard_config_path(mobile_ui: bool) -> std::path::PathBuf {
     } else {
         "desktop_virtual_keyboard.json"
     };
-    studio_core::paths::config().join("studio").join(file)
+    studio_server::paths::config().join("studio").join(file)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -646,7 +646,7 @@ pub struct VirtualKeyboardState {
 
 impl Default for VirtualKeyboardState {
     fn default() -> Self {
-        let mode_mobile = studio_core::studio_settings::mobile_ui();
+        let mode_mobile = studio_server::studio_settings::mobile_ui();
         let cfg = load_virtual_keyboard_config(mode_mobile);
         let opt_pos = |p: Option<[f32; 2]>| {
             p.filter(|v| v[0].is_finite() && v[1].is_finite())

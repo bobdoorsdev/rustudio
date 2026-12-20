@@ -51,7 +51,7 @@ cp "$ROOT/tools/ios/Info.plist" "$STAGE/Info.plist"
 cp "$ROOT/tools/ios/LaunchScreen.storyboard" "$STAGE/LaunchScreen.storyboard"
 cp "$ROOT/tools/ios/project.yml" "$STAGE/project.yml"
 
-# Bundled runtime resources (found by studio_core::paths::resource next to the executable).
+# Bundled runtime resources (found by studio_server::paths::resource next to the executable).
 cp "$ROOT/api-dump.json" "$STAGE/resources/api-dump.json"
 if [ -d "$ROOT/plugins" ]; then
     cp -R "$ROOT/plugins" "$STAGE/resources/plugins"

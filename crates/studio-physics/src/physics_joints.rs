@@ -173,7 +173,7 @@ impl Physics {
     /// An attachment's end: its part's body and its frame there.
     fn joint_end(&self, doc: &Document, att: Ref) -> Option<End> {
         let part_d = attachment_part(doc, att)?;
-        let att_world = studio_core::attachment::world(doc, att, false)?;
+        let att_world = studio_server::attachment::world(doc, att, false)?;
         let part_doc = xform_of(doc, part_d)?;
         // (a client-owned mover read from the client document: its part's server copy)
         let part = self.hums.desc_remap.get(&part_d).copied().unwrap_or(part_d);
@@ -723,7 +723,7 @@ impl Physics {
         };
         let new = self.sj_cache.is_none() || !new_refs.is_empty();
         if new {
-            let _w = studio_core::bench::scope("sj_walk");
+            let _w = studio_server::bench::scope("sj_walk");
             if let Some(c) = &self.sj_cache {
                 if new_refs.len() <= 64 {
                     // Incremental exact document-order insertion: O(k * log n * depth)
@@ -783,12 +783,12 @@ impl Physics {
             }
             _ => true,
         };
-        studio_core::bench::add("count: sj_refs", refs.len() as f64, 1);
-        studio_core::bench::add("count: sj_listed", listed as f64, 1);
+        studio_server::bench::add("count: sj_refs", refs.len() as f64, 1);
+        studio_server::bench::add("count: sj_listed", listed as f64, 1);
         if full {
-            studio_core::bench::add("count: sj_full", 1.0, 1);
+            studio_server::bench::add("count: sj_full", 1.0, 1);
         }
-        let _descs = studio_core::bench::scope("sj_descs");
+        let _descs = studio_server::bench::scope("sj_descs");
         let mut cache = if full { None } else { self.sj_cache.take() };
         let dirty: Vec<usize> = match (&mut cache, &marks) {
             (Some(c), doc::Marks::Some(ms)) => {
@@ -982,7 +982,7 @@ impl Physics {
             return false;
         }
         let mut both_colliders = true;
-        for key in [studio_core::ukey!("Attachment0"), studio_core::ukey!("Attachment1")] {
+        for key in [studio_server::ukey!("Attachment0"), studio_server::ukey!("Attachment1")] {
             let Some(Variant::Ref(a)) = inst.properties.get(&key) else { return false };
             let Some(p) = attachment_part(doc, *a) else { return false };
             if self.hums.desc_remap.contains_key(&p) || self.body_of(p).is_some() || self.humanoid_body_of(p).is_some() {
@@ -1939,7 +1939,7 @@ mod tests {
             doc.dom.insert(root, InstanceBuilder::new(class).with_property("Attachment0", a)
                 .with_property("Attachment1", b).with_property("IsKinematic", false))
         });
-        let groups = studio_core::collision_groups::shared_from_place(&doc);
+        let groups = studio_server::collision_groups::shared_from_place(&doc);
         let mut p = Physics::new_prediction(&mut doc, ws, groups, HashSet::default());
         p.skip.extend([root, head]);
         p.refresh(vec![root, head]);

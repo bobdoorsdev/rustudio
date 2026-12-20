@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use glam::{EulerRot, Mat3, Quat, Vec3};
 use rbx_dom_weak::types::Ref;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 
 use crate::anim_editor::model::{AnimationData, EasingDirection, EasingStyle, TrackType};
 use crate::anim_editor::ops as ace_ops;
@@ -201,7 +201,7 @@ fn prop_parenting_and_camera_fx_work() {
 #[test]
 fn scene_overrides_interpolate_without_changing_place_data() {
     use super::project::{SceneTrack, Values};
-    let mut d = studio_core::doc::Document::new_place();
+    let mut d = studio_server::doc::Document::new_place();
     let r = d.find_child(d.dom.root_ref(), "Lighting").unwrap();
     let original = d.prop(r, "Brightness");
     let revision = d.place_revision;
@@ -248,7 +248,7 @@ fn object_particle_and_post_effect_keys_round_trip_and_clear() {
         BeeAnimatePlugin,
     };
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::{self, Document};
+    use studio_server::doc::{self, Document};
     let mut doc = Document::new_place();
     let part = doc.insert(doc.workspace().unwrap(), InstanceBuilder::new("Part"));
     let emitter = doc.insert(part, InstanceBuilder::new("ParticleEmitter"));
@@ -332,7 +332,7 @@ rig:SetAttribute("Hits", rig:GetAttribute("Hits") .. parameter .. frame)
 fn live_module_sync_preserves_helpers_relinks_and_respects_undo() {
     use super::live::sync;
     use rbx_dom_weak::{types::Variant, ustr, InstanceBuilder};
-    let mut doc = studio_core::doc::Document::new_place();
+    let mut doc = studio_server::doc::Document::new_place();
     let parent = doc
         .find_child(doc.dom.root_ref(), "ReplicatedStorage")
         .unwrap();
@@ -438,7 +438,7 @@ fn clip_module_escapes_strings_and_skips_unused_fragments() {
 fn clip_module_binds_real_animation_track_without_duplicate_listeners() {
     use rbx_dom_weak::InstanceBuilder;
     use studio_engine::runtime::{RunMode, World};
-    let mut doc = studio_core::doc::Document::new_place();
+    let mut doc = studio_server::doc::Document::new_place();
     super::live::sync(&mut doc, &mut fragment_clip(), false).unwrap();
     let server = doc
         .find_child(doc.dom.root_ref(), "ServerScriptService")
@@ -517,7 +517,7 @@ print("bee-clip-bind-pass")
 #[test]
 fn live_module_survives_place_round_trip() {
     use crate::anim_editor::serialization;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     let mut doc = Document::new_place();
     let mut state = fragment_clip();
     let ws = doc.workspace().unwrap();
@@ -623,8 +623,8 @@ fn selected_inactive_keyframe_ghosts_respect_multi_tick_play_state_and_cap() {
         MAX_SELECTED_KEYFRAME_GHOSTS,
     };
     use rbx_dom_weak::{InstanceBuilder, WeakDom};
-    use studio_core::doc::Document;
-    use studio_core::math::Xform;
+    use studio_server::doc::Document;
+    use studio_server::math::Xform;
 
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
     let ws = dom.insert(dom.root_ref(), InstanceBuilder::new("Workspace"));
@@ -780,7 +780,7 @@ fn exported_keyframe_sequence_matches_editor_preview_in_animator() {
         types::{Enum, Variant},
         InstanceBuilder,
     };
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use studio_engine::runtime::{RunMode, World};
 
     let build_rig_doc = || {
@@ -1091,7 +1091,7 @@ fn clip_plus_curve_presets_and_retime_preserve_exported_curve_animation() {
         types::{Enum, Variant},
         InstanceBuilder,
     };
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use studio_engine::runtime::{RunMode, World};
 
     let build_rig_doc = || {

@@ -14,7 +14,7 @@ use studio_account::cloud::{AssetUploadRequest, UploadedAsset};
 use studio_account::{AccountConfig, Client};
 use studio_account::{CloudApi, Endpoints, Session};
 #[cfg(not(target_arch = "wasm32"))]
-use studio_core::assets::AssetRef;
+use studio_server::assets::AssetRef;
 
 /// A creator entry in the Publish to Roblox dialog (`Me` or a Roblox Group).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub fn parse_animation_asset_id(text: &str) -> Option<u64> {
     if let Ok(id) = trimmed.parse::<u64>() {
         return (id > 0).then_some(id);
     }
-    if let Some(a) = studio_core::assets::asset_ref(trimmed) {
+    if let Some(a) = studio_server::assets::asset_ref(trimmed) {
         return (a.id > 0).then_some(a.id);
     }
     for marker in ["/asset/", "/library/", "/catalog/", "?id=", "&id="] {
@@ -85,7 +85,7 @@ pub fn parse_animation_asset_id(text: &str) -> Option<u64> {
 
 /// Non-blocking label for the currently signed-in account, if any.
 pub fn default_creator_label() -> Option<String> {
-    let shared = studio_core::assets::session_client()?;
+    let shared = studio_server::assets::session_client()?;
     let guard = shared.lock().ok()?;
     let client = guard.as_ref()?;
     let p = &client.session.profile;
@@ -103,7 +103,7 @@ fn format_me_label(display_name: &str, name: &str) -> String {
 }
 
 fn open_session() -> Result<Session, String> {
-    if let Some(shared) = studio_core::assets::session_client() {
+    if let Some(shared) = studio_server::assets::session_client() {
         if let Ok(guard) = shared.lock() {
             if let Some(client) = guard.as_ref() {
                 return Ok(client.session.downloader());
@@ -272,12 +272,12 @@ pub async fn upload_animation_async(
         })
         .await
         .map_err(|e| e.0)?;
-    studio_core::studio_vfs::insert_rbx_asset(
+    studio_server::studio_vfs::insert_rbx_asset(
         out.asset_id,
         std::sync::Arc::new(req.rbxm_bytes.clone()),
     );
-    studio_core::assets::forget_refusals();
-    studio_core::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
+    studio_server::assets::forget_refusals();
+    studio_server::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
     Ok(out)
 }
 
@@ -409,7 +409,7 @@ pub fn upload_animation_with(
         })
         .map_err(|e| e.0)?;
 
-    let cache_path = studio_core::assets::cache_path(AssetRef {
+    let cache_path = studio_server::assets::cache_path(AssetRef {
         id: out.asset_id,
         version: None,
     });
@@ -417,8 +417,8 @@ pub fn upload_animation_with(
         let _ = std::fs::create_dir_all(parent);
     }
     if std::fs::write(&cache_path, &req.rbxm_bytes).is_ok() {
-        studio_core::assets::forget_refusals();
-        studio_core::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
+        studio_server::assets::forget_refusals();
+        studio_server::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
     }
     Ok(out)
 }
@@ -540,8 +540,8 @@ pub fn download_animation_bytes(asset_id: u64) -> Result<Vec<u8>, String> {
     if asset_id == 0 {
         return Err("Enter a valid Roblox Animation ID.".into());
     }
-    studio_core::assets::forget_refusals();
-    studio_core::assets::public_cached(asset_id)
+    studio_server::assets::forget_refusals();
+    studio_server::assets::public_cached(asset_id)
         .map(|b| (*b).clone())
         .map_err(|e| format_import_error(asset_id, e))
 }
@@ -552,7 +552,7 @@ pub async fn download_animation_bytes_async(asset_id: u64) -> Result<Vec<u8>, St
     if asset_id == 0 {
         return Err("Enter a valid Roblox Animation ID.".into());
     }
-    if let Some(b) = studio_core::studio_vfs::read_rbx_asset(asset_id) {
+    if let Some(b) = studio_server::studio_vfs::read_rbx_asset(asset_id) {
         return Ok((*b).clone());
     }
     let res = match open_session() {
@@ -677,7 +677,7 @@ mod tests {
         assert_eq!(created.revision_id, Some(1));
 
         // Verify local cache write-through.
-        let cached = std::fs::read(studio_core::assets::cache_path(AssetRef {
+        let cached = std::fs::read(studio_server::assets::cache_path(AssetRef {
             id: 99110011,
             version: None,
         }))

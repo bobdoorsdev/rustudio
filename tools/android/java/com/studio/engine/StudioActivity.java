@@ -1044,7 +1044,7 @@ public class StudioActivity extends NativeActivity {
     }
 
     // -------------------------------------------------------------------------
-    // JNI-callable bridge methods (see crates/studio-core/src/android_ffi.rs)
+    // JNI-callable bridge methods (see crates/studio-server/src/android_ffi.rs)
     // -------------------------------------------------------------------------
 
     public float[] getSafeInsetsDp() {

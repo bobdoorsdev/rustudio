@@ -15,9 +15,9 @@ use mlua::{
 };
 use rbx_dom_weak::types::BrickColor;
 
-use studio_core::doc;
-use studio_core::math::Xform;
-use studio_core::mech::PhysicalProperties;
+use studio_server::doc;
+use studio_server::math::Xform;
+use studio_server::mech::PhysicalProperties;
 
 pub fn rt_err(msg: impl Into<String>) -> mlua::Error {
     mlua::Error::RuntimeError(msg.into())
@@ -167,7 +167,7 @@ pub fn install_vector3(lua: &Lua) -> LResult<()> {
     for n in ["Unit", "unit"] {
         // Studio: the zero vector's Unit is NaN, NaN, NaN (not zero).
         getters.raw_set(n, get(|v| {
-            let [ux, uy, uz] = studio_core::math::cf32::unit3([v.x, v.y, v.z]);
+            let [ux, uy, uz] = studio_server::math::cf32::unit3([v.x, v.y, v.z]);
             LVector3(Vec3::new(ux, uy, uz)).into_value()
         })?)?;
     }
@@ -224,7 +224,7 @@ pub fn install_vector3(lua: &Lua) -> LResult<()> {
             None
         };
         let c = a.cross(o);
-        let mut ang = studio_core::crt32::atan2(c.length(), a.dot(o));
+        let mut ang = studio_server::crt32::atan2(c.length(), a.dot(o));
         if let Some(ax) = axis {
             if c.dot(ax) < 0.0 {
                 ang = -ang;
@@ -338,7 +338,7 @@ impl UserData for LVector2 {
                 Some(Value::Boolean(s)) => *s,
                 Some(_) => return Err(luau_arg_err(&args, 3, "Angle", "boolean")),
             };
-            let ang = studio_core::crt32::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+            let ang = studio_server::crt32::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
             Ok((if signed { ang } else { ang.abs() }) as f64)
         });
         m.add_function("FuzzyEq", |lua, args: mlua::MultiValue| {
@@ -672,7 +672,7 @@ impl IntoLua for LCFrame {
 }
 
 // The CFrame products are core's (`math`): physics computes with them too.
-pub use studio_core::math::{cf_inv, cf_mul};
+pub use studio_server::math::{cf_inv, cf_mul};
 
 /// CFrame.lookAt / lookAlong: right = look × up, however short (Studio,
 /// round 19: a view 1e-5 off straight down keeps right = +X); only an
@@ -682,7 +682,7 @@ pub fn look_at(pos: Vec3, target: Vec3, up: Vec3) -> Xform {
     let dir = target - pos;
     Xform {
         pos,
-        rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::look_along(
+        rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::look_along(
             [dir.x, dir.y, dir.z],
             [up.x, up.y, up.z],
         )),
@@ -693,7 +693,7 @@ pub fn look_at_legacy(pos: Vec3, target: Vec3) -> Xform {
     let dir = target - pos;
     Xform {
         pos,
-        rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::look_g3d([
+        rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::look_g3d([
             dir.x, dir.y, dir.z,
         ])),
     }
@@ -736,7 +736,7 @@ impl LCFrame {
         m.add_method("Inverse", |_, this, ()| Ok(LCFrame(cf_inv(&this.0))));
         m.add_method("inverse", |_, this, ()| Ok(LCFrame(cf_inv(&this.0))));
         let cf_lerp = |lua: &Lua, args: mlua::MultiValue| -> LResult<LCFrame> {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let this = reflected_ud::<LCFrame>(&args, 1, "CoordinateFrame")?;
             let a = reflected_float_arg(lua, &args, 3)? as f32;
             let o = reflected_ud::<LCFrame>(&args, 2, "CoordinateFrame")?;
@@ -789,7 +789,7 @@ impl LCFrame {
         }
         for name in ["PointToWorldSpace", "pointToWorldSpace"] {
             m.add_function(name, move |_, args: mlua::MultiValue| -> LResult<mlua::MultiValue> {
-                use studio_core::math::cf32;
+                use studio_server::math::cf32;
                 let this = luau_ud::<LCFrame>(&args, 1, name, "CFrame")?;
                 let rot = cf32::rot_of(&this.0.rot);
                 let mut out = mlua::MultiValue::new();
@@ -807,7 +807,7 @@ impl LCFrame {
         }
         for name in ["PointToObjectSpace", "pointToObjectSpace"] {
             m.add_function(name, move |_, args: mlua::MultiValue| -> LResult<mlua::MultiValue> {
-                use studio_core::math::cf32;
+                use studio_server::math::cf32;
                 let this = luau_ud::<LCFrame>(&args, 1, name, "CFrame")?;
                 let rot = cf32::rot_of(&this.0.rot);
                 let mut out = mlua::MultiValue::new();
@@ -826,7 +826,7 @@ impl LCFrame {
         }
         for name in ["VectorToWorldSpace", "vectorToWorldSpace"] {
             m.add_function(name, move |_, args: mlua::MultiValue| -> LResult<mlua::MultiValue> {
-                use studio_core::math::cf32;
+                use studio_server::math::cf32;
                 let this = luau_ud::<LCFrame>(&args, 1, name, "CFrame")?;
                 let rot = cf32::rot_of(&this.0.rot);
                 let mut out = mlua::MultiValue::new();
@@ -843,7 +843,7 @@ impl LCFrame {
         }
         for name in ["VectorToObjectSpace", "vectorToObjectSpace"] {
             m.add_function(name, move |_, args: mlua::MultiValue| -> LResult<mlua::MultiValue> {
-                use studio_core::math::cf32;
+                use studio_server::math::cf32;
                 let this = luau_ud::<LCFrame>(&args, 1, name, "CFrame")?;
                 let rot = cf32::rot_of(&this.0.rot);
                 let mut out = mlua::MultiValue::new();
@@ -865,52 +865,52 @@ impl LCFrame {
             Ok(mlua::Variadic::from_iter(components(&this.0)))
         });
         m.add_method("ToEulerAnglesXYZ", |_, this, ()| {
-            let (x, y, z) = studio_core::math::cf32::to_euler("XYZ", &studio_core::math::cf32::rot_of(&this.0.rot));
+            let (x, y, z) = studio_server::math::cf32::to_euler("XYZ", &studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((x as f64, y as f64, z as f64))
         });
         m.add_method("toEulerAnglesXYZ", |_, this, ()| {
-            let (x, y, z) = studio_core::math::cf32::to_euler("XYZ", &studio_core::math::cf32::rot_of(&this.0.rot));
+            let (x, y, z) = studio_server::math::cf32::to_euler("XYZ", &studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((x as f64, y as f64, z as f64))
         });
         m.add_method("ToOrientation", |_, this, ()| {
-            let (x, y, z) = studio_core::math::cf32::to_euler("YXZ", &studio_core::math::cf32::rot_of(&this.0.rot));
+            let (x, y, z) = studio_server::math::cf32::to_euler("YXZ", &studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((x as f64, y as f64, z as f64))
         });
         m.add_method("toOrientation", |_, this, ()| {
-            let (x, y, z) = studio_core::math::cf32::to_euler("YXZ", &studio_core::math::cf32::rot_of(&this.0.rot));
+            let (x, y, z) = studio_server::math::cf32::to_euler("YXZ", &studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((x as f64, y as f64, z as f64))
         });
         m.add_method("ToEulerAnglesYXZ", |_, this, ()| {
-            let (x, y, z) = studio_core::math::cf32::to_euler("YXZ", &studio_core::math::cf32::rot_of(&this.0.rot));
+            let (x, y, z) = studio_server::math::cf32::to_euler("YXZ", &studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((x as f64, y as f64, z as f64))
         });
         m.add_method("toEulerAnglesYXZ", |_, this, ()| {
-            let (x, y, z) = studio_core::math::cf32::to_euler("YXZ", &studio_core::math::cf32::rot_of(&this.0.rot));
+            let (x, y, z) = studio_server::math::cf32::to_euler("YXZ", &studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((x as f64, y as f64, z as f64))
         });
         for name in ["ToEulerAngles", "toEulerAngles"] {
             m.add_function(name, move |_, args: mlua::MultiValue| {
                 let this = luau_ud::<LCFrame>(&args, 1, name, "CFrame")?;
                 let order = rotation_order(args.get(1))?;
-                let (x, y, z) = studio_core::math::cf32::to_euler(order, &studio_core::math::cf32::rot_of(&this.0.rot));
+                let (x, y, z) = studio_server::math::cf32::to_euler(order, &studio_server::math::cf32::rot_of(&this.0.rot));
                 Ok((x as f64, y as f64, z as f64))
             });
         }
         m.add_method("ToAxisAngle", |_, this, ()| {
-            let (axis, angle) = studio_core::math::cf32::to_axis_angle(&studio_core::math::cf32::rot_of(&this.0.rot));
+            let (axis, angle) = studio_server::math::cf32::to_axis_angle(&studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((LVector3(Vec3::from_array(axis)), angle as f64))
         });
         m.add_method("toAxisAngle", |_, this, ()| {
-            let (axis, angle) = studio_core::math::cf32::to_axis_angle(&studio_core::math::cf32::rot_of(&this.0.rot));
+            let (axis, angle) = studio_server::math::cf32::to_axis_angle(&studio_server::math::cf32::rot_of(&this.0.rot));
             Ok((LVector3(Vec3::from_array(axis)), angle as f64))
         });
         m.add_method("Orthonormalize", |_, this, ()| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let rot = cf32::mat3_of(cf32::orthonormalize(&cf32::rot_of(&this.0.rot)));
             Ok(LCFrame(Xform { pos: this.0.pos, rot }))
         });
         m.add_function("AngleBetween", |_, args: mlua::MultiValue| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let count = args.len();
             if count != 2 {
                 return Err(rt_err(format!(
@@ -938,7 +938,7 @@ impl LCFrame {
             Ok(cf32::angle_between(&cf32::rot_of(&a.0.rot), &cf32::rot_of(&b.0.rot)))
         });
         m.add_function("FuzzyEq", |lua, args: mlua::MultiValue| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let count = args.len();
             if count < 2 {
                 return Err(rt_err(format!(
@@ -1182,10 +1182,10 @@ fn contrasting_color(base: [f32; 3], candidates: &[LColor3]) -> LColor3 {
 /// enabled" [verified: Roblox client / ].
 /// (A place-filtered value is not looked up: no place id here.)
 fn contrast_methods_enabled(name: &str) -> LResult<()> {
-    let on = studio_core::client_flags::current()
+    let on = studio_server::client_flags::current()
         .and_then(|f| f.flag("Color3ContrastMethods", 0))
         .unwrap_or_else(|| {
-            studio_core::engine_flags::engine_variable("Color3ContrastMethods")
+            studio_server::engine_flags::engine_variable("Color3ContrastMethods")
                 .is_some_and(|v| v.eq_ignore_ascii_case("true"))
         });
     if on { Ok(()) } else { Err(rt_err(format!("Color3:{name} is not yet enabled"))) }
@@ -1543,7 +1543,7 @@ impl LEnumItem {
     /// An enum only api-dump.json knows (missing from the reflection
     /// database): its items.
     fn dump_items(enum_type: &str) -> Option<&'static Vec<(String, u32)>> {
-        studio_core::api::get()?.enums.get(enum_type)
+        studio_server::api::get()?.enums.get(enum_type)
     }
 
     /// Whether `Enum.<name>` exists (reflection database or API dump).
@@ -1554,7 +1554,7 @@ impl LEnumItem {
     /// Whether a script sees `Enum.<name>`: Studio's API dump when loaded
     /// (the reflection database is another version).
     pub fn script_enum_exists(name: &str) -> bool {
-        match studio_core::api::get() {
+        match studio_server::api::get() {
             Some(api) => api.enums.contains_key(name),
             None => Self::enum_exists(name),
         }
@@ -1777,7 +1777,7 @@ pub fn enum_type_value(lua: &Lua, name: &str) -> LResult<Value> {
 /// Every enum a script sees (`Enum:GetEnums()`), sorted: Studio's own API
 /// dump (app/api-dump.json, 0.744: 652), else the reflection database.
 pub fn enum_names() -> Vec<String> {
-    let mut v: Vec<String> = match studio_core::api::get() {
+    let mut v: Vec<String> = match studio_server::api::get() {
         Some(api) => api.enums.keys().cloned().collect(),
         None => doc::db().enums.keys().map(|k| k.to_string()).collect(),
     };
@@ -1979,7 +1979,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
                     rot: Mat3::IDENTITY,
                 },
                 7 => {
-                    use studio_core::math::cf32;
+                    use studio_server::math::cf32;
                     let rot = cf32::mat3_of(cf32::rot_from_quat([
                         f(&a[3]),
                         f(&a[4]),
@@ -2007,7 +2007,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
         })?,
     )?;
     let angles = lua.create_function(|lua, args: mlua::MultiValue| {
-        use studio_core::math::cf32;
+        use studio_server::math::cf32;
         let z = reflected_float_arg(lua, &args, 3)? as f32;
         let y = reflected_float_arg(lua, &args, 2)? as f32;
         let x = reflected_float_arg(lua, &args, 1)? as f32;
@@ -2019,7 +2019,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
     cf.set("Angles", angles.clone())?;
     cf.set("fromEulerAnglesXYZ", angles)?;
     let orient = lua.create_function(|lua, args: mlua::MultiValue| {
-        use studio_core::math::cf32;
+        use studio_server::math::cf32;
         let z = reflected_float_arg(lua, &args, 3)? as f32;
         let y = reflected_float_arg(lua, &args, 2)? as f32;
         let x = reflected_float_arg(lua, &args, 1)? as f32;
@@ -2033,7 +2033,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
     cf.set(
         "fromEulerAngles",
         lua.create_function(|lua, args: mlua::MultiValue| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let z = luau_num_arg(lua, &args, 3, "fromEulerAngles")? as f32;
             let y = luau_num_arg(lua, &args, 2, "fromEulerAngles")? as f32;
             let x = luau_num_arg(lua, &args, 1, "fromEulerAngles")? as f32;
@@ -2047,7 +2047,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
     cf.set(
         "fromMatrix",
         lua.create_function(|_, args: mlua::MultiValue| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let p = luau_ud::<LVector3>(&args, 1, "fromMatrix", "Vector3")?;
             let vx = luau_ud::<LVector3>(&args, 2, "fromMatrix", "Vector3")?;
             let vy = luau_ud::<LVector3>(&args, 3, "fromMatrix", "Vector3")?;
@@ -2078,7 +2078,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
     cf.set(
         "lookAlong",
         lua.create_function(|_, args: mlua::MultiValue| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let p = luau_ud::<LVector3>(&args, 1, "lookAlong", "Vector3")?;
             let dir = luau_ud::<LVector3>(&args, 2, "lookAlong", "Vector3")?;
             let u = if args.len() >= 3 {
@@ -2098,7 +2098,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
     cf.set(
         "fromAxisAngle",
         lua.create_function(|lua, args: mlua::MultiValue| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let a = reflected_float_arg(lua, &args, 2)? as f32;
             let axis = reflected_ud::<LVector3>(&args, 1, "Vector3")?;
             Ok(LCFrame(Xform {
@@ -2110,7 +2110,7 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
     cf.set(
         "fromRotationBetweenVectors",
         lua.create_function(|_, (from, to): (LVector3, LVector3)| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let rot = cf32::mat3_of(cf32::rotation_between(
                 [from.0.x, from.0.y, from.0.z],
                 [to.0.x, to.0.y, to.0.z],
@@ -2294,8 +2294,8 @@ pub fn install(lua: &Lua, g: &Table) -> LResult<()> {
         })?,
     )?;
     let random_brick = lua.create_function(|lua, ()| {
-        let nanos = studio_core::time::SystemTime::now()
-            .duration_since(studio_core::time::UNIX_EPOCH)
+        let nanos = studio_server::time::SystemTime::now()
+            .duration_since(studio_server::time::UNIX_EPOCH)
             .map(|d| d.subsec_nanos())
             .unwrap_or(0);
         let n = (crate::lua_bridge::seed(lua, nanos as u64) % 200) as u16 + 1;
@@ -3279,7 +3279,7 @@ impl LPhysicalProperties {
     }
 }
 
-use studio_core::mech::DEFAULT_ACOUSTIC_ABSORPTION;
+use studio_server::mech::DEFAULT_ACOUSTIC_ABSORPTION;
 from_ud!(LPhysicalProperties, "PhysicalProperties");
 
 impl UserData for LPhysicalProperties {
@@ -3411,7 +3411,7 @@ impl LRandom {
     pub fn new(seed: u64) -> Self {
         let mut r = LRandom {
             state: 0,
-            inc: studio_core::mech::RANDOM_PCG_INC,
+            inc: studio_server::mech::RANDOM_PCG_INC,
         };
         r.next_u32();
         r.state = r.state.wrapping_add(seed);
@@ -3426,8 +3426,8 @@ impl LRandom {
         let t = if rbx_dom_weak::deterministic() {
             0
         } else {
-            studio_core::time::SystemTime::now()
-                .duration_since(studio_core::time::UNIX_EPOCH)
+            studio_server::time::SystemTime::now()
+                .duration_since(studio_server::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos() as u64)
                 .unwrap_or(0)
         };
@@ -3674,10 +3674,10 @@ from_ud!(LDateTime, "DateTime");
 
 impl LDateTime {
     pub fn now() -> Self {
-        let ms = if studio_core::sim_clock::on() {
-            (studio_core::sim_clock::epoch_secs() * 1000.0).floor() as i64
+        let ms = if studio_server::sim_clock::on() {
+            (studio_server::sim_clock::epoch_secs() * 1000.0).floor() as i64
         } else {
-            match studio_core::time::SystemTime::now().duration_since(studio_core::time::UNIX_EPOCH) {
+            match studio_server::time::SystemTime::now().duration_since(studio_server::time::UNIX_EPOCH) {
                 Ok(d) => d.as_millis() as i64,
                 Err(e) => -(e.duration().as_millis() as i64),
             }
@@ -6647,7 +6647,7 @@ pub(crate) struct EnumItems {
 /// `enum_value(LEnumItem::from_value(enum_type, value))`, the same userdata
 /// (None: no such item).
 pub fn enum_value_of(lua: &Lua, enum_type: &str, value: u32) -> LResult<Option<Value>> {
-    let k = (studio_core::doc::key(enum_type), value);
+    let k = (studio_server::doc::key(enum_type), value);
     if let Some(u) = lua.app_data_ref::<EnumItems>().and_then(|c| c.map.get(&k).map(|(u, _)| u.clone())) {
         return Ok(Some(Value::UserData(u)));
     }
@@ -6745,7 +6745,7 @@ pub(crate) unsafe fn bulk_move_mode_at(
             }
             ffi::LUA_TUSERDATA => {
                 let arg_ptr = ffi::lua_topointer(l, idx);
-                let enum_type = studio_core::ukey!("BulkMoveMode");
+                let enum_type = studio_server::ukey!("BulkMoveMode");
                 let mut found_any = false;
                 if enum_push_cached_ustr(lua, l, enum_type, 1) {
                     found_any = true;

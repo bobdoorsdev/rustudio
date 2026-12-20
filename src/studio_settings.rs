@@ -22,7 +22,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{OnceLock, RwLock};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 use egui::{Color32, FontId, Pos2, Rect, Sense, Vec2};
 
@@ -148,7 +148,7 @@ pub struct Def {
 /// The dialog's pages in order.
 pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostics", "Network", "Physics", "Rendering"];
 
-/// The page after Studio's: studio's own options (crates/studio-core/src/studio_settings.rs).
+/// The page after Studio's: studio's own options (crates/studio-server/src/studio_settings.rs).
 pub const STUDIO_PAGE: usize = PAGES.len();
 const STUDIO_PAGE_NAME: &str = "studio";
 
@@ -188,8 +188,8 @@ impl Def {
 
 fn default_dir(name: &str) -> String {
     let dir = match name {
-        "Plugins" => studio_core::paths::plugins(),
-        _ => studio_core::paths::data().join("studio").join(name),
+        "Plugins" => studio_server::paths::plugins(),
+        _ => studio_server::paths::data().join("studio").join(name),
     };
     dir.display().to_string()
 }
@@ -225,7 +225,7 @@ fn store() -> &'static RwLock<Store> {
 }
 
 fn default_file() -> PathBuf {
-    studio_core::paths::config().join("studio").join("studio-settings.json")
+    studio_server::paths::config().join("studio").join("studio-settings.json")
 }
 
 static STARTUP_GRAPHICS_MODE: OnceLock<u32> = OnceLock::new();
@@ -263,15 +263,15 @@ pub fn install_hooks() {
     studio_engine::runtime::domains::settings_host::install(&HOST);
     // Physics and Play read Studio Settings from below the engine crate
     // through studio_settings (core): this is that reader.
-    studio_core::studio_settings::install_studio_flag(|class, prop| match get(class, prop) {
+    studio_server::studio_settings::install_studio_flag(|class, prop| match get(class, prop) {
         Some(Val::Bool(b)) => Some(b),
         _ => None,
     });
-    studio_core::studio_settings::install_studio_enum(|class, prop| match get(class, prop) {
+    studio_server::studio_settings::install_studio_enum(|class, prop| match get(class, prop) {
         Some(Val::Enum(v)) => Some(v),
         _ => None,
     });
-    studio_core::studio_settings::install_studio_num(|class, prop| match get(class, prop) {
+    studio_server::studio_settings::install_studio_num(|class, prop| match get(class, prop) {
         Some(Val::Num(n)) if n.is_finite() => Some(n),
         _ => None,
     });
@@ -605,23 +605,23 @@ pub fn auto_recovery_interval_minutes() -> u32 {
 
 /// Studio Settings > Camera > Camera Speed: fly studs/s (mech::FLY_SPEED at 1.5).
 pub fn fly_speed() -> f32 {
-    studio_core::mech::FLY_BASE_STEP * studio("Camera Speed", studio_core::mech::CAMERA_SPEED as f64) as f32 * studio_core::mech::FLY_TICK_HZ
+    studio_server::mech::FLY_BASE_STEP * studio("Camera Speed", studio_server::mech::CAMERA_SPEED as f64) as f32 * studio_server::mech::FLY_TICK_HZ
 }
 
 /// Camera > Shift Speed: the wheel's studs per notch with Shift, and the
 /// fly speed factor with Shift.
 pub fn camera_shift_speed() -> f32 {
-    studio("Camera Shift Speed", studio_core::mech::FLY_SHIFT_FACTOR as f64) as f32
+    studio("Camera Shift Speed", studio_server::mech::FLY_SHIFT_FACTOR as f64) as f32
 }
 
 /// Camera > Scroll Speed: studs per wheel notch.
 pub fn camera_scroll_speed() -> f32 {
-    studio("Camera Mouse Wheel Speed", studio_core::mech::WHEEL_STEP as f64) as f32
+    studio("Camera Mouse Wheel Speed", studio_server::mech::WHEEL_STEP as f64) as f32
 }
 
 /// Camera > Scroll Towards Cursor Position.
 pub fn camera_zoom_to_mouse() -> bool {
-    flag("Studio", "Camera Zoom to Mouse Position", studio_core::mech::WHEEL_ZOOM_TO_MOUSE)
+    flag("Studio", "Camera Zoom to Mouse Position", studio_server::mech::WHEEL_ZOOM_TO_MOUSE)
 }
 
 /// Camera > Pan Speed (a factor, default 1).
@@ -631,15 +631,15 @@ pub fn camera_pan_speed() -> f32 {
 
 /// The Camera page as the camera reads it (camera.rs takes a CameraPrefs:
 /// the store is not reachable from the renderer).
-pub fn camera_prefs() -> studio_render::camera::CameraPrefs {
-    studio_render::camera::CameraPrefs {
+pub fn camera_prefs() -> studio_renderer::camera::CameraPrefs {
+    studio_renderer::camera::CameraPrefs {
         fly_speed: fly_speed(),
         shift_speed: camera_shift_speed(),
         scroll_speed: camera_scroll_speed(),
         zoom_to_mouse: camera_zoom_to_mouse(),
         pan_speed: camera_pan_speed(),
-        look_sensitivity: studio_core::studio_settings::camera_sensitivity(),
-        invert_y: studio_core::studio_settings::camera_invert_y(),
+        look_sensitivity: studio_server::studio_settings::camera_sensitivity(),
+        invert_y: studio_server::studio_settings::camera_invert_y(),
     }
 }
 
@@ -675,12 +675,12 @@ pub fn script_colors() -> ScriptColors {
 
 /// Selection > Selection Line Thickness (2 = mech::SELECTION_OUTLINE_PX).
 pub fn selection_outline_px() -> f32 {
-    (studio_core::mech::SELECTION_OUTLINE_PX * studio("Selection Line Thickness", 2.0) as f32 / 2.0).clamp(0.0, 32.0)
+    (studio_server::mech::SELECTION_OUTLINE_PX * studio("Selection Line Thickness", 2.0) as f32 / 2.0).clamp(0.0, 32.0)
 }
 
 /// Selection > Hover Line Thickness (4 = mech::HOVER_OUTLINE_PX).
 pub fn hover_outline_px() -> f32 {
-    (studio_core::mech::HOVER_OUTLINE_PX * studio("Hover Line Thickness", 4.0) as f32 / 4.0).clamp(0.0, 32.0)
+    (studio_server::mech::HOVER_OUTLINE_PX * studio("Hover Line Thickness", 4.0) as f32 / 4.0).clamp(0.0, 32.0)
 }
 
 /// Studio shows Color3 as floor(c × 255).
@@ -905,7 +905,7 @@ impl Dialog {
         q.is_empty() || d.label.to_lowercase().contains(&q)
     }
 
-    fn matches_opt(&self, o: &studio_core::studio_settings::Opt) -> bool {
+    fn matches_opt(&self, o: &studio_server::studio_settings::Opt) -> bool {
         let q = self.search.trim().to_lowercase();
         q.is_empty()
             || (o.key == "resolution" && "quality preset".contains(&q))
@@ -942,7 +942,7 @@ impl Dialog {
             self.open = false;
             self.editing = None;
             flush();
-            studio_core::studio_settings::flush();
+            studio_server::studio_settings::flush();
         }
     }
 
@@ -987,7 +987,7 @@ impl Dialog {
         let mut visible: Vec<usize> = (0..PAGES.len())
             .filter(|&i| DEFS.iter().any(|d| d.page == PAGES[i] && self.matches(d)))
             .collect();
-        if studio_core::studio_settings::OPTS.iter().any(|o| self.matches_opt(o)) {
+        if studio_server::studio_settings::OPTS.iter().any(|o| self.matches_opt(o)) {
             visible.push(STUDIO_PAGE);
         }
         if !visible.contains(&self.page) {
@@ -1354,11 +1354,11 @@ impl Dialog {
 const DESC_FONT: f32 = 11.0;
 
 impl Dialog {
-    /// studio's own options (crates/studio-core/src/studio_settings.rs): the grid's look,
+    /// studio's own options (crates/studio-server/src/studio_settings.rs): the grid's look,
     /// each row followed by its description; a row an environment variable
     /// overrides shows that and can't be changed.
     fn studio_grid(&mut self, ui: &mut egui::Ui) {
-        use studio_core::studio_settings::{self as rs, OptKind, Shown, OPTS};
+        use studio_server::studio_settings::{self as rs, OptKind, Shown, OPTS};
         let rows: Vec<usize> = (0..OPTS.len()).filter(|&i| self.matches_opt(&OPTS[i])).collect();
         let w = ui.available_width();
         let font = FontId::proportional(FONT);
@@ -1942,7 +1942,7 @@ impl Dialog {
                             .hint_text("optional (e.g. discord)"),
                     );
                     if te.changed() {
-                        let clean = studio_core::log::sanitize_tag(&tag_buf);
+                        let clean = studio_server::log::sanitize_tag(&tag_buf);
                         tag_buf = clean;
                         tag_changed = true;
                     }
@@ -2293,7 +2293,7 @@ mod tests {
 
     #[test]
     fn explicit_allow_sleep_false_keeps_dynamic_body_awake() {
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         use studio_physics::physics::Physics;
 
         // The overrides are process-global. Run each case in a fresh store.
@@ -2344,7 +2344,7 @@ mod tests {
         let _guard = STORE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         use studio_engine::runtime::security::{with_main_identity, COMMAND, GAME};
         let rt = crate::studio_hooks::new_runtime().unwrap();
-        let mut w = studio_engine::runtime::World::new(studio_core::doc::Document::new_place(), studio_engine::runtime::RunMode::Run);
+        let mut w = studio_engine::runtime::World::new(studio_server::doc::Document::new_place(), studio_engine::runtime::RunMode::Run);
         w.side = studio_engine::runtime::Side::Server;
         rt.enter(w);
         rt.bind_globals().unwrap();
@@ -2431,7 +2431,7 @@ mod tests {
     fn search_finds_camera_sensitivity_options() {
         let mut dlg = Dialog::default();
         dlg.search = "sens".to_string();
-        let hits: Vec<&str> = studio_core::studio_settings::OPTS
+        let hits: Vec<&str> = studio_server::studio_settings::OPTS
             .iter()
             .filter(|o| dlg.matches_opt(o))
             .map(|o| o.key)
@@ -2513,9 +2513,9 @@ mod tests {
         set("RenderSettings", "FrameRateManager", Val::Enum(2));
         set("RenderSettings", "AutoFRMLevel", Val::Num(4.0));
 
-        assert_eq!(studio_core::studio_settings::studio_enum("RenderSettings", "EditQualityLevel", 21), 1);
-        assert_eq!(studio_core::studio_settings::studio_enum("RenderSettings", "FrameRateManager", 0), 2);
-        assert_eq!(studio_core::studio_settings::studio_num("RenderSettings", "AutoFRMLevel", 21.0), 4.0);
+        assert_eq!(studio_server::studio_settings::studio_enum("RenderSettings", "EditQualityLevel", 21), 1);
+        assert_eq!(studio_server::studio_settings::studio_enum("RenderSettings", "FrameRateManager", 0), 2);
+        assert_eq!(studio_server::studio_settings::studio_num("RenderSettings", "AutoFRMLevel", 21.0), 4.0);
 
         // Restore previous values so parallel tests see defaults.
         set("RenderSettings", "EditQualityLevel", prev_eq);

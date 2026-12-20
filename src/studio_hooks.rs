@@ -11,7 +11,7 @@ pub fn install() {
         // The plugin API domain (src/plugin_host/api.rs).
         crate::plugin_host::api::install_domain();
         crate::studio_settings::install_hooks();
-        studio_core::telemetry::install_engine_tables(
+        studio_server::telemetry::install_engine_tables(
             crate::engine_tables::ENGINE_READS,
             crate::engine_tables::ENGINE_FIRES,
         );
@@ -28,7 +28,7 @@ pub fn new_runtime() -> Result<Runtime, String> {
 use std::collections::{HashMap, HashSet};
 
 use rbx_dom_weak::types::Ref;
-use studio_core::{doc::Document, log::LogLine};
+use studio_server::{doc::Document, log::LogLine};
 use studio_engine::{gui::GuiBox, runtime::{RunMode, Runtime, Side}};
 
 use crate::{
@@ -61,7 +61,7 @@ impl GameHost for StudioGameHost<'_> {
         if let Some((args, _)) = &self.plugins.playtest {
             if let Err(err) = studio_engine::runtime::domains::testing::set_test_args(&runtime.lua, args) {
                 if let Some(mut world) = runtime.world_mut() {
-                    world.output.push((studio_core::log::Level::Error, err.to_string()));
+                    world.output.push((studio_server::log::Level::Error, err.to_string()));
                 }
             }
         }
@@ -129,7 +129,7 @@ impl Editor {
         let teleport = self.game.teleport_to.as_ref().map(|t| t.place_id);
         let clear_output = teleport.is_none()
             && self.harness.plain()
-            && studio_core::studio_settings::studio_flag("Studio", "Clear Output On Start", true);
+            && studio_server::studio_settings::studio_flag("Studio", "Clear Output On Start", true);
         if let Some(place) = teleport {
             // Asset delivery answers for the place being played.
             studio_account::session::set_place_context(place);
@@ -151,8 +151,8 @@ impl Editor {
                 .account
                 .refresh_avatar_if_stale(std::time::Duration::from_secs(15));
             #[cfg(not(target_arch = "wasm32"))]
-            if studio_core::default_scripts::studio_dir().is_none() {
-                studio_core::studio_content::spawn_background_install_if_missing();
+            if studio_server::default_scripts::studio_dir().is_none() {
+                studio_server::studio_content::spawn_background_install_if_missing();
             }
         }
         self.weld_place = None;
@@ -177,7 +177,7 @@ impl Editor {
             return;
         }
         let clear_output = self.harness.plain()
-            && studio_core::studio_settings::studio_flag("Studio", "Clear Output On Start", true);
+            && studio_server::studio_settings::studio_flag("Studio", "Clear Output On Start", true);
         let live_ids = self.live_team_create_ids();
         self.game.keep_game_settings = self.harness.keeps_game_settings();
         self.game.allow_multi_window = !self.harness.run.no_ui;

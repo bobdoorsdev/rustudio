@@ -413,7 +413,7 @@ fn multi_client_independent_character_movement() {
 #[test]
 fn multi_client_server_authority_isolation_and_prediction() {
     let mut game = Game::new(None);
-    studio_core::authority::set_server(&mut game.doc);
+    studio_server::authority::set_server(&mut game.doc);
     game.fixed_dt = Some(1.0 / 60.0);
     game.start_play_multi_joined(2);
     tick(&mut game, 12);
@@ -1090,7 +1090,7 @@ fn multi_client_audio_mutes_non_viewed_clients_and_server_view() {
 /// release W so the character stops walking.
 #[test]
 fn multi_client_server_view_camera_keys_do_not_move_player() {
-    if studio_core::default_scripts::studio_dir().is_none() {
+    if studio_server::default_scripts::studio_dir().is_none() {
         return;
     }
     let mut game = Game::new(None);
@@ -1157,7 +1157,7 @@ fn multi_client_server_view_camera_keys_do_not_move_player() {
 /// (or to neither when the Main Server window is focused).
 #[test]
 fn multi_client_multi_window_focus_routes_input_and_audio() {
-    if studio_core::default_scripts::studio_dir().is_none() {
+    if studio_server::default_scripts::studio_dir().is_none() {
         return;
     }
     let mut game = Game::new(None);
@@ -1288,7 +1288,7 @@ fn multi_client_render_client_window_focused_does_not_deadlock() {
         }],
         ..Default::default()
     };
-    let started = studio_core::sim_clock::now();
+    let started = studio_server::sim_clock::now();
     let mut out = ctx.run_ui(raw, |ui| {
         egui::CentralPanel::default().show(ui, |ui| {
             game.render_client_window(ui, 0, started, 1.0 / 60.0);
@@ -1331,7 +1331,7 @@ fn multi_window_native_menu_on_focused_client() {
         }
     }
     ctx.set_fonts(fonts);
-    let started = studio_core::sim_clock::now();
+    let started = studio_server::sim_clock::now();
     let press = |game: &mut Game, idx: usize, key: egui::Key| {
         let raw = egui::RawInput {
             focused: true,
@@ -1532,11 +1532,11 @@ fn multi_client_window_effects_isolated_from_server_camera_culling() {
     }
 
     let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-    let near_cam = studio_render::camera::Camera {
+    let near_cam = studio_renderer::camera::Camera {
         pos: glam::Vec3::new(0.0, 5.0, 15.0),
         ..Default::default()
     };
-    let far_cam = studio_render::camera::Camera {
+    let far_cam = studio_renderer::camera::Camera {
         pos: glam::Vec3::new(0.0, 5.0, 50_000.0),
         ..Default::default()
     };
@@ -1546,7 +1546,7 @@ fn multi_client_window_effects_isolated_from_server_camera_culling() {
     // Server's effects far beyond FX_MAX_DIST (which clears Server's emitter).
     for _ in 0..10 {
         let win0 = &mut game.play.as_mut().unwrap().client_windows[0];
-        win0.effects.frame(studio_render::effects::FrameIn {
+        win0.effects.frame(studio_renderer::effects::FrameIn {
             doc: &mut win0.doc,
             cam: &near_cam,
             rect,
@@ -1557,7 +1557,7 @@ fn multi_client_window_effects_isolated_from_server_camera_culling() {
             glass: &[],
             server: None,
         });
-        game.effects.frame(studio_render::effects::FrameIn {
+        game.effects.frame(studio_renderer::effects::FrameIn {
             doc: &mut game.doc,
             cam: &far_cam,
             rect,
@@ -1988,7 +1988,7 @@ fn multi_client_harness_luau_client_targeting() {
     assert!(game.has_play_worker());
     tick(&mut game, 35);
 
-    let now = studio_core::sim_clock::now();
+    let now = studio_server::sim_clock::now();
     let mut harness = RunHarness {
         input: HarnessInput {
             actions: vec![
@@ -2160,7 +2160,7 @@ fn multi_window_client_scene_reflects_local_script_hide_move_and_spawn() {
 /// between clients through `render_client_window_opts` + `play_tick`.
 #[test]
 fn multi_client_direct_both_players_orbit_camera_via_client_windows() {
-    if studio_core::default_scripts::studio_dir().is_none() {
+    if studio_server::default_scripts::studio_dir().is_none() {
         return;
     }
     let mut game = Game::new(None);
@@ -2179,7 +2179,7 @@ fn multi_client_direct_both_players_orbit_camera_via_client_windows() {
         ];
     }
     let ctx = egui::Context::default();
-    let started = studio_core::sim_clock::now();
+    let started = studio_server::sim_clock::now();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let render_and_tick = |g: &mut Game, idx: usize, events: Vec<egui::Event>| {
         let raw = egui::RawInput {
@@ -2705,7 +2705,7 @@ fn active_client_keeps_high_quality_when_os_unfocused_but_releases_input() {
 
     // Rendering the active client while OS-unfocused still clears held keys & pending keyboard.
     let ctx = egui::Context::default();
-    let started = studio_core::sim_clock::now();
+    let started = studio_server::sim_clock::now();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let raw_focused = egui::RawInput {
         focused: true,

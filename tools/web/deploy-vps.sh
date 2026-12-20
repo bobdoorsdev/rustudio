@@ -3,18 +3,18 @@
 # behind Cloudflare Tunnel.
 
 # Usage:
-#   # Push the locally built dist/ + scripts/ to an SSH host (e.g. `studio-web`):
-#   tools/web/deploy-vps.sh --local studio-web [--with-packs]
+#   # Push the locally built dist/ + scripts/ to an SSH host (e.g. `studio-website`):
+#   tools/web/deploy-vps.sh --local studio-website [--with-packs]
 
 #   # Pull an official GitHub Release locally, pre-upload dist/ to R2, then deploy via SSH:
-#   tools/web/deploy-vps.sh --release-remote studio-web v0.11.4
+#   tools/web/deploy-vps.sh --release-remote studio-website v0.11.4
 
 #   # Or run directly on the VPS to pull an official GitHub Release tarball:
 #   sudo tools/web/deploy-vps.sh --release v0.11.4
 set -euo pipefail
 
 REPO="${STUDIO_GITHUB_REPO:-studio-org/studio}"
-INSTALL_DIR="${STUDIO_WEB_DIR:-/opt/studio-web}"
+INSTALL_DIR="${STUDIO_WEB_DIR:-/opt/studio-website}"
 
 usage() {
   cat <<EOF
@@ -46,9 +46,9 @@ finish_deploy() {
     fi
   fi
   if [[ "$mode" == always ]]; then
-    systemctl restart studio-web.service
+    systemctl restart studio-website.service
   else
-    systemctl is-active --quiet studio-web.service || systemctl start studio-web.service
+    systemctl is-active --quiet studio-website.service || systemctl start studio-website.service
   fi
   curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:8088/__health
 }
@@ -153,14 +153,14 @@ EOF
         TMP="$(mktemp -d)"
         trap 'rm -rf "$TMP"' EXIT
         BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
-        echo "==> Downloading studio-web.tar.gz and SHA256SUMS for ${TAG} (for R2 pre-upload)"
-        curl -fsSL "${BASE_URL}/studio-web.tar.gz" -o "${TMP}/studio-web.tar.gz"
+        echo "==> Downloading studio-website.tar.gz and SHA256SUMS for ${TAG} (for R2 pre-upload)"
+        curl -fsSL "${BASE_URL}/studio-website.tar.gz" -o "${TMP}/studio-website.tar.gz"
         curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP}/SHA256SUMS"
-        (cd "$TMP" && grep 'studio-web.tar.gz' SHA256SUMS | sha256sum -c -)
+        (cd "$TMP" && grep 'studio-website.tar.gz' SHA256SUMS | sha256sum -c -)
         mkdir -p "${TMP}/stage"
-        tar -xzf "${TMP}/studio-web.tar.gz" -C "${TMP}/stage"
+        tar -xzf "${TMP}/studio-website.tar.gz" -C "${TMP}/stage"
         echo "==> Uploading ${TAG} dist/ static assets to Cloudflare R2"
-        python3 "$ROOT/tools/web/upload-r2.py" --dist "${TMP}/stage/studio-web/dist" --skip-existing
+        python3 "$ROOT/tools/web/upload-r2.py" --dist "${TMP}/stage/studio-website/dist" --skip-existing
       fi
     fi
 
@@ -187,17 +187,17 @@ EOF
     trap 'rm -rf "$TMP"' EXIT
 
     BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
-    echo "==> Downloading studio-web.tar.gz and SHA256SUMS for ${TAG}"
-    curl -fsSL "${BASE_URL}/studio-web.tar.gz" -o "${TMP}/studio-web.tar.gz"
+    echo "==> Downloading studio-website.tar.gz and SHA256SUMS for ${TAG}"
+    curl -fsSL "${BASE_URL}/studio-website.tar.gz" -o "${TMP}/studio-website.tar.gz"
     curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP}/SHA256SUMS"
 
     echo "==> Verifying SHA-256 checksum"
-    (cd "$TMP" && grep 'studio-web.tar.gz' SHA256SUMS | sha256sum -c -)
+    (cd "$TMP" && grep 'studio-website.tar.gz' SHA256SUMS | sha256sum -c -)
 
     echo "==> Extracting release into staging dir"
     mkdir -p "${TMP}/stage"
-    tar -xzf "${TMP}/studio-web.tar.gz" -C "${TMP}/stage"
-    SRC="${TMP}/stage/studio-web"
+    tar -xzf "${TMP}/studio-website.tar.gz" -C "${TMP}/stage"
+    SRC="${TMP}/stage/studio-website"
     [[ -d "${SRC}/dist" && -d "${SRC}/scripts" ]] || { echo "error: unexpected archive layout" >&2; exit 1; }
 
     BEFORE_MJS_HASH="$(web_hash "$INSTALL_DIR")"

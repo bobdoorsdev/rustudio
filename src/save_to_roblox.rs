@@ -18,8 +18,8 @@ use studio_account::cloud::{AssetUploadRequest, UploadedAsset};
 use studio_account::{AccountConfig, Client};
 use studio_account::{CloudApi, Endpoints, Session};
 #[cfg(not(target_arch = "wasm32"))]
-use studio_core::assets::AssetRef;
-use studio_core::doc::{self, Document};
+use studio_server::assets::AssetRef;
+use studio_server::doc::{self, Document};
 
 /// Which Roblox asset type a "Save to Roblox" dialog publishes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,8 +122,8 @@ pub fn encode_selection_for_upload(
 
     let mut export_dom = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
     let mut export_roots = doc.dom.clone_multiple_into_external(&top, &mut export_dom);
-    if studio_core::terrain_store::has_stand_in(&doc.dom) {
-        studio_core::terrain_store::materialize(&mut export_dom);
+    if studio_server::terrain_store::has_stand_in(&doc.dom) {
+        studio_server::terrain_store::materialize(&mut export_dom);
     }
 
     let pkg_refs: Vec<Ref> = export_roots
@@ -967,7 +967,7 @@ fn default_creator_label() -> Option<String> {
 }
 
 fn open_session() -> Result<Session, String> {
-    if let Some(shared) = studio_core::assets::session_client() {
+    if let Some(shared) = studio_server::assets::session_client() {
         if let Ok(guard) = shared.lock() {
             if let Some(client) = guard.as_ref() {
                 return Ok(client.session.downloader());
@@ -1117,12 +1117,12 @@ pub async fn upload_async(api: &CloudApi, job: &UploadJob) -> Result<UploadedAss
         })
         .await
         .map_err(|e| format_upload_error(e.0))?;
-    studio_core::studio_vfs::insert_rbx_asset(
+    studio_server::studio_vfs::insert_rbx_asset(
         out.asset_id,
         std::sync::Arc::new(job.rbxm_bytes.clone()),
     );
-    studio_core::assets::forget_refusals();
-    studio_core::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
+    studio_server::assets::forget_refusals();
+    studio_server::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
     Ok(out)
 }
 
@@ -1247,7 +1247,7 @@ pub fn upload_with(api: &CloudApi, job: &UploadJob) -> Result<UploadedAsset, Str
         })
         .map_err(|e| format_upload_error(e.0))?;
 
-    let cache_path = studio_core::assets::cache_path(AssetRef {
+    let cache_path = studio_server::assets::cache_path(AssetRef {
         id: out.asset_id,
         version: None,
     });
@@ -1255,8 +1255,8 @@ pub fn upload_with(api: &CloudApi, job: &UploadJob) -> Result<UploadedAsset, Str
         let _ = std::fs::create_dir_all(parent);
     }
     if std::fs::write(&cache_path, &job.rbxm_bytes).is_ok() {
-        studio_core::assets::forget_refusals();
-        studio_core::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
+        studio_server::assets::forget_refusals();
+        studio_server::assets::content_track(&format!("rbxassetid://{}", out.asset_id), 2);
     }
     Ok(out)
 }
@@ -1499,7 +1499,7 @@ mod tests {
         );
         let api = CloudApi::new(client.session.downloader(), Endpoints::default(), None);
         let shared = Arc::new(Mutex::new(Some(client)));
-        studio_core::assets::session_ready(Some(shared));
+        studio_server::assets::session_ready(Some(shared));
 
         // 1. Creators + existing animations & models
         let creators = fetch_creators_with(&api);
@@ -1717,7 +1717,7 @@ print("LIVE_ALL_DONE")
         assert_eq!((img.width(), img.height()), (8, 8));
 
         let (mesh_bytes, _) = api.download(86516990059495, None).expect("download live Mesh");
-        let parsed_mesh = studio_core::mesh::parse(&mesh_bytes).expect("parse downloaded Mesh");
+        let parsed_mesh = studio_server::mesh::parse(&mesh_bytes).expect("parse downloaded Mesh");
         eprintln!(
             "[cdn] Mesh 86516990059495: {} bytes, tris={}, bounds={:?}..{:?}",
             mesh_bytes.len(),

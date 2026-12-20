@@ -267,8 +267,8 @@ pub fn init_vm(lua: &Lua) {
         h.write_usize(i);
         h.write_usize(lua as *const Lua as usize);
         h.write_u128(
-            studio_core::time::SystemTime::now()
-                .duration_since(studio_core::time::UNIX_EPOCH)
+            studio_server::time::SystemTime::now()
+                .duration_since(studio_server::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())
                 .unwrap_or(0),
         );
@@ -898,14 +898,14 @@ pub fn sync(lua: &Lua) -> mlua::Result<()> {
     // elapsedTime: seconds since the process started (Studio's includes its
     // whole session), not game time; tick(): local wall time.
     let since = crate::runtime::process_start();
-    // (--fixed-dt: both on the simulated clock, crates/studio-core/src/sim_clock.rs)
+    // (--fixed-dt: both on the simulated clock, crates/studio-server/src/sim_clock.rs)
     let elapsed = lua.create_function(move |_, ()| {
-        Ok(studio_core::sim_clock::seconds().unwrap_or_else(|| since.elapsed().as_secs_f64()))
+        Ok(studio_server::sim_clock::seconds().unwrap_or_else(|| since.elapsed().as_secs_f64()))
     })?;
     name_function(lua, &elapsed, "elapsedTime");
     public.raw_set("ElapsedTime", forwarder(lua, "ElapsedTime", elapsed.clone())?)?;
     public.raw_set("elapsedTime", elapsed)?;
-    let tick = lua.create_function(|_, ()| Ok(studio_core::sim_clock::epoch_secs() + local_offset()))?;
+    let tick = lua.create_function(|_, ()| Ok(studio_server::sim_clock::epoch_secs() + local_offset()))?;
     name_function(lua, &tick, "tick");
     public.raw_set("tick", tick)?;
     for (alias, of) in [("Spawn", "spawn"), ("Delay", "delay"), ("Wait", "wait"), ("Stats", "stats")] {
@@ -1041,7 +1041,7 @@ pub fn harness_env(lua: &Lua) -> mlua::Result<Table> {
 
 #[cfg(test)]
 mod tests {
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use crate::runtime::{RunMode, Runtime, Side, World};
     use rbx_dom_weak::InstanceBuilder;
 

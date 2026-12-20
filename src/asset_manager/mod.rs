@@ -28,7 +28,7 @@ use std::sync::{Arc, Condvar, Mutex};
 #[cfg(target_arch = "wasm32")]
 use std::sync::{Arc, Mutex};
 use rustc_hash::{FxHashMap, FxHashSet};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 /// The longest the In-Experience list lags edits (`step_experience_scan`).
 const EXPERIENCE_RESCAN: Duration = Duration::from_secs(1);
@@ -40,7 +40,7 @@ const SCAN_CLOCK_STRIDE: usize = 1024;
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{PropMap, Ustr};
 use studio_account::cloud::CloudPlace;
-use studio_core::doc::{Document, Mark, UNSAVED_SERVICES};
+use studio_server::doc::{Document, Mark, UNSAVED_SERVICES};
 use serde::{Deserialize, Serialize};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -982,7 +982,7 @@ impl ImportModal {
             let bytes_opt: Option<&[u8]> = item.bytes.as_deref();
 
             item.missing_companions = match bytes_opt {
-                Some(b) => studio_core::asset_import::missing_gltf_buffers(b, base_dir, siblings),
+                Some(b) => studio_server::asset_import::missing_gltf_buffers(b, base_dir, siblings),
                 None => Vec::new(),
             };
         }

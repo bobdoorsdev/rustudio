@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sync studio-web with upstream rippelz/studio (https://github.com/rippelz/studio.git).
+# Sync studio-website with upstream rippelz/studio (https://github.com/rippelz/studio.git).
 
 # Usage:
 #   ./scripts/sync-upstream.sh              # fetch + merge upstream/main + check wasm32
@@ -43,14 +43,14 @@ if ! git merge --no-edit "${TARGET}"; then
     git diff --name-only --diff-filter=U
     echo ""
     echo "Web/mobile adaptations live mostly in:"
-    echo "  - crates/studio-web/, web/, scripts/"
+    echo "  - crates/studio-website/, web/, scripts/"
     echo "  - src/wasm_stubs.rs, crates/studio-player/src/wasm_stubs.rs"
-    echo "  - src/mobile_ui.rs, crates/studio-core/src/studio_vfs.rs"
+    echo "  - src/mobile_ui.rs, crates/studio-server/src/studio_vfs.rs"
     echo "Resolve conflicts, run 'git commit', then verify with:"
-    echo "  cargo check --target wasm32-unknown-unknown --manifest-path crates/studio-web/Cargo.toml"
+    echo "  cargo check --target wasm32-unknown-unknown --manifest-path crates/studio-website/Cargo.toml"
     exit 2
 fi
 
 echo "Checking wasm32-unknown-unknown build..."
-cargo check --target wasm32-unknown-unknown --manifest-path crates/studio-web/Cargo.toml
+cargo check --target wasm32-unknown-unknown --manifest-path crates/studio-website/Cargo.toml
 echo "Sync complete! Run ./scripts/build-web-release.sh when ready to rebuild web/dist."

@@ -33,8 +33,8 @@ use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
 use serde_json::Value as J;
 
-use studio_core::doc::Document;
-use studio_core::project_values::resolve;
+use studio_server::doc::Document;
+use studio_server::project_values::resolve;
 
 /// Script, value and model file kinds (the middleware Argon picks).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,7 +114,7 @@ pub type Warnings = Vec<String>;
 
 /// A top-level `DataModel` service in the reflection database.
 fn is_datamodel_service(name: &str) -> bool {
-    studio_core::doc::db()
+    studio_server::doc::db()
         .classes
         .get(name)
         .is_some_and(|c| c.tags.contains(&rbx_reflection::ClassTag::Service))
@@ -134,7 +134,7 @@ pub fn is_service(name: &str) -> bool {
 /// `StarterCharacterScripts` directly under `StarterPlayer`.
 fn inferred_container_class(parent_class: &str, name: &str) -> Option<&'static str> {
     if parent_class == "DataModel" && is_datamodel_service(name) {
-        return studio_core::doc::db().classes.get(name).map(|c| c.name.as_ref());
+        return studio_server::doc::db().classes.get(name).map(|c| c.name.as_ref());
     }
     if parent_class == "StarterPlayer" {
         return match name {
@@ -540,7 +540,7 @@ impl<'a> Reader<'a> {
         let Some(v) = self.json(data) else { return };
         if may_set_class {
             if let Some(c) = v.get("className").and_then(|c| c.as_str()) {
-                if studio_core::doc::is_creatable_class(c) {
+                if studio_server::doc::is_creatable_class(c) {
                     s.class = c.to_string();
                 } else {
                     self.warnings.push(format!(
@@ -606,7 +606,7 @@ impl<'a> Reader<'a> {
                 || (parent_class == "DataModel" && is_datamodel_service(c))
                 || (parent_class == "StarterPlayer"
                     && matches!(c, "StarterPlayerScripts" | "StarterCharacterScripts"));
-            if !valid_container && !studio_core::doc::is_creatable_class(c) {
+            if !valid_container && !studio_server::doc::is_creatable_class(c) {
                 self.warnings.push(format!(
                     "{}: node {:?} specifies non-creatable $className {:?}",
                     project.display(),
@@ -715,7 +715,7 @@ pub fn clean(p: &Path) -> PathBuf {
 /// map `../../../src` (as Rojo allows) while a downloaded project still
 /// can't reach `~/.ssh`.
 pub fn bound(root: &Path) -> Option<PathBuf> {
-    if studio_core::studio_settings::project_any_path() {
+    if studio_server::studio_settings::project_any_path() {
         return None;
     }
     Some(repo_root(root))
@@ -1008,14 +1008,14 @@ mod tests {
         assert_eq!(find(sp, "StarterCharacterScripts").class, "StarterCharacterScripts");
 
         // Core creatable helper sanity check.
-        assert!(studio_core::doc::is_creatable_class("Folder"));
-        assert!(studio_core::doc::is_creatable_class("ModuleScript"));
-        assert!(studio_core::doc::is_creatable_class("SurfaceAppearance"));
-        assert!(!studio_core::doc::is_creatable_class("Packages"));
-        assert!(!studio_core::doc::is_creatable_class("ReplicatedStorage"));
-        assert!(!studio_core::doc::is_creatable_class("DataModel"));
-        assert!(!studio_core::doc::is_creatable_class("StarterPlayerScripts"));
-        assert!(!studio_core::doc::is_creatable_class("NoSuchClass"));
+        assert!(studio_server::doc::is_creatable_class("Folder"));
+        assert!(studio_server::doc::is_creatable_class("ModuleScript"));
+        assert!(studio_server::doc::is_creatable_class("SurfaceAppearance"));
+        assert!(!studio_server::doc::is_creatable_class("Packages"));
+        assert!(!studio_server::doc::is_creatable_class("ReplicatedStorage"));
+        assert!(!studio_server::doc::is_creatable_class("DataModel"));
+        assert!(!studio_server::doc::is_creatable_class("StarterPlayerScripts"));
+        assert!(!studio_server::doc::is_creatable_class("NoSuchClass"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -29,9 +29,9 @@ use glam::{Vec2, Vec3};
 use mlua::{Lua, MultiValue, UserData, UserDataFields, UserDataMethods, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 use crate::ltypes::*;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 #[path = "geometry_nav_tiles.rs"]
@@ -214,9 +214,9 @@ struct Obstacle {
 /// The id of a MeshPart's / union's mesh.
 fn mesh_id(doc: &Document, r: Ref, class: &str) -> Option<String> {
     if class == "MeshPart" {
-        studio_render::scene::content_string(doc.prop(r, "MeshId")).or_else(|| studio_render::scene::content_string(doc.prop(r, "MeshContent")))
+        studio_renderer::scene::content_string(doc.prop(r, "MeshId")).or_else(|| studio_renderer::scene::content_string(doc.prop(r, "MeshContent")))
     } else if doc::is_a(class, "PartOperation") {
-        studio_core::mesh::union_mesh(doc, r).map(|m| m.id)
+        studio_server::mesh::union_mesh(doc, r).map(|m| m.id)
     } else {
         None
     }
@@ -302,7 +302,7 @@ fn label_id(labels: &mut Vec<String>, s: &str) -> u16 {
 }
 
 fn material_name(doc: &Document, r: Ref) -> String {
-    let v = studio_render::scene::enum_u32(doc.prop(r, "Material")).unwrap_or(256);
+    let v = studio_renderer::scene::enum_u32(doc.prop(r, "Material")).unwrap_or(256);
     LEnumItem::from_value("Material", v).map(|e| e.name).unwrap_or_else(|| "Plastic".into())
 }
 
@@ -370,7 +370,7 @@ fn shape_of(doc: &Document, r: Ref, class: &str) -> u8 {
     match class {
         "WedgePart" => 3,
         "CornerWedgePart" => 4,
-        c if doc::is_a(c, "Part") => match studio_render::scene::enum_u32(doc.prop(r, "Shape")) {
+        c if doc::is_a(c, "Part") => match studio_renderer::scene::enum_u32(doc.prop(r, "Shape")) {
             Some(0) => 1,
             Some(2) => 2,
             Some(3) => 3,
@@ -494,7 +494,7 @@ pub struct NavWorld {
     pub parts: Option<Vec<Ref>>,
     /// The terrain voxels with their voxel bounds (inclusive), Some(None):
     /// no terrain; None: decode them.
-    pub voxels: Option<Option<(std::sync::Arc<studio_core::terrain::Voxels>, ([i32; 3], [i32; 3]))>>,
+    pub voxels: Option<Option<(std::sync::Arc<studio_server::terrain::Voxels>, ([i32; 3], [i32; 3]))>>,
 }
 
 /// What a field reads from the place, owned (Send): the obstacles in its
@@ -503,7 +503,7 @@ struct FieldInput {
     obs: Vec<Obstacle>,
     modifiers: Vec<(Xform, Vec3, u16)>,
     labels: Vec<String>,
-    voxels: Option<(std::sync::Arc<studio_core::terrain::Voxels>, ([i32; 3], [i32; 3]))>,
+    voxels: Option<(std::sync::Arc<studio_server::terrain::Voxels>, ([i32; 3], [i32; 3]))>,
 }
 
 impl FieldInput {
@@ -512,7 +512,7 @@ impl FieldInput {
         let (obs, modifiers) = obstacles(doc, &mut labels, lo, hi, world.parts.as_deref());
         let voxels = match &world.voxels {
             Some(v) => v.clone(),
-            None => studio_core::terrain::Voxels::from_dom(&doc.dom)
+            None => studio_server::terrain::Voxels::from_dom(&doc.dom)
                 .and_then(Result::ok)
                 .filter(|v| v.count() > 0)
                 .and_then(|v| v.bounds().map(|b| (std::sync::Arc::new(v), b))),
@@ -548,8 +548,8 @@ fn obstacles(doc: &Document, labels: &mut Vec<String>, lo: Vec2, hi: Vec2, near:
         if !doc::is_a(&class, "BasePart") || class == "Terrain" {
             continue;
         }
-        let Some(xf) = studio_render::scene::xform_of(doc, r) else { continue };
-        let size = studio_render::scene::vec3_of(doc.prop(r, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
+        let Some(xf) = studio_renderer::scene::xform_of(doc, r) else { continue };
+        let size = studio_renderer::scene::vec3_of(doc.prop(r, "Size")).unwrap_or(Vec3::new(4.0, 1.0, 2.0));
         let half = size.abs() * 0.5;
         let ext = xf.rot.x_axis.abs() * half.x + xf.rot.y_axis.abs() * half.y + xf.rot.z_axis.abs() * half.z;
         if xf.pos.x + ext.x < lo.x || xf.pos.x - ext.x > hi.x || xf.pos.z + ext.z < lo.y || xf.pos.z - ext.z > hi.y {
@@ -577,9 +577,9 @@ fn obstacles(doc: &Document, labels: &mut Vec<String>, lo: Vec2, hi: Vec2, near:
         let label = label.unwrap_or_else(|| label_id(labels, &material_name(doc, r)));
         let mut xf = xf;
         let mesh = mesh_id(doc, r, &class).and_then(|id| {
-            let tris = studio_core::assets::mesh_triangles(&id)?;
+            let tris = studio_server::assets::mesh_triangles(&id)?;
             // An off-centre union's geometry (GeometryService).
-            xf.pos += xf.rot * (studio_core::mesh_bvh::union_offset(&id) * size.abs());
+            xf.pos += xf.rot * (studio_server::mesh_bvh::union_offset(&id) * size.abs());
             Some(tris)
         });
         out.push(Obstacle { xf, half, shape: shape_of(doc, r, &class), label, mesh });
@@ -611,7 +611,7 @@ impl Field {
         // outside them every voxel is empty.)
         if let Some((v, (blo, bhi))) = g.voxels.as_ref().map(|(v, b)| (&**v, *b)) {
             if v.count() > 0 {
-                use studio_core::terrain::{VOXEL, WATER};
+                use studio_server::terrain::{VOXEL, WATER};
                 let sampler = v.sampler();
                 let vy0 = ((ylo / VOXEL).floor() as i32).max(blo[1]);
                 let vy1 = ((yhi / VOXEL).ceil() as i32).min(bhi[1]);
@@ -626,7 +626,7 @@ impl Field {
                         let mut run: Option<(f32, f32, u8)> = None;
                         let col = &mut spans[iz * nx + ix];
                         let mut add_run = |(lo, hi, material)| {
-                            let label = label_id(&mut labels, studio_core::terrain::material_name(material));
+                            let label = label_id(&mut labels, studio_server::terrain::material_name(material));
                             let gradient = if material == WATER { Vec2::ZERO } else { Vec2::INFINITY };
                             col.push(Span { lo, hi, gradient, label });
                         };
@@ -697,7 +697,7 @@ impl Field {
         // Merge solids; surfaces are span tops with headroom.
         let mut cells = vec![Vec::new(); nx * nz];
         let mut solids = vec![Vec::new(); nx * nz];
-        let max_grade = studio_core::mech::NAV_MAX_SLOPE_DEG.to_radians().tan();
+        let max_grade = studio_server::mech::NAV_MAX_SLOPE_DEG.to_radians().tan();
         for i in 0..nx * nz {
             let merged = &mut spans[i];
             merged.sort_by(|a, b| a.lo.total_cmp(&b.lo));
@@ -968,7 +968,7 @@ fn links(doc: &Document) -> Vec<(Link, bool)> {
     let found: Vec<Ref> = doc.dom.descendants_of(ws).filter(|i| i.class == class).map(|i| i.referent()).collect();
     for r in found {
         let att = |k: &str| match doc.prop(r, k) {
-            Some(Variant::Ref(a)) if !a.is_none() => studio_core::attachment::world(doc, a, true).map(|x| x.pos),
+            Some(Variant::Ref(a)) if !a.is_none() => studio_server::attachment::world(doc, a, true).map(|x| x.pos),
             _ => None,
         };
         let (Some(a), Some(b)) = (att("Attachment0"), att("Attachment1")) else { continue };
@@ -988,7 +988,7 @@ fn trusses(doc: &Document, lo: Vec2, hi: Vec2) -> Vec<(Xform, Vec3)> {
     let class = rbx_dom_weak::ustr("TrussPart");
     let found: Vec<Ref> = doc.dom.descendants_of(ws).filter(|i| i.class == class).map(|i| i.referent()).collect();
     for r in found {
-        let (Some(xf), Some(size)) = (studio_render::scene::xform_of(doc, r), studio_render::scene::vec3_of(doc.prop(r, "Size"))) else { continue };
+        let (Some(xf), Some(size)) = (studio_renderer::scene::xform_of(doc, r), studio_renderer::scene::vec3_of(doc.prop(r, "Size"))) else { continue };
         if xf.pos.x < lo.x || xf.pos.x > hi.x || xf.pos.z < lo.y || xf.pos.z > hi.y {
             continue;
         }
@@ -1868,7 +1868,7 @@ fn path_pool(task: PathTask) {
                     let next = rx.lock().ok().and_then(|r| r.recv().ok());
                     match next {
                         Some(t) => {
-                            let _p = studio_core::profiler::scope("path_compute", studio_core::profiler::Cat::Pathfinding);
+                            let _p = studio_server::profiler::scope("path_compute", studio_server::profiler::Cat::Pathfinding);
                             t()
                         }
                         None => break,
@@ -1973,7 +1973,7 @@ fn finish_job(lua: &Lua, id: u64) -> bool {
     let got = if cfg!(test) {
         job.rx.recv().map_err(|_| std::sync::mpsc::TryRecvError::Disconnected)
     } else {
-        studio_core::sim_clock::job_recv(&job.rx)
+        studio_server::sim_clock::job_recv(&job.rx)
     };
     let solved = match got {
         Ok(s) => s,

@@ -79,10 +79,10 @@ fn attachment_parent(doc: &Document, a: Ref) -> Option<(Ref, Tq)> {
     let mut r = a;
     let mut offset = TQ_ID;
     while let Some(i) = doc.dom.get_by_ref(r) {
-        if i.class == "Bone" || studio_core::doc::is_a(&i.class, "BasePart") {
+        if i.class == "Bone" || studio_server::doc::is_a(&i.class, "BasePart") {
             return Some((r, offset));
         }
-        offset = comp(tq_of(&studio_core::attachment::local(doc, r, false)), offset);
+        offset = comp(tq_of(&studio_server::attachment::local(doc, r, false)), offset);
         r = i.parent();
     }
     None
@@ -96,7 +96,7 @@ fn edge(doc: &Document, i: &rbx_dom_weak::Instance) -> Option<(Ref, Ref, Tq, Tq)
             Some((
                 parent,
                 r,
-                comp(offset, tq_of(&studio_core::attachment::local(doc, r, false))),
+                comp(offset, tq_of(&studio_server::attachment::local(doc, r, false))),
                 TQ_ID,
             ))
         }
@@ -110,7 +110,7 @@ fn edge(doc: &Document, i: &rbx_dom_weak::Instance) -> Option<(Ref, Ref, Tq, Tq)
             Some((p0, p1, c0, c1))
         }
         "Motor6D" => {
-            let (p0, p1, c0, c1) = studio_core::body::joint_frames_for(doc, i)?;
+            let (p0, p1, c0, c1) = studio_server::body::joint_frames_for(doc, i)?;
             Some((p0, p1, tq_of(&c0), tq_of(&c1)))
         }
         _ => None,

@@ -4,7 +4,7 @@
 //!   which persists `{ enabled, tag }` in `localStorage` (`rsw.debug`), relays
 //!   logs to `POST ./__debug_log`, and shows the floating Copy Logs pill.
 //! - **Desktop (`not(wasm32)`)**: formats a scrubbed report from the always-on
-//!   local ring buffer (`studio_core::log`), recent Output warnings/errors,
+//!   local ring buffer (`studio_server::log`), recent Output warnings/errors,
 //!   the per-process diagnostics log, and optionally the latest crash report.
 //!   Nothing is sent over the network until the user explicitly clicks
 //!   **Send Report** (or uses offline **Copy Report** / **Save to File…**).
@@ -14,15 +14,15 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use egui::{Color32, RichText, Vec2};
 #[cfg(not(target_arch = "wasm32"))]
 use egui::{Align2, CornerRadius, Margin, Stroke};
-use studio_core::log::{self as core_log, LogLine};
+use studio_server::log::{self as core_log, LogLine};
 #[cfg(not(target_arch = "wasm32"))]
-use studio_core::log::Level;
-use studio_core::time::Instant;
+use studio_server::log::Level;
+use studio_server::time::Instant;
 use studio_engine::theme;
 
 pub const DEFAULT_DEBUG_REPORT_URL: &str = "https://web.studio.org/__debug_log";
@@ -99,8 +99,8 @@ mod web_bridge {
                 let _ = func.call2(&api, &JsValue::from_bool(enabled), &JsValue::from_str(tag));
             }
         }
-        studio_core::studio_settings::set_bool("debug_logging", enabled);
-        studio_core::studio_settings::flush();
+        studio_server::studio_settings::set_bool("debug_logging", enabled);
+        studio_server::studio_settings::flush();
     }
 
     pub fn copy_logs() -> bool {
@@ -148,7 +148,7 @@ pub fn is_debug_logging_enabled() -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        studio_core::studio_settings::debug_logging()
+        studio_server::studio_settings::debug_logging()
     }
 }
 
@@ -162,8 +162,8 @@ pub fn set_debug_logging_enabled(enabled: bool, tag: Option<&str>) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let _ = tag;
-        studio_core::studio_settings::set_bool("debug_logging", enabled);
-        studio_core::studio_settings::flush();
+        studio_server::studio_settings::set_bool("debug_logging", enabled);
+        studio_server::studio_settings::flush();
         core_log::record_debug(
             "config",
             if enabled {
@@ -179,7 +179,7 @@ pub fn set_debug_logging_enabled(enabled: bool, tag: Option<&str>) {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn latest_crash_report() -> Option<(String, String)> {
-    latest_crash_report_in(&studio_core::crash::dir())
+    latest_crash_report_in(&studio_server::crash::dir())
 }
 
 pub fn latest_crash_report_in(dir: &std::path::Path) -> Option<(String, String)> {
@@ -206,7 +206,7 @@ pub fn latest_crash_report_in(dir: &std::path::Path) -> Option<(String, String)>
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_diagnostics_tail(verbose: bool) -> String {
-    let Some(path) = studio_core::diagnostics::path() else {
+    let Some(path) = studio_server::diagnostics::path() else {
         return String::new();
     };
     read_diag_file_tail(path, verbose)
@@ -301,7 +301,7 @@ fn read_previous_session_diag_tail_in(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_previous_session_diag_tail(crash_name: Option<&str>, verbose: bool) -> String {
-    let Some(current) = studio_core::diagnostics::path() else {
+    let Some(current) = studio_server::diagnostics::path() else {
         return String::new();
     };
     let Some(dir) = current.parent() else {
@@ -338,7 +338,7 @@ pub fn build_desktop_report(
     output: &[LogLine],
     crash: Option<&(String, String)>,
 ) -> String {
-    let verbose = studio_core::studio_settings::debug_logging();
+    let verbose = studio_server::studio_settings::debug_logging();
     let output_tail = format_output_tail(output, verbose);
     let diag_tail = read_diagnostics_tail(verbose);
     let prev_diag_tail = read_previous_session_diag_tail(crash.map(|(name, _)| name.as_str()), verbose);
@@ -745,7 +745,7 @@ impl DebugReportDialog {
     #[cfg(not(target_arch = "wasm32"))]
     fn desktop_body(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, output: &[LogLine]) {
         let meta = core_log::boot_meta();
-        let mut verbose = studio_core::studio_settings::debug_logging();
+        let mut verbose = studio_server::studio_settings::debug_logging();
         let entry_count = core_log::debug_entry_count();
 
         egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
@@ -835,7 +835,7 @@ impl DebugReportDialog {
             #[cfg(any(target_os = "android", target_os = "ios"))]
             {
                 ui.add_space(6.0);
-                let sid = studio_core::android_telemetry::session_id();
+                let sid = studio_server::android_telemetry::session_id();
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Session ID:").color(theme::text_dim()));
                     ui.label(RichText::new(sid).monospace().strong());
@@ -844,12 +844,12 @@ impl DebugReportDialog {
                         self.set_feedback(format!("Copied Session ID: {sid}"));
                     }
                 });
-                let mut auto_on = studio_core::android_telemetry::enabled();
+                let mut auto_on = studio_server::android_telemetry::enabled();
                 if ui
                     .checkbox(&mut auto_on, "Auto-upload early-access diagnostics & perf logs")
                     .changed()
                 {
-                    studio_core::android_telemetry::set_enabled(auto_on);
+                    studio_server::android_telemetry::set_enabled(auto_on);
                 }
             }
 
@@ -922,7 +922,7 @@ impl DebugReportDialog {
                 if ui.button("Share Report").clicked() {
                     let crash_opt = self.include_crash.then_some(self.latest_crash.as_ref()).flatten();
                     let sid = if self.tag.is_empty() {
-                        studio_core::android_telemetry::session_id().to_string()
+                        studio_server::android_telemetry::session_id().to_string()
                     } else {
                         core_log::generate_report_id(&self.tag)
                     };
@@ -933,7 +933,7 @@ impl DebugReportDialog {
 
                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 if ui.button("Open Logs Folder").clicked() {
-                    if let Err(e) = studio_core::diagnostics::open_folder() {
+                    if let Err(e) = studio_server::diagnostics::open_folder() {
                         copied_feedback = Some(format!("Could not open logs folder: {e}"));
                     }
                 }

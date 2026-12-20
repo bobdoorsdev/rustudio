@@ -10,7 +10,7 @@ use rbx_dom_weak::InstanceBuilder;
 
 use super::{key, SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Reports the Animator's tracks once Animate's idle has loaded, then the
 /// walk after Humanoid:Move, plus a layered Action track at half weight.
@@ -167,7 +167,7 @@ impl SelfTest {
         if (line.is_none() || kfs.is_empty()) && waited < 200 {
             return false;
         }
-        let installed = studio_core::default_scripts::studio_dir().is_some();
+        let installed = studio_server::default_scripts::studio_dir().is_some();
         let text = line.unwrap_or_else(|| "no report from the client".into());
         let field = |k: &str| {
             text.split_whitespace()
@@ -225,7 +225,7 @@ impl SelfTest {
 
 #[cfg(test)]
 mod semantics {
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use studio_engine::runtime::{RunMode, World};
     use rbx_dom_weak::InstanceBuilder;
 

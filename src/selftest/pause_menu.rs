@@ -10,7 +10,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Vec2};
 
 use super::{key, SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use crate::play::game::game_menu::MenuPage;
 use studio_engine::runtime::Side;
 

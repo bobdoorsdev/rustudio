@@ -3,8 +3,8 @@
 //! device's own points.
 
 use egui::{emath::TSTransform, pos2, vec2, Pos2, Rect};
-use studio_core::devices::{logical_size, Device, Insets, Orientation};
-use studio_core::mech;
+use studio_server::devices::{logical_size, Device, Insets, Orientation};
+use studio_server::mech;
 use studio_engine::runtime::ext::DeviceInput;
 
 /// The Display scaling menu's modes.
@@ -139,7 +139,7 @@ impl DeviceView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::devices::preset;
+    use studio_server::devices::preset;
 
     fn iphone(panel: Rect, o: Orientation) -> DeviceView {
         DeviceView::layout(panel, preset("iphone_14").unwrap(), o, Scaling::FitToWindow, Insets::default(), 96.0, 1.0)

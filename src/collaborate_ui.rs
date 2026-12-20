@@ -11,7 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, Receiver, Sender};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use egui::{
     Align, Align2, Color32, FontId, Id, Layout, Margin, Order, Pos2, Rect, RichText,

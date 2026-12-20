@@ -533,7 +533,7 @@ pub fn build_reduced_animation(
 mod tests {
     use super::*;
     use crate::anim_editor::model::{Keyframe, KeyframeValue, RotationOrder};
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
 
     #[test]
     fn test_min_heap_push_pop_and_intrusive_remove() {

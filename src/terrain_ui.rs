@@ -25,8 +25,8 @@ pub const ROW_GAP: f32 = 10.0;
 
 fn is_touch_ui(ui: &Ui) -> bool {
     cfg!(target_os = "android")
-        || studio_core::studio_settings::mobile_ui()
-        || studio_core::studio_settings::touch_device()
+        || studio_server::studio_settings::mobile_ui()
+        || studio_server::studio_settings::touch_device()
         || ui.input(|i| i.has_touch_screen())
 }
 
@@ -469,7 +469,7 @@ pub fn material_grid(ui: &mut Ui, id: &str, items: &[u8], current: u8) -> Option
                 let br = Rect::from_center_size(cr.center(), Vec2::splat(r * 2.0));
                 p.image(tex.id(), br, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             } else {
-                let col = studio_core::terrain::material_color(*m);
+                let col = studio_server::terrain::material_color(*m);
                 ball(p, cr.center(), r, Color32::from_rgb(col[0], col[1], col[2]));
             }
             let stroke = if *m == current { Stroke::new(1.0, theme::accent()) } else { Stroke::new(1.0, border()) };
@@ -477,7 +477,7 @@ pub fn material_grid(ui: &mut Ui, id: &str, items: &[u8], current: u8) -> Option
             let clicked = if touch {
                 resp.clicked()
             } else {
-                resp.on_hover_text(studio_core::terrain::material_name(*m)).clicked()
+                resp.on_hover_text(studio_server::terrain::material_name(*m)).clicked()
             };
             if clicked {
                 out = Some(*m);
@@ -496,20 +496,20 @@ fn textured_ball(ctx: &egui::Context, m: u8) -> Option<egui::TextureHandle> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<(u8, bool), egui::TextureHandle>>> = OnceLock::new();
-    let use2022 = studio_core::terrain::use2022();
+    let use2022 = studio_server::terrain::use2022();
     let cache = CACHE.get_or_init(Default::default);
     if let Some(t) = cache.lock().ok()?.get(&(m, use2022)) {
         return Some(t.clone());
     }
-    let mat = studio_core::terrain_mat::material(m, use2022)?;
+    let mat = studio_server::terrain_mat::material(m, use2022)?;
     let pack = mat.faces[0].as_ref().map(|t| t.pack).filter(|p| *p != 0)?;
-    let maps = match studio_render::matpack::terrain_pack_preview(pack, 0xff80_8080) {
-        studio_render::matpack::Lookup::Ready(maps) => maps,
-        studio_render::matpack::Lookup::Pending => {
+    let maps = match studio_renderer::matpack::terrain_pack_preview(pack, 0xff80_8080) {
+        studio_renderer::matpack::Lookup::Ready(maps) => maps,
+        studio_renderer::matpack::Lookup::Pending => {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
             return None;
         }
-        studio_render::matpack::Lookup::Unavailable(_) => return None,
+        studio_renderer::matpack::Lookup::Unavailable(_) => return None,
     };
     let image = ball_image(&maps.preview, BALL_PX);
     let tex = ctx.load_texture(format!("terrain-ball-{m}-{use2022}"), image, egui::TextureOptions::LINEAR);
@@ -525,7 +525,7 @@ const BALL_PX: usize = 96;
 /// the upper left; anti-aliased edge.
 fn ball_image(albedo: &[u8], px: usize) -> egui::ColorImage {
     // The mip about 2 texels per screen pixel across one wrap.
-    let levels = studio_render::matpack::preview_levels();
+    let levels = studio_renderer::matpack::preview_levels();
     let want = (px as u32).max(1);
     let (off, size) = levels.iter().copied().find(|(_, s)| *s <= want).unwrap_or(levels[0]);
     let size = size as usize;

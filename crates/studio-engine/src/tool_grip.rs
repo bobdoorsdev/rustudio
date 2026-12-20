@@ -6,8 +6,8 @@
 use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{CFrame, Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use studio_core::doc::{self, Document};
-use studio_core::math::Xform;
+use studio_server::doc::{self, Document};
+use studio_server::math::Xform;
 
 /// One Tool entering a character's hand in the Workspace.
 pub struct GrippedTool {
@@ -111,7 +111,7 @@ pub fn gripped_tools(d: &Document, r: Ref, enters_ws: bool, old: Ref) -> Vec<Gri
                 // Tools with RequiresHandle = false still create a grip when a Handle exists.
             }
             let hum = d.dom.get_by_ref(model)?.children().iter().copied().find(|c| d.class_of(*c).is_some_and(|k| doc::is_a(&k, "Humanoid")))?;
-            let r15 = studio_render::scene::enum_u32(d.prop(hum, "RigType")).unwrap_or(0) != 0;
+            let r15 = studio_renderer::scene::enum_u32(d.prop(hum, "RigType")).unwrap_or(0) != 0;
             let hand = child(model, if r15 { "RightHand" } else { "Right Arm" })?;
             let handle = child(t, "Handle")?;
             let already_gripped = d.dom.get_by_ref(hand).is_some_and(|hi| {
@@ -160,7 +160,7 @@ pub fn ungripped_welds(d: &Document, r: Ref, old_parent: Ref) -> Vec<Ref> {
     let Some(hum) = old_inst.children().iter().copied().find(|c| d.class_of(*c).is_some_and(|k| doc::is_a(&k, "Humanoid"))) else {
         return Vec::new();
     };
-    let r15 = studio_render::scene::enum_u32(d.prop(hum, "RigType")).unwrap_or(0) != 0;
+    let r15 = studio_renderer::scene::enum_u32(d.prop(hum, "RigType")).unwrap_or(0) != 0;
     let hand_name = if r15 { "RightHand" } else { "Right Arm" };
     let Some(hand) = old_inst.children().iter().copied().find(|c| {
         d.dom.get_by_ref(*c).is_some_and(|i| i.name == hand_name && doc::is_a(&i.class, "BasePart"))
@@ -212,7 +212,7 @@ pub fn right_grip_of(d: &Document, tool: Ref) -> Option<Ref> {
         .iter()
         .copied()
         .find(|c| d.class_of(*c).is_some_and(|k| doc::is_a(&k, "Humanoid")))?;
-    let r15 = studio_render::scene::enum_u32(d.prop(hum, "RigType")).unwrap_or(0) != 0;
+    let r15 = studio_renderer::scene::enum_u32(d.prop(hum, "RigType")).unwrap_or(0) != 0;
     let hand_name = if r15 { "RightHand" } else { "Right Arm" };
     let hand = parent_inst.children().iter().copied().find(|c| {
         d.dom.get_by_ref(*c)
@@ -271,7 +271,7 @@ pub fn grip_at_load(d: &mut Document) -> Vec<Ref> {
 mod tests {
     use crate::runtime::{RunMode, Runtime, World};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     /// The measured Studio Play cases, run as a server Script.
     fn run(source: &str, mode: RunMode) -> Vec<String> {

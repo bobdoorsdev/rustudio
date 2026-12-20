@@ -3,11 +3,11 @@
 
 `std::time::Instant::now()` and `std::thread::spawn` compile cleanly for
 `wasm32-unknown-unknown` in Rust's standard library, then panic unconditionally
-at runtime in the browser. Shared crates should use `studio_core::time::Instant`
-and `studio_core::task::spawn_named` (or guard native-only code with
+at runtime in the browser. Shared crates should use `studio_server::time::Instant`
+and `studio_server::task::spawn_named` (or guard native-only code with
 `#[cfg(not(target_arch = "wasm32"))]`).
 
-This script checks crates compiled into `studio-web` for obvious unguarded
+This script checks crates compiled into `studio-website` for obvious unguarded
 `std::time::Instant` imports/calls and reports any findings.
 """
 
@@ -24,24 +24,24 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 # declaration or top of file) are skipped.
 WASM_DIRS = [
     "src",
-    "crates/studio-web/src",
-    "crates/studio-core/src",
-    "crates/studio-render/src",
+    "crates/studio-website/src",
+    "crates/studio-server/src",
+    "crates/studio-renderer/src",
     "crates/studio-engine/src",
     "crates/studio-physics/src",
     "crates/studio-player/src",
-    "crates/studio-profiler-ui/src",
+    "crates/studio-profiler/src",
 ]
 
 # Files or directory prefixes known to be native-only (only included under
 # `#[cfg(not(target_arch = "wasm32"))]`) or intentional wasm32 wrapper definitions.
 ALLOWED_FILES = {
-    "crates/studio-core/src/time.rs",
-    "crates/studio-core/src/task.rs",
-    "crates/studio-core/src/bench.rs",
-    "crates/studio-core/src/studio_content.rs",
-    "crates/studio-core/src/file_sync.rs",
-    "crates/studio-render/src/render_thread.rs",
+    "crates/studio-server/src/time.rs",
+    "crates/studio-server/src/task.rs",
+    "crates/studio-server/src/bench.rs",
+    "crates/studio-server/src/studio_content.rs",
+    "crates/studio-server/src/file_sync.rs",
+    "crates/studio-renderer/src/render_thread.rs",
     "crates/studio-player/src/app.rs",
     "src/update.rs",
     "src/macos.rs",
@@ -68,8 +68,8 @@ ALLOWED_FILES = {
     "src/toolbox/insert.rs",
     "src/plugin_store/watcher.rs",
     "src/plugin_host/tests_webstream.rs",
-    "crates/studio-core/src/android_telemetry.rs",
-    "crates/studio-core/src/core_scripts.rs",
+    "crates/studio-server/src/android_telemetry.rs",
+    "crates/studio-server/src/core_scripts.rs",
     "crates/studio-engine/src/audio.rs",
     "crates/studio-engine/src/domains/services_stream.rs",
     "crates/studio-player/src/offscreen.rs",
@@ -135,7 +135,7 @@ def main() -> int:
 
     if hits:
         print(
-            "Found unguarded std::time::Instant/SystemTime in wasm32-compiled crates (use studio_core::time):",
+            "Found unguarded std::time::Instant/SystemTime in wasm32-compiled crates (use studio_server::time):",
             file=sys.stderr,
         )
         for h in hits:

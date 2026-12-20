@@ -89,7 +89,7 @@ fn legacy_file(key: &str) -> Option<PathBuf> {
         return None;
     }
     Some(
-        studio_core::paths::data()
+        studio_server::paths::data()
             .join("plugin-data")
             .join(user_id().to_string())
             .join("InstalledPlugins")

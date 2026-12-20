@@ -123,7 +123,7 @@ pub fn has_font_view(class: &str) -> bool {
     if let Some(&b) = m.get(class) {
         return b;
     }
-    let db = studio_core::doc::db();
+    let db = studio_server::doc::db();
     let b = db.classes.get(class).is_some_and(|c| {
         db.superclasses_iter(c).any(|c| {
             c.properties

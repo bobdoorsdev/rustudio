@@ -99,8 +99,8 @@ impl Editor {
             "face" => {
                 let (path, face) = rest.rsplit_once(':').ok_or("want PATH:FACE")?;
                 let r = self.ptr_path(path).ok_or("no such instance")?;
-                let xf = studio_render::scene::xform_of(&self.game.doc, r).ok_or("not a part")?;
-                let size = studio_render::scene::vec3_of(self.game.doc.prop(r, "Size")).ok_or("no Size")?;
+                let xf = studio_renderer::scene::xform_of(&self.game.doc, r).ok_or("not a part")?;
+                let size = studio_renderer::scene::vec3_of(self.game.doc.prop(r, "Size")).ok_or("no Size")?;
                 let n = match face {
                     "Right" => glam::Vec3::X,
                     "Top" => glam::Vec3::Y,

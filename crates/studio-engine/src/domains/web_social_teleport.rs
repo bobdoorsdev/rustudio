@@ -293,7 +293,7 @@ data.x=9;assert(options.data.x==7)
     }
 
     fn server_with_player(game_id: i64) -> mlua::Result<(Runtime, Ref)> {
-        let mut d=studio_core::doc::Document::new_place();
+        let mut d=studio_server::doc::Document::new_place();
         d.ensure_services();
         let root=d.dom.root_ref();
         if let Some(i)=d.dom.get_by_ref_mut(root) {

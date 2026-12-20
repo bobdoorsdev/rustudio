@@ -10,8 +10,8 @@ ExecStart=/usr/bin/node /opt/studio-mcp/serve-mcp.mjs
 Environment=PORT=8090
 Environment=MCP_PUBLIC_ORIGIN=https://web.studio.org
 # Keep existing grants and session IDs across the one-time migration.
-Environment=MCP_STATE_FILE=/var/lib/studio-web/mcp-state.json
-StateDirectory=studio-web
+Environment=MCP_STATE_FILE=/var/lib/studio-website/mcp-state.json
+StateDirectory=studio-website
 StateDirectoryMode=0700
 Restart=always
 RestartSec=2

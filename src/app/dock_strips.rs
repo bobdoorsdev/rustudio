@@ -505,7 +505,7 @@ mod tests {
     #[test]
     fn touch_desktop_switches_same_spot_panels_and_keeps_vertical_pairs() {
         let _mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(
             &ctx,
@@ -573,7 +573,7 @@ mod tests {
     #[test]
     fn touch_desktop_reserves_edges_and_shows_history_and_captions() {
         let _mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(
             &ctx,
@@ -605,7 +605,7 @@ mod tests {
     #[test]
     fn touch_side_panel_switch_retains_each_panels_own_size() {
         let _mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(
             &ctx,

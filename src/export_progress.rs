@@ -3,7 +3,7 @@
 use std::{cell::RefCell, fs::{self, OpenOptions}, io::{self, Write}, path::{Path, PathBuf}, sync::{Arc, atomic::{AtomicBool, AtomicU64, Ordering}, mpsc}, time::{Duration, Instant}};
 use egui::{Align, Align2, Color32, CornerRadius, Frame, Id, Layout, Margin, Order, RichText, Sense, Shadow, Stroke, Vec2, vec2};
 use rbx_dom_weak::types::Ref;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use studio_engine::{theme, ti};
 use crate::mesh_export::{MeshExporter, ObjExporter, GltfExporter};
 
@@ -105,7 +105,7 @@ fn roblox(doc: &Document, roots: &[Ref], path: &Path) -> Result<Report, String> 
     {
         let mut out = io::BufWriter::with_capacity(CHUNK, CancelWriter::new(&mut file, path.display().to_string(), None));
         let xml = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("rbxmx"));
-        studio_core::doc::local_to_writer(&doc.dom, &roots, xml, &mut out)?;
+        studio_server::doc::local_to_writer(&doc.dom, &roots, xml, &mut out)?;
         out.flush().map_err(|e| e.to_string())?;
     }
     check()?;

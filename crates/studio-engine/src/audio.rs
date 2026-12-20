@@ -821,7 +821,7 @@ impl Audio {
             looped,
             paused: false,
             base: start,
-            anchor: studio_core::sim_clock::now(),
+            anchor: studio_server::sim_clock::now(),
             wraps: 0,
             wraps_reported: 0,
             region,
@@ -883,7 +883,7 @@ impl Audio {
                         s.volume,
                         s.speed,
                         s.looped,
-                        s.position(studio_core::sim_clock::now()),
+                        s.position(studio_server::sim_clock::now()),
                         s.region,
                         s.paused,
                     )
@@ -941,7 +941,7 @@ impl Audio {
         let gain = self.effective_gain();
         if let Some(s) = self.sounds.get_mut(&key) {
             if !s.paused {
-                s.rebase(studio_core::sim_clock::now());
+                s.rebase(studio_server::sim_clock::now());
                 s.paused = true;
                 s.apply(gain);
             }
@@ -953,7 +953,7 @@ impl Audio {
         let gain = self.effective_gain();
         if let Some(s) = self.sounds.get_mut(&key) {
             if s.paused {
-                s.rebase(studio_core::sim_clock::now());
+                s.rebase(studio_server::sim_clock::now());
                 s.paused = false;
                 s.apply(gain);
             }
@@ -973,7 +973,7 @@ impl Audio {
     pub fn set_speed(&mut self, key: u64, sp: f32) {
         let gain = self.effective_gain();
         if let Some(s) = self.sounds.get_mut(&key) {
-            s.rebase(studio_core::sim_clock::now());
+            s.rebase(studio_server::sim_clock::now());
             s.speed = sane_speed(sp);
             s.apply(gain);
         }
@@ -981,7 +981,7 @@ impl Audio {
 
     pub fn set_looped(&mut self, key: u64, l: bool) {
         if let Some(s) = self.sounds.get_mut(&key) {
-            s.rebase(studio_core::sim_clock::now());
+            s.rebase(studio_server::sim_clock::now());
             s.looped = l;
             if let Some(c) = &s.ctl {
                 c.looped.store(l, Ordering::Relaxed);
@@ -990,7 +990,7 @@ impl Audio {
     }
 
     pub fn is_playing(&self, key: u64) -> bool {
-        let now = studio_core::sim_clock::now();
+        let now = studio_server::sim_clock::now();
         self.sounds
             .get(&key)
             .is_some_and(|s| !s.paused && !s.finished(now))
@@ -1000,7 +1000,7 @@ impl Audio {
     pub fn position(&self, key: u64) -> f64 {
         self.sounds
             .get(&key)
-            .map_or(0.0, |s| s.position(studio_core::sim_clock::now()))
+            .map_or(0.0, |s| s.position(studio_server::sim_clock::now()))
     }
 
     /// Sound.TimeLength: from the container headers, or by decoding when they don't say.
@@ -1025,7 +1025,7 @@ impl Audio {
     /// Keys of sounds that reached their end (not looped) since the last call, for
     /// Sound.Ended. Finished sounds are dropped, so they read as stopped afterwards.
     pub fn poll_finished(&mut self) -> Vec<u64> {
-        let now = studio_core::sim_clock::now();
+        let now = studio_server::sim_clock::now();
         let mut done: Vec<u64> = self
             .sounds
             .iter()
@@ -1043,7 +1043,7 @@ impl Audio {
     /// Each newly completed wrap, as (sound key, cumulative loop count).
     /// The decoder counts wraps with a device, and the clock counts in silent mode.
     pub fn looped_since_poll(&mut self) -> Vec<(u64, u64)> {
-        self.looped_at(studio_core::sim_clock::now())
+        self.looped_at(studio_server::sim_clock::now())
     }
 
     fn looped_at(&mut self, now: Instant) -> Vec<(u64, u64)> {
@@ -1064,7 +1064,7 @@ impl Audio {
 
     /// How many sounds are playing now (measurement).
     pub fn playing_count(&self) -> usize {
-        let now = studio_core::sim_clock::now();
+        let now = studio_server::sim_clock::now();
         self.sounds
             .values()
             .filter(|s| !s.paused && !s.finished(now))

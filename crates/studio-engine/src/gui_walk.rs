@@ -4,10 +4,10 @@ use egui::epaint::TextShape;
 use egui::epaint::text::{GlyphOutline, OutlineJoin};
 use egui::text::{Fonts, LayoutJob, TextFormat};
 use egui::{FontId, Shape, Stroke};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use super::*;
-use studio_core::mech;
+use studio_server::mech;
 
 fn safe_font_size(size: f32) -> f32 {
     if size.is_finite() {
@@ -306,7 +306,7 @@ impl TextFitCache {
                         return None;
                     }
                     Err(std::sync::mpsc::TryRecvError::Empty) => {
-                        let _p = studio_core::bench::scope("gui_text_probe_wait");
+                        let _p = studio_server::bench::scope("gui_text_probe_wait");
                         self.probe_fonts = rx.recv().ok();
                     }
                 }
@@ -330,13 +330,13 @@ impl TextFitCache {
                 }
             }
             if self.probe_fonts.is_none() {
-                let _p = studio_core::bench::scope("gui_text_probe_init");
+                let _p = studio_server::bench::scope("gui_text_probe_init");
                 self.probe_fonts = Some(ctx.fonts(|f| make(f.options().clone(), f.definitions().clone())));
             }
         }
         let fonts = self.probe_fonts.as_mut().expect("probe fonts");
         if self.probe_frame != self.frame || fonts.font_atlas_fill_ratio() > 0.8 {
-            let _p = studio_core::bench::scope("gui_text_probe_pass");
+            let _p = studio_server::bench::scope("gui_text_probe_pass");
             fonts.begin_pass(fonts.options().clone());
             self.probe_frame = self.frame;
         }
@@ -410,7 +410,7 @@ impl TextFitCache {
         has_custom_size: bool,
         build: impl Fn(f32, bool) -> LayoutJob,
     ) -> Option<f32> {
-        let _p = studio_core::bench::scope("gui_text_fit");
+        let _p = studio_server::bench::scope("gui_text_fit");
         let style = build(1.0, !simple);
         let key = text_job_hash(&style, (bounds.x.to_bits(), bounds.y.to_bits(), max.to_bits()));
         let (mut lo, mut hi, mut step) = match self.sizes.get(key).filter(|(job, _)| *job == style) {
@@ -477,7 +477,7 @@ impl TextFitCache {
                     if let Some((_, measure, broken)) = self.wrapped.get(key).filter(|(cached, _, _)| *cached == job) {
                         (*measure, *broken)
                     } else {
-                        let _p = studio_core::bench::scope("gui_text_fit_wrapped");
+                        let _p = studio_server::bench::scope("gui_text_fit_wrapped");
                         let galley = self.probe(ctx, job)?;
                         let measure = egui::vec2(galley.size().x, measured_height(&galley, mid));
                         let broken = has_mid_word_break(&galley);
@@ -4002,12 +4002,12 @@ impl Walk<'_, '_> {
         });
         let is_button = doc::is_a(&class, "GuiButton");
         let frame_style = if class == "Frame" {
-            studio_render::scene::enum_u32(eff_prop(d, r, "Style")).unwrap_or(0)
+            studio_renderer::scene::enum_u32(eff_prop(d, r, "Style")).unwrap_or(0)
         } else {
             0
         };
         let button_style = if is_button {
-            studio_render::scene::enum_u32(eff_prop(d, r, "Style")).unwrap_or(0)
+            studio_renderer::scene::enum_u32(eff_prop(d, r, "Style")).unwrap_or(0)
         } else {
             0
         };
@@ -5150,7 +5150,7 @@ impl Walk<'_, '_> {
         box_rect: Rect,
     ) -> (Option<[f32; 2]>, bool) {
         let d = self.input.doc;
-        let _text = studio_core::bench::scope("gui_text");
+        let _text = studio_server::bench::scope("gui_text");
         let edit = self.gui.cache_with.focus.as_ref().filter(|f| f.r == r);
         let raw_text = edit
             .and_then(|f| f.pending_text.clone())
@@ -5345,7 +5345,7 @@ impl Walk<'_, '_> {
             }
             .max(1.0);
             #[cfg(target_arch = "wasm32")]
-            let max = if studio_core::studio_settings::mobile_ui() {
+            let max = if studio_server::studio_settings::mobile_ui() {
                 max.min(64.0)
             } else {
                 max
@@ -5355,7 +5355,7 @@ impl Walk<'_, '_> {
                 let least = tsc.map_or(fitted, |c| fitted.max(text_size_bounds(d, c).0));
                 size = device_text_size(least, 1.0, ppp);
                 #[cfg(target_arch = "wasm32")]
-                if studio_core::studio_settings::mobile_ui() {
+                if studio_server::studio_settings::mobile_ui() {
                     size = if self.screen.is_none() {
                         if size > 32.0 {
                             (size * 0.25).floor() * 4.0
@@ -5378,7 +5378,7 @@ impl Walk<'_, '_> {
         let galley = if fitted.is_none() {
             None
         } else {
-            let _p = studio_core::bench::scope("gui_text_layout");
+            let _p = studio_server::bench::scope("gui_text_layout");
             if scaled && simple {
                 self.gui.text_fit.layout(ctx, build(size, false)).and_then(|single| {
                     if single.size().x + 1.0 <= rect.width().max(1.0) {

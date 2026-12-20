@@ -19,7 +19,7 @@ fn is_roblox_model(bytes: &[u8]) -> bool {
 }
 
 fn is_model_source(bytes: &[u8]) -> bool {
-    is_roblox_model(bytes) || studio_core::fbx::is_fbx(bytes)
+    is_roblox_model(bytes) || studio_server::fbx::is_fbx(bytes)
 }
 
 pub fn select_model_source(
@@ -52,14 +52,14 @@ pub fn select_model_source_with_ledger(
     match delivered() {
         Ok(bytes) if is_roblox_model(&bytes) => Ok(bytes),
         Ok(bytes) => {
-            if let Some(fbx) = ledger.filter(|b| studio_core::fbx::is_fbx(b)) {
+            if let Some(fbx) = ledger.filter(|b| studio_server::fbx::is_fbx(b)) {
                 Ok(fbx)
             } else {
                 Ok(bytes)
             }
         }
         Err(err) => {
-            if let Some(fbx) = ledger.filter(|b| studio_core::fbx::is_fbx(b)) {
+            if let Some(fbx) = ledger.filter(|b| studio_server::fbx::is_fbx(b)) {
                 Ok(fbx)
             } else {
                 Err(err)
@@ -69,12 +69,12 @@ pub fn select_model_source_with_ledger(
 }
 
 pub fn asset_bytes(id: u64) -> Result<Vec<u8>, String> {
-    let local_only = studio_core::assets::local_only_asset_path(id)
+    let local_only = studio_server::assets::local_only_asset_path(id)
         .and_then(|p| std::fs::read(p).ok());
-    let ledger = studio_core::assets::upload_ledger_path(id)
+    let ledger = studio_server::assets::upload_ledger_path(id)
         .and_then(|p| std::fs::read(p).ok());
     select_model_source_with_ledger(local_only, ledger, || {
-        studio_core::assets::remote_cached(id).map(|b| (*b).clone())
+        studio_server::assets::remote_cached(id).map(|b| (*b).clone())
     })
 }
 
@@ -101,7 +101,7 @@ pub(super) fn latest_version(root: &std::path::Path, asset: u64) -> Result<u64, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     // Actual session-delivered model for Place A Factory's decal 80366567625947.
     // SHA256 33da5e0f17e7945ee6942404aae24c0163b2377f91251ceb65219f3bd7d1cbe4.
     const FACTORY_DECAL: &[u8] = br#"<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">

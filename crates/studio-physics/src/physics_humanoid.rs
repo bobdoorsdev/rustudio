@@ -746,7 +746,7 @@ fn repl_delay(role: OwnRole) -> f32 {
 pub struct ClientHumOverlay<'a> {
     pub doc: &'a Document,
     /// Server part Ref -> Client part Ref.
-    pub s2c: &'a studio_core::RefMap,
+    pub s2c: &'a studio_server::RefMap,
     /// Client-only BaseParts welded to the character: `(client_ref, local_xform_from_root)`.
     pub extra_parts: &'a [(Ref, Xform)],
 }
@@ -787,7 +787,7 @@ impl Physics {
             // 1.1133): the body parts' geometry is their box, the Head's its
             // mesh. They collide as that geometry too.
             let name = doc.dom.get_by_ref(*r).map(|i| i.name.clone()).unwrap_or_default();
-            let body_part = sig.mesh.is_some() && name != "Head" && studio_core::body::is_body_part_name(&name);
+            let body_part = sig.mesh.is_some() && name != "Head" && studio_server::body::is_body_part_name(&name);
             if body_part {
                 sig.mesh = None;
                 sig.fidelity = crate::collision::FIDELITY_BOX;
@@ -901,7 +901,7 @@ impl Physics {
     ) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let hash_props = |h: &mut std::collections::hash_map::DefaultHasher, p: studio_core::mech::PhysicalProperties| {
+        let hash_props = |h: &mut std::collections::hash_map::DefaultHasher, p: studio_server::mech::PhysicalProperties| {
             for v in [p.density, p.friction, p.elasticity, p.friction_weight, p.elasticity_weight] {
                 v.to_bits().hash(h);
             }
@@ -911,7 +911,7 @@ impl Physics {
             let Some((_, mut sig)) = part_sig(doc, *r) else { continue };
             // (As add_humanoid builds it: body parts as their box.)
             let name = doc.dom.get_by_ref(*r).map(|i| i.name.clone()).unwrap_or_default();
-            if sig.mesh.is_some() && name != "Head" && studio_core::body::is_body_part_name(&name) {
+            if sig.mesh.is_some() && name != "Head" && studio_server::body::is_body_part_name(&name) {
                 sig.mesh = None;
                 sig.fidelity = crate::collision::FIDELITY_BOX;
             }
@@ -993,7 +993,7 @@ impl Physics {
             }
             let Some(id) = sig.mesh.as_deref() else { continue };
             // (As add_humanoid builds it: body parts as their box.)
-            if inst.name != "Head" && studio_core::body::is_body_part_name(&inst.name) {
+            if inst.name != "Head" && studio_server::body::is_body_part_name(&inst.name) {
                 continue;
             }
             // Stored pieces (PhysicalConfigData) and a Box fidelity don't wait.
@@ -1042,7 +1042,7 @@ impl Physics {
         // The parts' poses relative to the root as the document has them,
         // at the body's own pose.
         let Some(doc_root) = parts.iter().find(|(r, _)| *r == root).map(|(_, x)| *x) else { return };
-        use studio_core::math::{cf_inv, cf_mul};
+        use studio_server::math::{cf_inv, cf_mul};
         let inv = cf_inv(&doc_root);
         let placed: Vec<(Ref, Xform)> = parts.iter().map(|(r, x)| (*r, cf_mul(&xf, &cf_mul(&inv, x)))).collect();
         self.add_humanoid_with_client(doc, model, root, &placed, client);
@@ -2239,7 +2239,7 @@ impl Physics {
     ///
     /// Called immediately after `set_owned_movers`, which clears the per-frame
     /// `owned_*` and `foreign*` collections before populating vehicle/assembly movers.
-    pub fn set_client_movers(&mut self, cd: &Document, c2s: &studio_core::RefMap, client_model: Ref) {
+    pub fn set_client_movers(&mut self, cd: &Document, c2s: &studio_server::RefMap, client_model: Ref) {
         let Some(cws) = cd.workspace() else { return };
         if !cd.exists(client_model) {
             return;
@@ -2303,7 +2303,7 @@ impl Physics {
                 }
                 let a0 = ref_prop(cd, r, "Attachment0");
                 let a1 = ref_prop(cd, r, "Attachment1");
-                let parts = [a0, a1].into_iter().flatten().filter_map(|a| studio_core::body::attachment_part(cd, a));
+                let parts = [a0, a1].into_iter().flatten().filter_map(|a| studio_server::body::attachment_part(cd, a));
                 self.hums.desc_remap.extend(parts.filter_map(|p| c2s.get(&p).map(|s| (p, *s))));
                 let desc = self.studio_desc(cd, cws, r);
                 self.hums.desc_remap.clear();
@@ -2333,7 +2333,7 @@ impl Physics {
             {
                 self.hums.desc_remap.insert(m.part, sp);
                 let parts = [m.att0, m.att1].into_iter().flatten()
-                    .filter_map(|a| studio_core::body::attachment_part(cd, a));
+                    .filter_map(|a| studio_server::body::attachment_part(cd, a));
                 self.hums.desc_remap.extend(parts.filter_map(|p| c2s.get(&p).map(|s| (p, *s))));
                 let desc = self.studio_desc(cd, cws, r);
                 self.hums.desc_remap.clear();
@@ -2370,7 +2370,7 @@ impl Physics {
     pub fn apply_remote_client_movers(
         &mut self,
         server: &Document,
-        c2s: &studio_core::RefMap,
+        c2s: &studio_server::RefMap,
         allowed_model: Ref,
         specs: &[ClientMoverSpec],
     ) {
@@ -2382,11 +2382,11 @@ impl Physics {
         let root = dom.root_ref();
         let ws = dom.insert(root, InstanceBuilder::new("Workspace"));
         let model = dom.insert(ws, InstanceBuilder::new("Model"));
-        let mut tmp_c2s: studio_core::RefMap = studio_core::RefMap::default();
+        let mut tmp_c2s: studio_server::RefMap = studio_server::RefMap::default();
         let mut part_stubs: HashMap<Ref, Ref> = HashMap::default();
 
         let ensure_part = |dom: &mut WeakDom,
-                           tmp_c2s: &mut studio_core::RefMap,
+                           tmp_c2s: &mut studio_server::RefMap,
                            part_stubs: &mut HashMap<Ref, Ref>,
                            wire_part: Ref|
          -> Option<Ref> {
@@ -2505,7 +2505,7 @@ impl Physics {
     /// has, as in Studio, where the owner's own DataModel drives them (probe
     /// T13: the LocalScript sets the vehicle's VectorForce.Force; the server
     /// never sees it, and the vehicle accelerates at F / m all the same).
-    pub fn set_owned_movers(&mut self, cd: &Document, s2c: &studio_core::RefMap, c2s: &studio_core::RefMap, owned: &[Ref]) {
+    pub fn set_owned_movers(&mut self, cd: &Document, s2c: &studio_server::RefMap, c2s: &studio_server::RefMap, owned: &[Ref]) {
         self.clear_client_movers();
         self.add_owned_movers(cd, s2c, c2s, owned);
     }
@@ -2513,7 +2513,7 @@ impl Physics {
     /// Appends one client's owned-assembly movers without clearing earlier
     /// clients' movers (used in multi-client Play after `clear_client_movers`).
     /// `owned_joint_edits` then reposes this client's assemblies.
-    pub fn add_owned_movers(&mut self, cd: &Document, s2c: &studio_core::RefMap, c2s: &studio_core::RefMap, owned: &[Ref]) {
+    pub fn add_owned_movers(&mut self, cd: &Document, s2c: &studio_server::RefMap, c2s: &studio_server::RefMap, owned: &[Ref]) {
         self.add_grouped_movers(cd, s2c, c2s, &[], owned);
     }
 
@@ -2524,8 +2524,8 @@ impl Physics {
     pub fn add_grouped_movers(
         &mut self,
         cd: &Document,
-        s2c: &studio_core::RefMap,
-        c2s: &studio_core::RefMap,
+        s2c: &studio_server::RefMap,
+        c2s: &studio_server::RefMap,
         grouped: &[Ref],
         owned: &[Ref],
     ) {
@@ -2723,7 +2723,7 @@ impl Physics {
     /// the wheels' constraint frames for everyone, though the server's weld never
     /// changes [inferred: the owner simulates from its own values, as with the
     /// movers and joint constraints above]. Called after that client's `add_owned_movers`.
-    pub fn owned_joint_edits(&mut self, server: &Document, cd: &Document, s2c: &studio_core::RefMap, c2s: &studio_core::RefMap) {
+    pub fn owned_joint_edits(&mut self, server: &Document, cd: &Document, s2c: &studio_server::RefMap, c2s: &studio_server::RefMap) {
         let asms = self.hums.owned_asms.clone();
         for asm in asms {
             let Some(parts) = self.asms.get(&asm).filter(|a| a.parts.len() > 1).map(|a| a.parts.clone()) else { continue };
@@ -3576,17 +3576,17 @@ impl Physics {
         let props = if doc.class_of(part).is_some_and(|c| c == "Terrain") {
             let name = self
                 .terrain_material_under(at + Vec3::Y * 0.1)
-                .map(studio_core::terrain::material_name)
+                .map(studio_server::terrain::material_name)
                 .unwrap_or("Grass");
-            studio_core::mech::PhysicalProperties::for_material(name)
+            studio_server::mech::PhysicalProperties::for_material(name)
         } else if let Some((f, w)) = self.link.friction_of(part) {
             // A client part's stand-in or copy (physics_client_link.rs): the server's
             // document doesn't have it.
-            studio_core::mech::PhysicalProperties { friction: f, friction_weight: w, ..studio_core::mech::PhysicalProperties::for_material("Plastic") }
+            studio_server::mech::PhysicalProperties { friction: f, friction_weight: w, ..studio_server::mech::PhysicalProperties::for_material("Plastic") }
         } else {
             crate::physics::phys_props(doc, part)
         };
-        let plastic = studio_core::mech::PhysicalProperties::for_material("Plastic");
+        let plastic = studio_server::mech::PhysicalProperties::for_material("Plastic");
         let wsum = props.friction_weight + plastic.friction_weight;
         if wsum <= crate::humanoid::EPS {
             return 0.0;
@@ -3669,7 +3669,7 @@ pub struct ClientMoverSpec {
 /// `client_model` with attachment/part refs resolved into wire `Ref`s via `c2s`.
 pub fn extract_client_movers(
     cd: &Document,
-    c2s: &studio_core::RefMap,
+    c2s: &studio_server::RefMap,
     client_model: Ref,
 ) -> Vec<ClientMoverSpec> {
     let Some(cws) = cd.workspace() else {
@@ -3700,10 +3700,10 @@ pub fn extract_client_movers(
             (wp, None, None)
         } else {
             let Some(a0) = ref_prop(cd, r, "Attachment0") else { continue };
-            let Some(p0) = studio_core::body::attachment_part(cd, a0) else { continue };
+            let Some(p0) = studio_server::body::attachment_part(cd, a0) else { continue };
             let Some(&wp0) = c2s.get(&p0) else { continue };
             let att1 = ref_prop(cd, r, "Attachment1").and_then(|a1| {
-                let p1 = studio_core::body::attachment_part(cd, a1)?;
+                let p1 = studio_server::body::attachment_part(cd, a1)?;
                 let wp1 = *c2s.get(&p1)?;
                 Some((wp1, att_local(a1)))
             });

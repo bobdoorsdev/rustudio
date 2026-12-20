@@ -10,7 +10,7 @@ pub mod menus;
 pub mod toolbar;
 
 use egui::Rect;
-use studio_core::devices::{self, CustomDevices, Device, FormButton, Insets, Orientation};
+use studio_server::devices::{self, CustomDevices, Device, FormButton, Insets, Orientation};
 use studio_player::device_view::{DeviceView, Scaling};
 use serde_json::{json, Value};
 
@@ -94,7 +94,7 @@ impl DeviceSim {
     /// loads nothing otherwise).
     pub fn load() -> Self {
         let mut s = Self::default();
-        let Some(v) = studio_core::studio_settings::saved_value(SETTINGS_KEY) else {
+        let Some(v) = studio_server::studio_settings::saved_value(SETTINGS_KEY) else {
             return s;
         };
         s.shown = v["shown"].as_bool().unwrap_or(false);
@@ -129,8 +129,8 @@ impl DeviceSim {
             "dpi": self.dpi,
             "last_per_form": self.last_per_form,
         });
-        studio_core::studio_settings::set(SETTINGS_KEY, Some(v));
-        studio_core::studio_settings::flush();
+        studio_server::studio_settings::set(SETTINGS_KEY, Some(v));
+        studio_server::studio_settings::flush();
     }
 
     /// A preset or custom device by id.
@@ -269,7 +269,7 @@ impl crate::app::Editor {
             };
             match self.ui_rects.get(key).copied().filter(|_| self.device_sim.shown) {
                 Some(anchor) => {
-                    let max_h = if studio_core::studio_settings::mobile_ui() {
+                    let max_h = if studio_server::studio_settings::mobile_ui() {
                         (ctx.content_rect().max.y - anchor.max.y - 16.0).clamp(160.0, 420.0)
                     } else {
                         panel.height() - 8.0
@@ -317,7 +317,7 @@ impl crate::app::Editor {
             // The bar's Virtual controller button: opens or closes the
             // Controller Emulator panel (or Mobile Drawer); open, the controller is on.
             let on = self.device_sim.toggle_controller();
-            if studio_core::studio_settings::mobile_ui() {
+            if studio_server::studio_settings::mobile_ui() {
                 if !self.game.is_playing() {
                     if on {
                         self.mobile_open_controller_drawer();

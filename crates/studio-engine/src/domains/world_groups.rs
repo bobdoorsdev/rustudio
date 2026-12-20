@@ -12,8 +12,8 @@ use std::collections::HashMap;
 use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::ustr;
-use studio_core::collision_groups::{DEFAULT, MAX_GROUPS, MAX_NAME_LEN};
-use studio_core::doc;
+use studio_server::collision_groups::{DEFAULT, MAX_GROUPS, MAX_NAME_LEN};
+use studio_server::doc;
 
 use crate::runtime::*;
 use crate::runtime::ext::{cast_bytes_param, cast_type_name};
@@ -99,7 +99,7 @@ impl Registry {
     }
 
     /// Build a registry from a `CollisionGroups` instance.
-    fn from_cg(cg: &studio_core::collision_groups::CollisionGroups) -> Self {
+    fn from_cg(cg: &studio_server::collision_groups::CollisionGroups) -> Self {
         let mut reg = Self::new();
         let names = cg.names().to_vec();
         for (id, n) in names.iter().enumerate() {
@@ -121,12 +121,12 @@ impl Registry {
 
     /// Decode a registry from `CollisionGroupData` binary bytes.
     fn decode_data(bytes: &[u8]) -> Option<Self> {
-        let mut cg = studio_core::collision_groups::CollisionGroups::default();
+        let mut cg = studio_server::collision_groups::CollisionGroups::default();
         cg.load_data(bytes);
         Some(Self::from_cg(&cg))
     }
 
-    /// Synchronize shared `studio_core::collision_groups::CollisionGroups`
+    /// Synchronize shared `studio_server::collision_groups::CollisionGroups`
     /// from this registry so physics and spatial queries observe the latest
     /// registered groups and masks.
     fn sync_to_core(&self, lua: &Lua) -> mlua::Result<()> {
@@ -199,7 +199,7 @@ fn warn_once(lua: &Lua, bit: u8, method: &str, replacement: &str) -> mlua::Resul
     } else {
         format!("{method} is deprecated, please use {replacement} instead. More info: https://devforum.roblox.com/t/updates-to-collision-groups/1990215")
     };
-    world(lua)?.output.push((studio_core::log::Level::Warn, msg));
+    world(lua)?.output.push((studio_server::log::Level::Warn, msg));
     Ok(())
 }
 
@@ -231,7 +231,7 @@ fn warn_unused_world_groups(lua: &Lua, owner: Owner) -> mlua::Result<()> {
         }
     }
     world(lua)?.output.push((
-        studio_core::log::Level::Warn,
+        studio_server::log::Level::Warn,
         format!("{full}: {OWN_GROUPS_UNUSED}"),
     ));
     Ok(())
@@ -240,7 +240,7 @@ fn warn_unused_world_groups(lua: &Lua, owner: Owner) -> mlua::Result<()> {
 /// The world of what is under `node` (a part's parent): the nearest
 /// WorldRoot at or above it, the Workspace, or a WorldModel while it is in
 /// the DataModel. None elsewhere (REE services/physics.rs `world_at`).
-fn world_at(d: &studio_core::doc::Document, node: Ref) -> Option<Owner> {
+fn world_at(d: &studio_server::doc::Document, node: Ref) -> Option<Owner> {
     let ws = d.workspace();
     let mut at = node;
     while at.is_some() {
@@ -261,7 +261,7 @@ fn world_at(d: &studio_core::doc::Document, node: Ref) -> Option<Owner> {
 
 /// The registry a world's parts take their ids from: a WorldModel with
 /// UseWorkspaceCollisionGroups true uses the DataModel's.
-fn used(d: &studio_core::doc::Document, world: Owner) -> Owner {
+fn used(d: &studio_server::doc::Document, world: Owner) -> Owner {
     match world {
         Owner::Model(m) if matches!(d.prop(m, "UseWorkspaceCollisionGroups"), Some(Variant::Bool(true))) => Owner::Shared,
         world => world,
@@ -341,7 +341,7 @@ pub fn name_written(lua: &Lua, part: Ref) -> mlua::Result<()> {
 
 /// The parts whose nearest world is the WorldModel `model`'s: its
 /// descendants but those in a WorldModel below it, in GetDescendants' order.
-fn parts_of(d: &studio_core::doc::Document, model: Ref) -> Vec<Ref> {
+fn parts_of(d: &studio_server::doc::Document, model: Ref) -> Vec<Ref> {
     let mut parts = Vec::new();
     let mut stack: Vec<Ref> = d.dom.get_by_ref(model).map(|i| i.children().iter().rev().copied().collect()).unwrap_or_default();
     while let Some(node) = stack.pop() {
@@ -366,10 +366,10 @@ fn parts_of(d: &studio_core::doc::Document, model: Ref) -> Vec<Ref> {
 /// whose stored `CollisionGroupId` is already `0` needs no `resolve` call
 /// because `"Default"` is always group id `0` in every registry.
 #[inline]
-fn is_already_default_group(d: &studio_core::doc::Document, part: Ref) -> bool {
+fn is_already_default_group(d: &studio_server::doc::Document, part: Ref) -> bool {
     let Some(inst) = d.dom.get_by_ref(part) else { return false };
-    let cg_key = studio_core::ukey!("CollisionGroup");
-    let cgid_key = studio_core::ukey!("CollisionGroupId");
+    let cg_key = studio_server::ukey!("CollisionGroup");
+    let cgid_key = studio_server::ukey!("CollisionGroupId");
     let is_default_name = match inst.properties.get(&cg_key) {
         None => true,
         Some(Variant::String(s)) => s == DEFAULT,

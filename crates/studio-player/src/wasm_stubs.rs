@@ -568,7 +568,7 @@ pub mod offscreen {}
 pub mod play_teleport {
     pub struct TeleportJob;
     pub struct Teleport {
-        pub doc: studio_core::doc::Document,
+        pub doc: studio_server::doc::Document,
         pub place_id: u64,
         pub universe_id: u64,
         pub arrival: studio_engine::play_teleport::Arrival,
@@ -742,7 +742,7 @@ pub mod run_harness {
         pub shot_after: Option<f32>,
         pub log_out: Option<PathBuf>,
         pub input: HarnessInput,
-        pub started: studio_core::time::Instant,
+        pub started: studio_server::time::Instant,
         pub held: f32,
         pub screenshot: Option<PathBuf>,
         pub screenshot_requested: bool,
@@ -752,10 +752,10 @@ pub mod run_harness {
         pub shot_next: usize,
         pub shot_lines: Vec<String>,
         pub from_play: bool,
-        pub play_started: Option<studio_core::time::Instant>,
+        pub play_started: Option<studio_server::time::Instant>,
         pub play_game_time: Option<f64>,
         pub frame_ms: Vec<f32>,
-        pub last_frame: Option<studio_core::time::Instant>,
+        pub last_frame: Option<studio_server::time::Instant>,
         pub no_ui: bool,
         pub no_render: bool,
         pub show_core_gui: bool,
@@ -765,7 +765,7 @@ pub mod run_harness {
         pub result: Option<PathBuf>,
         pub end_value: Option<String>,
         pub run_frames: Vec<f32>,
-        pub run_last: Option<studio_core::time::Instant>,
+        pub run_last: Option<studio_server::time::Instant>,
         pub run_playing: bool,
         pub finished: bool,
         pub bench: Option<BenchCfg>,
@@ -774,7 +774,7 @@ pub mod run_harness {
 
     impl RunHarness {
         pub fn advance_play_game_time(&mut self, step: f32, fixed_dt: Option<f32>) {
-            let dt = match (fixed_dt, studio_core::sim_clock::dt_f64()) {
+            let dt = match (fixed_dt, studio_server::sim_clock::dt_f64()) {
                 (Some(f), Some(exact)) if (step - f).abs() <= f32::EPSILON => exact,
                 _ => f64::from(step),
             };
@@ -782,7 +782,7 @@ pub mod run_harness {
         }
 
         pub fn unheld_now(&self) -> f32 {
-            studio_core::sim_clock::since(self.started).as_secs_f32()
+            studio_server::sim_clock::since(self.started).as_secs_f32()
         }
 
         pub fn bench_frame(&mut self, _game: &mut crate::game::Game, _ctx: &egui::Context, _work_ms: f32, _dt: f32) -> bool {
@@ -796,7 +796,7 @@ pub mod run_harness {
                 shot_after: None,
                 log_out: None,
                 input: HarnessInput::default(),
-                started: studio_core::sim_clock::now(),
+                started: studio_server::sim_clock::now(),
                 held: 0.0,
                 screenshot: None,
                 screenshot_requested: false,

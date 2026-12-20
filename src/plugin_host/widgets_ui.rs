@@ -61,7 +61,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::{Editor, Tab};
 use crate::game::Game;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use studio_engine::gui::{Gui, GuiBox, GuiEvent, Roots};
 
 use super::ui_ribbon::Where;
@@ -281,7 +281,7 @@ pub fn live(r: Ref) -> Live {
 /// saved Enabled) when a docked panel of it was saved last session (or updated
 /// earlier in this session before switching places).
 pub fn restored(key: &str) -> Option<bool> {
-    restored_for_ui(key, studio_core::studio_settings::mobile_ui())
+    restored_for_ui(key, studio_server::studio_settings::mobile_ui())
 }
 
 fn restored_for_ui(key: &str, mobile_ui: bool) -> Option<bool> {
@@ -516,7 +516,7 @@ pub struct PluginUi {
     /// (CFrame, Focus position, FieldOfView): a plugin's write since moves
     /// the view.
     cam_document: Option<u64>,
-    cam_sent: Option<(studio_core::math::Xform, glam::Vec3, f32)>,
+    cam_sent: Option<(studio_server::math::Xform, glam::Vec3, f32)>,
     /// `--action plugin-widget:…:shot:FILE`: (widget key, file) waiting for
     /// the frame's picture.
     shots: Vec<(String, PathBuf)>,
@@ -578,8 +578,8 @@ impl PluginUi {
     pub fn core_adornment_at(&self, p: Pos2, slop: f32) -> bool {
         let touch = slop > 12.0
             || cfg!(any(target_os = "android", target_os = "ios"))
-            || studio_core::studio_settings::mobile_ui()
-            || studio_core::studio_settings::touch_device();
+            || studio_server::studio_settings::mobile_ui()
+            || studio_server::studio_settings::touch_device();
         self.core.adornment_at(p, slop) || self.core.hit_test_handle_adorn(p, touch)
     }
 
@@ -616,7 +616,7 @@ impl PluginUi {
     pub fn collect_vf_requests(
         &self,
         doc: &Document,
-        out: &mut HashMap<Ref, studio_render::render::vf::Request>,
+        out: &mut HashMap<Ref, studio_renderer::render::vf::Request>,
     ) {
         out.extend(self.core.vf_requests(doc));
         for s in &self.slots {
@@ -1004,7 +1004,7 @@ impl Editor {
             let doc: *mut Document = edit_doc(self);
             // SAFETY: as in plugin_widget_ui.
             let doc = unsafe { &mut *doc };
-            let marks = doc.marks_for(studio_core::doc::Reader::PluginGui);
+            let marks = doc.marks_for(studio_server::doc::Reader::PluginGui);
             self.plugin_ui.core.input_inset = Some(0.0);
             self.plugin_ui.core.sync_plugin(doc, &marks);
             return;
@@ -1125,7 +1125,7 @@ impl Editor {
             // SAFETY: the document stays put while this runs (the editor's
             // own, or one Play holds; nothing here moves either).
             let doc = unsafe { &mut *doc };
-            let marks = doc.marks_for(studio_core::doc::Reader::PluginGui);
+            let marks = doc.marks_for(studio_server::doc::Reader::PluginGui);
             for (i, s) in self.plugin_ui.slots.iter_mut().enumerate() {
                 if s.native_id.is_some() || s.at != at {
                     continue;
@@ -1144,7 +1144,7 @@ impl Editor {
                     if s.synced_visible {
                         s.gui.sync_widget(doc, &marks);
                     } else {
-                        s.gui.sync_widget(doc, &studio_core::doc::Marks::All);
+                        s.gui.sync_widget(doc, &studio_server::doc::Marks::All);
                         s.synced_visible = true;
                     }
                 } else {
@@ -1211,7 +1211,7 @@ impl Editor {
         // Panels to open / close (the dock does it at the end of the frame).
         // On Mobile UI, plugin widgets are rendered as floating windows by
         // `mobile_plugin_widgets_ui` rather than desktop `egui_dock` tabs.
-        let mobile_on = studio_core::studio_settings::mobile_ui();
+        let mobile_on = studio_server::studio_settings::mobile_ui();
         let cur_frame = self.plugin_ui.frame;
         for (i, s) in self.plugin_ui.slots.iter_mut().enumerate() {
             if s.focused && cur_frame.saturating_sub(s.drawn) > 1 {
@@ -1584,7 +1584,7 @@ impl Editor {
             ray: ray.as_ref().map(|r| (r.origin, r.dir)).unwrap_or_default(),
             hit,
         };
-        if studio_core::studio_settings::mobile_ui()
+        if studio_server::studio_settings::mobile_ui()
             && !self.plugin_ui.uis_left_held
             && !mouse_buttons[0]
         {
@@ -1623,8 +1623,8 @@ impl Editor {
         }
         let over_gui = pointer.is_some_and(|p| plugin_ui.core.core_hit_at(p).is_some());
         let is_touch = cfg!(any(target_os = "android", target_os = "ios"))
-            || studio_core::studio_settings::mobile_ui()
-            || studio_core::studio_settings::touch_device()
+            || studio_server::studio_settings::mobile_ui()
+            || studio_server::studio_settings::touch_device()
             || ctx.input(|i| {
                 i.any_touches()
                     || i.events
@@ -1693,7 +1693,7 @@ impl Editor {
                 (p, i.pointer.delta() != egui::Vec2::ZERO || prev_xy != self.plugin_ui.view.xy)
             });
             // A press on a handle is the handle's: the PluginMouse gets no
-            // Button1Down, only the Button1Up (captures/studio-core.txt).
+            // Button1Down, only the Button1Up (captures/studio-server.txt).
             let handle = adorn_handles;
             if moved {
                 q.push(In::Mouse("Move", None));
@@ -2105,7 +2105,7 @@ impl Editor {
         let cam_now = (self.game.play.is_none()).then(|| {
             let c = &self.game.cam;
             let rot = glam::Mat3::from_cols(c.right(), c.up(), -c.forward());
-            (studio_core::math::Xform { pos: c.pos, rot }, c.focus, c.fov_deg)
+            (studio_server::math::Xform { pos: c.pos, rot }, c.focus, c.fov_deg)
         });
         // Identical views in two documents still need separate initial
         // writes. Otherwise the new Camera's default pose looks like a
@@ -2131,7 +2131,7 @@ impl Editor {
         }
     }
 
-    pub(super) fn finish_plugin_ui_flush(&mut self, cam_sent: Option<(studio_core::math::Xform, glam::Vec3, f32)>) {
+    pub(super) fn finish_plugin_ui_flush(&mut self, cam_sent: Option<(studio_server::math::Xform, glam::Vec3, f32)>) {
         self.plugin_ui.cam_sent = cam_sent;
         if self.game.play.is_some() {
             self.plugin_play_flush();
@@ -2227,8 +2227,8 @@ pub(super) struct PluginUiFlush {
     view: ViewIn,
     active_mouse: Option<Ref>,
     keys: Option<HashSet<String>>,
-    cam_now: Option<(studio_core::math::Xform, glam::Vec3, f32)>,
-    pub(super) cam_sent: Option<(studio_core::math::Xform, glam::Vec3, f32)>,
+    cam_now: Option<(studio_server::math::Xform, glam::Vec3, f32)>,
+    pub(super) cam_sent: Option<(studio_server::math::Xform, glam::Vec3, f32)>,
     dt: f32,
     vp_rect: Option<Rect>,
     /// The simulated device: edit-mode scripts and plugins see its input
@@ -2239,7 +2239,7 @@ pub(super) struct PluginUiFlush {
 pub(super) fn apply_plugin_ui_flush(
     rt: &studio_engine::runtime::Runtime,
     flush: PluginUiFlush,
-    cam_sent: &mut Option<(studio_core::math::Xform, glam::Vec3, f32)>,
+    cam_sent: &mut Option<(studio_server::math::Xform, glam::Vec3, f32)>,
 ) {
     let lua = &rt.lua;
     let layout_changed = flush.layout.is_some();
@@ -2258,12 +2258,12 @@ pub(super) fn apply_plugin_ui_flush(
         w.input.mouse_buttons = view.mouse_buttons;
         w.input.mouse_ray = view.ray;
         w.input.mouse_target = view.hit.map(|h| h.0);
-        w.input.mouse_hit = view.hit.map(|h| studio_core::math::Xform {
+        w.input.mouse_hit = view.hit.map(|h| studio_server::math::Xform {
             pos: h.1,
             rot: glam::Mat3::IDENTITY,
         });
         if view.hit.is_none() && view.xy.is_some() {
-            w.input.mouse_hit = Some(studio_core::math::Xform {
+            w.input.mouse_hit = Some(studio_server::math::Xform {
                 pos: view.ray.0 + view.ray.1 * 10000.0,
                 rot: glam::Mat3::IDENTITY,
             });
@@ -2307,14 +2307,14 @@ fn camera_of(d: &Document) -> Option<Ref> {
     }
 }
 
-fn read_camera(d: &Document) -> Option<(studio_core::math::Xform, glam::Vec3, f32)> {
+fn read_camera(d: &Document) -> Option<(studio_server::math::Xform, glam::Vec3, f32)> {
     let c = camera_of(d)?;
     let xf = match d.prop(c, "CFrame")? {
-        Variant::CFrame(cf) => studio_core::math::Xform::from_cframe(&cf),
+        Variant::CFrame(cf) => studio_server::math::Xform::from_cframe(&cf),
         _ => return None,
     };
     let focus = match d.prop(c, "Focus") {
-        Some(Variant::CFrame(f)) => studio_core::math::v3(f.position),
+        Some(Variant::CFrame(f)) => studio_server::math::v3(f.position),
         _ => xf.pos - xf.rot.z_axis * 20.0,
     };
     let fov = match d.prop(c, "FieldOfView") {
@@ -2325,7 +2325,7 @@ fn read_camera(d: &Document) -> Option<(studio_core::math::Xform, glam::Vec3, f3
     Some((xf, focus, fov))
 }
 
-fn same_cam(a: &(studio_core::math::Xform, glam::Vec3, f32), b: &(studio_core::math::Xform, glam::Vec3, f32)) -> bool {
+fn same_cam(a: &(studio_server::math::Xform, glam::Vec3, f32), b: &(studio_server::math::Xform, glam::Vec3, f32)) -> bool {
     a.0.pos.distance(b.0.pos) < 1e-3
         && (a.0.rot.x_axis - b.0.rot.x_axis).length() < 1e-4
         && (a.0.rot.y_axis - b.0.rot.y_axis).length() < 1e-4
@@ -2335,7 +2335,7 @@ fn same_cam(a: &(studio_core::math::Xform, glam::Vec3, f32), b: &(studio_core::m
 
 /// The editor's view into the edit VM's Camera (its properties change as
 /// when Studio's camera moves: Changed fires; the place stays saved).
-fn write_camera(rt: &studio_engine::runtime::Runtime, now: &(studio_core::math::Xform, glam::Vec3, f32)) {
+fn write_camera(rt: &studio_engine::runtime::Runtime, now: &(studio_server::math::Xform, glam::Vec3, f32)) {
     let Ok(mut w) = studio_engine::runtime::world(&rt.lua) else { return };
     let Some(c) = camera_of(w.d()) else { return };
     let old = read_camera(w.d());
@@ -2674,7 +2674,7 @@ fn clamp_core_gui_windows_to_safe_area(doc: &mut Document, vp: Rect, safe: Rect)
                     stack.push(kid);
                     continue;
                 }
-                if ignore_inset || !studio_core::doc::is_a(kcls, "GuiObject") {
+                if ignore_inset || !studio_server::doc::is_a(kcls, "GuiObject") {
                     continue;
                 }
                 if matches!(doc.prop(kid, "Visible"), Some(Variant::Bool(false))) {
@@ -2748,8 +2748,8 @@ fn clamp_core_gui_windows_to_safe_area(doc: &mut Document, vp: Rect, safe: Rect)
                     }
                 }
             }
-        } else if !studio_core::doc::is_a(class, "LayerCollector")
-            && !studio_core::doc::is_a(class, "GuiObject")
+        } else if !studio_server::doc::is_a(class, "LayerCollector")
+            && !studio_server::doc::is_a(class, "GuiObject")
         {
             stack.extend(inst.children().iter().copied());
         }
@@ -2776,7 +2776,7 @@ pub fn set_persist_dir(dir: Option<PathBuf>) {
 impl Editor {
     /// The nearest part along a ray, locked ones too (Mouse.Target: Studio
     /// reports the locked Baseplate, F57).
-    fn plugin_pick(&self, ray: &studio_core::math::Ray) -> Option<(Ref, f32)> {
+    fn plugin_pick(&self, ray: &studio_server::math::Ray) -> Option<(Ref, f32)> {
         let mut best: Option<(f32, Ref)> = None;
         for (sp, b) in self.game.scene.parts.iter().zip(&self.game.scene.bounds) {
             let oc = b.truncate() - ray.origin;

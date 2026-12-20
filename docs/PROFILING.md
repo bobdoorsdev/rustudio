@@ -82,7 +82,7 @@ Before trusting a ms `slower` under ~30 %, repeat both captures or switch to
 ## The render thread
 
 The viewport is recorded on the main thread (prepare) and finished and
-submitted on `studio-render` (perform, `studio-render/src/render_thread.rs`;
+submitted on `studio-renderer` (perform, `studio-renderer/src/render_thread.rs`;
 Roblox's `RenderView::renderPrepare` / `renderPerform`). The scene's passes
 are finished there as soon as `render` returns and submitted with the post
 chain (`finish_frame`, after the world GUIs and effects) in one submit.
@@ -101,9 +101,9 @@ waiting on a worker; time in a frame no scope covers counts here), Other.
 ## Adding scopes
 
 ```rust
-let _s = studio_core::profiler::scope("my_step", studio_core::profiler::Cat::Physics);
-let _s = studio_core::bench::scope("my_step"); // category from the name
-studio_core::profiler::counter("my count", Cat::Physics, n as f64);
+let _s = studio_server::profiler::scope("my_step", studio_server::profiler::Cat::Physics);
+let _s = studio_server::bench::scope("my_step"); // category from the name
+studio_server::profiler::counter("my count", Cat::Physics, n as f64);
 ```
 
 A scope records its source line by itself (`#[track_caller]`). While the

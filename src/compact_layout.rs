@@ -1,7 +1,7 @@
 //! Desktop ribbon density. Panel placement belongs to the normal editor dock.
 use crate::studio_ui::RibbonTab;
 use egui::{Context, RichText};
-use studio_core::studio_settings as settings;
+use studio_server::studio_settings as settings;
 use studio_engine::theme;
 use serde::{Deserialize, Serialize};
 

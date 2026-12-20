@@ -22,7 +22,7 @@
 use mlua::{Lua, MultiValue, Table, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use studio_core::log::Level;
+use studio_server::log::Level;
 use studio_engine::ltypes::rt_err;
 use crate::plugin_host::vm::{self, UiKind};
 use studio_engine::runtime::*;
@@ -453,7 +453,7 @@ fn mine(class: &str) -> bool {
             | "PluginPolicyService" | "PackageUIService" | "StudioPublishService"
             | "AssetImportService" | "CollaboratorsService" | "TeamCreateService"
             | "StudioAssetService" | "BrowserService"
-    ) || studio_core::doc::is_a(class, "PluginGui")
+    ) || studio_server::doc::is_a(class, "PluginGui")
 }
 
 pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua::Result<MultiValue>> {

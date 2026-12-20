@@ -3,8 +3,8 @@
 //! as names for objects in a different DataModel.
 use super::*;
 use rbx_dom_weak::{Ustr, WeakDom};
-use studio_core::doc::{Mark, Marks, Reader};
-use studio_core::{terrain::Voxels, terrain_store};
+use studio_server::doc::{Mark, Marks, Reader};
+use studio_server::{terrain::Voxels, terrain_store};
 use studio_engine::runtime::{RemoteMsg, Xfer};
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +28,7 @@ pub(super) struct Call {
 }
 
 impl Call {
-    pub fn from_vm(msg: RemoteMsg, refs: &studio_core::RefMap) -> Option<Self> {
+    pub fn from_vm(msg: RemoteMsg, refs: &studio_server::RefMap) -> Option<Self> {
         let kind = match msg.kind {
             RemoteKind::Event => CallKind::Event,
             RemoteKind::UnreliableEvent => CallKind::Unreliable,
@@ -398,7 +398,7 @@ impl Publisher {
             Some(Variant::String(i.name.clone()))
         } else if key == "Source"
             && i.class == "Script"
-            && studio_render::scene::enum_u32(d.prop(r, "RunContext")) != Some(2)
+            && studio_renderer::scene::enum_u32(d.prop(r, "RunContext")) != Some(2)
         {
             None
         } else {
@@ -1100,7 +1100,7 @@ mod tests {
         use studio_engine::runtime::{RemoteKind, RemoteMsg, Xfer};
         let (tool, holder, grip) = (Ref::new(), Ref::new(), Ref::new());
         let (wire_tool, wire_holder) = (Ref::new(), Ref::new());
-        let refs: studio_core::RefMap = [(tool, wire_tool), (holder, wire_holder)].into_iter().collect();
+        let refs: studio_server::RefMap = [(tool, wire_tool), (holder, wire_holder)].into_iter().collect();
         let msg = RemoteMsg { inst: tool, target: None, kind: RemoteKind::ToolGrip, args: vec![Xfer::Inst(holder), Xfer::Inst(grip)] };
         let call = Call::from_vm(msg, &refs).unwrap();
         let bytes = encode(&ToHost::Calls(vec![call])).unwrap();
@@ -1268,7 +1268,7 @@ mod tests {
         let mut d = scene();
         let ws = d.dom.insert(d.dom.root_ref(), InstanceBuilder::new("Workspace"));
         let id = d.dom.insert(ws, InstanceBuilder::new("Terrain"));
-        let rock = studio_core::terrain::material_index("Rock").unwrap();
+        let rock = studio_server::terrain::material_index("Rock").unwrap();
         let shared = terrain_store::Shared::new();
         assert!(shared.write((-128..128).map(|x| ([x * 32, 0, 0], (rock, 255, 0)))));
         let publish = |d: &mut Document, grid: &terrain_store::Shared| {

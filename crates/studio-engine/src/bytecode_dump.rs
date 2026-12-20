@@ -9,7 +9,7 @@ use std::ffi::{c_void, CString};
 use std::os::raw::{c_char, c_int};
 use std::ptr;
 
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 pub const DUMP_CODE: u32 = 1 << 0;
 pub const DUMP_LINES: u32 = 1 << 1;

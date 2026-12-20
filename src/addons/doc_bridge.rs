@@ -1,5 +1,5 @@
 //! Safe read snapshot and undoable write command queue bridging programmable
-//! Studio addons (`studio.doc`) with `studio_core::doc::Document`.
+//! Studio addons (`studio.doc`) with `studio_server::doc::Document`.
 //!
 //! Reads execute against a lazily-refreshed [`DocSnapshot`] rebuilt only when
 //! `(journal_end, selection, title, root_ref)` changes, and writes queue
@@ -14,7 +14,7 @@ use rbx_dom_weak::types::{
 };
 use rbx_dom_weak::{InstanceBuilder, ustr};
 use studio_account::cloud::CreatorKind;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Stable opaque string key for an instance [`Ref`] inside Luau addons.
 pub fn ref_id(r: Ref) -> String {
@@ -215,7 +215,7 @@ impl DocSnapshot {
     /// Captures a fresh snapshot of `doc` (only called on demand when an addon reads the DOM tree).
     pub fn from_document(doc: &Document) -> Self {
         let _prof =
-            studio_core::profiler::scope("addon_doc_snapshot", studio_core::profiler::Cat::Ui);
+            studio_server::profiler::scope("addon_doc_snapshot", studio_server::profiler::Cat::Ui);
         let root_ref = doc.dom.root_ref();
         let mut id_to_ref = HashMap::new();
         let mut ref_to_id = HashMap::new();

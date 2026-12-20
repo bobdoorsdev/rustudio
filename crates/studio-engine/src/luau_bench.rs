@@ -19,9 +19,9 @@
 use crate::globals_parity::harness_env;
 use crate::runtime::{RunMode, Runtime, World};
 use mlua::{Function, Table, Value};
-use studio_core::bench::instructions;
-use studio_core::doc::Document;
-use studio_core::time::Instant;
+use studio_server::bench::instructions;
+use studio_server::doc::Document;
+use studio_server::time::Instant;
 
 /// A fresh offline server Runtime with a Model of ten anchored Parts.
 fn fresh() -> Runtime {
@@ -397,12 +397,12 @@ fn react_cases(filter: &str, report: &mut dyn FnMut(&str, (f64, f64))) {
     if !["react_update_50", "react_mount_unmount_50"].iter().any(|n| n.contains(filter)) {
         return;
     }
-    let Some(path) = studio_core::core_scripts::patch_path() else {
+    let Some(path) = studio_server::core_scripts::patch_path() else {
         println!("react_*: skipped (no Studio data model patch)");
         return;
     };
     let mut doc = Document::new_place();
-    let installed = studio_core::core_scripts::install_cached(&mut doc, &path).unwrap().0;
+    let installed = studio_server::core_scripts::install_cached(&mut doc, &path).unwrap().0;
     let rt = Runtime::new().unwrap();
     rt.enter(World::new(doc, RunMode::Run));
     rt.bind_globals().unwrap();
@@ -427,7 +427,7 @@ fn react_cases(filter: &str, report: &mut dyn FnMut(&str, (f64, f64))) {
         report(name, r);
     }
     let out = rt.leave().output;
-    assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "react: {out:?}");
+    assert!(out.iter().all(|(l, _)| *l != studio_server::log::Level::Error), "react: {out:?}");
 }
 
 #[test]
@@ -457,7 +457,7 @@ fn luau_bench() {
         }
     }
     let out = rt.leave().output;
-    assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "{out:?}");
+    assert!(out.iter().all(|(l, _)| *l != studio_server::log::Level::Error), "{out:?}");
 
     for (name, setup, per) in SCHED {
         if !name.contains(&filter) {
@@ -496,7 +496,7 @@ fn luau_bench() {
             ),
         );
         let out = rt.leave().output;
-        assert!(out.iter().all(|(l, _)| *l != studio_core::log::Level::Error), "{name}: {out:?}");
+        assert!(out.iter().all(|(l, _)| *l != studio_server::log::Level::Error), "{name}: {out:?}");
     }
     react_cases(&filter, &mut report);
 

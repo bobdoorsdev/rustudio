@@ -82,7 +82,7 @@ fn hexagon(c: Pos2, r: f32) -> Vec<Pos2> {
 }
 
 fn rgb_of(n: u16) -> [u8; 3] {
-    BrickColor::from_number(n).map(studio_render::scene::brick_rgb).unwrap_or([163, 162, 165])
+    BrickColor::from_number(n).map(studio_renderer::scene::brick_rgb).unwrap_or([163, 162, 165])
 }
 
 pub struct BrickPopup {

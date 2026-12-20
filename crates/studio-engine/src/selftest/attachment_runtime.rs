@@ -1,5 +1,5 @@
 use crate::runtime::{RunMode, Runtime, World};
-use studio_core::{doc::Document, log::Level};
+use studio_server::{doc::Document, log::Level};
 use rbx_dom_weak::InstanceBuilder;
 #[test]
 fn attachment_luau_frames_and_axes() {

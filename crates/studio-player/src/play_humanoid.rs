@@ -29,7 +29,7 @@ pub(super) fn has_disabled_rig_joint_in_doc(doc: &Document, model: Ref, root: Re
         if !matches!(inst.class.as_str(), "Motor6D" | "Motor" | "AnimationConstraint") {
             return false;
         }
-        if !matches!(inst.properties.get(&studio_core::ukey!("Enabled")), Some(Variant::Bool(false))) {
+        if !matches!(inst.properties.get(&studio_server::ukey!("Enabled")), Some(Variant::Bool(false))) {
             return false;
         }
         if inst.class == "AnimationConstraint" {
@@ -41,15 +41,15 @@ pub(super) fn has_disabled_rig_joint_in_doc(doc: &Document, model: Ref, root: Re
                 let p = doc.dom.get_by_ref(*a)?.parent();
                 (p.is_some() && doc.is_ancestor(model, p)).then_some(p)
             };
-            let p0 = att_part(studio_core::ukey!("Attachment0"));
-            let p1 = att_part(studio_core::ukey!("Attachment1"));
+            let p0 = att_part(studio_server::ukey!("Attachment0"));
+            let p1 = att_part(studio_server::ukey!("Attachment1"));
             return (p0.is_some() || p1.is_some()) && p0 != Some(root) && p1 != Some(root);
         }
-        let p0 = match inst.properties.get(&studio_core::ukey!("Part0")) {
+        let p0 = match inst.properties.get(&studio_server::ukey!("Part0")) {
             Some(Variant::Ref(r)) => Some(*r),
             _ => None,
         };
-        let p1 = match inst.properties.get(&studio_core::ukey!("Part1")) {
+        let p1 = match inst.properties.get(&studio_server::ukey!("Part1")) {
             Some(Variant::Ref(r)) => Some(*r),
             _ => None,
         };
@@ -115,10 +115,10 @@ pub(super) fn scriptable_camera_focus(cd: &mut Document) {
             None => return,
         },
     };
-    if studio_render::scene::enum_u32(cd.prop(cam, "CameraType")) != Some(6) {
+    if studio_renderer::scene::enum_u32(cd.prop(cam, "CameraType")) != Some(6) {
         return;
     }
-    let Some(cf) = studio_render::scene::xform_of(cd, cam) else { return };
+    let Some(cf) = studio_renderer::scene::xform_of(cd, cam) else { return };
     let f = Xform { pos: cf.pos + cf.rot * Vec3::new(0.0, 0.0, -SCRIPTABLE_FOCUS_AHEAD), rot: cf.rot };
     if let Some(inst) = cd.dom.get_by_ref_mut(cam) {
         inst.properties.insert(ustr("Focus"), Variant::CFrame(f.to_cframe()));
@@ -295,7 +295,7 @@ impl HumDyn {
         self.neck_joint = found_neck;
         // Sensors (Studio, per frame): the floor rays, the ladder.
         let state = self.hum.state;
-        let sensors = studio_core::bench::scope("hum_sensors");
+        let sensors = studio_server::bench::scope("hum_sensors");
         let floor: Option<(Floor, Option<Ref>)> = if senses_floor(state) {
             physics.humanoid_floor(doc, model, root_xf.pos, rot, &shape, self.had_floor, own)
         } else {
@@ -338,7 +338,7 @@ impl HumDyn {
         inp.in_water = in_water;
         inp.submerged = submerged;
         inp.no_neck = no_neck;
-        let controller = studio_core::bench::scope("hum_controller");
+        let controller = studio_server::bench::scope("hum_controller");
         // A forced state (ChangeState) replaces this frame's transition.
         // Dead too: Roblox queues any state for the state machine, whose
         // next step enters it, and entering Dead is where the owner resets
@@ -378,7 +378,7 @@ impl HumDyn {
             None => 1,
         };
         let ceiling = self.hum.state == State::Jumping && {
-            let head = doc.find_named(model, "Head").and_then(|h| studio_render::scene::vec3_of(doc.prop(h, "Size"))).map(|v| v.y);
+            let head = doc.find_named(model, "Head").and_then(|h| studio_renderer::scene::vec3_of(doc.prop(h, "Size"))).map(|v| v.y);
             physics.jump_ceiling(root_xf.pos, rot, shape.root_size, head, own)
         };
         let step = StepIn {
@@ -901,7 +901,7 @@ impl Game {
             Some(Variant::Ref(r)) if cd.exists(r) => r,
             _ => cd.find_child(ws, "Camera")?,
         };
-        let cf = studio_render::scene::xform_of(cd, cam)?;
+        let cf = studio_renderer::scene::xform_of(cd, cam)?;
         let focus = match cd.prop(cam, "Focus") {
             Some(Variant::CFrame(f)) => Some(Xform::from_cframe(&f)),
             _ => None,
@@ -924,7 +924,7 @@ impl Game {
         let ch = s.character.as_ref()?;
         let last = ch.last_root?;
         let root = ch.rig.root;
-        let server = studio_render::scene::xform_of(doc, root);
+        let server = studio_renderer::scene::xform_of(doc, root);
         // Server Authority or SetNetworkOwner(nil): a client's write to its copy moves nothing.
         let peer_pose = || {
             if s.character_server_owned(doc) {
@@ -942,7 +942,7 @@ impl Game {
             if s.character_server_owned(doc) {
                 return None;
             }
-            studio_render::scene::xform_of(s.other_doc.as_ref()?, *s.map.s2c.get(&root)?)
+            studio_renderer::scene::xform_of(s.other_doc.as_ref()?, *s.map.s2c.get(&root)?)
         };
         let changed = |xf: &Xform| {
             (xf.pos - last.pos).length() > 1e-4 || !(xf.rot - last.rot).abs_diff_eq(Mat3::ZERO, 1e-4)
@@ -1072,7 +1072,7 @@ impl Game {
             let mut writes: Vec<(Ref, Xform)> = Vec::new();
             let mut seen: HashSet<Ref> = HashSet::new();
             let anchored = |r: Ref| matches!(cdr.prop(r, "Anchored"), Some(Variant::Bool(true)));
-            let cf = |r: Ref| studio_render::scene::xform_of(cdr, r);
+            let cf = |r: Ref| studio_renderer::scene::xform_of(cdr, r);
             let transform = rbx_dom_weak::ustr("Transform");
             for &(_, cp) in &parts {
                 if seen.contains(&cp) {
@@ -1097,16 +1097,16 @@ impl Game {
                     let pa = placed[&p];
                     for j in g.joints_of(p) {
                         let Some(ji) = cdr.dom.get_by_ref(j) else { continue };
-                        if !studio_core::body::is_rigid_joint(&ji.class) || !studio_core::body::joint_enabled(cdr, j) {
+                        if !studio_server::body::is_rigid_joint(&ji.class) || !studio_server::body::joint_enabled(cdr, j) {
                             continue;
                         }
-                        let Some((a, b)) = studio_core::body::joint_parts(cdr, j) else { continue };
+                        let Some((a, b)) = studio_server::body::joint_parts(cdr, j) else { continue };
                         let other = if a == p { b } else if b == p { a } else { continue };
                         if placed.contains_key(&other) || !members.contains(&other) || anchored(other) {
                             continue;
                         }
                         let framed = (ji.class != "WeldConstraint" && ji.class != "RigidConstraint")
-                            .then(|| studio_core::body::joint_frames_for(cdr, ji))
+                            .then(|| studio_server::body::joint_frames_for(cdr, ji))
                             .flatten();
                         let xf = match framed {
                             Some((p0, _, c0, c1)) => {
@@ -1137,7 +1137,7 @@ impl Game {
         });
         let key = rbx_dom_weak::ustr("CFrame");
         for (r, xf) in writes {
-            let same = studio_render::scene::xform_of(cd, r)
+            let same = studio_renderer::scene::xform_of(cd, r)
                 .is_some_and(|o| (o.pos - xf.pos).length() < 1e-4 && o.rot.abs_diff_eq(xf.rot, 1e-5));
             if same {
                 continue;
@@ -1180,7 +1180,7 @@ impl Game {
         }
         out.humanoid = humanoid;
         {
-            let _scope = studio_core::bench::scope("hum_body_refresh");
+            let _scope = studio_server::bench::scope("hum_body_refresh");
             self.ensure_hum_body(model, root);
         }
         // A script moved the root (PivotTo, CFrame, either side): the body
@@ -1212,7 +1212,7 @@ impl Game {
                 ch.last_root = Some(xf);
             }
             let at = if held {
-                studio_render::scene::xform_of(&self.doc, root).or(ch.last_root)
+                studio_renderer::scene::xform_of(&self.doc, root).or(ch.last_root)
             } else {
                 None
             };
@@ -1240,7 +1240,7 @@ impl Game {
                 .as_ref()
                 .filter(|_| !char_server_owned)
                 .and_then(|s| s.other_doc.as_ref())
-                .and_then(|cd| cd.workspace().and_then(|w| studio_render::scene::f32_of(cd.prop(w, "Gravity"))))
+                .and_then(|cd| cd.workspace().and_then(|w| studio_renderer::scene::f32_of(cd.prop(w, "Gravity"))))
                 .filter(|g| g.is_finite())
         });
         let gravity = client_gravity.unwrap_or(server_gravity);
@@ -1370,7 +1370,7 @@ impl Game {
                         .clone()
                 })
                 .flatten()
-                .filter(|g| !g.is_empty() && g != studio_core::collision_groups::DEFAULT);
+                .filter(|g| !g.is_empty() && g != studio_server::collision_groups::DEFAULT);
             let g = peer_group
                 .or_else(|| {
                     s.map
@@ -1378,10 +1378,10 @@ impl Game {
                         .get(&root)
                         .filter(|_| !char_server_owned)
                         .and_then(|c| s.other_doc.as_ref().and_then(|cd| from(cd, *c)))
-                        .filter(|g| g != studio_core::collision_groups::DEFAULT)
+                        .filter(|g| g != studio_server::collision_groups::DEFAULT)
                 })
                 .or_else(|| from(&self.doc, root))
-                .unwrap_or_else(|| studio_core::collision_groups::DEFAULT.to_string());
+                .unwrap_or_else(|| studio_server::collision_groups::DEFAULT.to_string());
             s.physics.char_group = g;
         }
         let mut own: HashSet<Ref> = self
@@ -1409,7 +1409,7 @@ impl Game {
         // with the head. Studio 0.747, default R15 (Head.Size.Y 1.182): a
         // part's face is climbed from a root centre up to 1.1994 studs away
         // (1.2 × scale 1), a TrussPart from 1.8001 (the broad query).
-        let head_y = studio_render::scene::f32_of(self.doc.prop(model, "Scale")).unwrap_or(1.0);
+        let head_y = studio_renderer::scene::f32_of(self.doc.prop(model, "Scale")).unwrap_or(1.0);
         let anchored = self
             .play
             .as_ref()
@@ -1669,7 +1669,7 @@ impl Game {
                         .filter(|i| doc::is_a(&i.class, "BasePart"))
                         .filter_map(|i| {
                             let r = i.referent();
-                            studio_render::scene::xform_of(&self.doc, r).map(|x| (r, x))
+                            studio_renderer::scene::xform_of(&self.doc, r).map(|x| (r, x))
                         })
                         .collect();
                     s.physics.add_humanoid(&self.doc, model, root, &parts);
@@ -1739,11 +1739,11 @@ impl Game {
             let Some(s) = self.play.as_ref() else { return };
             for sensor in sensors {
                 // Enum.SensorUpdateType.Manual = 1; OnRead = 0 (default).
-                if studio_render::scene::enum_u32(self.doc.prop(sensor, "UpdateType")) == Some(1) {
+                if studio_renderer::scene::enum_u32(self.doc.prop(sensor, "UpdateType")) == Some(1) {
                     continue;
                 }
-                let mode = studio_render::scene::enum_u32(self.doc.prop(sensor, "SensorMode")).unwrap_or(0);
-                let search_dist = studio_render::scene::f32_of(self.doc.prop(sensor, "SearchDistance")).unwrap_or(0.0);
+                let mode = studio_renderer::scene::enum_u32(self.doc.prop(sensor, "SensorMode")).unwrap_or(0);
+                let search_dist = studio_renderer::scene::f32_of(self.doc.prop(sensor, "SearchDistance")).unwrap_or(0.0);
                 match mode {
                     // Enum.SensorMode.Floor (0) | ClassicFloor (2)
                     0 | 2 => {
@@ -1759,7 +1759,7 @@ impl Game {
                             let cf = Xform { pos: pt, rot: Mat3::IDENTITY }.to_cframe();
                             let nrm = rbx_dom_weak::types::Vector3::new(f.normal.x, f.normal.y, f.normal.z);
                             let mat = f.part
-                                .and_then(|p| studio_render::scene::enum_u32(self.doc.prop(p, "Material")))
+                                .and_then(|p| studio_renderer::scene::enum_u32(self.doc.prop(p, "Material")))
                                 .unwrap_or(256); // Enum.Material.Plastic
                             results.push((sensor, part, cf, nrm, mat));
                         } else {
@@ -1779,7 +1779,7 @@ impl Game {
                         } else {
                             (if shape.r6 { mech::CLIMB_REACH } else { mech::CLIMB_REACH_R15 }) * scale
                         };
-                        let height = studio_render::scene::f32_of(self.doc.prop(sensor, "LadderSearchOffset"))
+                        let height = studio_renderer::scene::f32_of(self.doc.prop(sensor, "LadderSearchOffset"))
                             .filter(|v| *v > 0.0)
                             .unwrap_or(shape.hip + shape.root_size.y * 0.5);
                         if let Some((part, pt, nrm_v)) =
@@ -1787,7 +1787,7 @@ impl Game {
                         {
                             let cf = Xform { pos: pt, rot: Mat3::IDENTITY }.to_cframe();
                             let nrm = rbx_dom_weak::types::Vector3::new(nrm_v.x, nrm_v.y, nrm_v.z);
-                            let mat = studio_render::scene::enum_u32(self.doc.prop(part, "Material")).unwrap_or(256);
+                            let mat = studio_renderer::scene::enum_u32(self.doc.prop(part, "Material")).unwrap_or(256);
                             results.push((sensor, part, cf, nrm, mat));
                         } else {
                             results.push((
@@ -1929,7 +1929,7 @@ impl Game {
             .descendants_of(model)
             .filter(|i| doc::is_a(&i.class, "BasePart"))
             .filter(|i| !matches!(i.name.as_str(), "HumanoidRootPart" | "Head" | "Torso" | "UpperTorso" | "LowerTorso"))
-            .filter(|i| studio_core::body::is_body_part_name(&i.name))
+            .filter(|i| studio_server::body::is_body_part_name(&i.name))
             .map(|i| i.referent())
             .collect();
         for r in limbs {
@@ -1973,7 +1973,7 @@ impl Game {
             let g = mine.and_then(|(cd, c)| cd.dom.get_by_ref(c)).and_then(|c| c.properties.get(&key)).or_else(|| i.properties.get(&key));
             groups.push((r, match g {
                 Some(Variant::String(g)) if !g.is_empty() => g.as_str(),
-                _ => studio_core::collision_groups::DEFAULT,
+                _ => studio_server::collision_groups::DEFAULT,
             }));
         }
         if let Some(ch) = s.character.as_ref().filter(|c| c.model == model) {
@@ -1995,7 +1995,7 @@ impl Game {
                     .or_else(|| i.properties.get(&key));
                 groups.push((r, match g {
                     Some(Variant::String(g)) if !g.is_empty() => g.as_str(),
-                    _ => studio_core::collision_groups::DEFAULT,
+                    _ => studio_server::collision_groups::DEFAULT,
                 }));
             }
         }
@@ -2010,7 +2010,7 @@ impl Game {
                 let g = i.properties.get(&key);
                 groups.push((cr, match g {
                     Some(Variant::String(g)) if !g.is_empty() => g.as_str(),
-                    _ => studio_core::collision_groups::DEFAULT,
+                    _ => studio_server::collision_groups::DEFAULT,
                 }));
             }
         }
@@ -2021,7 +2021,7 @@ impl Game {
     /// Where the SeatWeld holds the root: seat · C0 · C1⁻¹.
     pub(super) fn seat_root_xform(&self) -> Option<Xform> {
         let seat = self.play.as_ref()?.character.as_ref()?.seat?;
-        let xf = studio_render::scene::xform_of(&self.doc, seat)?;
+        let xf = studio_renderer::scene::xform_of(&self.doc, seat)?;
         let weld = self.doc.find_named(seat, "SeatWeld")?;
         let cf = |k: &str| match self.doc.prop(weld, k) {
             Some(Variant::CFrame(c)) => Xform::from_cframe(&c),
@@ -2079,7 +2079,7 @@ impl Game {
             members.iter().copied().filter(|p| mine(*p)).find_map(|p| {
                 g.joints_of(p).into_iter().find_map(|j| {
                     let ji = d.dom.get_by_ref(j)?;
-                    if !studio_core::body::is_rigid_joint_inst(d, j) || !studio_core::body::joint_enabled(d, j) {
+                    if !studio_server::body::is_rigid_joint_inst(d, j) || !studio_server::body::joint_enabled(d, j) {
                         return None;
                     }
                     // A seat's SeatWeld is the seat's (`update_seat`): getting
@@ -2088,14 +2088,14 @@ impl Game {
                     if ji.name == "SeatWeld" && d.class_of(ji.parent()).is_some_and(|c| c == "Seat" || c == "VehicleSeat") {
                         return None;
                     }
-                    let (a, b) = studio_core::body::joint_parts(d, j)?;
+                    let (a, b) = studio_server::body::joint_parts(d, j)?;
                     let other = if a == p { b } else if b == p { a } else { return None };
                     if mine(other) || !members.contains(&other) {
                         return None;
                     }
                     // other⁻¹ · p: Part1 = Part0 · C0 · Transform · C1⁻¹; a
                     // WeldConstraint keeps the offset its parts have.
-                    let frame = match (ji.class != "WeldConstraint").then(|| studio_core::body::joint_frames_for(d, ji)).flatten() {
+                    let frame = match (ji.class != "WeldConstraint").then(|| studio_server::body::joint_frames_for(d, ji)).flatten() {
                         Some((p0, _, c0, c1)) => {
                             let t = match ji.properties.get(&rbx_dom_weak::ustr("Transform")) {
                                 Some(Variant::CFrame(c)) => Xform::from_cframe(c),
@@ -2105,7 +2105,7 @@ impl Game {
                             if p0 == other { edge } else { cf_inv(&edge) }
                         }
                         None => {
-                            let (po, pp) = (studio_render::scene::xform_of(d, other)?, studio_render::scene::xform_of(d, p)?);
+                            let (po, pp) = (studio_renderer::scene::xform_of(d, other)?, studio_renderer::scene::xform_of(d, p)?);
                             cf_mul(&cf_inv(&po), &pp)
                         }
                     };
@@ -2117,11 +2117,11 @@ impl Game {
         let to_root = if part == root_d {
             identity
         } else {
-            let (pp, rp) = (studio_render::scene::xform_of(d, part)?, studio_render::scene::xform_of(d, root_d)?);
+            let (pp, rp) = (studio_renderer::scene::xform_of(d, part)?, studio_renderer::scene::xform_of(d, root_d)?);
             cf_mul(&cf_inv(&pp), &rp)
         };
         let other = to_world(other)?;
-        let at = studio_render::scene::xform_of(&self.doc, other)?;
+        let at = studio_renderer::scene::xform_of(&self.doc, other)?;
         Some((other, cf_mul(&cf_mul(&at, &frame), &to_root)))
     }
 
@@ -2199,8 +2199,8 @@ impl Game {
                 }
                 let rel = if is_constraint {
                     let (Some(x0), Some(x1)) = (
-                        studio_render::scene::xform_of(cd, p0),
-                        studio_render::scene::xform_of(cd, p1),
+                        studio_renderer::scene::xform_of(cd, p0),
+                        studio_renderer::scene::xform_of(cd, p1),
                     ) else {
                         continue;
                     };
@@ -2238,7 +2238,7 @@ impl Game {
             .descendants_of(model)
             .inspect(|_| seen += 1)
             .filter(|i| doc::is_a(&i.class, "BasePart"))
-            .filter_map(|i| studio_render::scene::xform_of(&self.doc, i.referent()).map(|x| (i.referent(), x)))
+            .filter_map(|i| studio_renderer::scene::xform_of(&self.doc, i.referent()).map(|x| (i.referent(), x)))
             .collect();
         // A tool equipped since the last frame still has its parts where they were
         // (Backpack, ReplicatedStorage…): built there, its handle would sit far off
@@ -2326,7 +2326,7 @@ impl Game {
             let have: HashSet<Ref> = parts.iter().map(|(r, _)| *r).collect();
             for &r in &ch.carried {
                 if !have.contains(&r) {
-                    if let Some(xf) = studio_render::scene::xform_of(&self.doc, r) {
+                    if let Some(xf) = studio_renderer::scene::xform_of(&self.doc, r) {
                         parts.push((r, xf));
                     }
                 }
@@ -2354,7 +2354,7 @@ impl Game {
         }
         s.physics.add_humanoid_with_client(&self.doc, model, root, &parts, overlay.as_ref());
         if let Some(ch) = s.character.as_mut() {
-            ch.last_root = studio_render::scene::xform_of(&self.doc, root);
+            ch.last_root = studio_renderer::scene::xform_of(&self.doc, root);
         }
     }
 
@@ -2385,8 +2385,8 @@ impl Game {
         let Some(s) = self.play.as_mut() else { return };
         let Some(ch) = s.character.as_mut() else { return };
         let root = ch.rig.root;
-        let client = s.map.s2c.get(&root).and_then(|c| s.other_doc.as_ref().and_then(|cd| studio_render::scene::xform_of(cd, *c)));
-        let server = studio_render::scene::xform_of(&self.doc, root);
+        let client = s.map.s2c.get(&root).and_then(|c| s.other_doc.as_ref().and_then(|cd| studio_renderer::scene::xform_of(cd, *c)));
+        let server = studio_renderer::scene::xform_of(&self.doc, root);
         ch.dynamic.roots_seen = Some((server, client));
     }
 
@@ -2410,8 +2410,8 @@ impl Game {
                 .s2c
                 .get(&root)
                 .filter(|_| !char_server_owned)
-                .and_then(|c| s.other_doc.as_ref().and_then(|cd| studio_render::scene::xform_of(cd, *c)));
-            let server = studio_render::scene::xform_of(&self.doc, root);
+                .and_then(|c| s.other_doc.as_ref().and_then(|cd| studio_renderer::scene::xform_of(cd, *c)));
+            let server = studio_renderer::scene::xform_of(&self.doc, root);
             let moved = |now: Option<Xform>, was: Option<Xform>| match (now, was) {
                 (Some(n), Some(w)) => ((n.pos - w.pos).length() > 1e-4 || !(n.rot - w.rot).abs_diff_eq(Mat3::ZERO, 1e-4)).then_some(n),
                 _ => None,
@@ -2506,12 +2506,12 @@ impl Game {
         let terrain_floor = |physics: &studio_physics::physics::Physics, root_pos: Vec3, shape: &studio_physics::physics::HumShape| -> u32 {
             physics
                 .terrain_material_under(root_pos - Vec3::Y * (shape.hip + shape.root_size.y * 0.5) + Vec3::Y * 0.1)
-                .and_then(|m| studio_engine::ltypes::LEnumItem::from_name("Material", studio_core::terrain::material_name(m)))
+                .and_then(|m| studio_engine::ltypes::LEnumItem::from_name("Material", studio_server::terrain::material_name(m)))
                 .map(|e| e.value)
                 .unwrap_or(256)
         };
         let doc_mat = |doc: &Document, r: Ref| -> u32 {
-            studio_render::scene::enum_u32(doc.prop(r, "Material")).unwrap_or(256)
+            studio_renderer::scene::enum_u32(doc.prop(r, "Material")).unwrap_or(256)
         };
         // Humanoid.FloorMaterial is ReadOnly + NotReplicated in Roblox: each
         // side samples the floor material locally in its own DataModel / world,
@@ -2605,10 +2605,10 @@ impl Game {
                         .get(&p)
                         .copied()
                         .filter(|&cr| cdoc.exists(cr))
-                        .map(|cr| studio_render::scene::enum_u32(cdoc.prop(cr, "Material")).unwrap_or(256))
+                        .map(|cr| studio_renderer::scene::enum_u32(cdoc.prop(cr, "Material")).unwrap_or(256))
                         .unwrap_or(server_floor),
                 };
-                let cur = studio_render::scene::enum_u32(cdoc.prop(c_hum, "FloorMaterial"))
+                let cur = studio_renderer::scene::enum_u32(cdoc.prop(c_hum, "FloorMaterial"))
                     .unwrap_or(mech::MATERIAL_AIR);
                 if slot_floor != cur {
                     let v = Variant::Enum(rbx_dom_weak::types::Enum::from_u32(slot_floor));
@@ -3009,12 +3009,12 @@ mod anchored_root_tests {
         );
         tick(&mut game, 90);
         let root = game.play.as_ref().and_then(|s| s.character.as_ref()).map(|c| c.rig.root).expect("a character");
-        fn server(game: &Game) -> &studio_core::doc::Document {
+        fn server(game: &Game) -> &studio_server::doc::Document {
             let s = game.play.as_ref().expect("playing");
             if s.showing == Side::Client { s.other_doc.as_ref().expect("the server DataModel") } else { &game.doc }
         }
         let deck = server(&game).find_named(server(&game).workspace().unwrap(), "Deck").expect("the deck");
-        let at = |game: &Game, r: rbx_dom_weak::types::Ref| studio_render::scene::xform_of(server(game), r).expect("a part");
+        let at = |game: &Game, r: rbx_dom_weak::types::Ref| studio_renderer::scene::xform_of(server(game), r).expect("a part");
         let stand = at(&game, root).pos.y;
         assert!(stand > 305.0 && stand < 308.0, "standing on the deck at {stand}");
         assert_eq!(
@@ -3103,7 +3103,7 @@ mod anchored_root_tests {
         let y = |game: &Game| {
             let s = game.play.as_ref().expect("playing");
             let d = if s.showing == Side::Client { s.other_doc.as_ref().expect("the server DataModel") } else { &game.doc };
-            studio_render::scene::xform_of(d, root).expect("the root").pos.y
+            studio_renderer::scene::xform_of(d, root).expect("the root").pos.y
         };
         let stand = y(&game);
         assert_eq!(

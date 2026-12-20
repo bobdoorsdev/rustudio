@@ -31,8 +31,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use egui::RichText;
 use studio_account::CloudOrigin;
-use studio_core::doc::{DocKind, Document};
-use studio_core::time::{Duration, Instant};
+use studio_server::doc::{DocKind, Document};
+use studio_server::time::{Duration, Instant};
 use studio_engine::theme;
 use serde::{Deserialize, Serialize};
 
@@ -394,7 +394,7 @@ pub fn autosave_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("STUDIO_AUTOSAVE_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
-    studio_core::paths::autosaves()
+    studio_server::paths::autosaves()
 }
 
 /// Effective autosave interval from Studio Settings (or `STUDIO_AUTOSAVE_INTERVAL_SECS` override).
@@ -414,7 +414,7 @@ pub fn autosave_interval() -> Duration {
 pub fn open_folder(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     if std::env::var_os("STUDIO_NO_OPEN").is_none() {
-        studio_core::platform::open_path(dir)?;
+        studio_server::platform::open_path(dir)?;
     }
     Ok(())
 }
@@ -649,7 +649,7 @@ impl Editor {
     #[cfg(not(target_arch = "wasm32"))]
     fn prepare_autosave_snapshot(
         &mut self,
-    ) -> Option<(studio_core::doc::SaveSnapshot, RecoveryMeta, PathBuf, PathBuf)> {
+    ) -> Option<(studio_server::doc::SaveSnapshot, RecoveryMeta, PathBuf, PathBuf)> {
         self.game.sync_camera_to_doc();
         let snapshot = self.with_restored_anim_pose(|ed| ed.game.doc.save_snapshot_async());
         let doc = &self.game.doc;
@@ -1707,7 +1707,7 @@ fn now_unix_secs() -> u64 {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn write_autosave_save_snapshot(
-    snapshot: studio_core::doc::SaveSnapshot,
+    snapshot: studio_server::doc::SaveSnapshot,
     mut meta: RecoveryMeta,
     data_path: &Path,
     m_path: &Path,
@@ -1736,7 +1736,7 @@ pub fn write_autosave_snapshot(
 #[cfg(not(target_arch = "wasm32"))]
 fn encode_recovery(dom: &rbx_dom_weak::WeakDom, roots: &[rbx_dom_weak::types::Ref]) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    studio_core::doc::local_to_writer(dom, roots, false, &mut bytes)
+    studio_server::doc::local_to_writer(dom, roots, false, &mut bytes)
         .map_err(|e| format!("encode error: {e}"))?;
     Ok(bytes)
 }
@@ -1870,7 +1870,7 @@ fn clean_stale_temps(dir: &Path) {
             .split('-')
             .next()
             .and_then(|p| p.parse::<u32>().ok())
-            .is_some_and(|pid| pid != std::process::id() && !studio_core::platform::process_alive(pid));
+            .is_some_and(|pid| pid != std::process::id() && !studio_server::platform::process_alive(pid));
         let old = entry
             .metadata()
             .and_then(|m| m.modified())
@@ -1927,7 +1927,7 @@ pub fn scan_and_clean_dir(root: &Path, current_active_id: Option<&str>) -> Vec<R
                 continue;
             }
             let is_current_session = current_active_id == Some(meta.id.as_str());
-            let owner_alive = is_current_session || studio_core::platform::process_alive(meta.pid);
+            let owner_alive = is_current_session || studio_server::platform::process_alive(meta.pid);
 
             // Prune expired dismissed entries whose owner is dead.
             if meta.dismissed

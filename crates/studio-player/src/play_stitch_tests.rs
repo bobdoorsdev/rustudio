@@ -48,7 +48,7 @@ return M
 fn place(server_authority: bool) -> Game {
     let mut game = Game::new(None);
     if server_authority {
-        studio_core::authority::set_server(&mut game.doc);
+        studio_server::authority::set_server(&mut game.doc);
     } else {
         // (Deferred signals, as Studio's new places: classic BindToSimulation
         // runs on both sides then.)

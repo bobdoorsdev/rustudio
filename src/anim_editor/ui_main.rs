@@ -289,7 +289,7 @@ pub fn show_animation_editor_panel(
     // Column 2: Draggable TrackListBorder splitter (2px visual / wider touch hit area)
     // ------------------------------------------------------------------------
     ui.painter().rect_filled(splitter_rect, 0.0, theme.border);
-    let touch_pad = if studio_core::studio_settings::mobile_ui() { 11.0 } else { 2.0 };
+    let touch_pad = if studio_server::studio_settings::mobile_ui() { 11.0 } else { 2.0 };
     let splitter_hit = Rect::from_min_max(
         Pos2::new(splitter_rect.min.x - touch_pad, splitter_rect.min.y),
         Pos2::new(splitter_rect.max.x + touch_pad, splitter_rect.max.y),

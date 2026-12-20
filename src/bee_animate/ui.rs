@@ -5,10 +5,10 @@ use egui::{
     Ui, Vec2,
 };
 use glam::{EulerRot, Mat3, Quat};
-use studio_core::doc::Document;
-use studio_core::math::Xform;
+use studio_server::doc::Document;
+use studio_server::math::Xform;
 use studio_engine::{theme as st, ti};
-use studio_render::camera::Camera;
+use studio_renderer::camera::Camera;
 
 use super::timeline::group;
 use crate::anim_editor::constants::{

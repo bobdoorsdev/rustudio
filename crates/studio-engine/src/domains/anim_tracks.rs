@@ -32,7 +32,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use rustc_hash::FxHashSet;
-use studio_core::doc::{Mark, Marks, Reader};
+use studio_server::doc::{Mark, Marks, Reader};
 
 #[path = "anim_graph.rs"]
 mod anim_graph;
@@ -72,7 +72,7 @@ use mlua::{Function, Lua, Table, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, Ustr};
 
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 struct Key {
@@ -358,7 +358,7 @@ enum DecodedClip {
 }
 
 thread_local! {
-    static PARSED_CLIPS: std::cell::RefCell<studio_core::asset_work::Jobs<Option<DecodedClip>>> =
+    static PARSED_CLIPS: std::cell::RefCell<studio_server::asset_work::Jobs<Option<DecodedClip>>> =
         std::cell::RefCell::new(Default::default());
 }
 
@@ -620,7 +620,7 @@ fn parse_kfs_from_doc(d: &Document, kfs: Ref) -> ParsedKfs {
 }
 
 fn decode_and_parse_clip(bytes: &[u8]) -> Option<DecodedClip> {
-    let dom = studio_core::doc::Document::decode(bytes).ok()?;
+    let dom = studio_server::doc::Document::decode(bytes).ok()?;
     let d = Document::from_weak_dom(dom);
     let root = d.dom.root_ref();
     // Match `model:FindFirstChildWhichIsA("KeyframeSequence", true)` (DFS order).
@@ -803,19 +803,19 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
             return Ok(None);
         }
     }
-    let bytes = match studio_core::assets::public_prefetch(n) {
-        studio_core::assets::Fetch::Ready(b) => b,
-        studio_core::assets::Fetch::Pending => return Ok(Some((None, true))),
-        studio_core::assets::Fetch::Unavailable(_) => return Ok(None),
+    let bytes = match studio_server::assets::public_prefetch(n) {
+        studio_server::assets::Fetch::Ready(b) => b,
+        studio_server::assets::Fetch::Pending => return Ok(Some((None, true))),
+        studio_server::assets::Fetch::Unavailable(_) => return Ok(None),
     };
-    let Ok(dom) = studio_core::doc::Document::decode(&bytes) else {
+    let Ok(dom) = studio_server::doc::Document::decode(&bytes) else {
         return Ok(None);
     };
-    let tmp = studio_core::doc::Document::from_template_dom(dom, String::new());
+    let tmp = studio_server::doc::Document::from_template_dom(dom, String::new());
     let kfs = tmp
         .dom
         .descendants()
-        .find(|i| studio_core::doc::is_a(&i.class, "KeyframeSequence"))
+        .find(|i| studio_server::doc::is_a(&i.class, "KeyframeSequence"))
         .map(|i| i.referent());
     let Some(kfs) = kfs else {
         return Ok(None);
@@ -841,7 +841,7 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
     let mut numbers_linear = true;
 
     fn walk_poses(
-        d: &studio_core::doc::Document,
+        d: &studio_server::doc::Document,
         parent: Ref,
         parent_name: Ustr,
         t: f64,
@@ -855,7 +855,7 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
         for &c in i.children() {
             let Some(ci) = d.dom.get_by_ref(c) else { continue };
             let cname = ustr(&ci.name);
-            if studio_core::doc::is_a(&ci.class, "NumberPose") {
+            if studio_server::doc::is_a(&ci.class, "NumberPose") {
                 let style = enum_name(d.prop(c, "EasingStyle"), "PoseEasingStyle", "Linear");
                 if style.as_str() != "Linear" {
                     *numbers_linear = false;
@@ -881,7 +881,7 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
                 walk_poses(d, c, parent_name, t, keys, facs, numbers_linear, enum_name, num);
                 continue;
             }
-            if studio_core::doc::is_a(&ci.class, "Pose") {
+            if studio_server::doc::is_a(&ci.class, "Pose") {
                 if num(d.prop(c, "Weight"), 1.0) > 0.0 {
                     let cf = match d.prop(c, "CFrame") {
                         Some(Variant::CFrame(cf)) => Xform::from_cframe(&cf),
@@ -907,7 +907,7 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
     if let Some(ki) = tmp.dom.get_by_ref(kfs) {
         for &k in ki.children() {
             let Some(kk) = tmp.dom.get_by_ref(k) else { continue };
-            if !studio_core::doc::is_a(&kk.class, "Keyframe") {
+            if !studio_server::doc::is_a(&kk.class, "Keyframe") {
                 continue;
             }
             let t = num(tmp.prop(k, "Time"), 0.0);
@@ -916,7 +916,7 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
                 .children()
                 .iter()
                 .filter_map(|m| tmp.dom.get_by_ref(*m))
-                .filter(|m| studio_core::doc::is_a(&m.class, "KeyframeMarker"))
+                .filter(|m| studio_server::doc::is_a(&m.class, "KeyframeMarker"))
                 .map(|m| {
                     let v = match tmp.prop(m.referent(), "Value") {
                         Some(Variant::String(s)) => s,
@@ -954,7 +954,7 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
             ki.children()
                 .iter()
                 .copied()
-                .find(|c| tmp.class_of(*c).is_some_and(|cl| studio_core::doc::is_a(&cl, "AnimationRigData")))
+                .find(|c| tmp.class_of(*c).is_some_and(|cl| studio_server::doc::is_a(&cl, "AnimationRigData")))
         })
         .and_then(|r| super::anim_retarget::clip_rig(&tmp, r).map(Rc::new));
 
@@ -984,13 +984,13 @@ fn try_load_kfs_native(lua: &Lua, id: &str) -> mlua::Result<Option<(Option<Rc<Se
 /// track's Length is 0 until its clip is in). A character arriving with
 /// a dozen clips loaded them all in one frame.
 fn load(lua: &Lua, id: &str) -> mlua::Result<(Option<Rc<Seq>>, bool)> {
-    let budgeted = !rbx_dom_weak::deterministic() && !studio_core::assets::sync_decode();
+    let budgeted = !rbx_dom_weak::deterministic() && !studio_server::assets::sync_decode();
     {
         let t = tracks(lua);
         if let Some(s) = t.seqs.get(id) {
             return Ok((Some(s.clone()), false));
         }
-        if budgeted && t.load_step == t.steps && t.load_ms >= studio_core::mech::ANIM_LOAD_BUDGET_MS {
+        if budgeted && t.load_step == t.steps && t.load_ms >= studio_server::mech::ANIM_LOAD_BUDGET_MS {
             return Ok((None, true));
         }
     }
@@ -1018,17 +1018,17 @@ fn load(lua: &Lua, id: &str) -> mlua::Result<(Option<Rc<Seq>>, bool)> {
             Some(_) => {}
         }
     }
-    let _s = studio_core::bench::scope("anim_seq_load");
-    let started = studio_core::time::Instant::now();
+    let _s = studio_server::bench::scope("anim_seq_load");
+    let started = studio_server::time::Instant::now();
     // Fast path for downloaded numeric animation assets: decode and parse
     // KeyframeSequences completely on the asset worker thread without copying
     // thousands of Pose instances into WeakDom or constructing Lua tables.
     if let Some(n) = asset {
         if !registered {
-            match studio_core::assets::public_prefetch(n) {
-                studio_core::assets::Fetch::Pending if !rbx_dom_weak::deterministic() => return Ok((None, true)),
-                studio_core::assets::Fetch::Pending => {}
-                studio_core::assets::Fetch::Ready(bytes) => {
+            match studio_server::assets::public_prefetch(n) {
+                studio_server::assets::Fetch::Pending if !rbx_dom_weak::deterministic() => return Ok((None, true)),
+                studio_server::assets::Fetch::Pending => {}
+                studio_server::assets::Fetch::Ready(bytes) => {
                     let parsed = if !budgeted {
                         decode_and_parse_clip(&bytes)
                     } else {
@@ -1068,7 +1068,7 @@ fn load(lua: &Lua, id: &str) -> mlua::Result<(Option<Rc<Seq>>, bool)> {
                         None => {}
                     }
                 }
-                studio_core::assets::Fetch::Unavailable(_) => {}
+                studio_server::assets::Fetch::Unavailable(_) => {}
             }
         }
     }
@@ -1090,7 +1090,7 @@ fn load(lua: &Lua, id: &str) -> mlua::Result<(Option<Rc<Seq>>, bool)> {
     // STUDIO_DETERMINISTIC=1 (test runs): wait for the asset (it arrives on a background
     // thread at wall-clock time), so a track starts on the same frame on every run.
     if rbx_dom_weak::deterministic() {
-        let t0 = studio_core::time::Instant::now();
+        let t0 = studio_server::time::Instant::now();
         while still && matches!(seq, Value::Nil) && t0.elapsed() < std::time::Duration::from_secs(20) {
             std::thread::sleep(std::time::Duration::from_millis(10));
             (seq, still) = f.call(id)?;
@@ -1730,7 +1730,7 @@ fn animation_settings(lua: &Lua) -> mlua::Result<(bool, bool)> {
         let w = world(lua)?;
         let d = w.d();
         let Some(ws) = d.workspace() else { return Ok((false, false)) };
-        let attributes = d.dom.get_by_ref(ws).and_then(|i| i.properties.get(&studio_core::ukey!("Attributes")));
+        let attributes = d.dom.get_by_ref(ws).and_then(|i| i.properties.get(&studio_server::ukey!("Attributes")));
         let legacy = matches!(attributes, Some(Variant::Attributes(a))
             if matches!(a.get("RbxLegacyAnimationBlending"), Some(Variant::Bool(true))));
         (ws, legacy)
@@ -1747,7 +1747,7 @@ fn animation_settings(lua: &Lua) -> mlua::Result<(bool, bool)> {
     }
     let mode = match mode {
         Some(m) => m,
-        None => studio_render::scene::enum_u32(world(lua)?.d().prop(ws, "Retargeting")).unwrap_or(0),
+        None => studio_renderer::scene::enum_u32(world(lua)?.d().prop(ws, "Retargeting")).unwrap_or(0),
     };
     Ok((mode == 2 || mode == 0, legacy))
 }
@@ -1770,7 +1770,7 @@ fn retargeter_for(lua: &Lua, seq: &Rc<Seq>, rig: Ref) -> mlua::Result<Option<Rc<
                 let humanoid = d.dom.get_by_ref(rig).and_then(|m| {
                     m.children().iter().copied().find(|c| d.class_of(*c).is_some_and(|k| k == "Humanoid"))
                 });
-                let r15 = humanoid.is_some_and(|h| studio_render::scene::enum_u32(d.prop(h, "RigType")) == Some(1));
+                let r15 = humanoid.is_some_and(|h| studio_renderer::scene::enum_u32(d.prop(h, "RigType")) == Some(1));
                 let root = d.dom.get_by_ref(rig).and_then(|m| {
                     m.children().iter().copied().find(|c| d.dom.get_by_ref(*c).is_some_and(|i| i.name == "HumanoidRootPart"))
                 });
@@ -1849,7 +1849,7 @@ fn joints_of(lua: &Lua, rig: Ref) -> mlua::Result<RigBindings> {
                 }
             }
         }
-        let Some((p0, p1, _, _)) = studio_core::body::joint_frames(d, i.referent()) else {
+        let Some((p0, p1, _, _)) = studio_server::body::joint_frames(d, i.referent()) else {
             continue;
         };
         if root_part.is_none() {
@@ -1860,13 +1860,13 @@ fn joints_of(lua: &Lua, rig: Ref) -> mlua::Result<RigBindings> {
             continue;
         };
         let name = (ustr(&parent.name), ustr(&child.name));
-        let enabled = studio_core::body::joint_enabled(d, i.referent());
+        let enabled = studio_server::body::joint_enabled(d, i.referent());
         if enabled {
             // If an enabled duplicate exists for this channel, drop any earlier disabled ones
             // while keeping all enabled Motor6Ds with the same endpoint names.
-            out.retain(|b| b.name != name || studio_core::body::joint_enabled(d, b.instance));
+            out.retain(|b| b.name != name || studio_server::body::joint_enabled(d, b.instance));
             out.push(BoundJoint { name, instance: i.referent(), unqualified: true });
-        } else if !out.iter().any(|b| b.name == name && studio_core::body::joint_enabled(d, b.instance)) {
+        } else if !out.iter().any(|b| b.name == name && studio_server::body::joint_enabled(d, b.instance)) {
             out.push(BoundJoint { name, instance: i.referent(), unqualified: true });
         }
     }
@@ -2496,7 +2496,7 @@ pub fn step_animator(lua: &Lua, animator: Ref, dt: f64) -> mlua::Result<()> {
 }
 
 /// Whether `r` is inside the Workspace or a WorldModel.
-fn under_world_root(d: &studio_core::doc::Document, r: Ref) -> bool {
+fn under_world_root(d: &studio_server::doc::Document, r: Ref) -> bool {
     let mut cur = d.dom.get_by_ref(r).map_or_else(Ref::none, |i| i.parent());
     while let Some(i) = d.dom.get_by_ref(cur) {
         if matches!(i.class.as_str(), "Workspace" | "WorldModel") {
@@ -2509,15 +2509,15 @@ fn under_world_root(d: &studio_core::doc::Document, r: Ref) -> bool {
 
 /// Whether `rig` holds a joint an Animator poses (a Motor6D or another
 /// JointInstance, a Bone, an AnimationConstraint).
-fn has_joint(d: &studio_core::doc::Document, rig: Ref) -> bool {
+fn has_joint(d: &studio_server::doc::Document, rig: Ref) -> bool {
     d.dom.descendants_of(rig).any(|i| {
-        matches!(i.class.as_str(), "Bone" | "AnimationConstraint") || studio_core::doc::is_a(i.class.as_str(), "JointInstance")
+        matches!(i.class.as_str(), "Bone" | "AnimationConstraint") || studio_server::doc::is_a(i.class.as_str(), "JointInstance")
     })
 }
 
 fn step_filtered(lua: &Lua, only_owner: Option<Ref>, dt: f64) -> mlua::Result<()> {
-    let _animator = studio_core::bench::scope("animator");
-    let advance = studio_core::bench::scope("anim_tracks_advance");
+    let _animator = studio_server::bench::scope("animator");
+    let advance = studio_server::bench::scope("anim_tracks_advance");
     let (mut order, mut by_rig, mut track_vecs, mut rig_at, mut pose_tracks, mut rigs, mut history) = {
         let mut t = tracks(lua);
         if only_owner.is_none() && t.replay.as_ref().is_some_and(FxHashSet::is_empty) {
@@ -2651,7 +2651,7 @@ fn step_filtered(lua: &Lua, only_owner: Option<Ref>, dt: f64) -> mlua::Result<()
         }
     }
     drop(advance);
-    let _pose = studio_core::bench::scope("anim_tracks_pose");
+    let _pose = studio_server::bench::scope("anim_tracks_pose");
     let dirty = if by_rig.is_empty() {
         FxHashSet::default()
     } else {
@@ -2771,9 +2771,9 @@ fn step_filtered(lua: &Lua, only_owner: Option<Ref>, dt: f64) -> mlua::Result<()
             match d.dom.get_by_ref(*rig) {
                 Some(inst)
                     if inst.class == "Model"
-                        || studio_core::doc::is_a(inst.class.as_str(), "Model") =>
+                        || studio_server::doc::is_a(inst.class.as_str(), "Model") =>
                 {
-                    match inst.properties.get(&studio_core::ukey!("Scale")) {
+                    match inst.properties.get(&studio_server::ukey!("Scale")) {
                         Some(Variant::Float32(v)) => *v,
                         Some(Variant::Float64(v)) => *v as f32,
                         _ => 1.0,
@@ -2811,7 +2811,7 @@ fn step_filtered(lua: &Lua, only_owner: Option<Ref>, dt: f64) -> mlua::Result<()
         // The worker input contains only immutable keyframes and numeric
         // blend parameters. Lua callbacks, curves and writes stay ordered.
         use rapier3d::rayon::prelude::*;
-        let _worker = studio_core::bench::scope("anim_keyframes_parallel");
+        let _worker = studio_server::bench::scope("anim_keyframes_parallel");
         let native_tracks_ref = native_tracks.as_slice();
         let poses = pool.install(|| {
             inputs
@@ -3056,7 +3056,7 @@ pub fn has_local_track(lua: &Lua, animator: Ref, asset_id: &str) -> bool {
     }
     let Ok(w) = crate::runtime::world(lua) else { return false };
     anim_refs.into_iter().any(|a| {
-        studio_render::scene::content_string(w.d().prop(a, "AnimationId"))
+        studio_renderer::scene::content_string(w.d().prop(a, "AnimationId"))
             .is_some_and(|id| anim_id_key(&id) == want)
     })
 }
@@ -3472,7 +3472,7 @@ pub(super) fn test_clock_snapshot(lua: &Lua, animator: Value) -> mlua::Result<ml
     frame.instances.insert(
         me_ref(&animator).unwrap(),
         InstanceSnapshot {
-            class: studio_core::ukey!("Animator"),
+            class: studio_server::ukey!("Animator"),
             props: Default::default(),
             attrs: Default::default(),
             physics: None,
@@ -3502,10 +3502,10 @@ mod tests {
     #[test]
     fn manual_edit_step_renews_clip_load_budget() {
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Edit));
+        rt.enter(World::new(studio_server::doc::Document::new_place(), RunMode::Edit));
         rt.bind_globals().unwrap();
         // Spend the preceding step's budget without timing a real decode.
-        let budget = studio_core::mech::ANIM_LOAD_BUDGET_MS;
+        let budget = studio_server::mech::ANIM_LOAD_BUDGET_MS;
         tracks(&rt.lua).load_ms = budget;
         let chunk = rt.lua.load(r#"
             local rig = Instance.new("Model", workspace)

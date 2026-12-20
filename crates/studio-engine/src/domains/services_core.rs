@@ -9,7 +9,7 @@
 //!
 //! Flag values: the values measured in Studio (`studio_fast_flag` /
 //! `studio_fast_int`) first, then Roblox's served client flags when Play
-//! loaded them (studio_core::client_flags), else the default a CoreScript
+//! loaded them (studio_server::client_flags), else the default a CoreScript
 //! gives (`DefineFastFlag(name, default)`), and a flag nothing defined reads
 //! false / 0 / "" (estimate: the engine's own C++ flags are unknown here).
 //! Engine features answer false: they gate engine API newer than what
@@ -90,11 +90,11 @@ pub(super) fn install(lua: &Lua, rs: &Table) -> mlua::Result<()> {
     )?;
     rs.set(
         "third_party_purchase_allowed",
-        lua.create_function(|_, ()| Ok(studio_core::experience_security::third_party_sales_allowed()))?,
+        lua.create_function(|_, ()| Ok(studio_server::experience_security::third_party_sales_allowed()))?,
     )?;
     rs.set(
         "third_party_teleport_allowed",
-        lua.create_function(|_, ()| Ok(studio_core::experience_security::third_party_teleports_allowed()))?,
+        lua.create_function(|_, ()| Ok(studio_server::experience_security::third_party_teleports_allowed()))?,
     )?;
     let m: Table = lua.load(include_str!("services_core.luau")).set_name("=studio.services.core").call(rs.clone())?;
     lua.set_named_registry_value("svc_core_impl", m)
@@ -146,7 +146,7 @@ fn app_storage_init(map: &mut Option<HashMap<String, String>>) -> &mut HashMap<S
     map.get_or_insert_with(|| {
         #[cfg(not(target_arch = "wasm32"))]
         if !cfg!(test) {
-            let path = studio_core::assets::cache_dir().join("core-app-storage.json");
+            let path = studio_server::assets::cache_dir().join("core-app-storage.json");
             if let Ok(text) = std::fs::read_to_string(&path) {
                 if let Ok(parsed) = serde_json::from_str::<HashMap<String, String>>(&text) {
                     return parsed;
@@ -171,7 +171,7 @@ fn app_storage_set(key: &str, val: &str) {
     map.insert(key.to_string(), val.to_string());
     #[cfg(not(target_arch = "wasm32"))]
     if !cfg!(test) {
-        let dir = studio_core::assets::cache_dir();
+        let dir = studio_server::assets::cache_dir();
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("core-app-storage.json");
         if let Ok(json) = serde_json::to_string_pretty(map) {
@@ -185,7 +185,7 @@ fn app_storage_flush() {
     if !cfg!(test) {
         let mut guard = APP_STORAGE.lock().unwrap_or_else(|e| e.into_inner());
         let map = app_storage_init(&mut guard);
-        let dir = studio_core::assets::cache_dir();
+        let dir = studio_server::assets::cache_dir();
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("core-app-storage.json");
         if let Ok(json) = serde_json::to_string_pretty(map) {
@@ -409,9 +409,9 @@ fn place_id(lua: &Lua) -> mlua::Result<i64> {
 }
 
 /// Roblox's served value of fast flag `name`, of `like`'s kind
-/// (studio_core::client_flags, loaded when the CoreScripts start).
+/// (studio_server::client_flags, loaded when the CoreScripts start).
 fn served_flag(lua: &Lua, name: &str, like: &Fast) -> mlua::Result<Option<Fast>> {
-    let Some(f) = studio_core::client_flags::current() else { return Ok(None) };
+    let Some(f) = studio_server::client_flags::current() else { return Ok(None) };
     let place = place_id(lua)?;
     Ok(match like {
         Fast::Flag(_) => f.flag(name, place).map(Fast::Flag),
@@ -449,8 +449,8 @@ pub(super) fn get_global_flag(lua: &Lua, method: &str, flag: &str) -> mlua::Resu
         Some(Fast::Flag(b)) => b.to_string(),
         None => if let Some(i) = studio_fast_int(flag) {
             i.to_string()
-        } else if let Some(s) = studio_core::client_flags::current().and_then(|f| {
-            use studio_core::client_flags::Kind;
+        } else if let Some(s) = studio_server::client_flags::current().and_then(|f| {
+            use studio_server::client_flags::Kind;
             let place = place_id(lua).unwrap_or(0);
             [Kind::Str, Kind::Int, Kind::Flag].iter().find_map(|k| f.raw(*k, flag, place)).map(|s| s.to_string())
         }) {
@@ -464,7 +464,7 @@ pub(super) fn get_global_flag(lua: &Lua, method: &str, flag: &str) -> mlua::Resu
                 "StudioSearchWithoutInsertionTimeSeconds" => "60".to_string(),
                 "FileMaxSizeBytes" => "20971520".to_string(),
                 // The player's compiled-in default (engine_flags.rs `engine_variable`).
-                _ => studio_core::engine_flags::engine_variable(flag).unwrap_or_default().to_string(),
+                _ => studio_server::engine_flags::engine_variable(flag).unwrap_or_default().to_string(),
             }
         },
     };
@@ -649,7 +649,7 @@ pub(super) fn call(lua: &Lua, owner: &str, name: &str, args: &MultiValue) -> mlu
         }
         "LoadLocalAsset" => {
             let uri = name_arg(args, name)?;
-            let bytes = if let Some(b) = studio_core::studio_vfs::read_uri(&uri) {
+            let bytes = if let Some(b) = studio_server::studio_vfs::read_uri(&uri) {
                 b.as_ref().clone()
             } else {
                 #[cfg(target_arch = "wasm32")]
@@ -658,12 +658,12 @@ pub(super) fn call(lua: &Lua, owner: &str, name: &str, args: &MultiValue) -> mlu
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 {
-                    let path = studio_core::assets::resolve(&uri, None)
+                    let path = studio_server::assets::resolve(&uri, None)
                         .ok_or_else(|| rt_err(format!("LoadLocalAsset: could not resolve '{uri}'")))?;
                     std::fs::read(&path).map_err(|e| rt_err(format!("LoadLocalAsset {uri}: {e}")))?
                 }
             };
-            let mut dom = studio_core::doc::Document::decode(&bytes)
+            let mut dom = studio_server::doc::Document::decode(&bytes)
                 .map_err(|e| rt_err(format!("LoadLocalAsset {uri}: {e}")))?;
             let first = dom
                 .root()
@@ -686,7 +686,7 @@ pub(super) fn call(lua: &Lua, owner: &str, name: &str, args: &MultiValue) -> mlu
         }
         "GetLocalFileContents" => {
             let uri = name_arg(args, name)?;
-            let bytes = if let Some(b) = studio_core::studio_vfs::read_uri(&uri) {
+            let bytes = if let Some(b) = studio_server::studio_vfs::read_uri(&uri) {
                 b.as_ref().clone()
             } else {
                 #[cfg(target_arch = "wasm32")]
@@ -695,7 +695,7 @@ pub(super) fn call(lua: &Lua, owner: &str, name: &str, args: &MultiValue) -> mlu
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 {
-                    let path = studio_core::assets::resolve(&uri, None)
+                    let path = studio_server::assets::resolve(&uri, None)
                         .ok_or_else(|| rt_err(format!("GetLocalFileContents: could not resolve '{uri}'")))?;
                     std::fs::read(&path).map_err(|e| rt_err(format!("GetLocalFileContents {uri}: {e}")))?
                 }

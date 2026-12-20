@@ -45,9 +45,9 @@ use mlua::{Lua, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use super::util::*;
-use studio_core::doc;
+use studio_server::doc;
 use crate::ltypes::*;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 /// One drag in progress (per document: the server's).
@@ -128,7 +128,7 @@ pub fn event_args(
 }
 
 fn enum_or(d: &doc::Document, r: Ref, k: &str, def: u32) -> u32 {
-    studio_render::scene::enum_u32(d.prop(r, k)).unwrap_or(def)
+    studio_renderer::scene::enum_u32(d.prop(r, k)).unwrap_or(def)
 }
 
 /// The reference frame now (GetReferenceFrame's rule).

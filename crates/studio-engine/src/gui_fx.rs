@@ -16,7 +16,7 @@
 //!   lighten; TimeScale; LockedToParent keeps them in the parent's frame;
 //!   flipbooks (Grid2x2 / 4x4 / 8x8 / Custom, Loop / OneShot / PingPong /
 //!   Random at FlipbookFramerate).
-//! - UIBlur uses the Studio 0.750 backdrop presets in studio-render.
+//! - UIBlur uses the Studio 0.750 backdrop presets in studio-renderer.
 
 use egui::epaint::Vertex;
 use egui::Shape;
@@ -138,7 +138,7 @@ impl Gui {
     /// Once a frame, before walking: the frame time and the scripts'
     /// Emit / Clear calls.
     pub(super) fn fx_frame(&mut self, doc: &Document) {
-        let now = studio_core::time::Instant::now();
+        let now = studio_server::time::Instant::now();
         let dt = self
             .p2d_clock
             .map(|t| now.duration_since(t).as_secs_f32().min(0.1))
@@ -894,7 +894,7 @@ impl Walk<'_, '_> {
     /// Emit just the mask. The renderer samples the backdrop after z-sort,
     /// canvas transforms and clipping, immediately before drawing this mesh.
     pub(super) fn blur(&mut self, host: Ref, rect: Rect, me: &Down, radii: [f32; 4], gradient: Option<Ref>) {
-        use studio_core::beta;
+        use studio_server::beta;
         if self.screen.is_none() || !rect.is_positive() || !beta::enabled(&beta::UI_BLUR) {
             return;
         }
@@ -904,7 +904,7 @@ impl Walk<'_, '_> {
         if alpha <= 0. || !blur_supported(d, host) { return; }
         let Some(rs) = self.input.render_state else { return };
         let strength = enum_u32(eff_prop(d, b, "Strength")).unwrap_or(2);
-        let texture = studio_render::ui_blur::marker(rs, super::share().blur_detail, strength);
+        let texture = studio_renderer::ui_blur::marker(rs, super::share().blur_detail, strength);
         let tint = color(d, b, "Color", [1.; 3]);
         let base = if gradient.is_some() { Color32::WHITE } else { rgba(tint, alpha) };
         let feather = 1. / self.ctx.pixels_per_point().max(1e-3);

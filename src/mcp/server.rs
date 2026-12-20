@@ -24,7 +24,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use serde_json::{json, Value as J};
 
 pub const PROTOCOL_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];

@@ -4,7 +4,7 @@
 //! `cargo test -p studio-physics` builds without the editor.
 //!
 //! What is not added here: renderer types, Lua, editor or player state, and
-//! any reference to `studio-render`, `studio-engine` or the studio crate —
+//! any reference to `studio-renderer`, `studio-engine` or the studio crate —
 //! those do not compile. The simulation facts the engine reads (`physics::live`
 //! and the rest) are already here.
 

@@ -505,7 +505,7 @@ pub fn extract_dom_asset_ids(dom: &rbx_dom_weak::WeakDom) -> (Vec<u64>, Vec<u64>
                 _ => None,
             };
             let Some(uri) = uri else { continue };
-            let Some(a) = studio_core::assets::asset_ref(uri) else { continue };
+            let Some(a) = studio_server::assets::asset_ref(uri) else { continue };
             if a.id != 0 {
                 if seen_ids.insert(a.id) {
                     ids.push(a.id);

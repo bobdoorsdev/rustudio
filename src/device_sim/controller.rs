@@ -6,7 +6,7 @@
 //! controller panel shows greyed (Studio has no VR).
 
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke};
-use studio_core::devices::{Form, FormButton};
+use studio_server::devices::{Form, FormButton};
 use studio_engine::theme;
 
 use super::DeviceSim;

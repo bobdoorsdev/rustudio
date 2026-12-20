@@ -4,7 +4,7 @@ use egui::{
     pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui, UiBuilder,
     WidgetInfo, WidgetType,
 };
-use studio_core::beta::{self, BetaFeatures, Feature, REGISTRY};
+use studio_server::beta::{self, BetaFeatures, Feature, REGISTRY};
 use studio_engine::theme;
 use std::collections::HashSet;
 

@@ -17,8 +17,8 @@ use std::path::Path;
 use mlua::{Table, Value};
 use rbx_dom_weak::InstanceBuilder;
 
-use studio_core::api::Kind;
-use studio_core::doc::Document;
+use studio_server::api::Kind;
+use studio_server::doc::Document;
 use studio_engine::runtime::{RunMode, World};
 
 const PROBE: &str = r#"
@@ -75,8 +75,8 @@ __cov_fails = fails
 "#;
 
 pub fn run(out: &Path, gap_files: &[std::path::PathBuf]) -> Result<serde_json::Value, String> {
-    let api = studio_core::api::get().ok_or("app/api-dump.json not found (STUDIO_API_DUMP)")?;
-    studio_core::telemetry::enable();
+    let api = studio_server::api::get().ok_or("app/api-dump.json not found (STUDIO_API_DUMP)")?;
+    studio_server::telemetry::enable();
 
     let mut doc = Document::new_place();
     let root = doc.dom.root_ref();
@@ -180,7 +180,7 @@ pub fn run(out: &Path, gap_files: &[std::path::PathBuf]) -> Result<serde_json::V
             }
         }
     };
-    take(&studio_core::telemetry::snapshot(), &["missing", "default-only", "stub"]);
+    take(&studio_server::telemetry::snapshot(), &["missing", "default-only", "stub"]);
     for path in gap_files {
         if let Ok(text) = std::fs::read_to_string(path) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {

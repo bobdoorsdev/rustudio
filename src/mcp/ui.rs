@@ -35,8 +35,8 @@ pub const MCP_NO_SCROLL_RECTS_KEY: &str = "mcp_no_scroll_rects";
 #[inline]
 fn mcp_touch_sized(narrow: bool) -> bool {
     narrow
-        || studio_core::studio_settings::touch_device()
-        || studio_core::studio_settings::mobile_ui()
+        || studio_server::studio_settings::touch_device()
+        || studio_server::studio_settings::mobile_ui()
 }
 
 /// Sidebar pages matching Experience Settings' category list.
@@ -372,7 +372,7 @@ impl Editor {
                     (screen.max.y - ins_b).max(screen.min.y + ins_t + 240.0),
                 ),
             );
-            let narrow = safe.width() < 640.0 || safe.height() < 500.0 || studio_core::studio_settings::mobile_ui();
+            let narrow = safe.width() < 640.0 || safe.height() < 500.0 || studio_server::studio_settings::mobile_ui();
             let pad = if narrow { Vec2::new(12.0, 12.0) } else { Vec2::splat(40.0) };
             let max_size = (safe.size() - pad).max(Vec2::new(260.0, 220.0));
             let def_size = if narrow {
@@ -911,7 +911,7 @@ impl Editor {
                     }
                 }
             }
-            if cfg!(any(target_os = "ios", target_os = "android")) || studio_core::studio_settings::mobile_ui() {
+            if cfg!(any(target_os = "ios", target_os = "android")) || studio_server::studio_settings::mobile_ui() {
                 ui.add_space(10.0);
                 let hint = if cfg!(target_arch = "wasm32") {
                     "Keep Studio Web in the foreground while an agent calls tools (iOS pauses background tabs)."
@@ -1181,7 +1181,7 @@ impl Editor {
         let mut answer = None;
         let screen = ctx.content_rect();
         let safe = screen.shrink(12.0);
-        let touch = studio_core::studio_settings::touch_device();
+        let touch = studio_server::studio_settings::touch_device();
         let max_w = (screen.width() - 24.0).clamp(260.0, 480.0);
         let def_pos = egui::pos2(
             (screen.center().x - max_w * 0.5).max(safe.min.x),
@@ -1379,7 +1379,7 @@ fn snippet_card(ui: &mut egui::Ui, title: &str, text: &str, rows: usize, touch_s
             });
         });
         ui.add_space(6.0);
-        if studio_core::studio_settings::touch_device() {
+        if studio_server::studio_settings::touch_device() {
             egui::Frame::NONE
                 .fill(theme::bg())
                 .stroke(Stroke::new(1.0, theme::divider()))

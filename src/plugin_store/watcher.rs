@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 use super::runtime::PluginRuntime;
 use super::{scan_local, Store};

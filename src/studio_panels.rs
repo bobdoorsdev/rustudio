@@ -37,7 +37,7 @@ pub fn class_meta() -> &'static HashMap<String, ClassMeta> {
     if let Some(m) = M.get() {
         return m;
     }
-    let Some(text) = studio_core::assets::read_studio_text("ReflectionMetadata.xml") else {
+    let Some(text) = studio_server::assets::read_studio_text("ReflectionMetadata.xml") else {
         return &EMPTY;
     };
     let mut out = HashMap::new();
@@ -144,7 +144,7 @@ pub fn recommended_children(parent_class: &str) -> Vec<&'static str> {
     let mut exact = Vec::new();
     let mut inherited = Vec::new();
     for (class, meta) in class_meta() {
-        if meta.preferred_parents.is_empty() || !studio_core::doc::is_creatable(class) {
+        if meta.preferred_parents.is_empty() || !studio_server::doc::is_creatable(class) {
             continue;
         }
         let mut rung = None;
@@ -153,7 +153,7 @@ pub fn recommended_children(parent_class: &str) -> Vec<&'static str> {
                 rung = Some(0);
                 break;
             }
-            if rung.is_none() && studio_core::doc::is_a(parent_class, parent) {
+            if rung.is_none() && studio_server::doc::is_a(parent_class, parent) {
                 rung = Some(1);
             }
         }
@@ -163,8 +163,8 @@ pub fn recommended_children(parent_class: &str) -> Vec<&'static str> {
             None => {}
         }
     }
-    if studio_core::doc::is_a(parent_class, "GuiObject")
-        && studio_core::doc::is_creatable("UIBlur")
+    if studio_server::doc::is_a(parent_class, "GuiObject")
+        && studio_server::doc::is_creatable("UIBlur")
         && !exact.contains(&"UIBlur") && !inherited.contains(&"UIBlur") {
         inherited.push("UIBlur");
     }
@@ -202,7 +202,7 @@ pub fn member_meta() -> &'static HashMap<(String, String), (Option<i32>, bool)> 
     if let Some(m) = M.get() {
         return m;
     }
-    let Some(text) = studio_core::assets::read_studio_text("ReflectionMetadata.xml") else {
+    let Some(text) = studio_server::assets::read_studio_text("ReflectionMetadata.xml") else {
         return &EMPTY;
     };
     let mut out = HashMap::new();
@@ -395,7 +395,7 @@ impl Editor {
         let mut chosen: Option<String> = None;
         let mut close = false;
         let screen = ctx.content_rect();
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let ime_h = crate::android_bridge::ime_height_for(ctx);
         let insets = crate::android_bridge::safe_insets_for(ctx);
         let top_min = screen.min.y + insets[1].max(6.0);
@@ -448,11 +448,11 @@ impl Editor {
                     // first, then the rest of the list.
                     let recommended = if q.is_empty() { recommended_children(&parent_class) } else { Vec::new() };
                     let recommended_set: HashSet<&str> = recommended.iter().copied().collect();
-                    let mut classes: Vec<&str> = studio_core::doc::db()
+                    let mut classes: Vec<&str> = studio_server::doc::db()
                         .classes
                         .keys()
                         .copied()
-                        .filter(|c| studio_core::doc::is_creatable(c) && c.to_lowercase().contains(&q))
+                        .filter(|c| studio_server::doc::is_creatable(c) && c.to_lowercase().contains(&q))
                         .collect();
                     if q.is_empty() {
                         classes.sort_by_key(|c| (category_of(c), c.to_string()));
@@ -528,7 +528,7 @@ impl Editor {
             match crate::app::save_png(&image, &path) {
                 Ok(()) => {
                     #[cfg(target_os = "android")]
-                    if let Some(gallery_path) = studio_core::android_ffi::save_screenshot_to_gallery(&path) {
+                    if let Some(gallery_path) = studio_server::android_ffi::save_screenshot_to_gallery(&path) {
                         self.info(format!("Screenshot saved to {gallery_path}"));
                         return;
                     }
@@ -597,14 +597,14 @@ mod tests {
             unique.dedup();
             assert_eq!(unique.len(), list.len(), "{parent} has a duplicate recommendation");
             for class in list {
-                assert!(studio_core::doc::is_creatable(class), "{class} is recommended but not creatable");
+                assert!(studio_server::doc::is_creatable(class), "{class} is recommended but not creatable");
             }
         }
     }
 
     #[test]
     fn set_avatar_type_updates_starter_player_and_avatar_body_rules() {
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let root = doc.dom.root_ref();
         let sp = doc.find_child(root, "StarterPlayer").unwrap();
         let avs = doc.insert(root, rbx_dom_weak::InstanceBuilder::new("AvatarSettings").with_name("AvatarSettings"));

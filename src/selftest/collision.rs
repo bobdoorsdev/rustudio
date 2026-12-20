@@ -9,7 +9,7 @@ use rbx_dom_weak::InstanceBuilder;
 
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::{new_part, Document};
+use studio_server::doc::{new_part, Document};
 
 const MESH: &str = "rbxtemp://studio/selftest/l-prism.obj";
 /// Part size: the L stands 8 studs tall; its empty corner is x, y in 0..4
@@ -21,7 +21,7 @@ impl SelfTest {
     pub(super) fn tick_collision(&mut self, f: u64, ed: &mut Editor) -> bool {
         use studio_physics::collision::{self as col, Lookup};
         if self.r4.phase == 72 {
-            studio_core::assets::register_generated(MESH, col::l_prism_obj().into_bytes());
+            studio_server::assets::register_generated(MESH, col::l_prism_obj().into_bytes());
             let mut doc = Document::new_place();
             let ws = doc.workspace().expect("workspace");
             for (name, x, fid) in [
@@ -81,7 +81,7 @@ impl SelfTest {
             ed.game.doc
                 .workspace()
                 .and_then(|ws| ed.game.doc.find_named(ws, n))
-                .and_then(|r| studio_render::scene::xform_of(&ed.game.doc, r))
+                .and_then(|r| studio_renderer::scene::xform_of(&ed.game.doc, r))
                 .map(|x| x.pos.y)
                 .unwrap_or(f32::NAN)
         };

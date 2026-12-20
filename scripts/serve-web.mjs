@@ -51,7 +51,7 @@ function resolveDebugReportsDir() {
       ? path.resolve(stateDir)
       : path.join(path.resolve(stateDir), "debug-reports");
   }
-  const vpsStateDir = "/var/lib/studio-web";
+  const vpsStateDir = "/var/lib/studio-website";
   try {
     fs.accessSync(vpsStateDir, fs.constants.W_OK);
     return path.join(vpsStateDir, "debug-reports");
@@ -675,7 +675,7 @@ async function fetchSha256Sums(url) {
   if (!url) return map;
   try {
     const resp = await fetch(url, {
-      headers: { "User-Agent": "studio-web/1.0" },
+      headers: { "User-Agent": "studio-website/1.0" },
       signal: AbortSignal.timeout(3500),
     });
     if (!resp.ok) return map;
@@ -695,7 +695,7 @@ async function refreshGithubReleases() {
       const resp = await fetch(GH_RELEASES_URL, {
         headers: {
           Accept: "application/vnd.github+json",
-          "User-Agent": "studio-web/1.0",
+          "User-Agent": "studio-website/1.0",
         },
         signal: AbortSignal.timeout(4000),
       });
@@ -1221,7 +1221,7 @@ for (const host of HOSTS) {
     if ((req.url || "").split("?")[0] !== "/__tc_udp") socket.destroy();
   });
   srv.listen(PORT, host, () => {
-    console.log(`[studio-web] serving ${DIST} on http://${host}:${PORT} (br/gzip + immutable cache + /__tc_udp${mcpRelay ? " + /__mcp" : ""} + /__rbx_ws relay${DEBUG_REPORTS_DIR ? ` + /__debug_report -> ${DEBUG_REPORTS_DIR}` : ""})`);
+    console.log(`[studio-website] serving ${DIST} on http://${host}:${PORT} (br/gzip + immutable cache + /__tc_udp${mcpRelay ? " + /__mcp" : ""} + /__rbx_ws relay${DEBUG_REPORTS_DIR ? ` + /__debug_report -> ${DEBUG_REPORTS_DIR}` : ""})`);
   });
   servers.push(srv);
 }
@@ -1230,11 +1230,11 @@ let shuttingDown = false;
 function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`[studio-web] received ${signal}, shutting down...`);
+  console.log(`[studio-website] received ${signal}, shutting down...`);
   try {
     mcpRelay?.close();
   } catch (err) {
-    console.error("[studio-web] mcpRelay.close failed:", err);
+    console.error("[studio-website] mcpRelay.close failed:", err);
   }
   let remaining = servers.length;
   if (remaining === 0) process.exit(0);

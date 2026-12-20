@@ -4,7 +4,7 @@
 use super::{effective_pinned_parts, ident, read_cframe, IkSolveResult};
 use crate::anim_editor::state::{IkState, RigCache, RigJointKind};
 use glam::{Mat3, Vec3};
-use studio_core::{
+use studio_server::{
     doc::{vec3_of, xform_of, Document},
     math::{cf_mul, Xform},
     mech::{

@@ -1,6 +1,6 @@
 //! Local Team Create script drafts. Files are private and replaced atomically
 //! on native targets, and persisted in `localStorage` on `wasm32`.
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 #[cfg(not(target_arch = "wasm32"))]
@@ -34,7 +34,7 @@ impl DraftStore {
     pub fn for_place(place: u64) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let base = studio_core::paths::state();
+            let base = studio_server::paths::state();
             Self::new(base.join("studio/script-drafts").join(place.to_string()))
         }
         #[cfg(target_arch = "wasm32")]

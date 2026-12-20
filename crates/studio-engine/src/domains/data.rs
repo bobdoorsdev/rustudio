@@ -177,13 +177,13 @@ pub fn local_mode_for(universe: u64) -> bool {
     if std::env::var("STUDIO_LOCAL_DATASTORE").as_deref() == Ok("1") {
         return true;
     }
-    let api_allowed = studio_core::experience_security::studio_access_to_apis_allowed_for(universe);
+    let api_allowed = studio_server::experience_security::studio_access_to_apis_allowed_for(universe);
     if api_allowed == Some(false) {
         return true;
     }
     universe != 0
         && universe != scratch_universe()
-        && !studio_core::studio_settings::live_data()
+        && !studio_server::studio_settings::live_data()
         && api_allowed != Some(true)
 }
 
@@ -203,7 +203,7 @@ fn local_datastore_file(lua: &Lua) -> Option<std::path::PathBuf> {
     let base_dir = std::env::var_os("STUDIO_LOCAL_DATASTORE_DIR")
         .filter(|v| !v.is_empty())
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| studio_core::paths::state().join("studio").join("datastores"));
+        .unwrap_or_else(|| studio_server::paths::state().join("studio").join("datastores"));
 
     let universe = PLAY_UNIVERSE.load(std::sync::atomic::Ordering::Relaxed);
     let (place_id, doc_path) = lua
@@ -346,7 +346,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
     )?;
     let report = lua.create_function(|lua, error: String| {
         if let Some(mut world) = lua.app_data_mut::<World>() {
-            world.output.push((studio_core::log::Level::Error, error));
+            world.output.push((studio_server::log::Level::Error, error));
         }
         Ok(())
     })?;
@@ -372,7 +372,7 @@ mod tests {
     use super::*;
     #[test]
     fn data_runtime_integration() {
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::InstanceBuilder;
         let mut d = Document::new_place();
@@ -411,7 +411,7 @@ shared.__data_integration_done=true
     }
     #[test]
     fn messaging_uses_local_mode_when_unpublished() {
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::InstanceBuilder;
         PLAY_UNIVERSE.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -449,7 +449,7 @@ shared.__msg_local_got = got
             types::{EnumItem, Variant},
             ustr, InstanceBuilder,
         };
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         let mut d = Document::new_place();
         let parent = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
         let script = d.dom.insert(
@@ -543,7 +543,7 @@ shared.__snapshot_done=true
 
     #[test]
     fn studio_access_to_apis_controls_local_mode() {
-        use studio_core::experience_security::{self, ExperienceSecurity};
+        use studio_server::experience_security::{self, ExperienceSecurity};
         let uid = 987_654_321u64;
         experience_security::clear_security();
         assert!(local_mode_for(uid));
@@ -570,7 +570,7 @@ shared.__snapshot_done=true
     #[test]
     fn offline_datastore_disk_persistence_versions_listing_and_all_scopes() {
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         use crate::runtime::{RunMode, Runtime};
 
         let tmp_dir = std::env::temp_dir().join(format!(

@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use egui_dock::DockState;
 use serde::{Deserialize, Serialize};
@@ -192,7 +192,7 @@ pub struct DraggerSettings {
 }
 
 fn path() -> PathBuf {
-    let base = studio_core::paths::config();
+    let base = studio_server::paths::config();
     base.join("studio").join("layout.json")
 }
 
@@ -217,7 +217,7 @@ impl Harness {
 }
 
 impl Harness {
-    /// The in-game settings (crates/studio-core/src/game_settings.rs) are the user's: kept for
+    /// The in-game settings (crates/studio-server/src/game_settings.rs) are the user's: kept for
     /// any run a person plays in (`--play` / opening a Roblox place too),
     /// never for tests, benches, screenshots or scripted input.
     pub fn keeps_game_settings(&self) -> bool {
@@ -305,7 +305,7 @@ impl Layout {
             // Migrate legacy single-zoom save into mobile_zoom once.
             ed.ui.mobile_zoom = z.clamp(0.5, 3.0);
         }
-        let mobile_now = studio_core::studio_settings::mobile_ui();
+        let mobile_now = studio_server::studio_settings::mobile_ui();
         ed.ui.last_mobile_ui_mode = mobile_now;
         ed.ui.zoom = if mobile_now {
             ed.ui.mobile_zoom
@@ -338,10 +338,10 @@ impl Layout {
         if let Some(v) = self.show_view_selector { ed.ui.show_view_selector = v; }
         if let Some(v) = self.show_status_bar { ed.ui.show_status_bar = v; }
         if let Some(v) = self.show_fly_pad { ed.mobile_ui.show_fly_pad = v; }
-        if studio_core::studio_settings::has_saved_rotation_lock() {
-            crate::android_bridge::set_orientation(studio_core::studio_settings::rotation_lock_mode());
+        if studio_server::studio_settings::has_saved_rotation_lock() {
+            crate::android_bridge::set_orientation(studio_server::studio_settings::rotation_lock_mode());
         } else if let Some(v) = self.orientation_mode {
-            studio_core::studio_settings::set_rotation_lock_mode(v);
+            studio_server::studio_settings::set_rotation_lock_mode(v);
             crate::android_bridge::set_orientation(v);
         }
         if let Some(v) = self.show_welds { ed.show_welds = v; }

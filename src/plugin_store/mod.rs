@@ -22,7 +22,7 @@
 //!   "loadPlugin … / Running plugin …"); plugins load when a place opens
 //!   (F3), not at the Start Page.
 //!
-//! studio's root is `<data>/studio` (crates/studio-core/src/paths.rs): `Plugins/` (unless
+//! studio's root is `<data>/studio` (crates/studio-server/src/paths.rs): `Plugins/` (unless
 //! Studio Settings > Plugins Dir points elsewhere) and `<userId>/InstalledPlugins/`.
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -183,11 +183,11 @@ pub fn default_root() -> PathBuf {
     #[cfg(not(target_arch = "wasm32"))]
     std::env::var_os("STUDIO_PLUGIN_ROOT")
         .map(PathBuf::from)
-        .unwrap_or_else(|| studio_core::paths::data().join("studio"))
+        .unwrap_or_else(|| studio_server::paths::data().join("studio"))
 }
 
 /// The local Plugins folder: Studio Settings > Plugins Dir (default
-/// `studio_core::paths::plugins()`), or `<STUDIO_PLUGIN_ROOT>/Plugins`.
+/// `studio_server::paths::plugins()`), or `<STUDIO_PLUGIN_ROOT>/Plugins`.
 pub fn default_plugins_dir() -> PathBuf {
     #[cfg(target_arch = "wasm32")]
     {
@@ -202,12 +202,12 @@ pub fn default_plugins_dir() -> PathBuf {
             Some(crate::studio_settings::Val::Str(s)) if !s.is_empty() => {
                 let p = PathBuf::from(s);
                 #[cfg(target_os = "ios")]
-                if p == studio_core::paths::data().join("studio").join("Plugins") {
-                    return studio_core::paths::plugins();
+                if p == studio_server::paths::data().join("studio").join("Plugins") {
+                    return studio_server::paths::plugins();
                 }
                 p
             }
-            _ => studio_core::paths::plugins(),
+            _ => studio_server::paths::plugins(),
         }
     }
 }

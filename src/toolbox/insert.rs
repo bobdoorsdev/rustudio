@@ -32,7 +32,7 @@ use super::api::{self, Failure, Http};
 use super::api::{self, Failure, WebHttp};
 use super::categories::Kind;
 use super::model::Asset;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 
 /// Where an insert goes.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -196,7 +196,7 @@ pub fn prepare(h: &dyn Http, job: u64, mut asset: Asset, target: Target, cancel:
                 return Err(Failure::Cancelled);
             }
             stage(2);
-            let dom = studio_core::doc::Document::decode(&bytes).map_err(|e| Failure::Other(format!("The asset file can't be read: {e}")))?;
+            let dom = studio_server::doc::Document::decode(&bytes).map_err(|e| Failure::Other(format!("The asset file can't be read: {e}")))?;
             let scripts = dom
                 .descendants()
                 .filter(|i| matches!(i.class.as_str(), "Script" | "LocalScript" | "ModuleScript"))
@@ -259,7 +259,7 @@ pub async fn prepare_async(
                 return Err(Failure::Cancelled);
             }
             stage.store(2, Ordering::Relaxed);
-            let dom = studio_core::doc::Document::decode(&bytes).map_err(|e| Failure::Other(format!("The asset file can't be read: {e}")))?;
+            let dom = studio_server::doc::Document::decode(&bytes).map_err(|e| Failure::Other(format!("The asset file can't be read: {e}")))?;
             let scripts = dom
                 .descendants()
                 .filter(|i| matches!(i.class.as_str(), "Script" | "LocalScript" | "ModuleScript"))
@@ -278,7 +278,7 @@ pub fn waypoint(id: u64, kind: Kind) -> String {
 // ------------------------------------------------------------- placement
 
 fn is_part(class: &str) -> bool {
-    studio_core::doc::is_a(class, "BasePart")
+    studio_server::doc::is_a(class, "BasePart")
 }
 
 /// World AABB of the BaseParts under `roots` in `dom`.
@@ -321,7 +321,7 @@ pub fn pose_rigs(dom: &mut WeakDom, roots: &[Ref]) {
     while let Some(x) = stack.pop() {
         let Some(i) = dom.get_by_ref(x) else { continue };
         stack.extend_from_slice(i.children());
-        if !studio_core::doc::is_a(i.class.as_str(), "Model") {
+        if !studio_server::doc::is_a(i.class.as_str(), "Model") {
             continue;
         }
         let has_primary = matches!(
@@ -355,7 +355,7 @@ pub fn pose_rigs(dom: &mut WeakDom, roots: &[Ref]) {
     }
     let placeholder = WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
     let owned = std::mem::replace(dom, placeholder);
-    let mut doc = studio_core::doc::Document::from_weak_dom(owned);
+    let mut doc = studio_server::doc::Document::from_weak_dom(owned);
     for m in models {
         studio_engine::rig::place_by_joints(&mut doc, m);
     }
@@ -416,9 +416,9 @@ pub fn snap(p: Vec3, inc: f32) -> Vec3 {
         return p;
     }
     Vec3::new(
-        studio_core::math::snap(p.x, inc),
+        studio_server::math::snap(p.x, inc),
         p.y,
-        studio_core::math::snap(p.z, inc),
+        studio_server::math::snap(p.z, inc),
     )
 }
 
@@ -461,13 +461,13 @@ pub fn is_lighting_class(class: &str) -> bool {
             | "DepthOfFieldEffect"
             | "SunRaysEffect"
             | "ColorGradingEffect"
-    ) || studio_core::doc::is_a(class, "Sky")
-        || studio_core::doc::is_a(class, "Atmosphere")
-        || studio_core::doc::is_a(class, "PostEffect")
+    ) || studio_server::doc::is_a(class, "Sky")
+        || studio_server::doc::is_a(class, "Atmosphere")
+        || studio_server::doc::is_a(class, "PostEffect")
 }
 
 pub fn is_terrain_class(class: &str) -> bool {
-    class == "Clouds" || studio_core::doc::is_a(class, "Clouds")
+    class == "Clouds" || studio_server::doc::is_a(class, "Clouds")
 }
 
 pub fn home_of(class: &str, sub_types: &[String]) -> Home {
@@ -568,7 +568,7 @@ pub fn route_roots(dom: &WeakDom, roots: &[Ref], sub_types: &[String]) -> Routed
 /// Encodes `refs` of `dom` as binary model bytes (for Document::paste_groups).
 pub fn encode(dom: &WeakDom, refs: &[Ref]) -> Vec<u8> {
     let mut out = Vec::new();
-    let _ = studio_core::doc::binary_to_writer(&mut out, dom, refs);
+    let _ = studio_server::doc::binary_to_writer(&mut out, dom, refs);
     out
 }
 
@@ -677,7 +677,7 @@ mod tests {
     #[test]
     fn pose_rigs_snaps_stale_r15_limbs_and_accessory_weld() {
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::math::Xform;
+        use studio_server::math::Xform;
 
         let zero_cf = Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY }.to_cframe();
         let hrp_cf = Xform { pos: Vec3::new(0.0, 5.0, 0.0), rot: glam::Mat3::IDENTITY }.to_cframe();
@@ -743,7 +743,7 @@ mod tests {
     #[test]
     fn pose_rigs_falls_back_to_primary_part_and_torso() {
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::math::Xform;
+        use studio_server::math::Xform;
 
         let zero_cf = Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY }.to_cframe();
         let root_cf = Xform { pos: Vec3::new(0.0, 4.0, 0.0), rot: glam::Mat3::IDENTITY }.to_cframe();

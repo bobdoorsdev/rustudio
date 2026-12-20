@@ -408,7 +408,7 @@ fn collider_phys(
     if c.user_data & TERRAIN_MAT_FLAG != 0 {
         if let Some(mats) = terrain_mats.get(&idx) {
             if let Some(&mat) = mats.get(sub as usize) {
-                return studio_core::mech::terrain_material_phys(mat);
+                return studio_server::mech::terrain_material_phys(mat);
             }
         }
     }
@@ -478,7 +478,7 @@ impl ContactStore {
             std::mem::swap(&mut self.list, &mut self.previous);
         }
         self.list.clear();
-        let visit_scope = studio_core::bench::scope("cg_visit");
+        let visit_scope = studio_server::bench::scope("cg_visit");
         for s in 0..bodies.len() {
             if bodies.flags[s] & body::flag::AWAKE == 0 || bodies.flags[s] & body::flag::DYNAMIC == 0 {
                 continue;
@@ -512,7 +512,7 @@ impl ContactStore {
             }
         }
         drop(visit_scope);
-        let commit_scope = studio_core::bench::scope("cg_commit");
+        let commit_scope = studio_server::bench::scope("cg_commit");
         // The order stepContacts visits the contacts (C, ORDER §1: it orders the
         // keys of connectors registered in the same tick) is open (ORDER Open 3):
         // STUDIO_SOLVER_VISIT=born takes the contacts oldest first.
@@ -523,7 +523,7 @@ impl ContactStore {
         }
         if parallel {
             use rapier3d::rayon::prelude::*;
-            let scope = studio_core::bench::scope("sv_contact_geometry");
+            let scope = studio_server::bench::scope("sv_contact_geometry");
             let mut geometry = std::mem::take(&mut self.geometry);
             visit.par_iter().with_min_len(24).map(|&(_, pair)| {
                 self.prepare_geometry(pair, bodies, colliders, prim_id)
@@ -540,7 +540,7 @@ impl ContactStore {
             }
         }
         drop(commit_scope);
-        let _sweep_scope = studio_core::bench::scope("cg_sweep");
+        let _sweep_scope = studio_server::bench::scope("cg_sweep");
         // Contact slot 10 Studio: a pair the broad phase no longer pairs loses
         // all its connectors. A manifold not seen this tick is gone, unless neither
         // body was visited (both asleep / fixed): then it keeps its state.
@@ -566,7 +566,7 @@ impl ContactStore {
         }
         self.flush_keys();
         if self.retained > 0 {
-            studio_core::bench::add("sv_contact_retained", 0.0, std::mem::take(&mut self.retained));
+            studio_server::bench::add("sv_contact_retained", 0.0, std::mem::take(&mut self.retained));
         }
     }
 

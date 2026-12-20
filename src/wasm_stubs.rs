@@ -9,7 +9,7 @@ use crate::app::{Editor, Tab};
 
 pub(crate) struct WebLiveActivity {
     pub joined: bool,
-    pub last_sent: Option<studio_core::time::Instant>,
+    pub last_sent: Option<studio_server::time::Instant>,
     pub pending_commits: usize,
     pub unsynced: usize,
     pub sync_failed: bool,
@@ -127,8 +127,8 @@ pub mod cloud_ui {
         CloudApi, CloudOrigin, Endpoints, Experience, PlaceCache, SaveOutcome, TeamCreateStatus,
         VersionType,
     };
-    use studio_core::log::Level;
-    use studio_core::time::Instant;
+    use studio_server::log::Level;
+    use studio_server::time::Instant;
 
     pub(crate) type ApiFactory = Arc<dyn Fn() -> Option<CloudApi> + Send + Sync>;
 
@@ -249,8 +249,8 @@ pub mod cloud_ui {
         pub universe: u64,
         pub place: u64,
         pub read_only: bool,
-        pub session: studio_net::live::LiveSession,
-        pub model: studio_net::model::LiveModel,
+        pub session: studio_network::live::LiveSession,
+        pub model: studio_network::model::LiveModel,
         pub drafts: crate::live_drafts::DraftStore,
         pub document_id: Option<u64>,
         pub origin: Option<CloudOrigin>,
@@ -268,7 +268,7 @@ pub mod cloud_ui {
         pub annotations_service: Option<u64>,
         pub live_scripting: crate::live_scripting::LiveScriptingState,
         /// Peer remote cursors per open script (`RemoteCursorService`).
-        pub remote_cursors: HashMap<Ref, Vec<studio_net::jupiter::UserCursors>>,
+        pub remote_cursors: HashMap<Ref, Vec<studio_network::jupiter::UserCursors>>,
         /// Peer script editors reported by `VersionControlService` (`script_guid -> user_ids`).
         pub vc_script_editors: HashMap<String, HashSet<u64>>,
         /// Script GUIDs for which we sent `VersionControlService.ScriptStartEdit`.
@@ -286,8 +286,8 @@ pub mod cloud_ui {
         pub last_presence: Option<Instant>,
         pub last_activity: Instant,
         pub terrain_lods: HashMap<[i32; 3], u8>,
-        pub terrain_shared: Option<std::sync::Arc<studio_core::terrain_store::Shared>>,
-        pub terrain_synced: Option<studio_core::terrain::Voxels>,
+        pub terrain_shared: Option<std::sync::Arc<studio_server::terrain_store::Shared>>,
+        pub terrain_synced: Option<studio_server::terrain::Voxels>,
         pub last_terrain_flush: Option<Instant>,
     }
 
@@ -429,11 +429,11 @@ pub mod cloud_ui {
             self.status = None;
         }
         pub fn open_picker(&mut self, _tab: PickerTab) {}
-        pub fn refresh(&mut self, _client: Option<studio_core::assets::SharedClient>, _tab: Option<PickerTab>) {}
+        pub fn refresh(&mut self, _client: Option<studio_server::assets::SharedClient>, _tab: Option<PickerTab>) {}
         pub fn icon(&self, universe: u64) -> Option<egui::TextureHandle> {
             self.icons.get(&universe).cloned()
         }
-        pub(crate) fn factory(&self, client: Option<studio_core::assets::SharedClient>) -> ApiFactory {
+        pub(crate) fn factory(&self, client: Option<studio_server::assets::SharedClient>) -> ApiFactory {
             let ep = self.endpoints.clone();
             Arc::new(move || {
                 let session = {
@@ -445,7 +445,7 @@ pub mod cloud_ui {
         }
         pub(crate) fn request_experience_icons(
             &mut self,
-            client: Option<studio_core::assets::SharedClient>,
+            client: Option<studio_server::assets::SharedClient>,
             ids: Vec<u64>,
         ) {
             let missing: Vec<u64> = ids
@@ -478,8 +478,8 @@ pub mod cloud_ui {
         }
         pub(crate) fn start_save(
             &mut self,
-            client: Option<studio_core::assets::SharedClient>,
-            doc: &studio_core::doc::Document,
+            client: Option<studio_server::assets::SharedClient>,
+            doc: &studio_server::doc::Document,
             mut job: SaveJob,
             overwrite: bool,
         ) {
@@ -498,7 +498,7 @@ pub mod cloud_ui {
                 let result: Result<SaveOutcome, String> = async {
                     let api = factory()
                         .ok_or_else(|| "Sign in to save or publish places to Roblox".to_owned())?;
-                    studio_core::local_assets::validate_snapshot(&snapshot)?;
+                    studio_server::local_assets::validate_snapshot(&snapshot)?;
                     let mut bytes = Vec::new();
                     snapshot
                         .encode_binary_zstd(&mut bytes)
@@ -621,8 +621,8 @@ pub mod ui_shots {
     }
 }
 
-fn live_source_text(value: &studio_net::replicator::PropValue) -> Option<String> {
-    use studio_net::replicator::PropValue as P;
+fn live_source_text(value: &studio_network::replicator::PropValue) -> Option<String> {
+    use studio_network::replicator::PropValue as P;
     match value {
         P::String(s) => Some(s.clone()),
         P::SharedString(b)
@@ -680,7 +680,7 @@ fn page_is_hidden_web() -> bool {
         .is_some_and(|d| d.hidden())
 }
 
-fn auto_reconnect_backoff(attempt: u8) -> studio_core::time::Duration {
+fn auto_reconnect_backoff(attempt: u8) -> studio_server::time::Duration {
     let ms = match attempt {
         0 => 1_000,
         1 => 2_000,
@@ -688,7 +688,7 @@ fn auto_reconnect_backoff(attempt: u8) -> studio_core::time::Duration {
         3 => 8_000,
         _ => 16_000,
     };
-    studio_core::time::Duration::from_millis(ms)
+    studio_server::time::Duration::from_millis(ms)
 }
 
 impl Editor {
@@ -697,7 +697,7 @@ impl Editor {
             universe,
             place,
             false,
-            studio_core::studio_settings::team_create_read_only(),
+            studio_server::studio_settings::team_create_read_only(),
         );
     }
 
@@ -718,7 +718,7 @@ impl Editor {
         self.cloud.open_error = None;
         if rec.attempt < cloud_ui::MAX_AUTO_RECONNECT_ATTEMPTS {
             let delay = auto_reconnect_backoff(rec.attempt);
-            rec.next_at = studio_core::time::Instant::now() + delay;
+            rec.next_at = studio_server::time::Instant::now() + delay;
             let attempt = rec.attempt;
             log::warn!(
                 "Team Create (web) auto-reconnect attempt {attempt}/{} failed ({reason}); retrying in {}ms",
@@ -768,17 +768,17 @@ impl Editor {
                 j.found(universe, name, exp);
             }
         }
-        match studio_net::live::LiveSession::connect(universe, place) {
+        match studio_network::live::LiveSession::connect(universe, place) {
             Ok(session) => {
                 session.set_read_only(read_only);
-                let now = studio_core::time::Instant::now();
+                let now = studio_server::time::Instant::now();
                 let origin = pending_origin;
                 self.cloud.live = Some(cloud_ui::LiveView {
                     universe,
                     place,
                     read_only,
                     session,
-                    model: studio_net::model::LiveModel::new(),
+                    model: studio_network::model::LiveModel::new(),
                     drafts: crate::live_drafts::DraftStore::for_place(place),
                     document_id: None,
                     origin,
@@ -832,7 +832,7 @@ impl Editor {
     pub fn begin_team_create_join(&mut self, o: studio_account::CloudOrigin) {
         self.begin_team_create_join_with_mode(
             o,
-            studio_core::studio_settings::team_create_read_only(),
+            studio_server::studio_settings::team_create_read_only(),
         );
     }
 
@@ -1330,7 +1330,7 @@ impl Editor {
                     } else {
                         origin.name.clone()
                     };
-                    match studio_core::doc::Document::from_place_bytes(&bytes, title.clone()) {
+                    match studio_server::doc::Document::from_place_bytes(&bytes, title.clone()) {
                         Ok(mut doc) => {
                             crate::start_page::templates::migrate_lighting(&mut doc);
                             doc.cloud = Some(origin.clone());
@@ -1387,11 +1387,11 @@ impl Editor {
     fn flush_live_marks_web(&mut self, live: &mut cloud_ui::LiveView) {
         if live.read_only {
             self.terrain_ed.live_dirty_box = None;
-            let _ = self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
+            let _ = self.game.doc.marks_for(studio_server::doc::Reader::TeamCreate);
             return;
         }
-        match self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate) {
-            studio_core::doc::Marks::All => {
+        match self.game.doc.marks_for(studio_server::doc::Reader::TeamCreate) {
+            studio_server::doc::Marks::All => {
                 live.sync_failed = true;
                 let entry = "a burst of edits too large for the change journal".to_string();
                 if !live.unsynced.contains(&entry) {
@@ -1399,7 +1399,7 @@ impl Editor {
                 }
                 self.error("Team Create: too many edits at once for the change journal");
             }
-            studio_core::doc::Marks::Some(marks) if !marks.is_empty() => {
+            studio_server::doc::Marks::Some(marks) if !marks.is_empty() => {
                 let collab_editing = self.live_collab_editing_enabled();
                 crate::live_sync::renew_shared_script_guids(
                     &mut self.game.doc,
@@ -1496,7 +1496,7 @@ impl Editor {
                                                 vc,
                                                 "VersionControlService".into(),
                                                 "ScriptStartEdit".into(),
-                                                studio_net::scripts::version_control_start_edit(&guid),
+                                                studio_network::scripts::version_control_start_edit(&guid),
                                             );
                                         }
                                     }
@@ -1516,7 +1516,7 @@ impl Editor {
                                     (i.class.to_string(), guid)
                                 });
                             let confirmed_base = live.drafts.source(id).map(str::to_string);
-                            let now = studio_core::time::Instant::now();
+                            let now = studio_server::time::Instant::now();
                             match live.live_scripting.plan_local_source_edit(
                                 reference,
                                 id,
@@ -1532,7 +1532,7 @@ impl Editor {
                                     op_json,
                                 } => {
                                     if let Some(service) = live.script_service {
-                                        let args = studio_net::scripts::send_operation(
+                                        let args = studio_network::scripts::send_operation(
                                             i64::from(session_id),
                                             op_json,
                                         );
@@ -1558,7 +1558,7 @@ impl Editor {
                                 } => {
                                     if let Some(service) = live.script_service {
                                         match Self::ensure_live_scripting_config_sent(live).and_then(|()| {
-                                            let args = studio_net::scripts::replace(
+                                            let args = studio_network::scripts::replace(
                                                 request,
                                                 &guid,
                                                 &base,
@@ -1589,7 +1589,7 @@ impl Editor {
                                             id,
                                             class,
                                             "Source".into(),
-                                            studio_net::replicator::PropValue::String(text.clone()),
+                                            studio_network::replicator::PropValue::String(text.clone()),
                                         ) {
                                             self.warn(format!("Live Scripting: source property update failed: {error}"));
                                         } else {
@@ -1610,9 +1610,9 @@ impl Editor {
                         crate::live_sync::LiveOp::Terrain { reference, id } => {
                             let after = match self.game.doc.prop(reference, "SmoothGrid") {
                                 Some(rbx_types::Variant::BinaryString(bytes)) => {
-                                    studio_core::terrain::Voxels::decode(bytes.as_ref())
+                                    studio_server::terrain::Voxels::decode(bytes.as_ref())
                                 }
-                                None => Ok(studio_core::terrain::Voxels::empty()),
+                                None => Ok(studio_server::terrain::Voxels::empty()),
                                 _ => Err("SmoothGrid is not a BinaryString".into()),
                             };
                             match after {
@@ -1621,7 +1621,7 @@ impl Editor {
                                         .terrain_synced
                                         .clone()
                                         .or_else(|| live.terrain_shared.as_ref().map(|s| s.snapshot().0))
-                                        .unwrap_or_else(studio_core::terrain::Voxels::empty);
+                                        .unwrap_or_else(studio_server::terrain::Voxels::empty);
                                     let chunks = crate::live_sync::diff_terrain_chunks(&before, &after);
                                     if chunks.is_empty() {
                                         live.terrain_synced = Some(after);
@@ -1648,7 +1648,7 @@ impl Editor {
                     }
                 }
             }
-            studio_core::doc::Marks::Some(_) => {}
+            studio_server::doc::Marks::Some(_) => {}
         }
     }
 
@@ -1714,17 +1714,17 @@ impl Editor {
                     {
                         if let Some(id) = live.model.server_id(terrain_ref) {
                             self.terrain_ed.live_dirty_box = None;
-                            live.last_terrain_flush = Some(studio_core::time::Instant::now());
+                            live.last_terrain_flush = Some(studio_server::time::Instant::now());
                             let before = live.terrain_synced.get_or_insert_with(|| {
                                 live.terrain_shared
                                     .as_ref()
                                     .map(|s| s.snapshot().0)
                                     .unwrap_or_else(|| match self.game.doc.prop(terrain_ref, "SmoothGrid") {
                                         Some(rbx_types::Variant::BinaryString(b)) => {
-                                            studio_core::terrain::Voxels::decode(b.as_ref())
-                                                .unwrap_or_else(|_| studio_core::terrain::Voxels::empty())
+                                            studio_server::terrain::Voxels::decode(b.as_ref())
+                                                .unwrap_or_else(|_| studio_server::terrain::Voxels::empty())
                                         }
-                                        _ => studio_core::terrain::Voxels::empty(),
+                                        _ => studio_server::terrain::Voxels::empty(),
                                     })
                             });
                             let chunks = crate::live_sync::diff_terrain_chunks_in_box(before, after, lo, hi);
@@ -1772,7 +1772,7 @@ impl Editor {
                 if let Err(error) = self.check_beta_publish(save.vt) {
                     self.fail_live_save(&mut live, error);
                 } else if let Some(service) = live.publish_service {
-                    use studio_net::replicator::PropValue as P;
+                    use studio_network::replicator::PropValue as P;
                     let options = P::Dictionary(vec![
                         (
                             "publish".into(),
@@ -1786,7 +1786,7 @@ impl Editor {
                         "TeamCreatePlaceUploadRequest".into(),
                         vec![options],
                     ) {
-                        Ok(()) => save.sent = Some(studio_core::time::Instant::now()),
+                        Ok(()) => save.sent = Some(studio_server::time::Instant::now()),
                         Err(error) => self.fail_live_save(&mut live, error.to_string()),
                     }
                 } else {
@@ -1794,7 +1794,7 @@ impl Editor {
                 }
             } else if save
                 .sent
-                .is_some_and(|at| at.elapsed() > studio_core::time::Duration::from_secs(120))
+                .is_some_and(|at| at.elapsed() > studio_server::time::Duration::from_secs(120))
             {
                 self.fail_live_save(
                     &mut live,
@@ -1807,14 +1807,14 @@ impl Editor {
         let mut keep = true;
         let mut changed = false;
         let mut live_rebuild = false;
-        let mut live_marks: Vec<studio_core::doc::Mark> = Vec::new();
+        let mut live_marks: Vec<studio_server::doc::Mark> = Vec::new();
         let was_dirty = self.game.doc.dirty();
         let joining = live.document_id.is_none();
 
-        let poll_started = studio_core::time::Instant::now();
+        let poll_started = studio_server::time::Instant::now();
         let mut drained_batches = 0usize;
         while let Ok(event) = live.session.events.try_recv() {
-            use studio_net::live::LiveEvent;
+            use studio_network::live::LiveEvent;
             match event {
                 LiveEvent::Stage(s) => {
                     if let Some(j) = self.cloud.join.as_mut() {
@@ -1840,21 +1840,21 @@ impl Editor {
                     if live.document_id.is_some() {
                         std::mem::swap(live.model.dom_mut(), &mut self.game.doc.dom);
                     }
-                    let mut terrain_packets: Vec<(u64, Vec<studio_net::replicator::TerrainChunk>)> = Vec::new();
+                    let mut terrain_packets: Vec<(u64, Vec<studio_network::replicator::TerrainChunk>)> = Vec::new();
                     for op in ops {
-                        if let studio_net::replicator::RepOp::Terrain { id, chunks } = op {
+                        if let studio_network::replicator::RepOp::Terrain { id, chunks } = op {
                             terrain_packets.push((id, chunks));
                             continue;
                         }
-                        if let studio_net::replicator::RepOp::Event { id, name, args } = &op {
+                        if let studio_network::replicator::RepOp::Event { id, name, args } = &op {
                             if name == "Player.CloudEditSelectionChanged" {
                                 let refs = args
                                     .first()
                                     .and_then(|v| match v {
-                                        studio_net::replicator::PropValue::Array(a) => Some(
+                                        studio_network::replicator::PropValue::Array(a) => Some(
                                             a.iter()
                                                 .filter_map(|x| match x {
-                                                    studio_net::replicator::PropValue::Ref(Some(r)) => Some(*r),
+                                                    studio_network::replicator::PropValue::Ref(Some(r)) => Some(*r),
                                                     _ => None,
                                                 })
                                                 .collect::<Vec<_>>(),
@@ -1871,7 +1871,7 @@ impl Editor {
                             if Some(*id) == live.script_service
                                 && name == "LiveScriptingService.SendAtomicUpdateResponse"
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 let parsed = match args.as_slice() {
                                     [P::Int(request) | P::Int64(request), P::Enum(status), ..] => {
                                         Some((*request, *status))
@@ -1895,7 +1895,7 @@ impl Editor {
                                             Some(Variant::String(g)) if !g.is_empty() => Some(g.clone()),
                                             _ => None,
                                         });
-                                    let now = studio_core::time::Instant::now();
+                                    let now = studio_server::time::Instant::now();
                                     if let Some(outcome) = live.live_scripting.on_atomic_update_response(
                                         request,
                                         status,
@@ -1911,7 +1911,7 @@ impl Editor {
                                                     self.info("Script draft committed by the Team Create server");
                                                 }
                                                 if let (Some(service), Some(fu)) = (live.script_service, follow_up) {
-                                                    let args = studio_net::scripts::replace(
+                                                    let args = studio_network::scripts::replace(
                                                         fu.request, &fu.guid, &fu.base, &fu.text,
                                                     );
                                                     if let Err(error) = live.session.send_event(
@@ -1943,13 +1943,13 @@ impl Editor {
                                                         );
                                                     }
                                                     self.apply_live_script_text(ctx, r, &merged_text, &cursor_atoms);
-                                                    live_marks.push(studio_core::doc::Mark::Prop(
+                                                    live_marks.push(studio_server::doc::Mark::Prop(
                                                         r,
                                                         rbx_dom_weak::ustr("Source"),
                                                     ));
                                                 }
                                                 if let Some(service) = live.script_service {
-                                                    let args = studio_net::scripts::replace(
+                                                    let args = studio_network::scripts::replace(
                                                         retry_req,
                                                         &retry_guid,
                                                         &new_server_base,
@@ -2001,7 +2001,7 @@ impl Editor {
                             if Some(*id) == live.script_service
                                 && name == "LiveScriptingService.OpenedWithSource"
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 let parsed = match (args.first(), args.get(1).and_then(live_source_text)) {
                                     (Some(P::Int(sid) | P::Int64(sid)), Some(source)) => {
                                         Some((*sid as i32, source))
@@ -2014,7 +2014,7 @@ impl Editor {
                                         let mut synced_text = action.server_source.clone();
                                         if let Some(pending_op) = action.opened.pending_op {
                                             if let Some(service) = live.script_service {
-                                                let op_args = studio_net::scripts::send_operation(
+                                                let op_args = studio_network::scripts::send_operation(
                                                     i64::from(action.session_id),
                                                     pending_op.to_json(),
                                                 );
@@ -2028,7 +2028,7 @@ impl Editor {
                                                     live.live_scripting.on_ot_send_failed(
                                                         script_ref,
                                                         &action.opened.text,
-                                                        studio_core::time::Instant::now(),
+                                                        studio_server::time::Instant::now(),
                                                     );
                                                 } else {
                                                     synced_text = action.opened.text.clone();
@@ -2060,7 +2060,7 @@ impl Editor {
                                                 &action.opened.text,
                                                 &action.opened.cursor_atoms,
                                             );
-                                            live_marks.push(studio_core::doc::Mark::Prop(
+                                            live_marks.push(studio_server::doc::Mark::Prop(
                                                 script_ref,
                                                 rbx_dom_weak::ustr("Source"),
                                             ));
@@ -2071,7 +2071,7 @@ impl Editor {
                             if Some(*id) == live.script_service
                                 && name == "LiveScriptingService.SendOperation"
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 let parsed = match (args.first(), args.get(1).and_then(live_source_text)) {
                                     (Some(P::Int(sid) | P::Int64(sid)), Some(op_json)) => {
                                         Some((*sid as i32, op_json))
@@ -2079,7 +2079,7 @@ impl Editor {
                                     _ => None,
                                 };
                                 if let Some((sid, op_json)) = parsed {
-                                    match studio_net::jupiter::JupiterOp::from_json(&op_json) {
+                                    match studio_network::jupiter::JupiterOp::from_json(&op_json) {
                                         Ok(remote_op) => {
                                             if let Some(action) = live.live_scripting.on_remote_operation(sid, &remote_op) {
                                                 let script_ref = action.script_ref;
@@ -2099,7 +2099,7 @@ impl Editor {
                                                         &action.new_text,
                                                         &action.transformed_atoms,
                                                     );
-                                                    live_marks.push(studio_core::doc::Mark::Prop(
+                                                    live_marks.push(studio_server::doc::Mark::Prop(
                                                         script_ref,
                                                         rbx_dom_weak::ustr("Source"),
                                                     ));
@@ -2116,7 +2116,7 @@ impl Editor {
                                 && (name == "LiveScriptingService.KickFromEdit"
                                     || name == "LiveScriptingService.FailedToOpen")
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 let sid_opt = match args.first() {
                                     Some(P::Int(sid) | P::Int64(sid)) => Some(*sid as i32),
                                     _ => None,
@@ -2131,7 +2131,7 @@ impl Editor {
                                         sid,
                                         &msg,
                                         current_local.as_deref(),
-                                        studio_core::time::Instant::now(),
+                                        studio_server::time::Instant::now(),
                                     ) {
                                         crate::live_scripting::KickOutcome::Stale => {
                                             log::debug!("Live Scripting: ignored stale {name} for session {sid}: {msg}");
@@ -2158,7 +2158,7 @@ impl Editor {
                             if Some(*id) == live.script_service
                                 && name == "LiveScriptingService.BroadcastMessage"
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 if let Some(P::String(msg)) = args.first() {
                                     match args.get(1) {
                                         Some(P::Enum(1)) => {
@@ -2175,7 +2175,7 @@ impl Editor {
                                 && (name == "RemoteCursorService.BroadcastRemoteCursorPositions"
                                     || name == "RemoteCursorService.BroadcastRemoteCursorPositionsWithConnectionId")
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 let (target_ref, json_opt): (Option<Ref>, Option<&str>) =
                                     match args.as_slice() {
                                         [P::String(guid), P::String(json)] => {
@@ -2209,7 +2209,7 @@ impl Editor {
                                     };
                                 if let (Some(script_ref), Some(json)) = (target_ref, json_opt) {
                                     let incoming =
-                                        studio_net::jupiter::decode_remote_cursors(json);
+                                        studio_network::jupiter::decode_remote_cursors(json);
                                     let slot = live.remote_cursors.entry(script_ref).or_default();
                                     for uc in incoming {
                                         slot.retain(|existing| {
@@ -2225,7 +2225,7 @@ impl Editor {
                                 && (name == "VersionControlService.ScriptEditorAdded"
                                     || name == "VersionControlService.ScriptEditorRemoved")
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 if let Some(P::String(guid)) = args.first() {
                                     let editor_uid = match args.get(1) {
                                         Some(P::Int(u) | P::Int64(u)) if *u > 0 => Some(*u as u64),
@@ -2249,7 +2249,7 @@ impl Editor {
                             if Some(*id) == live.publish_service
                                 && name == "TeamCreatePublishService.TeamCreatePlaceUploadResponse"
                             {
-                                use studio_net::replicator::PropValue as P;
+                                use studio_network::replicator::PropValue as P;
                                 if !matches!(args.first(), Some(P::Bool(true))) {
                                     self.fail_live_save(
                                         &mut live,
@@ -2333,7 +2333,7 @@ impl Editor {
                                                         .await
                                                     {
                                                         let _ = tx.send(cloud_ui::CloudSaveMsg::Log(
-                                                            studio_core::log::Level::Warn,
+                                                            studio_server::log::Level::Warn,
                                                             format!("Place published, but could not update experience Avatar Type: {err}"),
                                                         ));
                                                     }
@@ -2349,10 +2349,10 @@ impl Editor {
                                 }
                             }
                         }
-                        if let studio_net::replicator::RepOp::ChangeProperty { id, name, value } = &op {
+                        if let studio_network::replicator::RepOp::ChangeProperty { id, name, value } = &op {
                             if name == "UserId" {
-                                if let studio_net::replicator::PropValue::Int(u)
-                                | studio_net::replicator::PropValue::Int64(u) = value
+                                if let studio_network::replicator::PropValue::Int(u)
+                                | studio_network::replicator::PropValue::Int64(u) = value
                                 {
                                     let is_player = live
                                         .model
@@ -2376,7 +2376,7 @@ impl Editor {
                                 }
                             }
                         }
-                        if let studio_net::replicator::RepOp::NewInstance {
+                        if let studio_network::replicator::RepOp::NewInstance {
                             id,
                             class,
                             props,
@@ -2389,8 +2389,8 @@ impl Editor {
                                     .find_map(|(k, v)| {
                                         if k == "UserId" {
                                             match v {
-                                                studio_net::replicator::PropValue::Int(u)
-                                                | studio_net::replicator::PropValue::Int64(u)
+                                                studio_network::replicator::PropValue::Int(u)
+                                                | studio_network::replicator::PropValue::Int64(u)
                                                     if *u > 0 =>
                                                 {
                                                     Some(*u as u64)
@@ -2416,7 +2416,7 @@ impl Editor {
                             }
                         }
                         let source_id = match &op {
-                            studio_net::replicator::RepOp::NewInstance { id, class, props, .. } => {
+                            studio_network::replicator::RepOp::NewInstance { id, class, props, .. } => {
                                 let source = props
                                     .iter()
                                     .find_map(|(k, v)| (k == "Source").then(|| live_source_text(v)).flatten());
@@ -2427,7 +2427,7 @@ impl Editor {
                                 if source.is_some() || is_script {
                                     let guid = props.iter().find_map(|(k, v)| {
                                         if k == "ScriptGuid" {
-                                            if let studio_net::replicator::PropValue::String(g) = v {
+                                            if let studio_network::replicator::PropValue::String(g) = v {
                                                 Some(g.as_str())
                                             } else {
                                                 None
@@ -2444,7 +2444,7 @@ impl Editor {
                                     None
                                 }
                             }
-                            studio_net::replicator::RepOp::ChangeProperty { id, name, value }
+                            studio_network::replicator::RepOp::ChangeProperty { id, name, value }
                                 if name == "Source" =>
                             {
                                 if let Some(source) = live_source_text(value) {
@@ -2458,14 +2458,14 @@ impl Editor {
                             _ => None,
                         };
                         let collaborator = match &op {
-                            studio_net::replicator::RepOp::NewInstance { id, class, .. }
+                            studio_network::replicator::RepOp::NewInstance { id, class, .. }
                                 if class == "Collaborator" =>
                             {
                                 Some(*id)
                             }
                             _ => None,
                         };
-                        use studio_net::replicator::RepOp as Op;
+                        use studio_network::replicator::RepOp as Op;
                         let touched = match &op {
                             Op::NewInstance { id, .. } | Op::Reparent { id, .. } => Some((*id, None)),
                             Op::ChangeProperty { id, name, .. } => Some((*id, Some(name.clone()))),
@@ -2478,7 +2478,7 @@ impl Editor {
                         };
                         live.model.apply(op);
                         for r in live.model.take_resolved() {
-                            live_marks.push(studio_core::doc::Mark::Prop(
+                            live_marks.push(studio_server::doc::Mark::Prop(
                                 r,
                                 rbx_dom_weak::ustr("SolidMeshHolder"),
                             ));
@@ -2491,9 +2491,9 @@ impl Editor {
                             {
                                 live_marks.push(match prop {
                                     Some(name) => {
-                                        studio_core::doc::Mark::Prop(r, rbx_dom_weak::ustr(&name))
+                                        studio_server::doc::Mark::Prop(r, rbx_dom_weak::ustr(&name))
                                     }
-                                    None => studio_core::doc::Mark::Tree(r),
+                                    None => studio_server::doc::Mark::Tree(r),
                                 });
                             }
                         }
@@ -2549,7 +2549,7 @@ impl Editor {
                                         live.terrain_synced = Some(shared.snapshot().0);
                                     }
                                     if let Some(r) = reference.filter(|_| live.document_id.is_some()) {
-                                        live_marks.push(studio_core::doc::Mark::Prop(r, "SmoothGrid".into()));
+                                        live_marks.push(studio_server::doc::Mark::Prop(r, "SmoothGrid".into()));
                                         changed = true;
                                     }
                                 }
@@ -2589,7 +2589,7 @@ impl Editor {
                             .filter(|s| !s.is_empty())
                             .unwrap_or_else(|| format!("Place {}", live.place));
                         let mut document =
-                            studio_core::doc::Document::from_play_dom(dom, format!("{title} (Live)"));
+                            studio_server::doc::Document::from_play_dom(dom, format!("{title} (Live)"));
                         document.cloud = live.origin.clone();
                         document.ensure_current_camera();
                         if let Some(origin) = live.origin.clone() {
@@ -2603,10 +2603,10 @@ impl Editor {
                         self.cloud.live_ended = None;
                         self.cloud.live_banner_dismissed = false;
                         if was_reconnect {
-                            self.cloud.live_reconnected_at = Some((self.game.doc.id, studio_core::time::Instant::now()));
+                            self.cloud.live_reconnected_at = Some((self.game.doc.id, studio_server::time::Instant::now()));
                             ctx.request_repaint();
                         }
-                        self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
+                        self.game.doc.marks_for(studio_server::doc::Reader::TeamCreate);
                         Self::sync_live_peers_from_dom(&self.game.doc.dom, &mut live);
                         log::info!(
                             "Team Create (web) ready peers: {} players, {} collaborators, own_player={:?}",
@@ -2661,7 +2661,7 @@ impl Editor {
                                 vc,
                                 "VersionControlService".into(),
                                 "RequestAllEditorsSignal".into(),
-                                studio_net::scripts::version_control_request_editors(),
+                                studio_network::scripts::version_control_request_editors(),
                             );
                         }
                         if let Some(ann_svc) = live.annotations_service {
@@ -2669,7 +2669,7 @@ impl Editor {
                                 ann_svc,
                                 "AnnotationsService".into(),
                                 "ServerLoadAnnotations".into(),
-                                vec![studio_net::replicator::PropValue::Bool(false)],
+                                vec![studio_network::replicator::PropValue::Bool(false)],
                             );
                         }
                         Self::send_collab_status(&mut live, 1);
@@ -2774,7 +2774,7 @@ impl Editor {
                             doc_id: self.game.doc.id,
                             disconnect_revision: self.game.doc.place_revision,
                             attempt: 0,
-                            next_at: studio_core::time::Instant::now()
+                            next_at: studio_server::time::Instant::now()
                                 + auto_reconnect_backoff(0),
                             in_flight: false,
                         });
@@ -2794,18 +2794,18 @@ impl Editor {
         if changed {
             Self::sync_live_peers_from_dom(&self.game.doc.dom, &mut live);
             let place_rev_before = self.game.doc.place_revision;
-            if live_rebuild || live_marks.len() > studio_core::mech::JOURNAL_READER_LAG / 2 {
+            if live_rebuild || live_marks.len() > studio_server::mech::JOURNAL_READER_LAG / 2 {
                 self.game.doc.mark_all();
             } else {
                 for m in live_marks {
                     match m {
-                        studio_core::doc::Mark::Prop(r, name) => self.game.doc.mark_prop(r, name),
-                        studio_core::doc::Mark::Tree(r) => self.game.doc.mark_tree(r),
+                        studio_server::doc::Mark::Prop(r, name) => self.game.doc.mark_prop(r, name),
+                        studio_server::doc::Mark::Tree(r) => self.game.doc.mark_tree(r),
                     }
                 }
             }
             self.game.doc.place_revision = place_rev_before;
-            self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
+            self.game.doc.marks_for(studio_server::doc::Reader::TeamCreate);
             if !was_dirty {
                 self.game.doc.mark_saved_at(self.game.doc.place_revision);
             }
@@ -2813,12 +2813,12 @@ impl Editor {
 
         // 3. Send collaborator presence (camera, selection, active) every 200ms.
         if ctx.input(|i| !i.raw.events.is_empty()) {
-            live.last_activity = studio_core::time::Instant::now();
+            live.last_activity = studio_server::time::Instant::now();
         }
         if live.document_id.is_some()
             && live
                 .last_presence
-                .is_none_or(|t| t.elapsed() >= studio_core::time::Duration::from_millis(200))
+                .is_none_or(|t| t.elapsed() >= studio_server::time::Duration::from_millis(200))
         {
             let camera = [
                 self.game.cam.pos.x,
@@ -2832,7 +2832,7 @@ impl Editor {
                     let right = self.game.cam.right();
                     let up = self.game.cam.up();
                     let back = -self.game.cam.forward();
-                    let value = studio_net::replicator::PropValue::CFrame {
+                    let value = studio_network::replicator::PropValue::CFrame {
                         pos: self.game.cam.pos.to_array(),
                         rot: [right.x, up.x, back.x, right.y, up.y, back.y, right.z, up.z, back.z],
                     };
@@ -2854,7 +2854,7 @@ impl Editor {
                         .iter()
                         .filter_map(|r| live.model.server_id(*r))
                         .take(512)
-                        .map(|id| studio_net::replicator::PropValue::Ref(Some(id)))
+                        .map(|id| studio_network::replicator::PropValue::Ref(Some(id)))
                         .collect();
                     if live
                         .session
@@ -2862,7 +2862,7 @@ impl Editor {
                             player,
                             "Player".into(),
                             "CloudEditSelectionChanged".into(),
-                            vec![studio_net::replicator::PropValue::Array(refs)],
+                            vec![studio_network::replicator::PropValue::Array(refs)],
                         )
                         .is_ok()
                     {
@@ -2870,7 +2870,7 @@ impl Editor {
                     }
                 }
                 let active =
-                    live.last_activity.elapsed() < studio_core::time::Duration::from_secs(300);
+                    live.last_activity.elapsed() < studio_server::time::Duration::from_secs(300);
                 if live.last_active != Some(active)
                     && live
                         .session
@@ -2878,13 +2878,13 @@ impl Editor {
                             player,
                             "Player".into(),
                             "CloudEditPlayerActive".into(),
-                            studio_net::replicator::PropValue::Bool(active),
+                            studio_network::replicator::PropValue::Bool(active),
                         )
                         .is_ok()
                 {
                     live.last_active = Some(active);
                 }
-                live.last_presence = Some(studio_core::time::Instant::now());
+                live.last_presence = Some(studio_server::time::Instant::now());
             }
         }
 
@@ -2894,7 +2894,7 @@ impl Editor {
 
         for timed in live
             .live_scripting
-            .prune_timed_out_commits(studio_core::time::Duration::from_secs(60))
+            .prune_timed_out_commits(studio_server::time::Duration::from_secs(60))
         {
             if let Some(srv) = timed.deferred_server_source {
                 live.drafts.receive(timed.server_id, srv);
@@ -2938,15 +2938,15 @@ impl Editor {
         if self.game.is_playing() || page_is_hidden_web() {
             // Wait until the tab is foregrounded and Play has stopped, then give
             // the mobile network stack a brief moment to settle before reconnecting.
-            rec.next_at = studio_core::time::Instant::now()
-                + studio_core::time::Duration::from_millis(1200);
+            rec.next_at = studio_server::time::Instant::now()
+                + studio_server::time::Duration::from_millis(1200);
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
             return;
         }
-        let now = studio_core::time::Instant::now();
+        let now = studio_server::time::Instant::now();
         if now < rec.next_at {
             let wait = (rec.next_at - now)
-                .min(studio_core::time::Duration::from_millis(500));
+                .min(studio_server::time::Duration::from_millis(500));
             ctx.request_repaint_after(std::time::Duration::from_millis(wait.as_millis().max(16) as u64));
             return;
         }
@@ -3147,13 +3147,13 @@ impl Editor {
     }
 
     fn collect_live_collaborators_web(&mut self, live: &cloud_ui::LiveView) {
-        let mut entries: Vec<(f32, studio_core::math::Xform, [f32; 3], String)> = Vec::new();
+        let mut entries: Vec<(f32, studio_server::math::Xform, [f32; 3], String)> = Vec::new();
         let mut seen_users: std::collections::HashSet<u64> = std::collections::HashSet::new();
         let mut seen_players: std::collections::HashSet<u64> = std::collections::HashSet::new();
         let push_selection_highlight =
-            |doc: &studio_core::doc::Document,
-             scene: &studio_render::scene::Scene,
-             extra_highlights: &mut Vec<studio_render::highlight::HighlightDraw>,
+            |doc: &studio_server::doc::Document,
+             scene: &studio_renderer::scene::Scene,
+             extra_highlights: &mut Vec<studio_renderer::highlight::HighlightDraw>,
              selection: &[u64],
              color: [f32; 3]| {
                 let mut items = Vec::new();
@@ -3176,7 +3176,7 @@ impl Editor {
                     }
                 }
                 if !items.is_empty() {
-                    extra_highlights.push(studio_render::highlight::HighlightDraw {
+                    extra_highlights.push(studio_renderer::highlight::HighlightDraw {
                         items,
                         fill: [color[0], color[1], color[2], 0.25],
                         outline: [color[0], color[1], color[2], 1.0],
@@ -3275,7 +3275,7 @@ impl Editor {
                         .and_then(Self::cframe_from_variant)
                 });
             let Some(frame) = cframe else { continue };
-            let xf = studio_core::math::Xform::from_cframe(&frame);
+            let xf = studio_server::math::Xform::from_cframe(&frame);
             let name = player_inst
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| collab_name.to_string());
@@ -3322,7 +3322,7 @@ impl Editor {
             else {
                 continue;
             };
-            let xf = studio_core::math::Xform::from_cframe(&frame);
+            let xf = studio_server::math::Xform::from_cframe(&frame);
             let dist_sq = (xf.pos - self.game.cam.pos).length_squared();
             entries.push((dist_sq, xf, color, player_inst.name.clone()));
         }
@@ -3331,7 +3331,7 @@ impl Editor {
         for (_, xf, color, name) in entries {
             self.game
                 .extra_adorn
-                .extend(studio_render::adorn::collaborator_camera_draws(xf, color));
+                .extend(studio_renderer::adorn::collaborator_camera_draws(xf, color));
             self.cloud.collaborator_labels.push((xf.pos, name));
         }
     }
@@ -3710,8 +3710,8 @@ impl Editor {
         };
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::{Color3, Variant, Vector3};
-        use studio_net::model::typed_value;
-        use studio_net::replicator::PropValue;
+        use studio_network::model::typed_value;
+        use studio_network::replicator::PropValue;
 
         let _ = self.part_comments.take_missing_user_ids();
         let actions = self.part_comments.take_pending_actions();
@@ -4011,7 +4011,7 @@ impl Editor {
         let (Some(svc), Some(user_id)) = (live.collaborators_service, live.owner_user) else {
             return;
         };
-        let args = studio_net::scripts::collaborator_status_request(user_id as i64, status);
+        let args = studio_network::scripts::collaborator_status_request(user_id as i64, status);
         if live
             .session
             .send_event(
@@ -4034,7 +4034,7 @@ impl Editor {
                         service,
                         "LiveScriptingService".into(),
                         "LiveEditingClientConfiguration".into(),
-                        vec![studio_net::scripts::client_configuration()],
+                        vec![studio_network::scripts::client_configuration()],
                     )
                     .map_err(|e| e.to_string())?;
                 live.live_scripting.configuration_sent = true;
@@ -4167,7 +4167,7 @@ impl Editor {
             ui.label(egui::RichText::new("Not saved to Roblox").strong());
             ui.label(&e);
             ui.horizontal(|ui| {
-                if e == studio_core::local_assets::LOCAL_SAVE_WARNING && ui.button("Open Local Assets").clicked() {
+                if e == studio_server::local_assets::LOCAL_SAVE_WARNING && ui.button("Open Local Assets").clicked() {
                     self.open_local_assets();
                     close = true;
                 }
@@ -4203,7 +4203,7 @@ impl Editor {
     fn live_connection_banner_ui(&mut self, ctx: &egui::Context) {
         use studio_engine::theme;
         let doc_id = self.game.play_saved_doc().map(|d| d.id).unwrap_or(self.game.doc.id);
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let screen = ctx.content_rect();
         let compact = mobile && screen.height() > screen.width();
         let stack_offset = if self.game.is_play_starting() { 42.0 } else { 0.0 };
@@ -4307,7 +4307,7 @@ impl Editor {
             });
             if retry_now {
                 if let Some(r) = self.cloud.live_reconnect.as_mut() {
-                    r.next_at = studio_core::time::Instant::now();
+                    r.next_at = studio_server::time::Instant::now();
                 }
             }
             if cancel {
@@ -4889,7 +4889,7 @@ impl Editor {
                         .source(id)
                         .ok_or("The server source is unavailable")?
                         .to_string();
-                    let args = studio_net::scripts::replace(request, &guid, &base, &text);
+                    let args = studio_network::scripts::replace(request, &guid, &base, &text);
                     live.session
                         .send_event(
                             service,
@@ -4903,7 +4903,7 @@ impl Editor {
                         id,
                         base,
                         text,
-                        studio_core::time::Instant::now(),
+                        studio_server::time::Instant::now(),
                     );
                     Ok(true)
                 } else {
@@ -4912,7 +4912,7 @@ impl Editor {
                             id,
                             inst.class.to_string(),
                             "Source".into(),
-                            studio_net::replicator::PropValue::String(text),
+                            studio_network::replicator::PropValue::String(text),
                         )
                         .map_err(|e| e.to_string())?;
                     live.drafts.submitted(id);
@@ -4934,7 +4934,7 @@ impl Editor {
                 self.game
                     .doc
                     .set_prop_live(reference, rbx_dom_weak::ustr("Source"), Variant::String(source));
-                self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
+                self.game.doc.marks_for(studio_server::doc::Reader::TeamCreate);
                 self.info("Restored server version of script");
             }
         }
@@ -5000,7 +5000,7 @@ impl Editor {
         };
         if !collab_editing {
             if let Some(service) = live.script_service {
-                let now = studio_core::time::Instant::now();
+                let now = studio_server::time::Instant::now();
                 let confirmed_base = live.drafts.source(server_id).map(str::to_string);
                 if let Some(plan) = live.live_scripting.ensure_tab_opened(
                     reference,
@@ -5016,7 +5016,7 @@ impl Editor {
                                 service,
                                 "LiveScriptingService".into(),
                                 "BeginEdit".into(),
-                                studio_net::scripts::begin_edit(
+                                studio_network::scripts::begin_edit(
                                     i64::from(plan.session_id),
                                     &plan.script_guid,
                                 ),
@@ -5033,7 +5033,7 @@ impl Editor {
                                 rcs,
                                 "RemoteCursorService".into(),
                                 "RequestAllRemoteCursorPositionForScript".into(),
-                                studio_net::scripts::remote_cursor_request_all(&plan.script_guid),
+                                studio_network::scripts::remote_cursor_request_all(&plan.script_guid),
                             );
                         }
                     }
@@ -5050,7 +5050,7 @@ impl Editor {
                         service,
                         "LiveScriptingService".into(),
                         "EndEdit".into(),
-                        studio_net::scripts::end_edit(i64::from(sid)),
+                        studio_network::scripts::end_edit(i64::from(sid)),
                     );
                 }
             }
@@ -5060,7 +5060,7 @@ impl Editor {
                         vc,
                         "VersionControlService".into(),
                         "ScriptStartEdit".into(),
-                        studio_net::scripts::version_control_start_edit(&guid),
+                        studio_network::scripts::version_control_start_edit(&guid),
                     );
                 }
             }
@@ -5097,12 +5097,12 @@ impl Editor {
             if let (Some(rcs), Some((script_guid, ts))) =
                 (live.remote_cursor_service, close.clear_cursor)
             {
-                let clear_payload = studio_net::jupiter::encode_remote_cursor(&[], ts);
+                let clear_payload = studio_network::jupiter::encode_remote_cursor(&[], ts);
                 let _ = live.session.send_event(
                     rcs,
                     "RemoteCursorService".into(),
                     "UpdateClientRemoteCursorPosition".into(),
-                    studio_net::scripts::remote_cursor_update(&script_guid, clear_payload),
+                    studio_network::scripts::remote_cursor_update(&script_guid, clear_payload),
                 );
             }
             if let (Some(service), Some(sid)) = (live.script_service, close.send_end_edit) {
@@ -5110,7 +5110,7 @@ impl Editor {
                     service,
                     "LiveScriptingService".into(),
                     "EndEdit".into(),
-                    studio_net::scripts::end_edit(i64::from(sid)),
+                    studio_network::scripts::end_edit(i64::from(sid)),
                 );
             }
             if let (Some(service), Some(server_id), Some((script_guid, pending_text))) = (
@@ -5131,10 +5131,10 @@ impl Editor {
                     &pending_text,
                     base.as_deref(),
                     true,
-                    studio_core::time::Instant::now(),
+                    studio_server::time::Instant::now(),
                 ) {
                     if Self::ensure_live_scripting_config_sent(live).is_ok() {
-                        let args = studio_net::scripts::replace(request, &guid, &base, &text);
+                        let args = studio_network::scripts::replace(request, &guid, &base, &text);
                         if live
                             .session
                             .send_event(
@@ -5160,7 +5160,7 @@ impl Editor {
                         vc,
                         "VersionControlService".into(),
                         "ScriptStopEdit".into(),
-                        studio_net::scripts::version_control_stop_edit(&g),
+                        studio_network::scripts::version_control_stop_edit(&g),
                     );
                 }
             }
@@ -5174,7 +5174,7 @@ impl Editor {
     pub fn live_script_remote_cursors(
         &self,
         reference: Ref,
-    ) -> Vec<(String, [f32; 3], Vec<studio_net::jupiter::CursorSpan>)> {
+    ) -> Vec<(String, [f32; 3], Vec<studio_network::jupiter::CursorSpan>)> {
         let Some(live) = self
             .cloud
             .live
@@ -5253,13 +5253,13 @@ impl Editor {
         };
         let key = (anchor_line, anchor_col, pos_line, pos_col);
         if let Some((prev, at)) = live.last_remote_cursor_sent.get(&reference) {
-            if *prev == key || at.elapsed() < studio_core::time::Duration::from_millis(80) {
+            if *prev == key || at.elapsed() < studio_server::time::Duration::from_millis(80) {
                 return;
             }
         }
         let ts = client.timestamps();
-        let payload = studio_net::jupiter::encode_remote_cursor(
-            &[studio_net::jupiter::CursorSpan {
+        let payload = studio_network::jupiter::encode_remote_cursor(
+            &[studio_network::jupiter::CursorSpan {
                 anchor_line,
                 anchor_col,
                 pos_line,
@@ -5273,12 +5273,12 @@ impl Editor {
                 rcs,
                 "RemoteCursorService".into(),
                 "UpdateClientRemoteCursorPosition".into(),
-                studio_net::scripts::remote_cursor_update(&guid, payload),
+                studio_network::scripts::remote_cursor_update(&guid, payload),
             )
             .is_ok()
         {
             live.last_remote_cursor_sent
-                .insert(reference, (key, studio_core::time::Instant::now()));
+                .insert(reference, (key, studio_server::time::Instant::now()));
         }
     }
 
@@ -5449,7 +5449,7 @@ impl Editor {
                                 rbx_dom_weak::ustr("Source"),
                                 Variant::String(text),
                             );
-                            self.game.doc.marks_for(studio_core::doc::Reader::TeamCreate);
+                            self.game.doc.marks_for(studio_server::doc::Reader::TeamCreate);
                         }
                     }
                 }
@@ -5496,7 +5496,7 @@ impl Editor {
                     .source(id)
                     .ok_or("The server source is unavailable")?
                     .to_string();
-                let args = studio_net::scripts::replace(request, &guid, &base, &text);
+                let args = studio_network::scripts::replace(request, &guid, &base, &text);
                 live.session
                     .send_event(
                         service,
@@ -5510,7 +5510,7 @@ impl Editor {
                     id,
                     base,
                     text,
-                    studio_core::time::Instant::now(),
+                    studio_server::time::Instant::now(),
                 );
                 Ok(true)
             } else {
@@ -5519,7 +5519,7 @@ impl Editor {
                         id,
                         inst.class.to_string(),
                         "Source".into(),
-                        studio_net::replicator::PropValue::String(text),
+                        studio_network::replicator::PropValue::String(text),
                     )
                     .map_err(|e| e.to_string())?;
                 live.drafts.submitted(id);
@@ -5614,7 +5614,7 @@ impl Editor {
             .game
             .doc
             .class_of(reference)
-            .is_some_and(|c| studio_core::doc::is_a(c.as_str(), "LuaSourceContainer"));
+            .is_some_and(|c| studio_server::doc::is_a(c.as_str(), "LuaSourceContainer"));
         let Some(live) = self.cloud.live.as_ref().filter(|l| l.document_id == Some(self.game.doc.id)) else {
             return Err("This tab isn't in a live Team Create session".into());
         };
@@ -5689,7 +5689,7 @@ impl Editor {
             drag: &'a mut Option<crate::viewport::GizmoDrag>,
         }
         impl crate::game::GameHost for WebGameHost<'_> {
-            fn document_changed(&mut self, doc: &studio_core::doc::Document) {
+            fn document_changed(&mut self, doc: &studio_server::doc::Document) {
                 self.explorer.expand_defaults(doc);
                 *self.drag = None;
             }
@@ -5697,7 +5697,7 @@ impl Editor {
                 if let Some((args, _)) = &self.plugins.playtest {
                     if let Err(err) = studio_engine::runtime::domains::testing::set_test_args(&runtime.lua, args) {
                         if let Some(mut world) = runtime.world_mut() {
-                            world.output.push((studio_core::log::Level::Error, err.to_string()));
+                            world.output.push((studio_server::log::Level::Error, err.to_string()));
                         }
                     }
                 }
@@ -5716,7 +5716,7 @@ impl Editor {
             ) {
                 crate::plugin_host::widgets_ui::keep_play_layout(old, new);
             }
-            fn end_test(&mut self, value: String, log: &[studio_core::log::LogLine]) {
+            fn end_test(&mut self, value: String, log: &[studio_server::log::LogLine]) {
                 if let Some((_, completion)) = self.plugins.playtest.take() {
                     let _ = completion.set(Ok(value));
                     return;
@@ -5741,7 +5741,7 @@ impl Editor {
         if self.game.is_playing() {
             return;
         }
-        let clear_output = studio_core::studio_settings::studio_flag(
+        let clear_output = studio_server::studio_settings::studio_flag(
             "Studio",
             "Clear Output On Start",
             true,
@@ -5754,12 +5754,12 @@ impl Editor {
         {
             studio_account::session::set_place_context(place);
         }
-        if studio_core::studio_settings::mobile_ui() {
+        if studio_server::studio_settings::mobile_ui() {
             // Reclaim Edit-mode loose CPU pixel copies and raw downloaded asset
             // bytes before Play clones the Server & Client DataModels + Luau VMs.
             self.game.textures.evict_all_loose();
             self.game.assets.trim_memory();
-            studio_core::studio_vfs::trim_rbx_assets(8 * 1024 * 1024);
+            studio_server::studio_vfs::trim_rbx_assets(8 * 1024 * 1024);
         }
         self.flush_pending_asset_retries_for_play();
         if mode == studio_engine::runtime::RunMode::Play {
@@ -5777,7 +5777,7 @@ impl Editor {
         if self.game.is_playing() {
             return;
         }
-        let clear_output = studio_core::studio_settings::studio_flag(
+        let clear_output = studio_server::studio_settings::studio_flag(
             "Studio",
             "Clear Output On Start",
             true,
@@ -5874,10 +5874,10 @@ impl Editor {
         self.release_anim_editor_for_play();
         self.plugins.stop_edit_audio_vm_state();
         self.finish_stopped_plugin_playtest();
-        if studio_core::studio_settings::mobile_ui() {
+        if studio_server::studio_settings::mobile_ui() {
             self.game.textures.evict_all_loose();
             self.game.assets.trim_memory();
-            studio_core::studio_vfs::trim_rbx_assets(8 * 1024 * 1024);
+            studio_server::studio_vfs::trim_rbx_assets(8 * 1024 * 1024);
         }
     }
 

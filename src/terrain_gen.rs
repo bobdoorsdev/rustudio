@@ -16,7 +16,7 @@
 
 use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 
-use studio_core::terrain::{Voxels, WATER};
+use studio_server::terrain::{Voxels, WATER};
 
 // SmoothGrid material indices used here.
 const ROCK: u8 = 8;
@@ -885,9 +885,9 @@ pub fn import(v: &mut Voxels, lo: [i32; 3], size: [i32; 3], hm: &Image, cm: Opti
 /// with Air (FillOperation in Replace mode, as RegionSeaLevel sets it up).
 pub fn sea_level(v: &mut Voxels, lo: [i32; 3], size: [i32; 3], evaporate: bool) {
     if evaporate {
-        studio_core::terrain_region::replace_box(v, lo, size, WATER, AIR);
+        studio_server::terrain_region::replace_box(v, lo, size, WATER, AIR);
     } else {
-        studio_core::terrain_region::replace_box(v, lo, size, AIR, WATER);
+        studio_server::terrain_region::replace_box(v, lo, size, AIR, WATER);
     }
 }
 
@@ -989,7 +989,7 @@ mod tests {
         let Ok(path) = std::env::var("STUDIO_TERRAIN_DUMP") else { return };
         let o = Options { biomes: Biome::ALL.to_vec(), ..opts() };
         let (lo, size) = ([-128, -32, -128], [256, 64, 256]);
-        let t = studio_core::time::Instant::now();
+        let t = studio_server::time::Instant::now();
         let mut v = Voxels::empty();
         generate(&mut v, lo, size, &o);
         eprintln!("generate: {:?}", t.elapsed());
@@ -1001,7 +1001,7 @@ mod tests {
                     let (mat, occ) = v.get(lo[0] + x, lo[1] + y, lo[2] + z);
                     if mat != AIR && occ > 0.0 {
                         h = y as f32 + occ;
-                        m = studio_core::terrain::material_name(mat);
+                        m = studio_server::terrain::material_name(mat);
                         break;
                     }
                 }
@@ -1019,7 +1019,7 @@ mod tests {
     #[ignore]
     fn write_generated_place() {
         let Ok(path) = std::env::var("STUDIO_TERRAIN_PLACE") else { return };
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let ws = doc.workspace().expect("workspace");
         for name in ["Baseplate", "SpawnLocation"] {
             if let Some(r) = doc.find_child(ws, name) {

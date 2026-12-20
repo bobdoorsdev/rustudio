@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 
 use studio_account::{AccountConfig, Client, CookieSource, Profile, PublishKeyStore, SavedAccount, SignedOut};
 
-use studio_core::log::Level;
-use studio_core::time::Instant;
+use studio_server::log::Level;
+use studio_server::time::Instant;
 use studio_engine::theme;
 
 enum Msg {
@@ -192,7 +192,7 @@ impl Account {
     }
 
     /// The signed-in client, for asset downloads (None when signed out).
-    pub fn shared_client(&self) -> Option<studio_core::assets::SharedClient> {
+    pub fn shared_client(&self) -> Option<studio_server::assets::SharedClient> {
         self.signed_in().then(|| self.client.clone())
     }
 
@@ -550,7 +550,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            studio_core::assets::session_checking(true);
+            studio_server::assets::session_checking(true);
             self.spawn_async("Checking the Roblox session", async move {
                 let cached = Client::cached_profile().map(|c| c.profile.display());
                 let _ = tx.send(Msg::CachedName(cached));
@@ -573,7 +573,7 @@ impl Account {
         open: impl FnOnce(AccountConfig) -> Result<Client, SignedOut> + Send + 'static,
     ) {
         let cfg = self.config().clone();
-        studio_core::assets::session_checking(true);
+        studio_server::assets::session_checking(true);
         self.spawn(label, move |client, tx| {
             // Downloads waiting on the check (LoadAsset at Play start) go on
             // as soon as it ends, without waiting for the next frame.
@@ -627,7 +627,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            studio_core::assets::session_checking(true);
+            studio_server::assets::session_checking(true);
             self.spawn_async(&format!("Switching to {name}"), async move {
                 let mut r = Client::switch_account_async(cfg.clone(), id).await;
                 if let Err(e) = &r {
@@ -658,7 +658,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            studio_core::assets::session_checking(true);
+            studio_server::assets::session_checking(true);
             self.spawn_async("Signing in", async move {
                 let mut r = Client::sign_in_with_async(cfg.clone(), &raw).await;
                 if let Err(e) = &r {
@@ -733,7 +733,7 @@ impl Account {
             let cfg = self.config().clone();
             let client = self.client.clone();
             let tx = self.tx.clone();
-            studio_core::assets::session_checking(true);
+            studio_server::assets::session_checking(true);
             self.spawn_async("Signing in with the browser", async move {
                 let fail = |m: String| SignedOut::Rejected(m);
                 let step: Result<Client, SignedOut> = async {
@@ -790,7 +790,7 @@ impl Account {
         #[cfg(not(target_arch = "wasm32"))]
         self.spawn("Signing out", move |client, tx| {
             client.lock().unwrap().take();
-            studio_core::assets::session_ready(None);
+            studio_server::assets::session_ready(None);
             if let Some(id) = id {
                 Client::forget_account(id);
             }
@@ -804,7 +804,7 @@ impl Account {
             let tx = self.tx.clone();
             self.spawn_async("Signing out", async move {
                 client.lock().unwrap().take();
-                studio_core::assets::session_ready(None);
+                studio_server::assets::session_ready(None);
                 if let Some(id) = id {
                     Client::forget_account(id);
                 }
@@ -929,12 +929,12 @@ fn finish_connect(
             let profile = c.session.profile.clone();
             let source = c.source;
             *client.lock().unwrap() = Some(c);
-            studio_core::assets::session_ready(Some(client.clone()));
+            studio_server::assets::session_ready(Some(client.clone()));
             let _ = tx.send(Msg::SignedIn { profile, source });
         }
         Err(e) => {
             *client.lock().unwrap() = None;
-            studio_core::assets::session_ready(None);
+            studio_server::assets::session_ready(None);
             let _ = tx.send(Msg::SignedOut(e.describe()));
         }
     }
@@ -942,7 +942,7 @@ fn finish_connect(
 
 /// Copy the session under a short lock before doing network work. Downloader
 /// copies share cookie rotations with the signed-in session.
-pub fn client_snapshot(shared: &studio_core::assets::SharedClient) -> studio_account::Result<Client> {
+pub fn client_snapshot(shared: &studio_server::assets::SharedClient) -> studio_account::Result<Client> {
     let guard = shared.lock().map_err(|_| studio_account::Error::new("Account session is unavailable"))?;
     let client = guard.as_ref().ok_or_else(|| studio_account::Error::new("Sign in to Roblox"))?;
     Ok(Client {

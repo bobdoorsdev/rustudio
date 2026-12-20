@@ -12,7 +12,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 #[cfg(target_arch = "wasm32")]
 use std::sync::Arc;
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::SystemTime;
 
@@ -105,7 +105,7 @@ impl Default for Thumbs {
             retry: Vec::new(),
             inflight: HashSet::new(),
             #[cfg(not(target_arch = "wasm32"))]
-            dir: studio_core::paths::cache().join("studio").join("toolbox-thumbs"),
+            dir: studio_server::paths::cache().join("studio").join("toolbox-thumbs"),
             ready: VecDeque::new(),
             uploaded_last_frame: 0,
             pending_tries: HashMap::new(),

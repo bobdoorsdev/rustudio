@@ -25,7 +25,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use mlua::ffi;
 
@@ -447,7 +447,7 @@ pub(crate) fn attach(lua: &mlua::Lua, callbacks: *mut ffi::lua_Callbacks) {
     static EXT: std::sync::Once = std::sync::Once::new();
     // Saved captures (.rsprof / Chrome trace) carry the script profile.
     EXT.call_once(|| {
-        studio_core::profiler::register_extension("scripts", || {
+        studio_server::profiler::register_extension("scripts", || {
             // Drop the state guard before snapshot() takes the same lock.
             let has_scripts = !state().scripts.is_empty();
             has_scripts.then(|| snapshot().to_json())
@@ -722,14 +722,14 @@ fn begin_resume_slow(lua: &mlua::Lua, th: &mlua::Thread) -> Option<ResumeTimer> 
     }
     let exact_prev = exact_on.then(|| exact::enter(th.to_pointer() as usize, kind, script));
     let work = PROFILE_WORK.load(Relaxed).then(|| {
-        (studio_core::bench::instructions(), CHILD_WORK.replace(0))
+        (studio_server::bench::instructions(), CHILD_WORK.replace(0))
     });
     Some(ResumeTimer { work, slot, kind, script, entry, prev_current, outer_child, t0: Instant::now(), marks, exact_prev, th: th.to_pointer() as usize, span })
 }
 
 pub(crate) fn end_resume(t: ResumeTimer, finished: bool) {
     let self_work = t.work.map_or(0, |(start, outer)| {
-        let work = studio_core::bench::instructions().saturating_sub(start);
+        let work = studio_server::bench::instructions().saturating_sub(start);
         work.saturating_sub(CHILD_WORK.replace(outer + work))
     });
     let ns = t.t0.elapsed().as_nanos() as u64;
@@ -1419,11 +1419,11 @@ pub(crate) mod exact {
 
 // ------------------------------------------------------------------ timeline
 
-/// Scripts on the frame profiler's timeline (`studio_core::profiler`):
+/// Scripts on the frame profiler's timeline (`studio_server::profiler`):
 /// each resumption is a `Cat::Script` scope named by its script path, and
 /// debug.profilebegin markers nest inside it.
 pub(crate) mod timeline {
-    use studio_core::profiler::{self as p, Cat, Guard, Label};
+    use studio_server::profiler::{self as p, Cat, Guard, Label};
     use std::cell::RefCell;
 
     #[inline]

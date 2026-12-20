@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use studio_engine::runtime::Side;
 use serde_json::{json, Value as J};
 
@@ -58,7 +58,7 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 fn class_exists(class: &str) -> bool {
-    studio_core::doc::db().classes.contains_key(class)
+    studio_server::doc::db().classes.contains_key(class)
 }
 
 impl Editor {
@@ -612,7 +612,7 @@ impl Editor {
         let mut hits = Vec::new();
         let mut total = 0;
         for inst in doc.dom.descendants() {
-            if !studio_core::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
+            if !studio_server::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
                 continue;
             }
             let Some(Variant::String(src)) = inst.properties.get(&ustr("Source")) else { continue };
@@ -760,7 +760,7 @@ impl Editor {
                 },
                 "Parent" => errors.push("Parent: use move_instance".into()),
                 "ClassName" => errors.push("ClassName can't change".into()),
-                _ => match studio_core::project_values::resolve(class, k, v) {
+                _ => match studio_server::project_values::resolve(class, k, v) {
                     Ok(x) => out.push(x),
                     Err(e) => errors.push(format!("{k}: {e}")),
                 },
@@ -789,7 +789,7 @@ impl Editor {
                     cur.remove(k.as_str());
                     continue;
                 }
-                match studio_core::project_values::resolve(&class, "Attributes", &json!({ "Attributes": { k.clone(): v } })) {
+                match studio_server::project_values::resolve(&class, "Attributes", &json!({ "Attributes": { k.clone(): v } })) {
                     Ok((_, Variant::Attributes(one))) => {
                         if let Some(x) = one.get(k.as_str()) {
                             cur.insert(k.clone(), x.clone());
@@ -834,7 +834,7 @@ impl Editor {
         let r = self.mcp_resolve(req(a, "path")?)?;
         let src = req(a, "source")?.to_string();
         let class = self.game.doc.class_of(r).ok_or("gone")?;
-        if !studio_core::doc::is_a(class.as_str(), "LuaSourceContainer") {
+        if !studio_server::doc::is_a(class.as_str(), "LuaSourceContainer") {
             return Err(format!("{} is a {class}, not a script", tree::path(&self.game.doc, r)));
         }
         let lines = src.lines().count();
@@ -938,7 +938,7 @@ impl Editor {
             None => self.game.doc.workspace().ok_or("no Workspace")?,
         };
         let bytes = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        studio_core::doc::Document::decode(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        studio_server::doc::Document::decode(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
         let refs = self.game.doc.paste(&bytes, parent, "Insert model (MCP)");
         Ok(ToolResult::json(&json!({ "inserted": refs.iter().map(|r| tree::path(&self.game.doc, *r)).collect::<Vec<_>>() })))
     }
@@ -958,7 +958,7 @@ impl Editor {
         report["dry_run"] = json!(dry);
         if !dry {
             let (made, set, gone) = project_apply::apply(&mut self.game.doc, plan)?;
-            for r in self.game.doc.dom.descendants().filter(|i| studio_core::doc::is_a(i.class.as_str(), "LuaSourceContainer")).map(|i| i.referent()).collect::<Vec<_>>() {
+            for r in self.game.doc.dom.descendants().filter(|i| studio_server::doc::is_a(i.class.as_str(), "LuaSourceContainer")).map(|i| i.referent()).collect::<Vec<_>>() {
                 if let (Some(buf), Some(Variant::String(src))) = (self.scripts.bufs.get_mut(&r), self.game.doc.prop(r, "Source")) {
                     buf.text = src;
                 }
@@ -1242,7 +1242,7 @@ impl Editor {
                 return false;
             }
             let dir = d / len;
-            let ray = studio_core::math::Ray { origin: from, dir };
+            let ray = studio_server::math::Ray { origin: from, dir };
             let mut blocked = false;
             self.game.scene.raycast_candidates(from, dir, len - 0.5, |_i, sp, max_t| {
                 if blocked || own.contains(&sp.r) || sp.draw.alpha <= 0.02 {
@@ -1265,9 +1265,9 @@ impl Editor {
             let mut t = start;
             while t < len - 1.0 {
                 let p = from + dir * t;
-                let c = (p / studio_core::terrain::VOXEL).floor();
+                let c = (p / studio_server::terrain::VOXEL).floor();
                 let (m, occ) = v.get(c.x as i32, c.y as i32, c.z as i32);
-                if m != 0 && !studio_core::terrain::is_water(m) && occ > 0.5 {
+                if m != 0 && !studio_server::terrain::is_water(m) && occ > 0.5 {
                     return true;
                 }
                 t += 2.0;
@@ -1434,7 +1434,7 @@ impl Editor {
         let read_only = a
             .get("read_only")
             .and_then(|v| v.as_bool())
-            .unwrap_or_else(studio_core::studio_settings::team_create_read_only);
+            .unwrap_or_else(studio_server::studio_settings::team_create_read_only);
         if self.live_team_create_ids() == Some((universe, place)) && self.live_team_create_read_only() == read_only {
             return Ok(Step::Done(ToolResult::text("Already in that Team Create session")));
         }
@@ -1714,8 +1714,8 @@ impl Editor {
             Some(_) => Some(path_arg(a, "save_path")?),
         };
 
-        let prev_cfg = studio_core::profiler::config();
-        let was_paused = studio_core::profiler::status().paused;
+        let prev_cfg = studio_server::profiler::config();
+        let was_paused = studio_server::profiler::status().paused;
         let prev_script_live = studio_engine::script_profiler::live();
         let prev_script_recording = studio_engine::script_profiler::recording();
         let prev_script_exact = studio_engine::script_profiler::exact();
@@ -1725,11 +1725,11 @@ impl Editor {
         cfg.history_secs = cfg.history_secs.max(seconds as f32 + 2.0);
         cfg.instr_mode = instr;
         cfg.gpu_timing = gpu;
-        studio_core::profiler::set_context(&format!("{} · {}", self.mcp_mode(), self.game.doc.title));
-        studio_core::profiler::set_config(cfg);
-        studio_core::profiler::enable();
-        studio_core::profiler::resume();
-        studio_core::profiler::clear();
+        studio_server::profiler::set_context(&format!("{} · {}", self.mcp_mode(), self.game.doc.title));
+        studio_server::profiler::set_config(cfg);
+        studio_server::profiler::enable();
+        studio_server::profiler::resume();
+        studio_server::profiler::clear();
 
         if capture_scripts {
             if let Some(hz) = sample_hz {
@@ -2089,8 +2089,8 @@ impl Editor {
                 if started.elapsed() < *duration {
                     return None;
                 }
-                studio_core::profiler::pause();
-                let mut cap = studio_core::profiler::snapshot();
+                studio_server::profiler::pause();
+                let mut cap = studio_server::profiler::snapshot();
                 if *capture_scripts && !cap.extensions.contains_key("scripts") {
                     let snap = studio_engine::script_profiler::snapshot();
                     if !snap.scripts.is_empty() || snap.samples > 0 {
@@ -2105,11 +2105,11 @@ impl Editor {
                             return Some(ToolResult::error(format!("{}: {e}", dir.display())));
                         }
                     }
-                    if let Err(e) = studio_core::profiler::export::save(&cap, p) {
+                    if let Err(e) = studio_server::profiler::export::save(&cap, p) {
                         return Some(ToolResult::error(format!("{}: {e}", p.display())));
                     }
                 }
-                let mut report = studio_core::profiler::report::report_json(&cap, *top, *spikes);
+                let mut report = studio_server::profiler::report::report_json(&cap, *top, *spikes);
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Some(p) = save_path.as_deref() {
                     report["saved_to"] = json!(p.display().to_string());
@@ -2126,8 +2126,8 @@ impl Editor {
                 }
                 if !*requested {
                     *requested = true;
-                    studio_core::profiler::pixel_inspect::request_pick(
-                        studio_core::profiler::pixel_inspect::PixelPickRequest {
+                    studio_server::profiler::pixel_inspect::request_pick(
+                        studio_server::profiler::pixel_inspect::PixelPickRequest {
                             uv: *uv,
                             include_shader_probe: *include_shader_probe,
                         },
@@ -2135,7 +2135,7 @@ impl Editor {
                     ctx.request_repaint();
                     return None;
                 }
-                if let Some(res) = studio_core::profiler::pixel_inspect::latest_result() {
+                if let Some(res) = studio_server::profiler::pixel_inspect::latest_result() {
                     if res.seq > *start_seq {
                         return Some(ToolResult::json(&json!(res)));
                     }
@@ -2222,7 +2222,7 @@ impl Editor {
             .get("include_shader_probe")
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
-        let start_seq = studio_core::profiler::pixel_inspect::latest_result()
+        let start_seq = studio_server::profiler::pixel_inspect::latest_result()
             .map_or(0, |r| r.seq);
         Ok(Step::Wait(
             Op::PixelInspect {
@@ -2252,7 +2252,7 @@ impl Editor {
             let ready = self.game.viewport_rect.is_positive()
                 && !self.place_loading()
                 && self.game.draw_cache.waiting.is_empty()
-                && studio_core::assets::content_queue_size() == 0
+                && studio_server::assets::content_queue_size() == 0
                 && !self.game.assets.busy()
                 && !self.game.textures.decoding();
             if !ready && asked.elapsed() < Duration::from_secs(20) {
@@ -2306,7 +2306,7 @@ impl Editor {
             let ready = self.game.viewport_rect.is_positive()
                 && !self.place_loading()
                 && self.game.draw_cache.waiting.is_empty()
-                && studio_core::assets::content_queue_size() == 0
+                && studio_server::assets::content_queue_size() == 0
                 && !self.game.assets.busy()
                 && !self.game.textures.decoding();
             if !ready && asked.elapsed() < Duration::from_secs(12) {
@@ -2399,9 +2399,9 @@ fn profile_diff(a: &J) -> R<ToolResult> {
     let before = path_arg(a, "before")?;
     let after = path_arg(a, "after")?;
     let top = num(a, "top").unwrap_or(25.0).clamp(1.0, 200.0) as usize;
-    let ca = studio_core::profiler::export::open(&before).map_err(|e| format!("{}: {e}", before.display()))?;
-    let cb = studio_core::profiler::export::open(&after).map_err(|e| format!("{}: {e}", after.display()))?;
-    Ok(ToolResult::json(&studio_core::profiler::report::diff_json(&ca, &cb, top)))
+    let ca = studio_server::profiler::export::open(&before).map_err(|e| format!("{}: {e}", before.display()))?;
+    let cb = studio_server::profiler::export::open(&after).map_err(|e| format!("{}: {e}", after.display()))?;
+    Ok(ToolResult::json(&studio_server::profiler::report::diff_json(&ca, &cb, top)))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2611,9 +2611,9 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let a_path = dir.join("a.rsprof");
         let b_path = dir.join("b.rsprof");
-        let cap = studio_core::profiler::Capture::new();
-        studio_core::profiler::export::save(&cap, &a_path).unwrap();
-        studio_core::profiler::export::save(&cap, &b_path).unwrap();
+        let cap = studio_server::profiler::Capture::new();
+        studio_server::profiler::export::save(&cap, &a_path).unwrap();
+        studio_server::profiler::export::save(&cap, &b_path).unwrap();
 
         let res = super::profile_diff(&json!({
             "before": a_path.display().to_string(),
@@ -2630,15 +2630,15 @@ mod tests {
 
     #[test]
     fn profile_guard_restores_profiler_on_drop() {
-        let prev_cfg = studio_core::profiler::config();
-        let was_enabled = studio_core::profiler::is_enabled();
-        let was_paused = studio_core::profiler::status().paused;
+        let prev_cfg = studio_server::profiler::config();
+        let was_enabled = studio_server::profiler::is_enabled();
+        let was_paused = studio_server::profiler::status().paused;
         let prev_live = studio_engine::script_profiler::live();
         let prev_rec = studio_engine::script_profiler::recording();
         let prev_exact = studio_engine::script_profiler::exact();
         let prev_hz = studio_engine::script_profiler::sample_hz();
 
-        studio_core::profiler::enable();
+        studio_server::profiler::enable();
         studio_engine::script_profiler::set_sample_hz(500);
         studio_engine::script_profiler::start_recording(true);
         {
@@ -2651,10 +2651,10 @@ mod tests {
                 prev_exact,
                 prev_hz,
             );
-            assert!(studio_core::profiler::is_enabled());
+            assert!(studio_server::profiler::is_enabled());
             assert!(studio_engine::script_profiler::recording());
         }
-        assert_eq!(studio_core::profiler::is_enabled(), was_enabled);
+        assert_eq!(studio_server::profiler::is_enabled(), was_enabled);
         assert_eq!(studio_engine::script_profiler::recording(), prev_rec);
         assert_eq!(studio_engine::script_profiler::live(), prev_live);
         assert_eq!(studio_engine::script_profiler::exact(), prev_exact);

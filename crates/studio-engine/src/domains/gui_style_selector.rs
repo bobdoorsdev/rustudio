@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, Ustr};
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 
 pub(crate) const INVALID: &str = "Selector was invalid, but no error message was generated.";
 const EXPECTED_PART: &str = "Expected a selector part, but found nothing.";
@@ -46,7 +46,7 @@ pub(crate) const STATES: [&str; 4] = ["idle", "hover", "press", "noninteractable
 
 pub(crate) fn class_exists(name: &str) -> bool {
     doc::db().classes.contains_key(name)
-        || studio_core::api::get().is_some_and(|a| a.classes.contains_key(name))
+        || studio_server::api::get().is_some_and(|a| a.classes.contains_key(name))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

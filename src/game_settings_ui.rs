@@ -30,7 +30,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use egui::{Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use rbx_dom_weak::types::{Ref, Variant};
@@ -374,14 +374,14 @@ impl Default for GameSettingsState {
 
 /// Loads Studio-compatible `StudioService.Secrets` JSON (`{ "name": ["base64", "domain"] }`).
 pub fn load_local_secrets() -> Vec<SecretRow> {
-    let text = studio_core::experience_security::load_local_secrets_json();
+    let text = studio_server::experience_security::load_local_secrets_json();
     parse_secrets_json(&text)
 }
 
 /// Saves Studio-compatible `StudioService.Secrets` JSON (`{ "name": ["base64", "domain"] }`).
 pub fn save_local_secrets(rows: &[SecretRow]) -> Result<(), String> {
     let text = encode_secrets_json(rows);
-    studio_core::experience_security::save_local_secrets_json(&text)
+    studio_server::experience_security::save_local_secrets_json(&text)
 }
 
 pub fn parse_secrets_json(text: &str) -> Vec<SecretRow> {
@@ -656,7 +656,7 @@ impl GameSettingsState {
     }
 
     pub fn reset_for_new_place(&mut self) {
-        studio_core::experience_security::clear_security();
+        studio_server::experience_security::clear_security();
         self.loaded_universe = None;
         self.loading = false;
         self.load_error = None;
@@ -681,8 +681,8 @@ impl GameSettingsState {
 
 impl Editor {
     fn sync_runtime_experience_security(snap: &GameSettingsSnapshot) {
-        studio_core::experience_security::set_security(
-            studio_core::experience_security::ExperienceSecurity {
+        studio_server::experience_security::set_security(
+            studio_server::experience_security::ExperienceSecurity {
                 universe_id: snap.config.universe_id,
                 studio_access_to_apis_allowed: snap.config.studio_access_to_apis_allowed,
                 allow_third_party_sales: snap.config.allow_third_party_sales,
@@ -693,8 +693,8 @@ impl Editor {
     }
 
     fn sync_runtime_experience_security_from_draft(universe_id: u64, draft: &CloudDraft) {
-        studio_core::experience_security::set_security(
-            studio_core::experience_security::ExperienceSecurity {
+        studio_server::experience_security::set_security(
+            studio_server::experience_security::ExperienceSecurity {
                 universe_id,
                 studio_access_to_apis_allowed: draft.studio_access_to_apis_allowed,
                 allow_third_party_sales: draft.allow_third_party_sales,

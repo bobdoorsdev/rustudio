@@ -637,7 +637,7 @@ pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     s.tab.tab_body.inner_margin = egui::Margin::same(4);
     s.separator.width = f32::from_bits(SLOT_DOCK_SEPARATOR_WIDTH.load(Ordering::Relaxed));
     if cfg!(any(target_os = "ios", target_os = "android"))
-        || studio_core::studio_settings::touch_device()
+        || studio_server::studio_settings::touch_device()
     {
         // Keep the full-height touch hit strip thin (~9dp total, ~2.5dp overhang
         // per side) so it stays completely clear of Explorer's expand chevrons
@@ -741,7 +741,7 @@ mod tests {
     fn touch_device_dock_style_widens_panel_resize_handles() {
         let _g = LOCK.lock().unwrap();
         let _ui_mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(None, Some(true));
+            studio_server::studio_settings::override_ui_mode_for_thread(None, Some(true));
         let style_src = egui::Style::default();
 
         let touch_dock = dock_style(&style_src);

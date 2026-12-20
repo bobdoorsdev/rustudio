@@ -166,7 +166,7 @@ pub fn path() -> Option<PathBuf> {
         if let Some(p) = std::env::var_os("STUDIO_MCP_SETTINGS") {
             return Some(PathBuf::from(p));
         }
-        Some(studio_core::paths::config().join("studio").join("mcp.json"))
+        Some(studio_server::paths::config().join("studio").join("mcp.json"))
     }
     #[cfg(target_arch = "wasm32")]
     {

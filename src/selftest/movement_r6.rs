@@ -1,7 +1,7 @@
 //! Deterministic controller traces; no renderer, wall clock, assets or account.
 use std::{collections::HashSet, path::Path};
 use glam::Vec3;
-use studio_core::doc::{Document, new_part};
+use studio_server::doc::{Document, new_part};
 use studio_physics::physics::{Physics, CharBody, HumShape};
 
 pub(super) fn run(dir: &Path) -> Result<String, String> {

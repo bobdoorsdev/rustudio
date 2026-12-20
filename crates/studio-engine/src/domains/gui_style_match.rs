@@ -14,7 +14,7 @@ use mlua::{Lua, Table, Value};
 use rbx_dom_weak::types::{Ref, Tags, Variant};
 use rbx_dom_weak::{ustr, Ustr};
 use rustc_hash::{FxHashMap, FxHashSet};
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 
 use crate::runtime::*;
 use selector::{Combinator, ParsedSelector, Segment};
@@ -547,7 +547,7 @@ pub(crate) fn match_update(
         st.active_queries = active_queries;
         return Ok((ch_inst, ch_rules, ph_host, ph_cls, ph_rules, st.need_hover));
     }
-    let _scope = studio_core::bench::scope("input_style_match_native");
+    let _scope = studio_server::bench::scope("input_style_match_native");
     if st.root != Some(root) {
         st.specs = read_specs(&rules_tbl)?;
         st.need_hover = st.specs.iter().any(|s| {

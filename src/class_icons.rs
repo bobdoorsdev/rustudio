@@ -268,7 +268,7 @@ pub fn icon_for(class: &str) -> (&'static str, Color32) {
     if let Some((_, i, c)) = TABLE.iter().find(|(k, _, _)| *k == class) {
         return (i, *c);
     }
-    let is = |b: &str| studio_core::doc::is_a(class, b);
+    let is = |b: &str| studio_server::doc::is_a(class, b);
     let family: &[(&str, &str, Color32)] = &[
         ("BasePart", "cube", PART),
         ("LuaSourceContainer", "file-code", SCRIPT),
@@ -297,7 +297,7 @@ pub fn icon_for(class: &str) -> (&'static str, Color32) {
             return (i, *c);
         }
     }
-    if studio_core::api::get().is_some_and(|a| a.classes.get(class).is_some_and(|k| k.service)) {
+    if studio_server::api::get().is_some_and(|a| a.classes.get(class).is_some_and(|k| k.service)) {
         return ("settings-2", SERVICE);
     }
     ("point", MISC)

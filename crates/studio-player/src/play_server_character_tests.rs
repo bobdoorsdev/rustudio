@@ -11,7 +11,7 @@ use studio_engine::runtime::Side;
 /// character spawned (ticks with the window focused: the game hears keys).
 fn playing() -> (Game, egui::Context) {
     let mut game = Game::new(None);
-    studio_core::authority::set_server(&mut game.doc);
+    studio_server::authority::set_server(&mut game.doc);
     game.fixed_dt = Some(1.0 / 60.0);
     game.start_play_joined();
     let ctx = egui::Context::default();
@@ -54,7 +54,7 @@ fn num(game: &mut Game, side: Side, expr: &str) -> f64 {
 
 /// Roblox's PlayerModule comes from the Studio install.
 fn studio() -> bool {
-    studio_core::default_scripts::studio_dir().is_some()
+    studio_server::default_scripts::studio_dir().is_some()
 }
 
 const ROOT_X: &str = "game.Players:GetPlayers()[1].Character.HumanoidRootPart.Position.X";
@@ -317,7 +317,7 @@ fn prediction_status_is_per_instance() {
 #[test]
 fn the_radius_grows_from_spawn() {
     let mut game = Game::new(None);
-    studio_core::authority::set_server(&mut game.doc);
+    studio_server::authority::set_server(&mut game.doc);
     game.fixed_dt = Some(1.0 / 60.0);
     game.start_play_joined();
     let ctx = egui::Context::default();
@@ -386,7 +386,7 @@ fn server_authority_adds_at_most_a_frame_of_input_delay() {
     let frames_to_move = |server: bool| {
         let mut game = Game::new(None);
         if server {
-            studio_core::authority::set_server(&mut game.doc);
+            studio_server::authority::set_server(&mut game.doc);
         } else {
             // The same player scripts (the Input Action System layout).
             let ws = game.doc.workspace().unwrap();
@@ -422,7 +422,7 @@ fn sit_works_on_a_disabled_seat() {
     for server in [false, true] {
         let mut game = Game::new(None);
         if server {
-            studio_core::authority::set_server(&mut game.doc);
+            studio_server::authority::set_server(&mut game.doc);
         }
         game.fixed_dt = Some(1.0 / 60.0);
         game.start_play_joined();
@@ -612,7 +612,7 @@ fn surface_auto_join_snap_and_same_frame_apply_impulse() {
     use rbx_dom_weak::{InstanceBuilder, types::{CFrame, Enum, Matrix3, Variant, Vector3}};
 
     let mut game = Game::new(None);
-    studio_core::authority::set_server(&mut game.doc);
+    studio_server::authority::set_server(&mut game.doc);
     game.fixed_dt = Some(1.0 / 60.0);
     let ws = game.doc.workspace().unwrap();
     let cf = |x, y, z| Variant::CFrame(CFrame::new(Vector3::new(x, y, z), Matrix3::identity()));

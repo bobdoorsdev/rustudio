@@ -11,11 +11,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use glam::Vec3;
-use studio_core::doc::{DocKind, Document};
-use studio_core::mech;
-use studio_core::time::{Duration, Instant};
+use studio_server::doc::{DocKind, Document};
+use studio_server::mech;
+use studio_server::time::{Duration, Instant};
 use studio_player::game::Game;
-use studio_render::camera::Camera;
+use studio_renderer::camera::Camera;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Harness;
@@ -140,7 +140,7 @@ fn file_key(prefix: &str, path: &Path) -> String {
 }
 
 fn store_path() -> PathBuf {
-    studio_core::paths::config()
+    studio_server::paths::config()
         .join("studio")
         .join("camera_state.json")
 }

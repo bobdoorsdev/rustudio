@@ -4,14 +4,14 @@
 //! `Util/RigUtils`, and `Util/RigValidation`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use studio_core::time::{SystemTime, UNIX_EPOCH};
+use studio_server::time::{SystemTime, UNIX_EPOCH};
 
 use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{CFrame, Ref, Tags, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use studio_core::body::{is_rigid_joint, joint_enabled, joint_frames, joint_parts};
-use studio_core::doc::{self, Document};
-use studio_core::math::{cf_inv, cf_mul, Xform};
+use studio_server::body::{is_rigid_joint, joint_enabled, joint_frames, joint_parts};
+use studio_server::doc::{self, Document};
+use studio_server::math::{cf_inv, cf_mul, Xform};
 
 use crate::anim_editor::constants::{
     ANIMSAVES_NAME, AUTOMATIC_SAVE_NAME, FACE_CONTROLS_FOLDER, FACS_CONTROLS, PROP_POSITION,
@@ -1334,7 +1334,7 @@ fn solve_edit_mode_fk(
 /// Preview a physical drag without changing tracks, joint instances or history.
 /// Untouched branches keep their current local transforms.
 pub(super) fn preview_ik(doc: &mut Document, rig: &RigCache, solved: &[(String, Xform)]) {
-    let Some(root) = rig.root_part_ref.and_then(|r| studio_core::doc::xform_of(doc, r)) else {
+    let Some(root) = rig.root_part_ref.and_then(|r| studio_server::doc::xform_of(doc, r)) else {
         return;
     };
     let mut transforms: HashMap<_, _> = rig.joints_by_part.iter()

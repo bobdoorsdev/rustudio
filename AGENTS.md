@@ -11,7 +11,7 @@ cargo test --workspace
 ```
 
 The workspace is the app (`src/`) plus `crates/studio-account` (Roblox
-session, downloads, publishing) and `crates/studio-net` (Team Create /
+session, downloads, publishing) and `crates/studio-network` (Team Create /
 network protocol). Crates in `vendor/` are third-party; change them only
 when there is no way around it.
 
@@ -57,7 +57,7 @@ The rest of `docs/`:
 - The goal is to behave like Roblox Studio. When you change a behaviour or a
   number, document what it's based on (Studio's observed behaviour, the API
   dump, or a measurement) or mark it as an estimate.
-- New tuning values go in `crates/studio-core/src/mech.rs`, not as constants
+- New tuning values go in `crates/studio-server/src/mech.rs`, not as constants
   scattered in the code.
 - Engine API is checked against Roblox's real API (`api-dump.json`). Only add
   members Roblox actually has, and update docs/ENGINE-GAPS.md when you close

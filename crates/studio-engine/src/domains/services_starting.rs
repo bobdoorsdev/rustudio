@@ -7,7 +7,7 @@
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 use crate::runtime::Side;
 

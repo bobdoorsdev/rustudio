@@ -246,9 +246,9 @@ impl Game {
                 k.sort();
                 k
             };
-            studio_core::bench::add("npc_scan_checked", 0.0, 1);
+            studio_server::bench::add("npc_scan_checked", 0.0, 1);
             if key(q) != key(&full) {
-                studio_core::bench::add("npc_scan_mismatch", 0.0, 1);
+                studio_server::bench::add("npc_scan_mismatch", 0.0, 1);
                 eprintln!("NPC_SCAN_CHECK mismatch: quick {} full {}", q.len(), full.len());
             }
         }
@@ -350,7 +350,7 @@ impl Game {
                     "HUMDBG npc added: {} {:?} at {:?} (player characters: {:?})",
                     name(model),
                     model,
-                    studio_render::scene::xform_of(&self.doc, root).map(|x| x.pos),
+                    studio_renderer::scene::xform_of(&self.doc, root).map(|x| x.pos),
                     mine.iter().copied().map(name).collect::<Vec<_>>(),
                 );
             }
@@ -460,7 +460,7 @@ impl Game {
                 .dead
                 .iter()
                 .copied()
-                .filter(|&h| match self.doc.prop_key(h, studio_core::ukey!("Health")) {
+                .filter(|&h| match self.doc.prop_key(h, studio_server::ukey!("Health")) {
                     Some(Variant::Float32(v)) => v != 0.0,
                     Some(Variant::Float64(v)) => v != 0.0,
                     _ => false,
@@ -526,7 +526,7 @@ impl Game {
             }
             let h_props = self.doc.dom.get_by_ref(humanoid).map(|i| &i.properties);
             let eval_sm = !matches!(
-                h_props.and_then(|p| p.get(&studio_core::ukey!("EvaluateStateMachine"))),
+                h_props.and_then(|p| p.get(&studio_server::ukey!("EvaluateStateMachine"))),
                 Some(Variant::Bool(false))
             );
             if !eval_sm {
@@ -535,7 +535,7 @@ impl Game {
                 }
                 continue;
             }
-            let health = match h_props.and_then(|p| p.get(&studio_core::ukey!("Health"))) {
+            let health = match h_props.and_then(|p| p.get(&studio_server::ukey!("Health"))) {
                 Some(Variant::Float32(v)) => *v,
                 Some(Variant::Float64(v)) => *v as f32,
                 _ => 100.0,
@@ -545,13 +545,13 @@ impl Game {
                 .as_ref()
                 .is_some_and(|s| s.npcs.states_off.get(&humanoid).is_some_and(|o| o.contains("Dead")));
             let requires_neck = !matches!(
-                h_props.and_then(|p| p.get(&studio_core::ukey!("RequiresNeck"))),
+                h_props.and_then(|p| p.get(&studio_server::ukey!("RequiresNeck"))),
                 Some(Variant::Bool(false))
             );
             let cached_neck = self.play.as_ref().and_then(|s| s.npcs.by_model.get(&model)?.neck_joint);
             let found_neck = if requires_neck {
-                let r15 = studio_render::scene::enum_u32(
-                    h_props.and_then(|p| p.get(&studio_core::ukey!("RigType"))).cloned(),
+                let r15 = studio_renderer::scene::enum_u32(
+                    h_props.and_then(|p| p.get(&studio_server::ukey!("RigType"))).cloned(),
                 ) == Some(1);
                 studio_engine::runtime::domains::anim::find_neck_joint(&self.doc, model, r15, cached_neck)
             } else {
@@ -591,7 +591,7 @@ impl Game {
                 }
             }
             if matches!(
-                self.doc.dom.get_by_ref(root).and_then(|i| i.properties.get(&studio_core::ukey!("Anchored"))),
+                self.doc.dom.get_by_ref(root).and_then(|i| i.properties.get(&studio_server::ukey!("Anchored"))),
                 Some(Variant::Bool(true))
             ) {
                 self.npc_remove(model);
@@ -639,11 +639,11 @@ impl Game {
                     }
                 }
             }
-            let doc_root = studio_render::scene::xform_of(&self.doc, root);
+            let doc_root = studio_renderer::scene::xform_of(&self.doc, root);
             // The body, at the parts' poses (only when it is built or its
             // parts may have changed).
             let posed = |doc: &Document, list: &[Ref]| -> Vec<(Ref, Xform)> {
-                list.iter().filter_map(|r| studio_render::scene::xform_of(doc, *r).map(|x| (*r, x))).collect()
+                list.iter().filter_map(|r| studio_renderer::scene::xform_of(doc, *r).map(|x| (*r, x))).collect()
             };
             {
                 let s = self.play.as_mut().expect("playing");
@@ -680,14 +680,14 @@ impl Game {
                 if let Some(body) = s.physics.humanoid_body_handle(model) {
                     if view.applied_collide != Some(body) {
                         s.physics.sync_humanoid_collide(model, &view.collide);
-                        let cg_key = studio_core::ukey!("CollisionGroup");
+                        let cg_key = studio_server::ukey!("CollisionGroup");
                         let groups: Vec<(Ref, &str)> = view
                             .parts
                             .iter()
                             .map(|&r| {
                                 let g = match self.doc.dom.get_by_ref(r).and_then(|i| i.properties.get(&cg_key)) {
                                     Some(Variant::String(s)) if !s.is_empty() => s.as_str(),
-                                    _ => studio_core::collision_groups::DEFAULT,
+                                    _ => studio_server::collision_groups::DEFAULT,
                                 };
                                 (r, g)
                             })
@@ -699,7 +699,7 @@ impl Game {
             }
         }
         let sensed = {
-            let _scope = studio_core::bench::scope("npc_floor");
+            let _scope = studio_server::bench::scope("npc_floor");
             let cam_pos = self.cam.pos;
             let s = self.play.as_ref().expect("playing");
             let physics = &*s.physics;
@@ -712,7 +712,7 @@ impl Game {
                 let live_hip_height = match doc
                     .dom
                     .get_by_ref(npc.humanoid)
-                    .and_then(|i| i.properties.get(&studio_core::ukey!("HipHeight")))
+                    .and_then(|i| i.properties.get(&studio_server::ukey!("HipHeight")))
                 {
                     Some(Variant::Float32(v)) => *v,
                     Some(Variant::Float64(v)) => *v as f32,
@@ -788,25 +788,25 @@ impl Game {
                 _ => d,
             };
             // The Humanoid's values (the server's).
-            let speed = f(studio_core::ukey!("WalkSpeed"), mech::WALK_SPEED);
-            let jump_velocity = if b(studio_core::ukey!("UseJumpPower"), true) {
-                f(studio_core::ukey!("JumpPower"), mech::JUMP_POWER)
+            let speed = f(studio_server::ukey!("WalkSpeed"), mech::WALK_SPEED);
+            let jump_velocity = if b(studio_server::ukey!("UseJumpPower"), true) {
+                f(studio_server::ukey!("JumpPower"), mech::JUMP_POWER)
             } else {
-                ((2.0 * gravity * f(studio_core::ukey!("JumpHeight"), mech::JUMP_HEIGHT)).max(0.0).sqrt() / mech::JUMP_TAKEOFF_FACTOR).clamp(0.0, mech::JUMP_SPEED_MAX)
+                ((2.0 * gravity * f(studio_server::ukey!("JumpHeight"), mech::JUMP_HEIGHT)).max(0.0).sqrt() / mech::JUMP_TAKEOFF_FACTOR).clamp(0.0, mech::JUMP_SPEED_MAX)
             };
-            let max_slope = f(studio_core::ukey!("MaxSlopeAngle"), mech::MAX_SLOPE_DEG);
-            let hip_height = f(studio_core::ukey!("HipHeight"), 0.0);
-            let auto_rotate = b(studio_core::ukey!("AutoRotate"), true);
-            let sit = b(studio_core::ukey!("Sit"), false);
-            let platform = b(studio_core::ukey!("PlatformStand"), false);
-            let jump_prop = b(studio_core::ukey!("Jump"), false);
-            if !b(studio_core::ukey!("EvaluateStateMachine"), true) {
+            let max_slope = f(studio_server::ukey!("MaxSlopeAngle"), mech::MAX_SLOPE_DEG);
+            let hip_height = f(studio_server::ukey!("HipHeight"), 0.0);
+            let auto_rotate = b(studio_server::ukey!("AutoRotate"), true);
+            let sit = b(studio_server::ukey!("Sit"), false);
+            let platform = b(studio_server::ukey!("PlatformStand"), false);
+            let jump_prop = b(studio_server::ukey!("Jump"), false);
+            if !b(studio_server::ukey!("EvaluateStateMachine"), true) {
                 if let Some(s) = self.play.as_mut() {
                     s.physics.set_humanoid_ctl(model, None);
                 }
                 continue;
             }
-            let move_dir = match h_props.and_then(|p| p.get(&studio_core::ukey!("MoveDirection"))) {
+            let move_dir = match h_props.and_then(|p| p.get(&studio_server::ukey!("MoveDirection"))) {
                 Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
                 _ => Vec3::ZERO,
             };
@@ -858,7 +858,7 @@ impl Game {
             } else {
                 s.physics.humanoid_water_state(root_xf.pos, root_xf.rot, n.shape.root_size)
             };
-            let scale = studio_render::scene::f32_of(self.doc.prop(model, "Scale"))
+            let scale = studio_renderer::scene::f32_of(self.doc.prop(model, "Scale"))
                 .filter(|v| v.is_finite() && *v > 1e-3)
                 .unwrap_or(1.0);
             let ladder = if !is_off("Climbing")
@@ -992,7 +992,7 @@ impl Game {
                 && n.view.as_ref().is_some_and(|v| {
                     let head_y = v
                         .head
-                        .and_then(|h| studio_render::scene::vec3_of(self.doc.prop(h, "Size")))
+                        .and_then(|h| studio_renderer::scene::vec3_of(self.doc.prop(h, "Size")))
                         .map(|sz| sz.y);
                     let rot = glam::Quat::from_mat3(&root_xf.rot);
                     s.physics.jump_ceiling(root_xf.pos, rot, n.shape.root_size, head_y, &v.own)
@@ -1031,7 +1031,7 @@ impl Game {
                         .filter(|i| doc::is_a(&i.class, "BasePart"))
                         .filter_map(|i| {
                             let r = i.referent();
-                            studio_render::scene::xform_of(&self.doc, r).map(|x| (r, x))
+                            studio_renderer::scene::xform_of(&self.doc, r).map(|x| (r, x))
                         })
                         .collect();
                     s.physics.add_humanoid(&self.doc, model, root, &parts);
@@ -1141,13 +1141,13 @@ impl Game {
                         .map(|n| ustr(n))
                         .collect();
                     }
-                    let name_key = studio_core::ukey!("Name");
-                    let cf_key = studio_core::ukey!("CFrame");
-                    let tr_key = studio_core::ukey!("Transform");
-                    let alv_key = studio_core::ukey!("AssemblyLinearVelocity");
-                    let aav_key = studio_core::ukey!("AssemblyAngularVelocity");
+                    let name_key = studio_server::ukey!("Name");
+                    let cf_key = studio_server::ukey!("CFrame");
+                    let tr_key = studio_server::ukey!("Transform");
+                    let alv_key = studio_server::ukey!("AssemblyLinearVelocity");
+                    let aav_key = studio_server::ukey!("AssemblyAngularVelocity");
                     let mark_joint_endpoints = |j: Ref, dirty: &mut Vec<Ref>, dirty_players: &mut HashSet<Ref>| {
-                        if let Some((a, b)) = studio_core::body::joint_parts(&self.doc, j) {
+                        if let Some((a, b)) = studio_server::body::joint_parts(&self.doc, j) {
                             for ep in [a, b] {
                                 if let Some(&(model, _)) = npcs.member_of.get(&ep) {
                                     dirty.push(model);
@@ -1200,7 +1200,7 @@ impl Game {
                                     if let Some(&(model, _)) = npcs.member_of.get(&r) {
                                         dirty.push(model);
                                     }
-                                    if self.doc.class_of(r).is_some_and(|c| studio_core::body::is_rigid_joint(&c)) {
+                                    if self.doc.class_of(r).is_some_and(|c| studio_server::body::is_rigid_joint(&c)) {
                                         mark_joint_endpoints(r, &mut dirty, &mut dirty_players);
                                     } else if !self.doc.exists(r) {
                                         // A removed external joint could detach a carried external part.
@@ -1300,7 +1300,7 @@ impl Game {
     pub(super) fn npc_pose(&mut self) {
         let Some(s) = self.play.as_mut() else { return };
         let ident = Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY };
-        let key = studio_core::ukey!("Transform");
+        let key = studio_server::ukey!("Transform");
         let mut local = std::mem::take(&mut s.npcs.pose_local_scratch);
         for (model, n) in s.npcs.by_model.iter_mut() {
             if s.physics.is_humanoid_articulated(*model) {
@@ -1350,7 +1350,7 @@ impl Game {
         let Some(s) = self.play.as_ref() else { return };
         let fallen_height = s.physics.fallen_height;
         let poses = {
-            let _scope = studio_core::bench::scope("npc_solve_pose");
+            let _scope = studio_server::bench::scope("npc_solve_pose");
             let inputs: Vec<_> = s.npcs.by_model.iter().filter_map(|(&model, npc)| {
                 let (root, _, _) = s.physics.humanoid_root_shown(model)?;
                 let articulated = s.physics.is_humanoid_articulated(model);
@@ -1372,8 +1372,8 @@ impl Game {
                 None => inputs.into_iter().map(solve).collect::<Vec<_>>(),
             }
         };
-        let mat_key = studio_core::ukey!("Material");
-        let fm_key = studio_core::ukey!("FloorMaterial");
+        let mat_key = studio_server::ukey!("Material");
+        let fm_key = studio_server::ukey!("FloorMaterial");
         for (model, root_xf, pose) in poses {
             let Some(s) = self.play.as_mut() else { return };
             let Some(n) = s.npcs.by_model.get_mut(&model) else { continue };
@@ -1388,10 +1388,10 @@ impl Game {
                 Some(p) if self.doc.class_of(p).is_some_and(|k| k == "Terrain") => s
                     .physics
                     .terrain_material_under(root_xf.pos - Vec3::Y * (n.shape.hip + n.shape.root_size.y * 0.5) + Vec3::Y * 0.1)
-                    .and_then(|m| studio_engine::ltypes::LEnumItem::from_name("Material", studio_core::terrain::material_name(m)))
+                    .and_then(|m| studio_engine::ltypes::LEnumItem::from_name("Material", studio_server::terrain::material_name(m)))
                     .map(|e| e.value)
                     .unwrap_or(256),
-                Some(p) => studio_render::scene::enum_u32(
+                Some(p) => studio_renderer::scene::enum_u32(
                     self.doc.dom.get_by_ref(p).and_then(|i| i.properties.get(&mat_key)).cloned(),
                 )
                 .unwrap_or(256),
@@ -1436,12 +1436,12 @@ fn npc_view(doc: &Document, npcs: &mut Npcs, model: Ref) {
         members.push(r);
         npcs.member_of.insert(r, (model, part));
         // (A part without a pose isn't part of the body.)
-        if part && studio_render::scene::xform_of(doc, r).is_some() {
+        if part && studio_renderer::scene::xform_of(doc, r).is_some() {
             parts.push(r);
         }
     }
     for r in n.rig.posed_parts() {
-        if !parts.contains(&r) && studio_render::scene::xform_of(doc, r).is_some() {
+        if !parts.contains(&r) && studio_renderer::scene::xform_of(doc, r).is_some() {
             parts.push(r);
             members.push(r);
             npcs.member_of.insert(r, (model, true));

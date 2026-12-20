@@ -17,11 +17,11 @@ use rbx_dom_weak::{ustr, InstanceBuilder};
 use studio_account::characters::{self, Outfit, Person, Thumb};
 #[cfg(target_arch = "wasm32")]
 use self::web_characters::{self as characters, Outfit, Person, Thumb};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use crate::app::Editor;
 use studio_engine::avatar::{self, AvatarLook};
-use studio_core::doc;
+use studio_server::doc;
 use studio_engine::rig::{self, RigType};
 use studio_engine::theme;
 
@@ -700,7 +700,7 @@ impl Editor {
         let m = rig::insert_character(&mut tmp.dom, root, &name, rig_type, &look.colors, &scales, humanoid);
         avatar::dress(&mut tmp, m, &look);
         if animate {
-            studio_core::default_scripts::insert_character_scripts(&mut tmp, m, rig_type);
+            studio_server::default_scripts::insert_character_scripts(&mut tmp, m, rig_type);
             if rig_type == RigType::R15 {
                 avatar::put_on_animations(&mut tmp, m, &look);
             }
@@ -1168,7 +1168,7 @@ impl Editor {
 /// Moves a model so its feet stand on `ground` (its root over it), turned
 /// `yaw` radians about Y from the rig's built facing.
 fn place_model(d: &mut doc::Document, m: Ref, ground: glam::Vec3, yaw: f32) {
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
     let parts: Vec<Ref> = d.dom.descendants_of(m).filter(|i| doc::is_a(&i.class, "BasePart")).map(|i| i.referent()).collect();
     let xf = |d: &doc::Document, r: Ref| match d.dom.get_by_ref(r).and_then(|i| i.properties.get(&ustr("CFrame"))) {
         Some(Variant::CFrame(c)) => Some(Xform::from_cframe(c)),
@@ -1242,7 +1242,7 @@ fn fix_color_types(d: &mut doc::Document, m: Ref) {
 /// in the rest pose: Part1 = Part0 · C0 · C1⁻¹ (Motor6D, Weld, ManualWeld,
 /// Snap, Glue), either way round, each part once.
 fn solve_rest_pose(d: &mut doc::Document, m: Ref) {
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
     use std::collections::{HashMap, HashSet, VecDeque};
     let cf = |d: &doc::Document, r: Ref, k: &str| match d.dom.get_by_ref(r).and_then(|i| i.properties.get(&ustr(k))) {
         Some(Variant::CFrame(c)) => Some(Xform::from_cframe(c)),
@@ -1302,7 +1302,7 @@ mod web_characters {
     use studio_account::avatar::AvatarInfo;
     use studio_account::session::Session;
     use studio_account::web::web_http;
-    use studio_core::doc;
+    use studio_server::doc;
     use studio_engine::avatar::{self, AvatarLook};
     use studio_engine::rig::{BodyColors, Scales};
 
@@ -1765,7 +1765,7 @@ mod web_characters {
         prefetch_ids.dedup();
         for uri in prefetch_ids {
             wasm_bindgen_futures::spawn_local(async move {
-                let _ = studio_core::assets::prefetch_content_async(&uri).await;
+                let _ = studio_server::assets::prefetch_content_async(&uri).await;
             });
         }
         Ok(look)

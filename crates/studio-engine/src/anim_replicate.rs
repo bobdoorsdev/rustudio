@@ -226,7 +226,7 @@ pub fn publish(lua: &Lua) {
         for t in &tracks {
             let id = t
                 .anim
-                .and_then(|a| studio_render::scene::content_string(w.d().prop(a, "AnimationId")))
+                .and_then(|a| studio_renderer::scene::content_string(w.d().prop(a, "AnimationId")))
                 .unwrap_or_default();
             let snap = Snap {
                 graph: if classic && t.playable_graph {
@@ -406,7 +406,7 @@ pub fn sync(lua: &Lua, dirty: Vec<(Ref, usize)>) {
         }
         if let Err(e) = sync_slot(lua, &helper, animator, slot) {
             if let Ok(mut w) = crate::runtime::world(lua) {
-                w.output.push((studio_core::log::Level::Warn, format!("Animator replication: {e}")));
+                w.output.push((studio_server::log::Level::Warn, format!("Animator replication: {e}")));
             }
         }
     }
@@ -654,7 +654,7 @@ pub fn owner_updates(lua: &Lua, animators: &std::collections::HashSet<Ref>, sent
     // One state per (Animator, id): a playing track wins over a fading one.
     let mut now: HashMap<(Ref, String), (Snap, f64)> = HashMap::new();
     for t in reps.iter().filter(|t| animators.contains(&t.owner) && !made.contains(&t.track)) {
-        let Some(id) = t.anim.and_then(|a| studio_core::doc::content_string(w.d().prop(a, "AnimationId"))) else { continue };
+        let Some(id) = t.anim.and_then(|a| studio_server::doc::content_string(w.d().prop(a, "AnimationId"))) else { continue };
         let snap = Snap {
             graph: GraphParams::default(),
             id: id.clone(),
@@ -809,7 +809,7 @@ pub fn apply_remote(lua: &Lua, animator: Ref, u: &CombinedUpdate) -> mlua::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use crate::runtime::{LInst, RunMode, Runtime, World};
     use mlua::{FromLua, Table};
 
@@ -956,7 +956,7 @@ pub fn collect_client_tracks(lua: &Lua, animator: Ref) -> Vec<ClientTrackSnap> {
         }
         let id = t
             .anim
-            .and_then(|a| studio_render::scene::content_string(w.d().prop(a, "AnimationId")))
+            .and_then(|a| studio_renderer::scene::content_string(w.d().prop(a, "AnimationId")))
             .unwrap_or_default();
         if id.is_empty() {
             continue;
@@ -1015,7 +1015,7 @@ pub fn sync_from_client(lua: &Lua, server_animator: Ref, from_player: Ref, track
     let Some(helper) = helper else { return };
     if let Err(e) = sync_from_client_inner(lua, &helper, server_animator, from_player, tracks) {
         if let Ok(mut w) = crate::runtime::world(lua) {
-            w.output.push((studio_core::log::Level::Warn, format!("Animator C->S replication: {e}")));
+            w.output.push((studio_server::log::Level::Warn, format!("Animator C->S replication: {e}")));
         }
     }
 }

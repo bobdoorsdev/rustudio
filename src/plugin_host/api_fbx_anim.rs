@@ -1,5 +1,5 @@
 //! Plugin:ImportFbxAnimation(rig, isR15): the picked FBX file's animation
-//! (crates/studio-core/src/fbx_anim.rs) as a KeyframeSequence, as Studio 0.747 makes it
+//! (crates/studio-server/src/fbx_anim.rs) as a KeyframeSequence, as Studio 0.747 makes it
 //! (measured: captures/fbxanim-studio.txt, studio_fbxanim.py). The dialog,
 //! its "No file selected" cancel and the yield are api_studio_service.rs's.
 //!
@@ -30,8 +30,8 @@ use rbx_dom_weak::types::{BinaryString, CFrame, Enum, Ref, Variant};
 use rbx_dom_weak::InstanceBuilder;
 
 use super::*;
-use studio_core::fbx_anim::{Clip, Xf};
-use studio_core::math::Xform;
+use studio_server::fbx_anim::{Clip, Xf};
+use studio_server::math::Xform;
 
 fn enum_value(e: &str, name: &str) -> Variant {
     let v = studio_engine::ltypes::LEnumItem::from_name(e, name).map(|i| i.value as u32).unwrap_or(0);

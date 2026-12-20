@@ -3,7 +3,7 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use rbx_dom_weak::{types::Variant, Instance};
-use studio_core::{
+use studio_server::{
     doc::{db, is_a, Document},
     math::Xform,
     project_values,

@@ -20,7 +20,7 @@
 #![allow(unused_imports, unused_variables)]
 
 use std::collections::{HashMap, HashSet};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 use mlua::{Function, Lua, MultiValue, Table, Value};
 use rbx_dom_weak::types::{Ref, Variant};
@@ -972,7 +972,7 @@ fn enum_arg(args: &MultiValue, i: usize, enum_name: &str) -> mlua::Result<u32> {
         Value::Integer(_) | Value::Number(_) => Err(rt_err(format!("Unable to cast double to {enum_name}"))),
         Value::String(st) => {
             let name = st.to_str()?.to_string();
-            studio_core::doc::db()
+            studio_server::doc::db()
                 .enums
                 .get(enum_name)
                 .and_then(|e| e.items.get(name.as_str()).copied())
@@ -1010,7 +1010,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
     };
     let owner = METHODS
         .iter()
-        .find(|(m, b)| *m == name && studio_core::doc::is_a(&class, b))
+        .find(|(m, b)| *m == name && studio_server::doc::is_a(&class, b))
         .map(|(_, b)| *b)?;
     if owner == "DataModel" && matches!(name, "GetService" | "FindService") {
         if let Some(res) = settings::data_model_service_intercept(lua, name, this, args) {
@@ -1095,9 +1095,9 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
             if matches!(p, "value" | "constrainedValue") {
                 return Err(rt_err(format!("{p} is not a scriptable property.")));
             }
-            let is_prop = studio_core::api::get()
+            let is_prop = studio_server::api::get()
                 .and_then(|a| a.lookup(class, p))
-                .is_some_and(|(_, m)| m.kind == studio_core::api::Kind::Property)
+                .is_some_and(|(_, m)| m.kind == studio_server::api::Kind::Property)
                 || matches!(
                     p,
                     "Name" | "Parent" | "ClassName" | "Archivable" | "Value" | "ConstrainedValue" | "MinValue" | "MaxValue"
@@ -1375,7 +1375,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
         // ---------------------------------------------------- HttpService
         ("HttpService", "GetSecret") => {
             let key = arg_str(args, 1, "string")?;
-            let Some((value, domain)) = studio_core::experience_security::lookup_local_secret(&key) else {
+            let Some((value, domain)) = studio_server::experience_security::lookup_local_secret(&key) else {
                 return Err(rt_err("Can't find secret with given key"));
             };
             let ud = lua.create_userdata(LSecret {
@@ -1595,7 +1595,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
             } else {
                 "AnalyticsService can only be executed on the game server."
             };
-            emit(lua, studio_core::log::Level::Warn, msg.into())?;
+            emit(lua, studio_server::log::Level::Warn, msg.into())?;
             nothing()
         }
         ("AnalyticsService", _) => {
@@ -1634,7 +1634,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
             Err(rt_err(format!("Flag {f} does not exist")))
         }
         ("UserSettings", "Reset") => {
-            emit(lua, studio_core::log::Level::Error, "Insufficient permissions to set ControlMode".into())?;
+            emit(lua, studio_server::log::Level::Error, "Insufficient permissions to set ControlMode".into())?;
             Err(capability("set", "camera control mode", "RobloxScript"))
         }
         ("UserGameSettings", "GetCameraYInvertValue") => {
@@ -1673,7 +1673,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
 
         ("Object", "IsA") => {
             let c = arg_str(args, 1, "string")?;
-            ok(Value::Boolean(studio_core::doc::is_a(class, &c)))
+            ok(Value::Boolean(studio_server::doc::is_a(class, &c)))
         }
 
         // ---------------------------------------------------- the rest
@@ -1686,7 +1686,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
         ("GeneratedFolder", "SetPrimaryPart") => {
             let p = arg(args, 1);
             match opt_inst(&p) {
-                Some(r) if studio_core::doc::is_a(&class_of(lua, r)?, "BasePart") => {
+                Some(r) if studio_server::doc::is_a(&class_of(lua, r)?, "BasePart") => {
                     world(lua)?.dm().dom.get_by_ref_mut(this).map(|i| {
                         i.properties.insert("PrimaryPart".into(), Variant::Ref(r));
                     });
@@ -1728,7 +1728,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
                 return Err(rt_err("Argument 1 missing or nil"));
             }
             let script = match opt_inst(&arg(args, 1)) {
-                Some(r) if studio_core::doc::is_a(&class_of(lua, r)?, "LuaSourceContainer") => r,
+                Some(r) if studio_server::doc::is_a(&class_of(lua, r)?, "LuaSourceContainer") => r,
                 _ => return Err(rt_err("Attempt to get editor source of nil script")),
             };
             let src = match world(lua)?.d().prop(script, "Source") {
@@ -1743,7 +1743,7 @@ fn call_inner(lua: &Lua, name: &str, owner: &str, class: &str, this: Ref, args: 
             }
             let script = match opt_inst(&arg(args, 1)) {
                 Some(r) => {
-                    if !studio_core::doc::is_a(&class_of(lua, r)?, "LuaSourceContainer") {
+                    if !studio_server::doc::is_a(&class_of(lua, r)?, "LuaSourceContainer") {
                         return Err(rt_err("Argument 1 is invalid: expected 'LuaSourceContainer' instance type"));
                     }
                     r
@@ -1911,13 +1911,13 @@ fn receivers_of(lua: &Lua, ev: Ref) -> mlua::Result<Vec<Ref>> {
 }
 
 fn rss_mb() -> f64 {
-    studio_core::platform::resident_bytes().unwrap_or(0) as f64 / (1024.0 * 1024.0)
+    studio_server::platform::resident_bytes().unwrap_or(0) as f64 / (1024.0 * 1024.0)
 }
 
 // ------------------------------------------------------------------ output
 
 /// A line in the session output, as studio's own engine lines are pushed.
-fn emit(lua: &Lua, level: studio_core::log::Level, text: String) -> mlua::Result<()> {
+fn emit(lua: &Lua, level: studio_server::log::Level, text: String) -> mlua::Result<()> {
     world(lua)?.output.push((level, text));
     Ok(())
 }
@@ -1937,7 +1937,7 @@ fn capture_output_inner(lua: &Lua, buffer_msg_out: bool) -> mlua::Result<()> {
         if w.output.len() <= seen {
             return Ok(());
         }
-        let fresh: Vec<(studio_core::log::Level, String)> = w.output[seen..].to_vec();
+        let fresh: Vec<(studio_server::log::Level, String)> = w.output[seen..].to_vec();
         let ls = w
             .doc
             .as_ref()
@@ -1945,7 +1945,7 @@ fn capture_output_inner(lua: &Lua, buffer_msg_out: bool) -> mlua::Result<()> {
             .filter(|ls| w.listening.contains(ls));
         (fresh, ls)
     };
-    let now = (studio_core::sim_clock::epoch_secs() * 1000.0).floor() / 1000.0;
+    let now = (studio_server::sim_clock::epoch_secs() * 1000.0).floor() / 1000.0;
     let mut lines = Vec::with_capacity(fresh.len());
     for (level, text) in &fresh {
         let mark = STACK_MARK;
@@ -1955,11 +1955,11 @@ fn capture_output_inner(lua: &Lua, buffer_msg_out: bool) -> mlua::Result<()> {
         };
         let msg = t.rsplit_once("  —  ").map(|(m, _)| m).unwrap_or(t).to_string();
         let ty = match level {
-            studio_core::log::Level::Error => 3,
-            studio_core::log::Level::Warn => 2,
-            studio_core::log::Level::Info if info => 1,
-            studio_core::log::Level::Info => 0,
-            studio_core::log::Level::System => 1,
+            studio_server::log::Level::Error => 3,
+            studio_server::log::Level::Warn => 2,
+            studio_server::log::Level::Info if info => 1,
+            studio_server::log::Level::Info => 0,
+            studio_server::log::Level::System => 1,
         };
         lines.push((msg, ty, now));
     }
@@ -2158,8 +2158,8 @@ impl LSecret {
     }
 
     fn resolve_for_url(&self, url: &str) -> mlua::Result<String> {
-        let host = studio_core::experience_security::url_host(url);
-        if !studio_core::experience_security::domain_matches(&self.domain, &host) {
+        let host = studio_server::experience_security::url_host(url);
+        if !studio_server::experience_security::domain_matches(&self.domain, &host) {
             return Err(rt_err(format!(
                 "Secret \"{}\" is not allowed for domain \"{}\"",
                 self.key, host
@@ -2212,7 +2212,7 @@ fn http_enabled_check(lua: &Lua, hs: Ref) -> mlua::Result<()> {
     };
     if first {
         let mark = STACK_MARK;
-        emit(lua, studio_core::log::Level::Info, format!("{mark}Go to Experience Settings and turn on Allow HTTP requests."))?;
+        emit(lua, studio_server::log::Level::Info, format!("{mark}Go to Experience Settings and turn on Allow HTTP requests."))?;
     }
     Err(rt_err("HTTP requests are not enabled. Enable via Experience Settings"))
 }
@@ -2944,8 +2944,8 @@ fn data_model_service_call(lua: &Lua, method: &str, dm: Ref, args: &MultiValue) 
         ];
         let known = matches!(c, "IntegrityService")
             || EXTRA_KNOWN_REFLECTION_NAMES.contains(&c)
-            || studio_core::doc::db().classes.contains_key(c)
-            || studio_core::api::get().is_some_and(|a| a.classes.contains_key(c))
+            || studio_server::doc::db().classes.contains_key(c)
+            || studio_server::api::get().is_some_and(|a| a.classes.contains_key(c))
             || crate::runtime::is_known_reflection_name(c);
         if !known {
             return Err(rt_err(format!("'{c}' is not a valid Service name")));
@@ -2971,17 +2971,17 @@ fn data_model_service_call(lua: &Lua, method: &str, dm: Ref, args: &MultiValue) 
         "token", "Rect2D", "InstanceRef", "script", "settings", "stats", "time", "type", "x",
         "part", "folder", "roblox", "Vector3", "CFrame", "Color3", "UDim2", "BrickColor", "Object",
     ];
-    let api_class = studio_core::api::get().and_then(|a| a.classes.get(c));
+    let api_class = studio_server::api::get().and_then(|a| a.classes.get(c));
     let extra_service = matches!(c, "IntegrityService");
-    if !extra_service && !studio_core::doc::is_service(c) {
-        let is_class = studio_core::doc::db().classes.contains_key(c) || api_class.is_some();
+    if !extra_service && !studio_server::doc::is_service(c) {
+        let is_class = studio_server::doc::db().classes.contains_key(c) || api_class.is_some();
         if !is_class {
             if EXTRA_KNOWN_REFLECTION_NAMES.contains(&c) || crate::runtime::is_known_reflection_name(c) {
                 return ok(Value::Nil);
             }
             return Err(rt_err(format!("'{c}' is not a valid Service name")));
         }
-        if method == "GetService" && studio_core::doc::is_script_creatable(c) {
+        if method == "GetService" && studio_server::doc::is_script_creatable(c) {
             crate::runtime::security::check_create(lua, c)?;
         }
         return ok(Value::Nil);
@@ -3211,7 +3211,7 @@ fn chat_filter_string(lua: &Lua, args: &MultiValue, kind: ChatFilterKind) -> mlu
                 };
                 if should_warn {
                     world(lua)?.output.push((
-                        studio_core::log::Level::Warn,
+                        studio_server::log::Level::Warn,
                         "Calling Chat:FilterStringAsync or Chat:FilterStringForBroadcast from LocalScripts is deprecated and will be disabled in the future. Text filtering should be done from server-side Scripts. For more info see: https://devforum.roblox.com/t/deprecating-text-filtering-from-localscripts/46403".into(),
                     ));
                 }
@@ -3220,7 +3220,7 @@ fn chat_filter_string(lua: &Lua, args: &MultiValue, kind: ChatFilterKind) -> mlu
         }
         ChatFilterKind::ForPlayer => {
             world(lua)?.output.push((
-                studio_core::log::Level::Error,
+                studio_server::log::Level::Error,
                 "Chat:FilterStringForPlayer is deprecated. Move to FilterStringAsync or FilterStringForBroadcast depending on your use case.".into(),
             ));
             if is_client {
@@ -3343,7 +3343,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
             return Ok(Some(res));
         }
     }
-    let is = |b: &str| studio_core::doc::is_a(class, b);
+    let is = |b: &str| studio_server::doc::is_a(class, b);
     if class == "GetTextBoundsParams" {
         match key {
             "Size" => {
@@ -3556,7 +3556,7 @@ fn stats_prop(lua: &Lua, key: &str) -> mlua::Result<Option<Value>> {
             let w = world(lua)?;
             let d = w.d();
             let Some(ws) = d.workspace() else { return Ok(Some(Value::Integer(0))) };
-            let parts = d.dom.descendants_of(ws).filter(|i| studio_core::doc::is_a(&i.class, "BasePart"));
+            let parts = d.dom.descendants_of(ws).filter(|i| studio_server::doc::is_a(&i.class, "BasePart"));
             let n = if key == "PrimitivesCount" {
                 parts.count()
             } else {
@@ -3614,11 +3614,11 @@ pub mod perf {
     use std::collections::VecDeque;
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     use std::sync::Mutex;
-    use studio_core::time::Instant;
+    use studio_server::time::Instant;
 
     use rbx_dom_weak::types::Variant;
 
-    pub use studio_core::bench::perf::{
+    pub use studio_server::bench::perf::{
         contacts, draw, end_frame, frame, set_contacts, Frame, SCENE, SHADOW, UI2D, UI3D,
     };
 
@@ -3654,8 +3654,8 @@ pub mod perf {
             n[(!to_client as usize) * 2 + physics as usize] += bytes;
             t.set(n);
         });
-        if studio_core::profiler::active() {
-            use studio_core::profiler::{rate, Cat, Unit};
+        if studio_server::profiler::active() {
+            use studio_server::profiler::{rate, Cat, Unit};
             let name = match (to_client, physics) {
                 (true, false) => "replication to client",
                 (true, true) => "physics to client",
@@ -3822,7 +3822,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
                         n.round() as i64
                     }
                 };
-                let read_num = |d: &studio_core::doc::Document, p: &str, def: f64| -> f64 {
+                let read_num = |d: &studio_server::doc::Document, p: &str, def: f64| -> f64 {
                     match d.prop(r, p) {
                         Some(Variant::Int64(n)) => n as f64,
                         Some(Variant::Int32(n)) => n as f64,
@@ -3831,7 +3831,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
                         _ => def,
                     }
                 };
-                let read_i64 = |d: &studio_core::doc::Document, p: &str, def: i64| -> i64 {
+                let read_i64 = |d: &studio_server::doc::Document, p: &str, def: i64| -> i64 {
                     match d.prop(r, p) {
                         Some(Variant::Int64(n)) => n,
                         Some(Variant::Int32(n)) => n as i64,
@@ -4047,7 +4047,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
         "ServerRegion" if class == "DataModel" => {
             Err(rt_err("Unable to assign property ServerRegion. Property is read only"))
         }
-        "Sandboxed" if studio_core::doc::is_a(class, "Instance") => {
+        "Sandboxed" if studio_server::doc::is_a(class, "Instance") => {
             let b = match value {
                 Value::Boolean(b) => *b,
                 Value::Nil => false,
@@ -4059,7 +4059,7 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
             crate::runtime::security::refresh_sandbox_caps(lua);
             Ok(true)
         }
-        "Capabilities" if studio_core::doc::is_a(class, "Instance") => {
+        "Capabilities" if studio_server::doc::is_a(class, "Instance") => {
             let bits = match value {
                 Value::UserData(u) => {
                     let caps = u.borrow::<reflect::LCaps>().map_err(|_| {
@@ -4292,7 +4292,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     rs.set(
         "output",
         lua.create_function(|lua, (level, text, ctx): (String, String, Option<Table>)| {
-            use studio_core::log::Level;
+            use studio_server::log::Level;
             let mark = STACK_MARK;
             // (logged from a MessageOut handler: dropped, runtime_signals deliver)
             if world(lua)?.message_out_depth > 0 {
@@ -4352,16 +4352,16 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     rs.set(
         "member",
         lua.create_function(|_, (class, name): (String, String)| {
-            let Some(api) = studio_core::api::get() else { return Ok((None, false)) };
+            let Some(api) = studio_server::api::get() else { return Ok((None, false)) };
             if crate::runtime::security::rule(&class, &name).is_some_and(|r| r.not_scriptable) {
                 return Ok((None, false));
             }
             Ok(match api.lookup(&class, &name) {
                 Some((_, m)) => (Some(match m.kind {
-                    studio_core::api::Kind::Property => "Property",
-                    studio_core::api::Kind::Function => "Function",
-                    studio_core::api::Kind::Event => "Event",
-                    studio_core::api::Kind::Callback => "Callback",
+                    studio_server::api::Kind::Property => "Property",
+                    studio_server::api::Kind::Function => "Function",
+                    studio_server::api::Kind::Event => "Event",
+                    studio_server::api::Kind::Callback => "Callback",
                 }), m.read_only),
                 None => (None, false),
             })
@@ -4453,10 +4453,10 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         })?,
     )?;
     // Enum.StepFrequency value → simulation frames between calls
-    // (studio_core::fixed_sim).
+    // (studio_server::fixed_sim).
     rs.set(
         "sim_period",
-        lua.create_function(|_, v: u8| Ok(studio_core::fixed_sim::FixedSim::period_frames(v)))?,
+        lua.create_function(|_, v: u8| Ok(studio_server::fixed_sim::FixedSim::period_frames(v)))?,
     )?;
     rs.set(
         "frame_dt",
@@ -4480,7 +4480,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         lm.set(
             "__rs_log_error",
             lua.create_function(|lua, msg: String| {
-                emit(lua, studio_core::log::Level::Error, msg)?;
+                emit(lua, studio_server::log::Level::Error, msg)?;
                 Ok(())
             })?,
         )?;
@@ -4609,7 +4609,7 @@ pub fn wrap_post_bind(lua: &Lua) -> mlua::Result<()> {
                 let fname = if is_client_call { "InvokeServer" } else { "InvokeClient" };
                 return Err(rt_err(format!("Expected ':' not '.' calling member function {fname}")));
             };
-            if !studio_core::doc::is_a(&class_of(lua, remote)?, "RemoteFunction") {
+            if !studio_server::doc::is_a(&class_of(lua, remote)?, "RemoteFunction") {
                 let fname = if is_client_call { "InvokeServer" } else { "InvokeClient" };
                 return Err(rt_err(format!("Expected ':' not '.' calling member function {fname}")));
             }
@@ -4752,7 +4752,7 @@ fn ugs_settings_path() -> Option<std::path::PathBuf> {
             .load(std::sync::atomic::Ordering::Relaxed)
             .then_some(p);
     }
-    if cfg!(test) || studio_core::deterministic() {
+    if cfg!(test) || studio_server::deterministic() {
         return None;
     }
     if let Ok(p) = std::env::var("STUDIO_GAME_SETTINGS_FILE") {
@@ -4765,12 +4765,12 @@ fn ugs_settings_path() -> Option<std::path::PathBuf> {
     {
         return None;
     }
-    Some(studio_core::paths::config().join("studio/user-game-settings.json"))
+    Some(studio_server::paths::config().join("studio/user-game-settings.json"))
 }
 
 /// UserGameSettings the escape menu saves across Play sessions. MasterVolume,
 /// MouseSensitivity and CameraYInverted are owned by `game-settings.json`
-/// (studio_core::game_settings, applied at Play start): writes of those go
+/// (studio_server::game_settings, applied at Play start): writes of those go
 /// there (`persist_shared_setting`) so both menus share one store and the
 /// value a person last chose is the one the next Play loads.
 const PERSISTED_UGS_KEYS: &[&str] = &[
@@ -4796,17 +4796,17 @@ fn persist_shared_setting(key: &str, v: &Value) -> bool {
     match key {
         "MasterVolume" => {
             if let Some(f) = num {
-                studio_core::game_settings::update(|s| s.volume = Some(f as f32));
+                studio_server::game_settings::update(|s| s.volume = Some(f as f32));
             }
         }
         "MouseSensitivity" => {
             if let Some(f) = num {
-                studio_core::game_settings::update(|s| s.sensitivity = Some(f));
+                studio_server::game_settings::update(|s| s.sensitivity = Some(f));
             }
         }
         "CameraYInverted" => {
             if let Value::Boolean(b) = v {
-                studio_core::game_settings::update(|s| s.inverted = Some(*b));
+                studio_server::game_settings::update(|s| s.inverted = Some(*b));
             }
         }
         _ => return false,
@@ -4939,7 +4939,7 @@ fn fire_sync(lua: &Lua, r: Ref, name: &str, args: Vec<Value>) {
 pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
     // (RunService.FrameTime: simulated under --fixed-dt)
     let edit = world(lua).is_ok_and(|w| w.mode == RunMode::Edit);
-    let now = studio_core::sim_clock::now();
+    let now = studio_server::sim_clock::now();
     let hooked = {
         let mut st = state(lua)?;
         if let Some(prev) = st.last_step.replace(now) {
@@ -4948,7 +4948,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         st.step_started = Some(now);
         if !edit {
             // The physics step's own time (play.rs's p3 section), per step.
-            let (ms, calls) = studio_core::bench::section_total("p3_physics_step");
+            let (ms, calls) = studio_server::bench::section_total("p3_physics_step");
             let (pms, pcalls) = std::mem::replace(&mut st.physics_prev, (ms, calls));
             if calls > pcalls && ms >= pms {
                 st.physics_step = (ms - pms) / (calls - pcalls) as f64 / 1000.0;
@@ -4965,8 +4965,8 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         let rs = w.doc.as_ref().and_then(|d| d.find_child(d.dom.root_ref(), "RunService"));
         if let Some(rs) = rs {
             // The fire sits in `now` (Immediate places) or `events` (Deferred).
-            let post_sim = studio_core::ukey!("PostSimulation");
-            let svc_sim = studio_core::ukey!("__svc_sim");
+            let post_sim = studio_server::ukey!("PostSimulation");
+            let svc_sim = studio_server::ukey!("__svc_sim");
             if let Some(i) = w.now.iter().position(|e| e.0 == rs && e.1 == post_sim) {
                 let seq = w.now[i].3;
                 let args = w.now[i].2.clone();
@@ -5123,7 +5123,7 @@ fn tag_and_service_events(lua: &Lua) -> mlua::Result<()> {
         let mut st = state(lua)?;
         let version = (root, d.tree_revision);
         if w.listening.contains(&root) && st.services.as_ref().is_none_or(|(prev, _)| *prev != version) {
-            let api = studio_core::api::get();
+            let api = studio_server::api::get();
             let now: HashSet<Ref> = d
                 .dom
                 .get_by_ref(root)
@@ -5270,7 +5270,7 @@ fn serialize(lua: &Lua, list: Table) -> mlua::Result<Value> {
     let mut out = Vec::new();
     {
         let w = world(lua)?;
-        studio_core::doc::binary_to_writer(&mut out, &w.d().dom, &refs).map_err(|e| rt_err(e.to_string()))?;
+        studio_server::doc::binary_to_writer(&mut out, &w.d().dom, &refs).map_err(|e| rt_err(e.to_string()))?;
     }
     Ok(Value::Buffer(lua.create_buffer(out)?))
 }
@@ -5322,7 +5322,7 @@ end
 #[cfg(test)]
 mod offline_data_model_tests {
     use crate::runtime::{RunMode, Runtime, World};
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     #[test]
     fn api_tail_offline_server_region_is_read_only() {
@@ -5589,13 +5589,13 @@ mod offline_data_model_tests {
 #[cfg(test)]
 mod fixed_simulation_bind_tests {
     use crate::runtime::{BindKind, RunMode, Runtime, World};
-    use studio_core::doc::Document;
-    use studio_core::log::Level;
+    use studio_server::doc::Document;
+    use studio_server::log::Level;
 
     fn server_world(fixed: bool) -> Runtime {
         let mut doc = Document::new_place();
         if fixed {
-            studio_core::authority::set_server(&mut doc);
+            studio_server::authority::set_server(&mut doc);
         }
         let runtime = Runtime::new().unwrap();
         let mut w = World::new(doc, RunMode::Run);

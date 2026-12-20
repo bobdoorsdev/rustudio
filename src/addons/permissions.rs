@@ -170,14 +170,14 @@ pub fn permissions_file() -> PathBuf {
     if let Some(p) = std::env::var_os("STUDIO_ADDON_PERMISSIONS").filter(|v| !v.is_empty()) {
         return PathBuf::from(p);
     }
-    studio_core::paths::config()
+    studio_server::paths::config()
         .join("studio")
         .join("addon-permissions.json")
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_store() -> PermissionStore {
-    if studio_core::deterministic()
+    if studio_server::deterministic()
         && std::env::var_os("STUDIO_ADDON_PERMISSIONS").is_none()
     {
         return PermissionStore::default();
@@ -199,7 +199,7 @@ fn load_store() -> PermissionStore {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_store(store: &PermissionStore) {
-    if studio_core::deterministic()
+    if studio_server::deterministic()
         && std::env::var_os("STUDIO_ADDON_PERMISSIONS").is_none()
     {
         return;

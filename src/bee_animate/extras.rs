@@ -10,10 +10,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, Vec2};
 use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::Ref;
-use studio_core::doc::{self, Document};
-use studio_core::math::{cf_inv, cf_mul, Xform};
-use studio_render::camera::Camera;
-use studio_render::render::LineVertex;
+use studio_server::doc::{self, Document};
+use studio_server::math::{cf_inv, cf_mul, Xform};
+use studio_renderer::camera::Camera;
+use studio_renderer::render::LineVertex;
 
 use crate::anim_editor::constants::TICK_FREQUENCY;
 use crate::anim_editor::curves;

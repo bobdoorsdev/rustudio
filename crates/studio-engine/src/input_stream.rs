@@ -18,7 +18,7 @@
 use glam::{Vec2, Vec3};
 use mlua::{Function, Lua, Table, Value};
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 
 use crate::ltypes::{LVector2, LVector3};
 use crate::runtime::domains::world::controls::{self as world_controls, Val as ControlValue};
@@ -144,7 +144,7 @@ pub fn collect_client(lua: &Lua, frame: u64) -> mlua::Result<InputFrame> {
 
 /// On the server: `input` (client refs, mapped by `c2s`) becomes the
 /// state of the server's copies; the camera is `player`'s.
-pub fn apply_server(lua: &Lua, input: &InputFrame, c2s: &studio_core::RefMap, player: Ref) -> mlua::Result<()> {
+pub fn apply_server(lua: &Lua, input: &InputFrame, c2s: &studio_server::RefMap, player: Ref) -> mlua::Result<()> {
     if !input.actions.is_empty() {
         if let Ok(f) = lua.globals().get::<Function>("__rs_ias_set_remote_state") {
             for (a, v) in &input.actions {

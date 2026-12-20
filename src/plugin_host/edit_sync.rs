@@ -25,7 +25,7 @@ use std::collections::{HashMap, HashSet};
 
 use rbx_dom_weak::types::Ref;
 
-use studio_core::doc::{Document, Mark, Marks, Reader};
+use studio_server::doc::{Document, Mark, Marks, Reader};
 use studio_engine::runtime::Runtime;
 
 #[derive(Default)]
@@ -139,7 +139,7 @@ impl EditSync {
     }
 
     fn session_only(d: &Document, mut r: Ref) -> bool {
-        if studio_core::doc::in_unsaved_service(d, r) {
+        if studio_server::doc::in_unsaved_service(d, r) {
             return true;
         }
         while let Some(i) = d.dom.get_by_ref(r) {
@@ -160,7 +160,7 @@ impl EditSync {
             }
             if parent == d.dom.root_ref() {
                 return d.class_of(r).is_some_and(|class| {
-                    studio_core::doc::UNSAVED_SERVICES.contains(&class.as_str())
+                    studio_server::doc::UNSAVED_SERVICES.contains(&class.as_str())
                 });
             }
             r = parent;

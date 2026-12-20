@@ -512,7 +512,7 @@ hub:ToggleVisibility()"#,
             g.menu.page = p;
         }
         if keep && (asked.sensitivity.is_some() || asked.volume.is_some() || asked.inverted.is_some()) {
-            studio_core::game_settings::update(|saved| {
+            studio_server::game_settings::update(|saved| {
                 if let Some(x) = asked.sensitivity {
                     saved.sensitivity = Some(step_to_sensitivity(x));
                 }
@@ -558,7 +558,7 @@ hub:ToggleVisibility()"#,
             // GameSettings.lua: each ValueChanged plays VolumeChangeSound
             // (rbxasset://sounds/uuhhh.mp3) from the start at Volume = level / 10.
             if changed {
-                if let Some(b) = studio_core::assets::read_local_bytes("rbxasset://sounds/uuhhh.mp3", None) {
+                if let Some(b) = studio_server::assets::read_local_bytes("rbxasset://sounds/uuhhh.mp3", None) {
                     let a = g.audio.get_or_insert_with(studio_engine::audio::Audio::new);
                     let _ = a.play(u64::MAX, b, f, 1.0, false, 0.0, Default::default());
                 }
@@ -753,7 +753,7 @@ hub:ToggleVisibility()"#,
         let total = 3.0 * bw + 2.0 * gap;
         let mut x = bottom.center().x - total / 2.0;
         let y = bottom.center().y - bh / 2.0;
-        let show_hints = bw >= 170.0 && !studio_core::studio_settings::touch_device();
+        let show_hints = bw >= 170.0 && !studio_server::studio_settings::touch_device();
         // (addBottomBarButtonOld's text is Size24 under a Button-font
         // UITextSizeConstraint: 22 × 0.794.)
         let px = if bw < 140.0 { 14.0 } else { 22.0 * NOMINAL };
@@ -1294,7 +1294,7 @@ hub:ToggleVisibility()"#,
         rects: &mut HashMap<&'static str, Rect>,
     ) -> f32 {
         let w = view.width().max(1.0);
-        if studio_core::studio_settings::touch_device() {
+        if studio_server::studio_settings::touch_device() {
             return self.menu_help_touch(ctx, p, view, top, w, rects);
         }
         let groups: [(&str, &[(&str, &str)]); 5] = [
@@ -1513,7 +1513,7 @@ mod tests {
 
     #[test]
     fn help_tab_touch_layout_stays_within_bounds_and_scrolls_cleanly() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
         let ctx = egui::Context::default();
         ctx.set_fonts(studio_engine::ti::build_font_definitions(&Default::default()));
         let mut game = Game::new(None);
@@ -1604,7 +1604,7 @@ mod tests {
 
     #[test]
     fn help_tab_keyboard_layout_fits_narrow_and_wide_viewports() {
-        let _desktop = studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
+        let _desktop = studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
         let ctx = egui::Context::default();
         ctx.set_fonts(studio_engine::ti::build_font_definitions(&Default::default()));
         let mut game = Game::new(None);

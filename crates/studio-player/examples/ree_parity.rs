@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use rbx_dom_weak::types::{CFrame, Enum, Variant, Vector3};
 use rbx_dom_weak::{ustr, InstanceBuilder};
-use studio_core::doc::Document;
-use studio_core::log::Level;
+use studio_server::doc::Document;
+use studio_server::log::Level;
 use studio_engine::runtime::signal_timing::SignalMode;
 use studio_engine::runtime::{security, RunMode, Runtime, Side, World};
 use studio_player::game::Game;
@@ -389,7 +389,7 @@ fn extract_parity_line(body: &str, lines: &mut Vec<String>, done: &mut bool) {
 }
 
 fn drain_parity_logs(
-    log: &mut Vec<studio_core::log::LogLine>,
+    log: &mut Vec<studio_server::log::LogLine>,
     lines: &mut Vec<String>,
     done: &mut bool,
 ) {
@@ -581,7 +581,7 @@ fn run_edit_probe(code: &str, opts: &ProbeOpts, limits: &Limits) -> (Vec<String>
         if done || limits.expired() {
             break;
         }
-        studio_core::sim_clock::advance();
+        studio_server::sim_clock::advance();
         rt.edit_frame(dt, true);
         collect_out(&rt, &mut out_cursor, &mut lines, &mut done);
     }
@@ -589,16 +589,16 @@ fn run_edit_probe(code: &str, opts: &ProbeOpts, limits: &Limits) -> (Vec<String>
     (lines, done, err)
 }
 
-fn make_parity_device(id: &str, name: &str, form: studio_core::devices::Form, platform: studio_core::devices::Platform, size: [u32; 2], display_size: studio_core::devices::DisplaySize) -> studio_player::device_view::DeviceView {
-    let dev = studio_core::devices::Device {
+fn make_parity_device(id: &str, name: &str, form: studio_server::devices::Form, platform: studio_server::devices::Platform, size: [u32; 2], display_size: studio_server::devices::DisplaySize) -> studio_player::device_view::DeviceView {
+    let dev = studio_server::devices::Device {
         id: id.to_string(),
         name: name.to_string(),
         form,
         platform,
         // (a phone has a tier: one without is a TV, which has a gamepad;
         // REE style_devices "gamepad false")
-        tier: matches!(form, studio_core::devices::Form::Phone | studio_core::devices::Form::Tablet)
-            .then_some(studio_core::devices::Tier::MidRange),
+        tier: matches!(form, studio_server::devices::Form::Phone | studio_server::devices::Form::Tablet)
+            .then_some(studio_server::devices::Tier::MidRange),
         memory_mb: 8192,
         size,
         ppi: 96.0,
@@ -615,7 +615,7 @@ fn make_parity_device(id: &str, name: &str, form: studio_core::devices::Form, pl
     studio_player::device_view::DeviceView::layout(
         panel,
         &dev,
-        studio_core::devices::Orientation::Landscape,
+        studio_server::devices::Orientation::Landscape,
         studio_player::device_view::Scaling::ActualResolution,
         Default::default(),
         96.0,
@@ -624,7 +624,7 @@ fn make_parity_device(id: &str, name: &str, form: studio_core::devices::Form, pl
 }
 
 fn configure_game_for_opts(game: &mut Game, opts: &ProbeOpts) {
-    use studio_core::devices::{DisplaySize, Form, Platform};
+    use studio_server::devices::{DisplaySize, Form, Platform};
     game.fixed_dt = Some(1.0 / 60.0);
     // (a fresh client's settings: never the person's saved menu settings)
     game.keep_game_settings = false;
@@ -669,7 +669,7 @@ fn run_single_probe(
         return run_edit_probe(&code, &opts, limits);
     }
 
-    studio_core::sim_clock::set_active(opts.timeout.is_none());
+    studio_server::sim_clock::set_active(opts.timeout.is_none());
     limits.last.set(Instant::now());
     let mut game = Game::new(None);
     game.doc = make_parity_doc(opts.physics_on, opts.joints_off, mode == Mode::Server, false);
@@ -694,7 +694,7 @@ fn run_single_probe(
             // (matches Roblox Studio's playing client, where the character and
             // default camera have already spawned before the probe runs).
             for _ in 0..8 {
-                studio_core::sim_clock::advance();
+                studio_server::sim_clock::advance();
                 game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
             }
             game.log.clear();
@@ -712,7 +712,7 @@ fn run_single_probe(
         if done || limits.expired() {
             break;
         }
-        studio_core::sim_clock::advance();
+        studio_server::sim_clock::advance();
         game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         drain_parity_logs(&mut game.log, &mut lines, &mut done);
     }
@@ -749,7 +749,7 @@ fn run_loopback_probe(
     );
 
     let include_baseplate = opts.physics_on || name == "character_tools" || name == "character_spawn";
-    studio_core::sim_clock::set_active(opts.timeout.is_none());
+    studio_server::sim_clock::set_active(opts.timeout.is_none());
     limits.last.set(Instant::now());
     let mut game = Game::new(None);
     game.doc = make_parity_doc(include_baseplate, opts.joints_off, true, true);
@@ -794,7 +794,7 @@ fn run_loopback_probe(
         if done || limits.expired() {
             break;
         }
-        studio_core::sim_clock::advance();
+        studio_server::sim_clock::advance();
         game.play_tick(&ctx, 1.0 / 60.0, &mut (), true, false);
         drain_parity_logs(&mut game.log, &mut lines, &mut done);
     }
@@ -937,7 +937,7 @@ fn evaluate_probe(
 }
 
 fn worker_loop(ree: &Path, stall_s: f64, cap_s: f64, want_diff: bool) {
-    studio_core::sim_clock::enable(1.0 / 60.0);
+    studio_server::sim_clock::enable(1.0 / 60.0);
     let prelude = std::fs::read_to_string(ree.join("tools/parity/prelude.luau"))
         .expect("read prelude.luau");
     let loopback_helpers = std::fs::read_to_string(ree.join("tools/parity/loopback.luau"))

@@ -1,5 +1,5 @@
 //! studio's engine: the Luau runtime, its API domains, replication, GUI
-//! objects, audio and rigs. It sits on studio-core, -physics, -render and
+//! objects, audio and rigs. It sits on studio-server, -physics, -render and
 //! -account. Studio and the player binary use the engine. Studio's plugin API
 //! domain is registered into it at start-up (`runtime::domains::register`).
 //!

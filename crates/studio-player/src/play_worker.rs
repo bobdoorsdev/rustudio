@@ -27,7 +27,7 @@ pub(super) mod stall_trace {
     use std::fs::{File, OpenOptions};
     use std::io::Write;
     use std::sync::{LazyLock, Mutex};
-    use studio_core::time::Instant;
+    use studio_server::time::Instant;
 
     pub(super) const THRESHOLD_MS: f64 = 80.0;
 
@@ -105,7 +105,7 @@ impl PlayWorker {
                 let wait = if let Some(auto) = host.auto_step.as_ref() {
                     let step_wait = auto
                         .next_step_at
-                        .saturating_duration_since(studio_core::time::Instant::now());
+                        .saturating_duration_since(studio_server::time::Instant::now());
                     if game.play_worker_idle_due() {
                         step_wait.min(std::time::Duration::from_micros(250))
                     } else {
@@ -145,7 +145,7 @@ impl PlayWorker {
                 if host
                     .auto_step
                     .as_ref()
-                    .is_some_and(|a| studio_core::time::Instant::now() >= a.next_step_at)
+                    .is_some_and(|a| studio_server::time::Instant::now() >= a.next_step_at)
                 {
                     let mut auto = host.auto_step.take().unwrap();
                     let keep_running = run_auto_server_step(&mut game, &mut host, &mut auto);
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn fixed_sim_runs_on_the_play_worker() {
         let mut game = Game::new(None);
-        studio_core::authority::set_server(&mut game.doc);
+        studio_server::authority::set_server(&mut game.doc);
         game.fixed_dt = Some(1.0 / 60.0);
         game.start_play_threaded(RunMode::Play, &mut (), false, None);
         assert!(game.has_play_worker());
@@ -388,9 +388,9 @@ mod tests {
             _G.pref = game:GetService("UserInputService").PreferredInput.Name
         "#.to_string()));
         let panel = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1914.0, 718.0));
-        let view = crate::device_view::DeviceView::layout(panel, studio_core::devices::preset("iphone_14").unwrap(),
-            studio_core::devices::Orientation::Landscape, crate::device_view::Scaling::FitToWindow,
-            studio_core::devices::Insets::default(), 96.0, 1.0);
+        let view = crate::device_view::DeviceView::layout(panel, studio_server::devices::preset("iphone_14").unwrap(),
+            studio_server::devices::Orientation::Landscape, crate::device_view::Scaling::FitToWindow,
+            studio_server::devices::Insets::default(), 96.0, 1.0);
         game.viewport_rect = view.screen_win;
         game.device = Some(view);
         game.fixed_dt = Some(1.0 / 60.0);
@@ -643,7 +643,7 @@ sg:WaitForChild("Btn"):AddTag("StyledBtn")
         let mut found = None;
         let ctx = egui::Context::default();
         let mut gui = studio_engine::gui::Gui::default();
-        let mut store = studio_core::assets::AssetStore::default();
+        let mut store = studio_server::assets::AssetStore::default();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
         for _ in 0..40 {
             game.threaded_step(PlayKeyboard::unfocused(), 1.0 / 60.0, &mut ());
@@ -754,7 +754,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
         game.start_play_threaded(RunMode::Play, &mut (), false, None);
         let ctx = egui::Context::default();
         let mut gui = studio_engine::gui::Gui::default();
-        let mut store = studio_core::assets::AssetStore::default();
+        let mut store = studio_server::assets::AssetStore::default();
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
         let mut gap = None;
         for _ in 0..40 {
@@ -980,9 +980,9 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
 
         // Do not count script installation as part of the idle window.
         // Even the initial join must complete without Main polling.
-        let deadline = studio_core::time::Instant::now() + std::time::Duration::from_secs(15);
+        let deadline = studio_server::time::Instant::now() + std::time::Duration::from_secs(15);
         while !game.parallel_client_joined() {
-            assert!(studio_core::time::Instant::now() < deadline, "client failed to join without Main");
+            assert!(studio_server::time::Instant::now() < deadline, "client failed to join without Main");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
 
@@ -1001,7 +1001,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
         assert_eq!(game.threaded_luau_client(0, "_G.client_beats = 0", game_id), None);
         // Poll the counters until both thresholds are met or the deadline passes. The
         // deadline only bounds slow (loaded debug) runs; the assertions below decide.
-        let poll_deadline = studio_core::time::Instant::now() + std::time::Duration::from_secs(5);
+        let poll_deadline = studio_server::time::Instant::now() + std::time::Duration::from_secs(5);
         let (server_ticks, client_beats) = loop {
             let server_ticks = parse_count(
                 game.threaded_luau(
@@ -1020,7 +1020,7 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
                 "CB=",
             );
             if (server_ticks >= 10 && client_beats >= 5)
-                || studio_core::time::Instant::now() >= poll_deadline
+                || studio_server::time::Instant::now() >= poll_deadline
             {
                 break (server_ticks, client_beats);
             }
@@ -1190,12 +1190,12 @@ sg:WaitForChild("RowFrame"):AddTag("Row")
 }
 use egui::Rect;
 use rbx_dom_weak::{Instance, InstanceBuilder, Ustr, types::{Ref, Variant}};
-use studio_core::{doc::{Document, Mark, Marks, Reader}, log::LogLine};
+use studio_server::{doc::{Document, Mark, Marks, Reader}, log::LogLine};
 use studio_engine::{
     gui::{GuiBox, GuiEvent},
     runtime::{RunMode, Side},
 };
-use studio_render::{
+use studio_renderer::{
     camera::Camera,
     snapshot::{RenderSnapshot, SnapshotReceiver, SnapshotSource},
 };
@@ -1295,7 +1295,7 @@ struct Publication {
     publish_ui: Option<Box<dyn FnOnce() + Send>>,
     /// The coarse terrain levels' chunks the step changed, meshed on the
     /// worker (`Game::terrain_lod`).
-    terrain_lod: Vec<studio_core::terrain::LodMesh>,
+    terrain_lod: Vec<studio_server::terrain::LodMesh>,
 }
 
 pub(crate) struct ThreadedPlay {
@@ -1335,9 +1335,9 @@ pub(crate) struct ThreadedPlay {
     /// Last `lua_prof_on()` state forwarded to the self-paced server worker.
     last_profile_lua: bool,
     /// Opt-in `STUDIO_STALL_TRACE` timestamps for Main client-frame staleness.
-    stall_last_main_at: Option<studio_core::time::Instant>,
-    stall_last_client_apply_at: Option<studio_core::time::Instant>,
-    stall_last_emit_at: Option<studio_core::time::Instant>,
+    stall_last_main_at: Option<studio_server::time::Instant>,
+    stall_last_client_apply_at: Option<studio_server::time::Instant>,
+    stall_last_emit_at: Option<studio_server::time::Instant>,
 }
 
 /// Target server simulation interval for self-paced parallel Play (60 Hz).
@@ -1436,17 +1436,17 @@ struct AutoStep {
     source: SnapshotSources,
     mailbox: Arc<Mutex<ServerMailbox>>,
     skip_main_snapshot: Arc<AtomicBool>,
-    next_step_at: studio_core::time::Instant,
-    last_step: studio_core::time::Instant,
+    next_step_at: studio_server::time::Instant,
+    last_step: studio_server::time::Instant,
 }
 
 fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mut AutoStep) -> bool {
     let trace = stall_trace::enabled();
-    let started = studio_core::time::Instant::now();
+    let started = studio_server::time::Instant::now();
     let dt = started
         .duration_since(auto.last_step)
         .as_secs_f32()
-        .clamp(1.0 / 240.0, studio_core::mech::MAX_FRAME_DT);
+        .clamp(1.0 / 240.0, studio_server::mech::MAX_FRAME_DT);
     auto.last_step = started;
     let target = auto.next_step_at + SERVER_STEP_INTERVAL;
     auto.next_step_at = if target + SERVER_STEP_INTERVAL < started {
@@ -1459,31 +1459,31 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
     let mut step_play_ms = 0.0f64;
     let mut pub_peers_ms = 0.0f64;
     let updated = {
-        let _tick = studio_core::bench::scope("gameplay_step");
-        let t_poll = trace.then(studio_core::time::Instant::now);
+        let _tick = studio_server::bench::scope("gameplay_step");
+        let t_poll = trace.then(studio_server::time::Instant::now);
         game.poll_assets();
         if let Some(t) = t_poll {
             poll_assets_ms = t.elapsed().as_secs_f64() * 1000.0;
         }
         let mut peers = std::mem::take(&mut worker_host.local_peers);
         {
-            let _recv = studio_core::bench::scope("local_peers_recv");
-            let t_recv = trace.then(studio_core::time::Instant::now);
+            let _recv = studio_server::bench::scope("local_peers_recv");
+            let t_recv = trace.then(studio_server::time::Instant::now);
             crate::play::network::receive_local_peers(game, &mut peers, worker_host);
             if let Some(t) = t_recv {
                 recv_peers_ms = t.elapsed().as_secs_f64() * 1000.0;
             }
         }
         let mut published_peers = false;
-        let t_step = trace.then(studio_core::time::Instant::now);
+        let t_step = trace.then(studio_server::time::Instant::now);
         let updated = game.step_play_with_pre_physics(
             dt,
             worker_host,
             &PlayKeyboard::unfocused(),
             true,
             |game, host| {
-                let _pub = studio_core::bench::scope("local_peers_pub");
-                let t_pub = trace.then(studio_core::time::Instant::now);
+                let _pub = studio_server::bench::scope("local_peers_pub");
+                let t_pub = trace.then(studio_server::time::Instant::now);
                 crate::play::network::publish_local_peers(game, &mut peers, host);
                 if let Some(t) = t_pub {
                     pub_peers_ms += t.elapsed().as_secs_f64() * 1000.0;
@@ -1495,8 +1495,8 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
             step_play_ms = (t.elapsed().as_secs_f64() * 1000.0 - pub_peers_ms).max(0.0);
         }
         if !published_peers {
-            let _pub = studio_core::bench::scope("local_peers_pub");
-            let t_pub = trace.then(studio_core::time::Instant::now);
+            let _pub = studio_server::bench::scope("local_peers_pub");
+            let t_pub = trace.then(studio_server::time::Instant::now);
             crate::play::network::publish_local_peers(game, &mut peers, worker_host);
             if let Some(t) = t_pub {
                 pub_peers_ms += t.elapsed().as_secs_f64() * 1000.0;
@@ -1506,8 +1506,8 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
         game.update_close_state();
         updated
     };
-    let _capture = studio_core::bench::scope("gameplay_capture");
-    let t_cap = trace.then(studio_core::time::Instant::now);
+    let _capture = studio_server::bench::scope("gameplay_capture");
+    let t_cap = trace.then(studio_server::time::Instant::now);
     let queue_full = auto
         .mailbox
         .lock()
@@ -1525,8 +1525,8 @@ fn run_auto_server_step(game: &mut Game, worker_host: &mut WorkerHost, auto: &mu
         true,
     );
     let still_running = !matches!(pub_.frame, PublishedFrame::Stopped);
-    if studio_core::motion_trace::on() {
-        studio_core::motion_trace::record(
+    if studio_server::motion_trace::on() {
+        studio_server::motion_trace::record(
             'W',
             format_args!("{:.3} {dt:.6} {}", started.elapsed().as_secs_f64() * 1000.0, u8::from(updated)),
         );
@@ -1582,7 +1582,7 @@ enum PendingPlayStartInner {
         multi_clients: Option<usize>,
         clear: bool,
         live_ids: Option<(u64, u64)>,
-        started: studio_core::time::Instant,
+        started: studio_server::time::Instant,
         max: std::time::Duration,
         default_hq: bool,
     },
@@ -1688,7 +1688,7 @@ impl Input {
             controller_on: game.controller_on,
             editor_camera: showing_server.then(|| game.cam.clone()),
             frame_no: game.frame_no,
-            profile_lua: studio_core::bench::lua_prof_on(),
+            profile_lua: studio_server::bench::lua_prof_on(),
             events: PlayInput::default(),
             gui_events: Vec::new(),
             gui_layout: None,
@@ -1812,7 +1812,7 @@ impl Input {
                 controller_on: game.controller_on,
                 editor_camera: (s.showing == Side::Server).then(|| game.cam.clone()),
                 frame_no: game.frame_no,
-                profile_lua: studio_core::bench::lua_prof_on(),
+                profile_lua: studio_server::bench::lua_prof_on(),
                 events,
                 gui_events,
                 gui_layout: None,
@@ -1850,7 +1850,7 @@ impl Input {
             controller_on: game.controller_on,
             editor_camera: (s.showing == Side::Server).then(|| game.cam.clone()),
             frame_no: game.frame_no,
-            profile_lua: studio_core::bench::lua_prof_on(),
+            profile_lua: studio_server::bench::lua_prof_on(),
             events: std::mem::take(&mut p.input),
             gui_events: std::mem::take(&mut p.gui_events),
             gui_layout,
@@ -1877,7 +1877,7 @@ impl Input {
     }
 
     fn apply(self, game: &mut Game) -> PlayKeyboard {
-        studio_core::bench::set_lua_profiling(self.profile_lua);
+        studio_server::bench::set_lua_profiling(self.profile_lua);
         self.edits.apply(game);
         if let Some(focused) = self.multi_window_focused {
             game.set_focused_client(focused);
@@ -2413,7 +2413,7 @@ impl Publication {
             frame,
             log: std::mem::take(&mut game.log),
             end_test,
-            scopes: studio_core::bench::take_sections(),
+            scopes: studio_server::bench::take_sections(),
             follow_local_input: std::mem::take(&mut game.play_input_pose_due),
             publish_ui,
             terrain_lod: game.mesh_terrain_lod(),
@@ -2434,7 +2434,7 @@ impl Publication {
         game.append_play_output(self.log);
         game.terrain_lod_meshes.extend(self.terrain_lod);
         for (name, amount, calls) in self.scopes {
-            studio_core::bench::add(name, amount, calls);
+            studio_server::bench::add(name, amount, calls);
         }
         let frame = match self.frame {
             PublishedFrame::Updated(frame) => frame,
@@ -2701,7 +2701,7 @@ impl Game {
             } else {
                 std::time::Duration::from_secs(20)
             };
-            let started = studio_core::time::Instant::now();
+            let started = studio_server::time::Instant::now();
             let (logs, ready) = self.account.poll_settle_for_play(started, max, true);
             for (level, text) in logs {
                 self.push_log(level, text);
@@ -3069,11 +3069,11 @@ impl Game {
         let spilled_saved_blobs = if saved_doc.dom.len() > 2000 {
             static SPILL_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
             let seq = SPILL_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let spill_path = studio_core::paths::state()
+            let spill_path = studio_server::paths::state()
                 .join(format!("play-threaded-saved-doc-{}-{seq}.spill", std::process::id()));
             match saved_doc.spill_heavy_blobs(&spill_path) {
                 Ok(s) => {
-                    studio_core::platform::log_memory(&format!(
+                    studio_server::platform::log_memory(&format!(
                         "play(threaded): spilled {} MiB of saved_doc blobs ({} props, kept {})",
                         s.total_bytes >> 20,
                         s.spilled_props,
@@ -3082,7 +3082,7 @@ impl Game {
                     Some(s)
                 }
                 Err(e) => {
-                    studio_core::platform::log_memory(&format!(
+                    studio_server::platform::log_memory(&format!(
                         "play(threaded): failed to spill saved_doc blobs: {e}"
                     ));
                     None
@@ -3092,7 +3092,7 @@ impl Game {
             None
         };
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
-        let spilled_saved_blobs: Option<studio_core::doc::SpilledBlobs> = None;
+        let spilled_saved_blobs: Option<studio_server::doc::SpilledBlobs> = None;
 
         if let Some(s) = self.play.as_mut() {
             s.saved_doc = Some(saved_doc);
@@ -3145,7 +3145,7 @@ impl Game {
             let auto_mb = Arc::clone(&mailbox);
             let auto_skip = Arc::clone(&skip_main_snapshot);
             let _ = worker.post(move |_, host| {
-                let now = studio_core::time::Instant::now();
+                let now = studio_server::time::Instant::now();
                 host.auto_step = Some(AutoStep {
                     source,
                     mailbox: auto_mb,
@@ -3178,7 +3178,7 @@ impl Game {
             main_showing_local_client: false,
             server_mailbox,
             skip_main_snapshot,
-            last_profile_lua: studio_core::bench::lua_prof_on(),
+            last_profile_lua: studio_server::bench::lua_prof_on(),
             stall_last_main_at: None,
             stall_last_client_apply_at: None,
             stall_last_emit_at: None,
@@ -3273,7 +3273,7 @@ impl Game {
                 edits: Vec::new(),
                 client_edits: Vec::new(),
             });
-            let profile_lua = studio_core::bench::lua_prof_on();
+            let profile_lua = studio_server::bench::lua_prof_on();
             let profile_changed = profile_lua != threaded.last_profile_lua;
             threaded.last_profile_lua = profile_lua;
             let showing_server = self.is_multi_window() || threaded.local_showing == Side::Server;
@@ -3325,14 +3325,14 @@ impl Game {
                 let (shift, perf) = keyboard.taps();
                 threaded.carried_taps.0 |= shift;
                 threaded.carried_taps.1 |= perf;
-                threaded.deferred_dt = (threaded.deferred_dt + dt).min(studio_core::mech::MAX_FRAME_DT);
-                studio_core::bench::add("gameplay_reused_frames", 0.0, 1);
+                threaded.deferred_dt = (threaded.deferred_dt + dt).min(studio_server::mech::MAX_FRAME_DT);
+                studio_server::bench::add("gameplay_reused_frames", 0.0, 1);
                 self.play_thread = Some(threaded);
                 return;
             }
             Receive::Stopped => return,
         }
-        let dt = (dt + std::mem::take(&mut threaded.deferred_dt)).min(studio_core::mech::MAX_FRAME_DT);
+        let dt = (dt + std::mem::take(&mut threaded.deferred_dt)).min(studio_server::mech::MAX_FRAME_DT);
         let parallel = threaded.parallel_clients;
         let wait_for_publication =
             (!parallel && !threaded.worker_overrunning && std::mem::take(&mut threaded.follow_local_input))
@@ -3351,7 +3351,7 @@ impl Game {
         let pending = threaded.worker.submit(move |game, worker_host| {
             let started = std::time::Instant::now();
             let updated = {
-                let _tick = studio_core::bench::scope("gameplay_step");
+                let _tick = studio_server::bench::scope("gameplay_step");
                 game.poll_assets();
                 let keyboard = input.apply(game);
                 let mut peers = if parallel {
@@ -3360,7 +3360,7 @@ impl Game {
                     Vec::new()
                 };
                 if parallel {
-                    let _recv = studio_core::bench::scope("local_peers_recv");
+                    let _recv = studio_server::bench::scope("local_peers_recv");
                     crate::play::network::receive_local_peers(game, &mut peers, worker_host);
                 }
                 let mut published_peers = false;
@@ -3371,14 +3371,14 @@ impl Game {
                     true,
                     |game, host| {
                         if parallel {
-                            let _pub = studio_core::bench::scope("local_peers_pub");
+                            let _pub = studio_server::bench::scope("local_peers_pub");
                             crate::play::network::publish_local_peers(game, &mut peers, host);
                             published_peers = true;
                         }
                     },
                 );
                 if parallel && !published_peers {
-                    let _pub = studio_core::bench::scope("local_peers_pub");
+                    let _pub = studio_server::bench::scope("local_peers_pub");
                     crate::play::network::publish_local_peers(game, &mut peers, worker_host);
                 }
                 if parallel {
@@ -3387,7 +3387,7 @@ impl Game {
                 game.update_close_state();
                 updated
             };
-            let _capture = studio_core::bench::scope("gameplay_capture");
+            let _capture = studio_server::bench::scope("gameplay_capture");
             let ui = updated.then(|| worker_host.hooks.capture_play_ui(game)).flatten();
             let frame = Publication::capture_opts(
                 game,
@@ -3398,8 +3398,8 @@ impl Game {
                 skip_main_snapshot,
                 parallel,
             );
-            if studio_core::motion_trace::on() {
-                studio_core::motion_trace::record('W', format_args!("{:.3} {dt:.6} {}", started.elapsed().as_secs_f64() * 1000.0, u8::from(updated)));
+            if studio_server::motion_trace::on() {
+                studio_server::motion_trace::record('W', format_args!("{:.3} {dt:.6} {}", started.elapsed().as_secs_f64() * 1000.0, u8::from(updated)));
             }
             drop(_capture);
             (frame, source)
@@ -3542,7 +3542,7 @@ impl ThreadedPlay {
         taken_edits: &mut EditorEdits,
     ) {
         let multi_window = main.is_multi_window();
-        let profile_lua = studio_core::bench::lua_prof_on();
+        let profile_lua = studio_server::bench::lua_prof_on();
         let viewed = self.local_viewed;
         let showing_client = self.local_showing == Side::Client;
         let focused_multi = multi_window
@@ -3550,7 +3550,7 @@ impl ThreadedPlay {
             .flatten();
 
         let trace = stall_trace::enabled();
-        let trace_now = trace.then(studio_core::time::Instant::now);
+        let trace_now = trace.then(studio_server::time::Instant::now);
         let main_dt_ms = trace_now.map_or(0.0, |now| {
             let dt = self
                 .stall_last_main_at
@@ -3578,14 +3578,14 @@ impl ThreadedPlay {
                 if focused_multi == Some(idx) {
                     CLIENT_JOIN_BUDGET
                 } else {
-                    studio_core::time::Duration::ZERO
+                    studio_server::time::Duration::ZERO
                 }
             } else if showing_client && idx == viewed {
                 CLIENT_JOIN_BUDGET
             } else {
-                studio_core::time::Duration::ZERO
+                studio_server::time::Duration::ZERO
             };
-            let t_join = (trace && active_tracked_idx == Some(idx)).then(studio_core::time::Instant::now);
+            let t_join = (trace && active_tracked_idx == Some(idx)).then(studio_server::time::Instant::now);
             let Some((frames, log, scopes, terrain_lod)) = lc.drain_for_display(join_budget) else {
                 continue;
             };
@@ -3600,7 +3600,7 @@ impl ThreadedPlay {
                 main.terrain_lod_meshes.extend(terrain_lod);
             }
             for (name, amount, calls) in scopes {
-                studio_core::bench::add(name, amount, calls);
+                studio_server::bench::add(name, amount, calls);
             }
             for frame in frames {
                 if frame.leave_requested {
@@ -3654,7 +3654,7 @@ impl ThreadedPlay {
                 }
             }
         }
-        let t_apply = trace.then(studio_core::time::Instant::now);
+        let t_apply = trace.then(studio_server::time::Instant::now);
         for frame in main_frames {
             self.apply_main_client_frame(main, frame);
         }
@@ -3675,7 +3675,7 @@ impl ThreadedPlay {
             } else if let Some(prev) = self.stall_last_client_apply_at {
                 let client_age_ms = now.saturating_duration_since(prev).as_secs_f64() * 1000.0;
                 let due = self.stall_last_emit_at.is_none_or(|e| {
-                    now.saturating_duration_since(e) >= studio_core::time::Duration::from_millis(250)
+                    now.saturating_duration_since(e) >= studio_server::time::Duration::from_millis(250)
                 });
                 if client_age_ms > stall_trace::THRESHOLD_MS && due {
                     stall_trace::write_line(format_args!(
@@ -3959,13 +3959,13 @@ impl ThreadedPlay {
             }
         }
         if let Some(pending) = self.pending.as_ref() {
-            let _join = studio_core::bench::scope("gameplay_publish_wait");
+            let _join = studio_server::bench::scope("gameplay_publish_wait");
             let result = match wait {
                 Join::Block => pending.recv().ok(),
                 Join::Poll => match pending.try_recv() {
                     Ok(frame) => Some(frame),
                     Err(mpsc::TryRecvError::Empty) => {
-                        studio_core::bench::add("gameplay_wait_timeouts", 0.0, 1);
+                        studio_server::bench::add("gameplay_wait_timeouts", 0.0, 1);
                         return Receive::Pending;
                     }
                     Err(mpsc::TryRecvError::Disconnected) => None,
@@ -3974,7 +3974,7 @@ impl ThreadedPlay {
                     Ok(frame) => Some(frame),
                     Err(mpsc::RecvTimeoutError::Timeout) => {
                         self.worker_overrunning = true;
-                        studio_core::bench::add("gameplay_wait_timeouts", 0.0, 1);
+                        studio_server::bench::add("gameplay_wait_timeouts", 0.0, 1);
                         return Receive::Pending;
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => None,
@@ -4362,7 +4362,7 @@ impl Game {
         let mut merged: std::collections::HashMap<String, (f64, u64)> = Default::default();
         let rows = threaded
             .worker
-            .submit(|_, _| studio_core::bench::take_lua())
+            .submit(|_, _| studio_server::bench::take_lua())
             .and_then(|reply| reply.recv())
             .ok()?;
         for (label, ms, calls) in rows {
@@ -4393,8 +4393,8 @@ impl Game {
         let rows = threaded
             .worker
             .submit(move |_, _| {
-                studio_core::bench::write_sites(frames as usize);
-                studio_core::bench::take_api()
+                studio_server::bench::write_sites(frames as usize);
+                studio_server::bench::take_api()
             })
             .and_then(|reply| reply.recv())
             .ok()?;

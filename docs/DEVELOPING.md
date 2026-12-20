@@ -63,7 +63,7 @@ studio place.rbxl --play --from-play --shots 2,5,10,20,40 --screenshot shot.png
 studio place.rbxl --play --from-play --shots 5 --screenshot t.png \
   --click 120,95@2 --type "hello"@2.5 --key Enter@3 --wheel -3@4:400,250
 # The Device Simulator on one of Studio's devices (ids in
-# crates/studio-core/src/devices.rs), upright; with a device, --click and
+# crates/studio-server/src/devices.rs), upright; with a device, --click and
 # --ldrag positions are the device screen's points; --action switches it
 # mid-run (device:ID, device:none, device_rotate, device_simulator,
 # device_form:mobile|desktop|console|headset, device_scaling:fit|actual|physical,
@@ -104,7 +104,7 @@ how Play behaves on a faster monitor.
 `STUDIO_MOTION_TRACE=FILE` writes how the player's character moves from
 one displayed frame to the next, for finding stutter: a line for each
 displayed frame, gameplay step and worker step
-(crates/studio-core/src/motion_trace.rs).
+(crates/studio-server/src/motion_trace.rs).
 `STUDIO_PRESENT_TRACE=FILE` writes the window's frame timeline, for
 finding missed refreshes: per frame, when its redraw came, the UI pass,
 the swapchain acquire, submit and present, when the GPU finished it and,
@@ -122,7 +122,7 @@ Studio runs on the high-performance GPU of a hybrid laptop (observed: it
 uses the discrete GPU by default). A software rasterizer (llvmpipe, WARP)
 is taken only when no real GPU can draw, even if named;
 `WGPU_FORCE_FALLBACK_ADAPTER=1` picks it
-(crates/studio-render/src/gpu_caps.rs). The diagnostic log's
+(crates/studio-renderer/src/gpu_caps.rs). The diagnostic log's
 `GPU:` line names the GPU in use.
 
 The `--bench` report (round 20) has, besides avg / 1%-low fps and the
@@ -166,12 +166,12 @@ plays it for 5 s and records the average and 1%-low frame times.
 | Package | Edit here for |
 |---|---|
 | `studio` (root) | Studio UI, editing tools, plugins, and project workflows |
-| `studio-core` | Documents, undo, file I/O, math, assets, meshes, and terrain data |
+| `studio-server` | Documents, undo, file I/O, math, assets, meshes, and terrain data |
 | `studio-physics` | Rigid bodies, collisions, queries, and humanoid physics |
-| `studio-render` | Rendering, shaders, lighting, skinning, and world-space GUIs |
+| `studio-renderer` | Rendering, shaders, lighting, skinning, and world-space GUIs |
 | `studio-engine` | Luau APIs, simulation, replication, GUIs, avatar, and audio |
 | `studio-player` | Play and Run, game input, the game menu, and the standalone window |
-| `studio-net` | Team Create connections and live synchronization |
+| `studio-network` | Team Create connections and live synchronization |
 | `studio-account` | Sign-in, avatars, asset access, and publishing |
 
 Build the standalone player with `cargo build -p studio-player`.
@@ -181,9 +181,9 @@ Use `cargo check --workspace --all-targets` and `cargo test --workspace` to chec
 
 | Path | What it does |
 |---|---|
-| `crates/studio-core/src/doc.rs` | the document: DOM, undo/redo, copy/paste, group, file I/O |
-| `crates/studio-render/src/render.rs`, `crates/studio-render/src/shader.wgsl` | wgpu renderer (offscreen MSAA texture shown in egui) |
-| `crates/studio-render/src/scene.rs` | turns parts and Lighting into draw data |
+| `crates/studio-server/src/doc.rs` | the document: DOM, undo/redo, copy/paste, group, file I/O |
+| `crates/studio-renderer/src/render.rs`, `crates/studio-renderer/src/shader.wgsl` | wgpu renderer (offscreen MSAA texture shown in egui) |
+| `crates/studio-renderer/src/scene.rs` | turns parts and Lighting into draw data |
 | `src/viewport.rs` | camera input, picking, selection boxes, gizmos |
 | `src/explorer.rs`, `src/properties.rs` | the Explorer and Properties panels |
 | `src/app.rs` | menus, toolbar, shortcuts, docking, screenshot harness |
@@ -194,19 +194,19 @@ Use `cargo check --workspace --all-targets` and `cargo test --workspace` to chec
 | `src/script_editor.rs` | script tabs: highlighting, line numbers, syntax check |
 | `crates/studio-engine/src/replicate.rs` | server → client copy and per-frame replication |
 | `crates/studio-engine/src/rig.rs`, `crates/studio-engine/src/avatar.rs` | R15 / R6 rigs, posing from Motor6D.Transform, states; avatar loading and dressing |
-| `crates/studio-core/src/authority.rs` | Workspace.AuthorityMode: the five settings Server needs, set together in Properties and forced on in Play |
-| `crates/studio-core/src/fixed_sim.rs`, `crates/studio-player/src/play_fixed_sim.rs` | the fixed simulation: the 60 Hz clock, and Play's frame of simulation frames (BindToAnimation / BindToSimulation, the Humanoids, four world ticks each) |
+| `crates/studio-server/src/authority.rs` | Workspace.AuthorityMode: the five settings Server needs, set together in Properties and forced on in Play |
+| `crates/studio-server/src/fixed_sim.rs`, `crates/studio-player/src/play_fixed_sim.rs` | the fixed simulation: the 60 Hz clock, and Play's frame of simulation frames (BindToAnimation / BindToSimulation, the Humanoids, four world ticks each) |
 | `crates/studio-engine/src/sim_access.rs` | what a simulation callback may touch: the API dump's SimulationAccess / ThreadSafety and Studio's two messages |
 | `crates/studio-engine/src/input_stream.rs`, `crates/studio-engine/src/prediction.rs` | Server Authority: the client's inputs, ControlStates and camera reaching the server each simulation frame; GetPredictionStatus / SetPredictionMode |
 | `crates/studio-engine/src/stitch.rs` | Server Authority: keys for instances made in simulation callbacks; replicate.rs `stitch_arrive` makes the client's one the server's copy |
-| `crates/studio-core/src/default_scripts.rs` | Roblox's default player / character scripts, read from the Studio install at Play |
-| `crates/studio-core/src/mesh.rs`, `crates/studio-core/src/texture.rs`, `crates/studio-core/src/assets.rs` | mesh parsing (Roblox mesh 1–7, OBJ), PNG/JPEG/DDS, asset download and cache, clothing |
+| `crates/studio-server/src/default_scripts.rs` | Roblox's default player / character scripts, read from the Studio install at Play |
+| `crates/studio-server/src/mesh.rs`, `crates/studio-server/src/texture.rs`, `crates/studio-server/src/assets.rs` | mesh parsing (Roblox mesh 1–7, OBJ), PNG/JPEG/DDS, asset download and cache, clothing |
 | `crates/studio-engine/src/runtime_ext.rs`, `crates/studio-engine/src/library.luau` | engine members beyond the core API (ClickDetector, Sound, Mouse, tags, raycasts…) and services written in Luau (TweenService, Debris, DataStores…) |
 | `crates/studio-player/src/play_game.rs` | in-game interaction in Play: clicks, chat, tools and hotbar, explosions, sounds, NPC MoveTo |
-| `crates/studio-core/src/terrain.rs`, `crates/studio-engine/src/audio.rs` | voxel terrain (SmoothGrid) decoding and meshing; sound playback (rodio) |
-| `crates/studio-core/src/bench.rs` | frame-time measurement and the section timers |
+| `crates/studio-server/src/terrain.rs`, `crates/studio-engine/src/audio.rs` | voxel terrain (SmoothGrid) decoding and meshing; sound playback (rodio) |
+| `crates/studio-server/src/bench.rs` | frame-time measurement and the section timers |
 | `crates/studio-engine/src/gui.rs`, `crates/studio-engine/src/gui_walk.rs`, `crates/studio-engine/src/gui_input.rs` | GUIs: fonts, images, rich text; layout and drawing of one GUI; placing GUIs on screen / surfaces / billboards and the mouse and keyboard |
-| `crates/studio-core/src/fbx.rs` | binary FBX reader and the Roblox-style import for `LoadAsset` |
-| `crates/studio-core/src/devices.rs`, `crates/studio-player/src/device_view.rs`, `crates/studio-player/src/touch.rs`, `crates/studio-player/src/virtual_pad.rs`, `src/device_sim/` | the Device Simulator: Studio's devices and their input, where the device screen sits in the view, the mouse as a finger, the virtual controller's key map, the editor's simulator state and panels |
+| `crates/studio-server/src/fbx.rs` | binary FBX reader and the Roblox-style import for `LoadAsset` |
+| `crates/studio-server/src/devices.rs`, `crates/studio-player/src/device_view.rs`, `crates/studio-player/src/touch.rs`, `crates/studio-player/src/virtual_pad.rs`, `src/device_sim/` | the Device Simulator: Studio's devices and their input, where the device screen sits in the view, the mouse as a finger, the virtual controller's key map, the editor's simulator state and panels |
 | `crates/studio-account` | the Roblox session (cookie, keyring, CSRF), profile and avatar, experiences, downloads, publishing |
 

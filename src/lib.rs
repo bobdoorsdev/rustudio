@@ -3,11 +3,11 @@
 //! This crate is the studio: the editor (`app::Editor`), its panels and
 //! viewport, the plugin host and plugin API, the toolbox, the self-test and
 //! project sync, plus the play code until it moves to `studio-player`.
-//! Everything it builds on is a crate under `crates/` — `studio-core`
+//! Everything it builds on is a crate under `crates/` — `studio-server`
 //! (document, math, assets, logging), `studio-physics` (solver, bodies,
-//! collision, queries), `studio-render` (wgpu renderer, scene, lighting),
+//! collision, queries), `studio-renderer` (wgpu renderer, scene, lighting),
 //! `studio-engine` (Luau runtime, API domains, replication, GUI, audio,
-//! rigs), `studio-account` (the Roblox session) and `studio-net` (Team
+//! rigs), `studio-account` (the Roblox session) and `studio-network` (Team
 //! Create) — and every use of them names the crate.
 //!
 //! What is not added here: code that belongs to a crate below (a domain, a
@@ -381,7 +381,7 @@ fn rerun_headless() -> Option<i32> {
     let _ = std::fs::create_dir_all(&tmp);
     let gs_log = tmp.join("gamescope.log");
     let gs_out = std::fs::File::create(&gs_log).ok();
-    studio_core::load_trace::mark("headless: starting gamescope");
+    studio_server::load_trace::mark("headless: starting gamescope");
     let mut cmd = std::process::Command::new("gamescope");
     let mut pumps = Vec::new();
     if let Some(f) = gs_out {
@@ -558,7 +558,7 @@ pub fn run_android(android_app: android_activity::AndroidApp) -> eframe::Result<
         let engage = want && crate::virtual_mouse::is_physical_mouse_active();
         winit::platform::android::set_pointer_capture_active(engage);
         if engage || !want {
-            studio_core::android_ffi::set_pointer_capture(engage);
+            studio_server::android_ffi::set_pointer_capture(engage);
         }
     });
     studio_engine::mouse_lock::install_cursor_visible(|visible| {
@@ -568,8 +568,8 @@ pub fn run_android(android_app: android_activity::AndroidApp) -> eframe::Result<
         *slot = Some(android_app);
     }
     let r = run();
-    if studio_core::android_ffi::is_test_loop() {
-        studio_core::android_ffi::finish_activity();
+    if studio_server::android_ffi::is_test_loop() {
+        studio_server::android_ffi::finish_activity();
     }
     r
 }
@@ -581,7 +581,7 @@ pub fn run() -> eframe::Result<()> {
     #[cfg(target_os = "ios")]
     studio_engine::mouse_lock::install_capture(|want| {
         let engage = want && crate::virtual_mouse::is_physical_mouse_active();
-        studio_core::ios_ffi::set_pointer_capture(engage);
+        studio_server::ios_ffi::set_pointer_capture(engage);
     });
     // `studio mcp`: the stdio MCP bridge to the open windows (src/mcp/
     // bridge.rs). No window, nothing else on stdout.
@@ -611,8 +611,8 @@ pub fn run() -> eframe::Result<()> {
         }
     }
     restore_parent_fds();
-    studio_core::diagnostics::init();
-    studio_core::log::record_boot(
+    studio_server::diagnostics::init();
+    studio_server::log::record_boot(
         env!("CARGO_PKG_VERSION"),
         option_env!("STUDIO_GIT_SHA").or(option_env!("STUDIO_GIT")),
         std::env::consts::OS,
@@ -627,9 +627,9 @@ pub fn run() -> eframe::Result<()> {
         std::env::consts::OS,
         std::env::consts::ARCH
     );
-    studio_core::load_trace::init();
+    studio_server::load_trace::init();
     // First: a panic or fatal signal from here on leaves a report.
-    studio_core::crash::install();
+    studio_server::crash::install();
     // Studio's installations of the engine's start-up hooks (the plugin API
     // domain; see src/studio_hooks.rs). Before any command below makes a
     // runtime, so the engine's tables have the registered members.
@@ -655,7 +655,7 @@ pub fn run() -> eframe::Result<()> {
     let _ = studio_engine::runtime::process_start();
     // Before any thread makes a Luau VM: the flags are process-global.
     studio_engine::runtime::luau_flags();
-    studio_render::matpack::init_from_env();
+    studio_renderer::matpack::init_from_env();
     // STUDIO_PLACE_CONTEXT=ID: ask asset delivery in that Roblox place's
     // context for a local file (a copy of a Roblox place).
     if let Some(p) = std::env::var("STUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok()) {
@@ -674,7 +674,7 @@ pub fn run() -> eframe::Result<()> {
     // `--install-studio-content`: download Studio's built-in content from
     // Roblox's CDN into ~/.local/share/studio/studio, then exit.
     if std::env::args().any(|a| a == "--install-studio-content") {
-        match studio_core::studio_content::install(&|s| eprintln!("studio content: {s}")) {
+        match studio_server::studio_content::install(&|s| eprintln!("studio content: {s}")) {
             Ok(_) => std::process::exit(0),
             Err(e) => {
                 eprintln!("studio content: {e}");
@@ -686,11 +686,11 @@ pub fn run() -> eframe::Result<()> {
     #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
     let mut argv: Vec<String> = std::env::args().collect();
     #[cfg(target_os = "android")]
-    if studio_core::android_ffi::is_test_loop() {
+    if studio_server::android_ffi::is_test_loop() {
         if argv.is_empty() {
             argv.push("studio".into());
         }
-        let out = studio_core::paths::home().join("test_loop_result.json");
+        let out = studio_server::paths::home().join("test_loop_result.json");
         argv.push("--demo".into());
         argv.push("--self-test".into());
         argv.push(out.to_string_lossy().into_owned());
@@ -735,7 +735,7 @@ pub fn run() -> eframe::Result<()> {
         if let Some(j) = argv.iter().position(|a| a == "--containers") {
             o.containers = argv.get(j + 1).map(|s| s.split(',').map(String::from).collect()).unwrap_or_default();
         }
-        let res = studio_core::doc::Document::open(std::path::Path::new(src)).and_then(|d| project_export::export(&d, &out, &o));
+        let res = studio_server::doc::Document::open(std::path::Path::new(src)).and_then(|d| project_export::export(&d, &out, &o));
         match res {
             Ok(r) => {
                 for w in &r.warnings {
@@ -820,7 +820,7 @@ pub fn run() -> eframe::Result<()> {
     // in the background (never in test runs, which must be reproducible).
     let test_run = is_test_run(&std::env::args().collect::<Vec<_>>());
     if !test_run {
-        studio_core::studio_content::spawn_background_install_if_missing();
+        studio_server::studio_content::spawn_background_install_if_missing();
     }
     let mut open: Option<PathBuf> = None;
     let mut screenshot: Option<PathBuf> = None;
@@ -833,7 +833,7 @@ pub fn run() -> eframe::Result<()> {
     let mut profile_capture: Option<PathBuf> = None;
     let mut profile_instr = false;
     let mut camera: Option<[f32; 5]> = None;
-    let mut seconds = studio_core::mech::PERF_SECONDS;
+    let mut seconds = studio_server::mech::PERF_SECONDS;
     let mut shot_after: Option<f32> = None;
     let mut shots: Vec<f32> = Vec::new();
     let mut from_play = false;
@@ -999,7 +999,7 @@ pub fn run() -> eframe::Result<()> {
             "--clients" => {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<usize>() {
-                    Ok(n) if n >= 1 => studio_core::studio_settings::set_clients(n),
+                    Ok(n) if n >= 1 => studio_server::studio_settings::set_clients(n),
                     _ => {
                         eprintln!("--clients: expected integer >= 1, got {v:?}");
                         std::process::exit(2);
@@ -1029,8 +1029,8 @@ pub fn run() -> eframe::Result<()> {
             // The Device Simulator on that device (Studio's device ids).
             "--device" => {
                 let id = args.next().unwrap_or_default();
-                if studio_core::devices::preset(&id).is_none() {
-                    let ids: Vec<&str> = studio_core::devices::presets().iter().map(|d| d.id.as_str()).collect();
+                if studio_server::devices::preset(&id).is_none() {
+                    let ids: Vec<&str> = studio_server::devices::presets().iter().map(|d| d.id.as_str()).collect();
                     eprintln!("--device: no device {id:?}; one of: {}", ids.join(", "));
                     std::process::exit(2);
                 }
@@ -1054,7 +1054,7 @@ pub fn run() -> eframe::Result<()> {
             "--fail-on-error" => fail_on_error = true,
             "--fixed-dt" => {
                 let v = args.next().unwrap_or_default();
-                match studio_core::sim_clock::parse_dt(&v) {
+                match studio_server::sim_clock::parse_dt(&v) {
                     Some(dt) => fixed_dt = Some(dt),
                     None => {
                         eprintln!("--fixed-dt: can't read {v:?} (1/60, 0.0166 or 60hz)");
@@ -1066,7 +1066,7 @@ pub fn run() -> eframe::Result<()> {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<f64>() {
                     Ok(ms) if ms.is_finite() && ms >= 0.0 => {
-                        studio_core::studio_settings::set_rtt_ms(ms);
+                        studio_server::studio_settings::set_rtt_ms(ms);
                     }
                     _ => {
                         eprintln!("--rtt: expected non-negative milliseconds, got {v:?}");
@@ -1094,7 +1094,7 @@ pub fn run() -> eframe::Result<()> {
             "--stats" => {
                 // Counts of what's in a place (no window).
                 let path = args.next().map(PathBuf::from).unwrap_or_default();
-                match studio_core::doc::Document::open(&path) {
+                match studio_server::doc::Document::open(&path) {
                     Ok(d) => print!("{}", d.stats()),
                     Err(e) => eprintln!("{e}"),
                 }
@@ -1112,9 +1112,9 @@ pub fn run() -> eframe::Result<()> {
                         n => top = n.parse().unwrap_or(top),
                     }
                 }
-                match studio_core::profiler::export::open(&path) {
-                    Ok(cap) if json => println!("{}", serde_json::to_string_pretty(&studio_core::profiler::report::report_json(&cap, top, spikes)).unwrap_or_default()),
-                    Ok(cap) => print!("{}", studio_core::profiler::report::report_text(&cap, top, spikes)),
+                match studio_server::profiler::export::open(&path) {
+                    Ok(cap) if json => println!("{}", serde_json::to_string_pretty(&studio_server::profiler::report::report_json(&cap, top, spikes)).unwrap_or_default()),
+                    Ok(cap) => print!("{}", studio_server::profiler::report::report_text(&cap, top, spikes)),
                     Err(e) => {
                         eprintln!("{e}");
                         std::process::exit(1);
@@ -1133,10 +1133,10 @@ pub fn run() -> eframe::Result<()> {
                         n => top = n.parse().unwrap_or(top),
                     }
                 }
-                let open = |p: &PathBuf| studio_core::profiler::export::open(p);
+                let open = |p: &PathBuf| studio_server::profiler::export::open(p);
                 match (open(&a), open(&b)) {
-                    (Ok(ca), Ok(cb)) if json => println!("{}", serde_json::to_string_pretty(&studio_core::profiler::report::diff_json(&ca, &cb, top)).unwrap_or_default()),
-                    (Ok(ca), Ok(cb)) => print!("{}", studio_core::profiler::report::diff_text(&ca, &cb, top)),
+                    (Ok(ca), Ok(cb)) if json => println!("{}", serde_json::to_string_pretty(&studio_server::profiler::report::diff_json(&ca, &cb, top)).unwrap_or_default()),
+                    (Ok(ca), Ok(cb)) => print!("{}", studio_server::profiler::report::diff_text(&ca, &cb, top)),
                     (Err(e), _) | (_, Err(e)) => {
                         eprintln!("{e}");
                         std::process::exit(1);
@@ -1149,8 +1149,8 @@ pub fn run() -> eframe::Result<()> {
                 // OUT.rsprof native, anything else Chrome trace JSON.
                 let input = args.next().map(PathBuf::from).unwrap_or_default();
                 let out = args.next().map(PathBuf::from).unwrap_or_default();
-                match studio_core::profiler::export::open(&input)
-                    .and_then(|cap| studio_core::profiler::export::save(&cap, &out).map_err(|e| e.to_string()))
+                match studio_server::profiler::export::open(&input)
+                    .and_then(|cap| studio_server::profiler::export::save(&cap, &out).map_err(|e| e.to_string()))
                 {
                     Ok(()) => println!("{} -> {}", input.display(), out.display()),
                     Err(e) => eprintln!("{e}"),
@@ -1181,7 +1181,7 @@ pub fn run() -> eframe::Result<()> {
                 // Writes every script's full source under DIR as <Full.Name>.luau (no window).
                 let path = args.next().map(PathBuf::from).unwrap_or_default();
                 let dir = args.next().map(PathBuf::from).unwrap_or_default();
-                match studio_core::doc::Document::open(&path) {
+                match studio_server::doc::Document::open(&path) {
                     Ok(d) => {
                         let _ = std::fs::create_dir_all(&dir);
                         let mut n = 0;
@@ -1208,7 +1208,7 @@ pub fn run() -> eframe::Result<()> {
                     if !done.insert(id) {
                         continue;
                     }
-                    match studio_core::assets::public_cached(id) {
+                    match studio_server::assets::public_cached(id) {
                         Ok(b) => {
                             let text = std::str::from_utf8(&b).ok();
                             let ext = if b.starts_with(b"\x89PNG") {
@@ -1220,7 +1220,7 @@ pub fn run() -> eframe::Result<()> {
                             } else {
                                 "bin"
                             };
-                            if let Some(p) = text.and_then(|t| studio_core::texture_pack::parse_pack(t).ok()) {
+                            if let Some(p) = text.and_then(|t| studio_server::texture_pack::parse_pack(t).ok()) {
                                 queue.extend([p.color, p.normal, p.roughness, p.metalness, p.height].into_iter().flatten());
                             }
                             let out = dir.join(format!("{id}.{ext}"));
@@ -1238,7 +1238,7 @@ pub fn run() -> eframe::Result<()> {
                 // Prints the source of scripts whose full name contains PATTERN (no window).
                 let path = args.next().map(PathBuf::from).unwrap_or_default();
                 let pat = args.next().unwrap_or_default();
-                match studio_core::doc::Document::open(&path) {
+                match studio_server::doc::Document::open(&path) {
                     Ok(d) => print!("{}", d.script_sources(&pat)),
                     Err(e) => eprintln!("{e}"),
                 }
@@ -1332,9 +1332,9 @@ pub fn run() -> eframe::Result<()> {
         demo = true;
     }
 
-    // --fixed-dt: simulated clocks from here (crates/studio-core/src/sim_clock.rs).
+    // --fixed-dt: simulated clocks from here (crates/studio-server/src/sim_clock.rs).
     if let Some(dt) = fixed_dt {
-        studio_core::sim_clock::enable(dt);
+        studio_server::sim_clock::enable(dt);
     }
     let (show_core_gui, show_core_gui_explicit) = run_harness::resolve_show_core_gui(
         show_core_ui,
@@ -1346,7 +1346,7 @@ pub fn run() -> eframe::Result<()> {
             shot_after,
             log_out,
             input: run_harness::HarnessInput { actions, pointer: None, shift: false, mods: egui::Modifiers::NONE },
-            started: studio_core::sim_clock::now(),
+            started: studio_server::sim_clock::now(),
             held: 0.0,
             screenshot,
             screenshot_requested: false,
@@ -1377,9 +1377,9 @@ pub fn run() -> eframe::Result<()> {
                     .as_ref()
                     .map(|p| p.display().to_string())
                     .unwrap_or_else(|| "new place".into());
-                studio_core::bench::Bench::new(Some(out), &label, start_play, seconds)
+                studio_server::bench::Bench::new(Some(out), &label, start_play, seconds)
             }),
-            profile: profile_capture.map(|out| studio_core::profiler::cli::CliCapture::new(out, seconds, start_play, profile_instr)),
+            profile: profile_capture.map(|out| studio_server::profiler::cli::CliCapture::new(out, seconds, start_play, profile_instr)),
         },
         selftest: selftest.map(selftest::SelfTest::new),
         ui_shots: ui_shots.map(ui_shots::UiShots::new),
@@ -1403,7 +1403,7 @@ pub fn run() -> eframe::Result<()> {
     };
     // No vsync when measuring, so frame times show the real cost.
     // (--fixed-dt: as fast as the machine allows)
-    let bench_mode = harness.run.bench.is_some() || harness.selftest.is_some() || studio_core::sim_clock::on();
+    let bench_mode = harness.run.bench.is_some() || harness.selftest.is_some() || studio_server::sim_clock::on();
     let argv: Vec<String> = std::env::args().collect();
     let size = match window_arg(&argv) {
         Some((w, h)) => [w as f32, h as f32],
@@ -1416,17 +1416,17 @@ pub fn run() -> eframe::Result<()> {
     // Studio Settings: the user's for plain runs (src/studio_settings.rs).
     studio_settings::init(layout_store::enabled(&harness));
     // studio's own options: likewise only for runs a person drives, never
-    // under STUDIO_DETERMINISTIC (crates/studio-core/src/studio_settings.rs).
-    studio_core::studio_settings::init(layout_store::enabled(&harness));
+    // under STUDIO_DETERMINISTIC (crates/studio-server/src/studio_settings.rs).
+    studio_server::studio_settings::init(layout_store::enabled(&harness));
     if layout_store::enabled(&harness) {
-        android_bridge::set_orientation(studio_core::studio_settings::rotation_lock_mode());
+        android_bridge::set_orientation(studio_server::studio_settings::rotation_lock_mode());
     }
     // Studio Addons: built-in themes always load; Desktop user addons auto-load
     // only for interactive, non-deterministic runs unless opted in via --addon / --with-addons.
     addons::init(addons::discovery_config_for_harness(&harness, layout_store::enabled(&harness)));
     // (a --profile-capture run keeps the settings it chose)
     if harness.run.profile.is_none() {
-        studio_core::profiler::load_saved_config();
+        studio_server::profiler::load_saved_config();
     }
     // The saved window (src/layout_store.rs), for plain interactive runs.
     let saved_layout = (!harness.run.no_ui && layout_store::enabled(&harness)).then(layout_store::load).flatten();
@@ -1486,7 +1486,7 @@ pub fn run() -> eframe::Result<()> {
             move |ctx, rs| app::StudioApp::new_in(ctx, rs, None, open, harness, demo),
             app::StudioApp::frame,
         );
-        studio_core::telemetry::flush();
+        studio_server::telemetry::flush();
         drain_render_thread();
         std::process::exit(code.max(app::EXIT_CODE.load(std::sync::atomic::Ordering::Relaxed)));
     }
@@ -1538,9 +1538,9 @@ pub fn run() -> eframe::Result<()> {
 /// Wait for the render thread and background GPU workers to finish before
 /// process exit so driver teardown never races live GPU work.
 fn drain_render_thread() {
-    let _ = std::panic::catch_unwind(studio_render::render_thread::wait);
-    let limit = std::time::Duration::from_secs_f32(studio_core::mech::GPU_WORKER_EXIT_WAIT_S);
-    if !studio_render::render_thread::quiesce(limit) {
+    let _ = std::panic::catch_unwind(studio_renderer::render_thread::wait);
+    let limit = std::time::Duration::from_secs_f32(studio_server::mech::GPU_WORKER_EXIT_WAIT_S);
+    if !studio_renderer::render_thread::quiesce(limit) {
         eprintln!("studio: a GPU worker was still busy at exit");
     }
 }

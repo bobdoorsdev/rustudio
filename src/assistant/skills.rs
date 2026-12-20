@@ -221,7 +221,7 @@ pub fn enabled() -> Vec<Skill> {
 pub fn open_dir() -> std::io::Result<()> {
     let Some(d) = dir() else { return Ok(()) };
     std::fs::create_dir_all(&d)?;
-    studio_core::platform::open_path(&d)
+    studio_server::platform::open_path(&d)
 }
 
 /// The full `SKILL.md` of the skill called `name` in `root`.

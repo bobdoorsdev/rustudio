@@ -1,7 +1,7 @@
 //! Rendered regression: unresized and stretched CSG beside a plain Slate Part.
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use glam::Vec3;
 
 impl SelfTest {

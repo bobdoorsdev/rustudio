@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, CornerRadius, FontId, RichText, Sense, Stroke, Vec2};
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use studio_engine::bytecode_dump::{
     self, BytecodeCompileError, BytecodeDumpOptions, NativeTarget,
 };
@@ -191,7 +191,7 @@ fn is_script_class(class: &str) -> bool {
     matches!(class, "Script" | "LocalScript" | "ModuleScript")
 }
 
-fn is_script_in_dom(doc: &studio_core::doc::Document, r: Ref) -> bool {
+fn is_script_in_dom(doc: &studio_server::doc::Document, r: Ref) -> bool {
     doc.dom
         .get_by_ref(r)
         .is_some_and(|inst| is_script_class(inst.class.as_str()))

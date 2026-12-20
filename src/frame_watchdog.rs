@@ -338,7 +338,7 @@ mod linux_stack {
         unsafe {
             let _ = backtrace(dummy.as_mut_ptr(), dummy.len() as libc::c_int);
         }
-        let dir = studio_core::assets::cache_dir().join("crash");
+        let dir = studio_server::assets::cache_dir().join("crash");
         let _ = std::fs::create_dir_all(&dir);
         let file = dir.join(format!("stall-{}.txt", std::process::id()));
         if let Ok(cstr) = CString::new(file.to_string_lossy().as_bytes()) {

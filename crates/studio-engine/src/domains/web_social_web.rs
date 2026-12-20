@@ -51,7 +51,7 @@ fn id_arg(a: &Table, i: usize) -> mlua::Result<u64> {
 }
 
 fn session_cookie() -> Option<String> {
-    studio_core::assets::session_client()
+    studio_server::assets::session_client()
         .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|cl| cl.session.downloader().cookie_value())))
 }
 

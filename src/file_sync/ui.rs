@@ -10,7 +10,7 @@ use egui::{
 use studio_engine::{theme, ti};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use super::diff::{self, Row};
 use super::plan::{Line, MapRow};
@@ -93,7 +93,7 @@ fn project_label(p: &std::path::Path) -> String {
 }
 
 fn open_in_file_manager(dir: &std::path::Path) {
-    let _ = studio_core::platform::open_path(dir);
+    let _ = studio_server::platform::open_path(dir);
 }
 
 // ------------------------------------------------------------------ Reusable UI primitives

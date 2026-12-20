@@ -775,7 +775,7 @@ impl OutputState {
                                 crate::studio_settings::Val::Bool(clear),
                             );
                         }
-                        if let Some(path) = studio_core::diagnostics::path() {
+                        if let Some(path) = studio_server::diagnostics::path() {
                             if ui.button("Copy Diagnostic Log Path").clicked() {
                                 ui.ctx().copy_text(path.display().to_string());
                             }
@@ -809,11 +809,11 @@ impl OutputState {
 
 impl Editor {
     pub fn output_ui(&mut self, ui: &mut egui::Ui) {
-        let _p = studio_core::bench::scope("output_build");
+        let _p = studio_server::bench::scope("output_build");
         self.ui_rects.insert("output.panel", ui.max_rect());
         self.flush_output_changes();
-        let touch = (cfg!(target_os = "android") || studio_core::studio_settings::touch_device())
-            && !studio_core::studio_settings::mobile_ui();
+        let touch = (cfg!(target_os = "android") || studio_server::studio_settings::touch_device())
+            && !studio_server::studio_settings::mobile_ui();
         match self.output_view.toolbar(ui, touch) {
             OutputAction::Clear => {
                 self.game.log.clear();
@@ -1217,8 +1217,8 @@ pub fn log_view(ui: &mut egui::Ui, st: &mut OutputState, log: &[LogLine]) -> usi
         // Under the lines (they only sense hover), above nothing: the
         // scroll bar is added after and stays on top.
         let touch_mode = cfg!(target_os = "android")
-            || studio_core::studio_settings::mobile_ui()
-            || studio_core::studio_settings::touch_device();
+            || studio_server::studio_settings::mobile_ui()
+            || studio_server::studio_settings::touch_device();
         let drag_select = !touch_mode || st.touch_select;
         let log_sense = if drag_select {
             Sense::click_and_drag()

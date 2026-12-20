@@ -6,10 +6,10 @@ mod dock_strips;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use egui::RichText;
 use egui_dock::{DockArea, DockState, TabViewer};
@@ -17,16 +17,16 @@ use glam::Vec3;
 use rbx_dom_weak::types::Ref;
 use rbx_dom_weak::InstanceBuilder;
 
-use studio_core::doc::{self, DocKind, Document};
+use studio_server::doc::{self, DocKind, Document};
 use crate::explorer::ExplorerState;
-use studio_core::mech;
+use studio_server::mech;
 use crate::properties::PropertiesState;
-use studio_render::render::MeshKind;
+use studio_renderer::render::MeshKind;
 use crate::selftest::SelfTest;
 use studio_engine::theme;
 use crate::viewport::GizmoDrag;
 
-pub use studio_core::log::{Level, LogLine, tee_log};
+pub use studio_server::log::{Level, LogLine, tee_log};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
@@ -85,7 +85,7 @@ pub enum Tab {
     /// open, the virtual controller is on.
     ControllerEmulator,
     /// View > MicroProfiler (Ctrl+F6): the profiler window
-    /// (crates/studio-profiler-ui), its own OS window by default.
+    /// (crates/studio-profiler), its own OS window by default.
     Profiler,
     /// A script open in the code editor.
     Script(Ref),
@@ -192,7 +192,7 @@ impl Harness {
                     shift: false,
                     mods: egui::Modifiers::NONE,
                 },
-                started: studio_core::sim_clock::now(),
+                started: studio_server::sim_clock::now(),
                 held: 0.0,
                 screenshot: None,
                 screenshot_requested: false,
@@ -247,7 +247,7 @@ impl Harness {
 use crate::game::Game;
 use crate::run_harness::{RunHarness, frame_grid};
 pub use crate::run_harness::{EXIT_CODE, HarnessAction, save_png};
-use studio_render::camera::Camera;
+use studio_renderer::camera::Camera;
 
 /// Bounded backoff retry entry for textures and TexturePacks inside a
 /// recently inserted model (whose child image assets may still be clearing
@@ -357,7 +357,7 @@ pub struct Editor {
     /// Studio plugins in the edit DataModel (src/plugin_host).
     pub plugins: crate::plugin_host::PluginHost,
     /// Latched built-in plugin toggle and per-tool native/Roblox choices.
-    pub builtin_tools: studio_core::studio_settings::BuiltinToolChoices,
+    pub builtin_tools: studio_server::studio_settings::BuiltinToolChoices,
     /// Plugin toolbars / menus / shortcuts as the editor draws them
     /// (src/plugin_host/ui_ribbon.rs).
     pub plugin_bar: crate::plugin_host::ui_ribbon::PluginUi,
@@ -392,9 +392,9 @@ pub struct Editor {
     pub pending_asset_retries: Vec<PendingAssetRetry>,
     /// The MicroProfiler window while its tab is open (recording runs while
     /// it exists; dropping it stops recording).
-    pub profiler: Option<studio_profiler_ui::ProfilerWindow>,
+    pub profiler: Option<studio_profiler::ProfilerWindow>,
     /// This frame's Toolbox preview ViewportFrames (drawn with the GUI's).
-    pub toolbox_vf: std::collections::HashMap<rbx_dom_weak::types::Ref, studio_render::render::vf::Request>,
+    pub toolbox_vf: std::collections::HashMap<rbx_dom_weak::types::Ref, studio_renderer::render::vf::Request>,
     /// Physical key positions held (movement keys; src/keys.rs).
     /// Seconds the fly keys have been held / released (speed ramp).
     pub fly_held: f32,
@@ -558,17 +558,17 @@ pub struct StudioApp {
 /// Studio's starting layout, from the placement table (src/panels.rs):
 /// Explorer right, Properties under it, Output under the 3D view.
 pub fn default_dock() -> DockState<Tab> {
-    default_dock_for(studio_core::studio_settings::BuiltinToolChoices::default())
+    default_dock_for(studio_server::studio_settings::BuiltinToolChoices::default())
 }
 
-pub fn default_dock_for(choices: studio_core::studio_settings::BuiltinToolChoices) -> DockState<Tab> {
+pub fn default_dock_for(choices: studio_server::studio_settings::BuiltinToolChoices) -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Viewport]);
     let none = HashMap::new();
     for t in [Tab::Explorer, Tab::Properties, Tab::Output] {
         crate::panels::place(&mut dock, t, &none);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if choices.use_native(studio_core::studio_settings::BuiltinTool::Toolbox) {
+    if choices.use_native(studio_server::studio_settings::BuiltinTool::Toolbox) {
         crate::panels::place(&mut dock, Tab::Toolbox, &none);
     }
     #[cfg(target_arch = "wasm32")]
@@ -771,20 +771,20 @@ impl StudioApp {
         app.ed.plugins.set_repaint_context(cc.egui_ctx.clone());
         app.ed.plugin_store.set_repaint_context(cc.egui_ctx.clone());
         app.ed.plugin_bar.icons.set_repaint_context(cc.egui_ctx.clone());
-        studio_core::load_trace::mark("app created");
+        studio_server::load_trace::mark("app created");
         app
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn new_web(cc: &eframe::CreationContext<'_>, demo: bool) -> Self {
         crate::wayland_dnd::init_web_canvas();
-        studio_core::studio_settings::set_touch_device(crate::android_bridge::is_touch_browser());
+        studio_server::studio_settings::set_touch_device(crate::android_bridge::is_touch_browser());
         let web_mobile_default = crate::android_bridge::detect_mobile_browser();
-        studio_core::studio_settings::set_default_mobile_ui(web_mobile_default);
+        studio_server::studio_settings::set_default_mobile_ui(web_mobile_default);
         if let Some(forced) = crate::android_bridge::web_layout_override() {
-            studio_core::studio_settings::set_mobile_ui_session(forced);
-        } else if !studio_core::studio_settings::has_mobile_ui_override() && web_mobile_default {
-            studio_core::studio_settings::set_mobile_ui_session(true);
+            studio_server::studio_settings::set_mobile_ui_session(forced);
+        } else if !studio_server::studio_settings::has_mobile_ui_override() && web_mobile_default {
+            studio_server::studio_settings::set_mobile_ui_session(true);
         }
         crate::addons::init(studio_addons::DiscoveryConfig::web());
         let harness = Harness {
@@ -827,8 +827,8 @@ impl StudioApp {
         if harness.run.screenshot.is_some() {
             let mobile = std::env::var_os("STUDIO_TOUCH_MOBILE").is_some();
             if mobile || std::env::var_os("STUDIO_TOUCH_DESKTOP").is_some() {
-                studio_core::studio_settings::set_touch_device(true);
-                studio_core::studio_settings::set_mobile_ui_session(mobile);
+                studio_server::studio_settings::set_touch_device(true);
+                studio_server::studio_settings::set_mobile_ui_session(mobile);
             }
         }
         crate::studio_hooks::install();
@@ -839,8 +839,8 @@ impl StudioApp {
         // the per-frame sync snapped it back a frame later.
         egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         studio_engine::mouse_lock::note_window(wayland);
-        let builtin_tools = studio_core::studio_settings::BuiltinToolChoices::from_settings();
-        let initial_tool = if builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers) {
+        let builtin_tools = studio_server::studio_settings::BuiltinToolChoices::from_settings();
+        let initial_tool = if builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::Draggers) {
             Tool::None
         } else {
             Tool::Select
@@ -848,7 +848,7 @@ impl StudioApp {
         let (model_imports_tx, model_imports_rx) = std::sync::mpsc::channel();
         if let Some(ref rs) = render_state {
             let info = rs.adapter.get_info();
-            studio_core::log::set_gpu_info(
+            studio_server::log::set_gpu_info(
                 &info.name,
                 &format!("{:?}", info.backend),
                 &info.driver,
@@ -978,7 +978,7 @@ impl StudioApp {
             env!("CARGO_PKG_VERSION"),
             doc::db().classes.len()
         ));
-        let unseen_crashes = studio_core::crash::unseen_reports();
+        let unseen_crashes = studio_server::crash::unseen_reports();
         for line in &unseen_crashes {
             ed.error(line.clone());
         }
@@ -986,7 +986,7 @@ impl StudioApp {
         if !unseen_crashes.is_empty()
             && crate::layout_store::enabled(&ed.harness)
             && !ed.harness.run.no_ui
-            && !studio_core::deterministic()
+            && !studio_server::deterministic()
         {
             ed.ui.debug_report.note_unseen_crashes(unseen_crashes);
         }
@@ -1004,7 +1004,7 @@ impl StudioApp {
                     .unwrap_or_default();
                 let want_demo = search.contains("place=demo");
                 if !want_demo {
-                    if let Some(castle) = studio_core::assets::read_studio_file("templates/castle.rbxl") {
+                    if let Some(castle) = studio_server::assets::read_studio_file("templates/castle.rbxl") {
                         ed.open_bytes("Castle", &castle);
                         ed.game.doc.clear_history();
                     } else {
@@ -1034,9 +1034,9 @@ impl StudioApp {
             ed.device_sim.shown = true;
             ed.device_sim.select(Some(&id));
             ed.device_sim.orientation = if portrait {
-                studio_core::devices::Orientation::Portrait
+                studio_server::devices::Orientation::Portrait
             } else {
-                studio_core::devices::Orientation::Landscape
+                studio_server::devices::Orientation::Landscape
             };
         }
         ed.ui.show_core_gui = ed.harness.run.show_core_gui;
@@ -1056,8 +1056,8 @@ impl StudioApp {
         if let Some(hz) = std::env::var("STUDIO_FIXED_DT").ok().and_then(|v| v.parse::<f32>().ok()).filter(|h| *h > 0.0) {
             ed.game.fixed_dt = Some(1.0 / hz);
         }
-        // --fixed-dt (crates/studio-core/src/sim_clock.rs): the same fixed step, every clock on it.
-        if let Some(dt) = studio_core::sim_clock::dt() {
+        // --fixed-dt (crates/studio-server/src/sim_clock.rs): the same fixed step, every clock on it.
+        if let Some(dt) = studio_server::sim_clock::dt() {
             ed.game.fixed_dt = Some(dt);
         }
         if ((ed.harness.selftest.is_none() && ed.harness.run.bench.is_none())
@@ -1121,9 +1121,9 @@ impl StudioApp {
             let page = std::env::var("STUDIO_START_PAGE").unwrap_or_default();
             ed.start.open_page(&page);
             #[cfg(any(target_os = "android", target_os = "ios"))]
-            if !forced && !studio_core::studio_settings::setup_done() {
+            if !forced && !studio_server::studio_settings::setup_done() {
                 #[cfg(target_os = "android")]
-                let is_test = studio_core::android_ffi::is_test_loop();
+                let is_test = studio_server::android_ffi::is_test_loop();
                 #[cfg(not(target_os = "android"))]
                 let is_test = false;
                 if !is_test {
@@ -1151,7 +1151,7 @@ impl StudioApp {
             }
             layout = Some(crate::layout_store::Saver::new(saved.as_ref()));
             // (plugin widgets' restore state beside layout.json)
-            crate::plugin_host::widgets_ui::set_persist_dir(Some(studio_core::paths::config().join("studio")));
+            crate::plugin_host::widgets_ui::set_persist_dir(Some(studio_server::paths::config().join("studio")));
         }
         ed.game.show_core_gui = ed.ui.show_core_gui;
         strip_disabled_native_tabs(&mut dock, &mut panels, &ed);
@@ -1228,7 +1228,7 @@ impl Editor {
                 }
             }
             for &pack in &entry.packs {
-                if studio_render::matpack::is_surface_appearance_pack_failed(pack)
+                if studio_renderer::matpack::is_surface_appearance_pack_failed(pack)
                     && !all_packs.contains(&pack)
                 {
                     all_packs.push(pack);
@@ -1238,7 +1238,7 @@ impl Editor {
         let mut cleared = self.game.assets.retry_ids(&all_ids);
         cleared |= self.game.textures.retry_ids(&all_ids);
         for &pack in &all_packs {
-            cleared |= studio_render::matpack::retry_surface_appearance_pack(pack);
+            cleared |= studio_renderer::matpack::retry_surface_appearance_pack(pack);
         }
         if cleared {
             self.game.asset_gen += 1;
@@ -1276,12 +1276,12 @@ impl Editor {
                 .packs
                 .iter()
                 .copied()
-                .filter(|&p| studio_render::matpack::is_surface_appearance_pack_failed(p))
+                .filter(|&p| studio_renderer::matpack::is_surface_appearance_pack_failed(p))
                 .collect();
             let pending_packs = self.pending_asset_retries[i]
                 .packs
                 .iter()
-                .any(|&p| studio_render::matpack::is_surface_appearance_pack_pending(p));
+                .any(|&p| studio_renderer::matpack::is_surface_appearance_pack_pending(p));
 
             if failed_ids.is_empty() && failed_packs.is_empty() {
                 if pending_ids || pending_packs {
@@ -1298,7 +1298,7 @@ impl Editor {
             let mut cleared = self.game.assets.retry_ids(&failed_ids);
             cleared |= self.game.textures.retry_ids(&failed_ids);
             for &pack in &failed_packs {
-                cleared |= studio_render::matpack::retry_surface_appearance_pack(pack);
+                cleared |= studio_renderer::matpack::retry_surface_appearance_pack(pack);
             }
             any_cleared |= cleared;
 
@@ -1326,7 +1326,7 @@ impl Editor {
 
     pub fn push_log(&mut self, level: Level, text: impl Into<String>) {
         let text = text.into();
-        studio_core::log::record_output(level, &text);
+        studio_server::log::record_output(level, &text);
         match level {
             Level::Info | Level::System => log::info!(target: "studio::editor", "{text}"),
             Level::Warn => log::warn!(target: "studio::editor", "{text}"),
@@ -1626,7 +1626,7 @@ impl Editor {
         }
         self.game.edit_audio.reset();
         self.game.reset_place_caches();
-        studio_core::assets::prescan_document_assets(&self.game.doc);
+        studio_server::assets::prescan_document_assets(&self.game.doc);
         self.drag = None;
         self.pinch_scale = None;
         self.hover = None;
@@ -1639,7 +1639,7 @@ impl Editor {
         // Plugins run in the place that's open: the
         // old place's go, the new place gets them all.
         self.plugin_store.on_place_opened();
-        self.builtin_tools = studio_core::studio_settings::BuiltinToolChoices::from_settings();
+        self.builtin_tools = studio_server::studio_settings::BuiltinToolChoices::from_settings();
         self.native_plugins_on_place_changed();
         self.sync_native_builtins();
         if self.native_tool_loaded(crate::plugin_host::builtin_suite::DRAGGERS_ID) && self.tool == Tool::None {
@@ -1647,7 +1647,7 @@ impl Editor {
         }
         if self.harness.plugins_started && !self.harness.no_plugins {
             self.plugins.replace_builtins(self.builtin_tools);
-            if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::ViewSelector) {
+            if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::ViewSelector) {
                 self.plugins.wake_plugin_by_name("ViewSelector");
             }
         }
@@ -1687,7 +1687,7 @@ impl Editor {
         doc.clear_history();
         let rev = doc.place_revision;
         doc.mark_saved_at(rev);
-        studio_core::load_trace::mark("document built");
+        studio_server::load_trace::mark("document built");
         self.set_document(doc);
         if refs.is_empty() {
             self.warn(format!("{display_name}: file contained no objects"));
@@ -1699,10 +1699,10 @@ impl Editor {
             self.game.scene.sync(&mut self.game.doc);
             if let Some((mn, mx)) = self.selection_bounds() {
                 self.game.cam.frame((mn + mx) * 0.5, (mx - mn).length() * 0.5);
-                self.game.cam.mode = studio_render::camera::CameraMode::Orbit;
+                self.game.cam.mode = studio_renderer::camera::CameraMode::Orbit;
             }
             let n = self.game.doc.dom.descendants().count();
-            studio_core::load_trace::mark(&format!("opened ({n} instances)"));
+            studio_server::load_trace::mark(&format!("opened ({n} instances)"));
             self.info(format!(
                 "Opened model {display_name} into Workspace ({} object(s))",
                 refs.len()
@@ -1749,7 +1749,7 @@ impl Editor {
             self.game.edit_audio.reset();
             self.game.reset_place_caches();
             self.game.doc = Document::placeholder();
-            studio_core::heap::trim();
+            studio_server::heap::trim();
             true
         } else {
             false
@@ -1764,7 +1764,7 @@ impl Editor {
                     #[cfg(any(target_os = "android", target_os = "ios"))]
                     {
                         dom.share_properties();
-                        studio_core::heap::trim();
+                        studio_server::heap::trim();
                     }
                     Ok(dom)
                 });
@@ -1797,10 +1797,10 @@ impl Editor {
         match Document::open(&path) {
             Ok(d) => {
                 let n = d.dom.descendants().count();
-                studio_core::load_trace::mark("document built");
+                studio_server::load_trace::mark("document built");
                 self.set_document(d);
                 self.queue_file_preview(&path);
-                studio_core::load_trace::mark(&format!("opened ({n} instances)"));
+                studio_server::load_trace::mark(&format!("opened ({n} instances)"));
                 self.info(format!("Opened {} ({n} instances)", path.display()));
             }
             Err(e) => {
@@ -2000,7 +2000,7 @@ impl Editor {
                         let drop_target = self.pending_web_drop_target.take();
                         let parent = self.paste_target(false);
                         let target = self.import_target_kind(parent);
-                        match studio_core::asset_import::import_local_bytes(&name, &bytes, None, target) {
+                        match studio_server::asset_import::import_local_bytes(&name, &bytes, None, target) {
                             Ok(dom) => self.paste_imported_dom(dom, parent, drop_target, &name),
                             Err(e) => self.error(format!("Failed to insert {name}: {e}")),
                         }
@@ -2080,7 +2080,7 @@ impl Editor {
                                 // Reject explicit non-plugin extensions (e.g. .obj, .fbx, .glb, .png)
                                 // instead of silently saving UTF-8 .obj/.mtl files as `.lua` plugins.
                                 if let Some(ext) = ext_lower.as_deref() {
-                                    let msg = if studio_core::asset_import::is_supported_import_ext(ext) {
+                                    let msg = if studio_server::asset_import::is_supported_import_ext(ext) {
                                         format!(
                                             "Not a plugin ({name}) — use Import File / Animation… for .{ext} assets"
                                         )
@@ -2176,8 +2176,8 @@ impl Editor {
                 let mut target = path;
                 if Document::kind_for(&target).is_none() {
                     let ext = match self.game.doc.kind {
-                        studio_core::doc::DocKind::Place => "rbxl",
-                        studio_core::doc::DocKind::Model => "rbxm",
+                        studio_server::doc::DocKind::Place => "rbxl",
+                        studio_server::doc::DocKind::Model => "rbxm",
                     };
                     let mut os = target.into_os_string();
                     os.push(".");
@@ -2232,7 +2232,7 @@ impl Editor {
                     let _ = std::thread::Builder::new()
                         .name("asset-export".into())
                         .spawn(move || {
-                            let res = studio_core::asset_import::resolve_exportable_asset_bytes(
+                            let res = studio_server::asset_import::resolve_exportable_asset_bytes(
                                 &uri,
                                 doc_dir.as_deref(),
                                 unwrap_decal,
@@ -2528,15 +2528,15 @@ impl Editor {
         }
     }
 
-    pub(crate) fn import_target_kind(&self, parent: Ref) -> studio_core::asset_import::TargetKind {
-        use studio_core::asset_import::TargetKind;
+    pub(crate) fn import_target_kind(&self, parent: Ref) -> studio_server::asset_import::TargetKind {
+        use studio_server::asset_import::TargetKind;
         let Some(cls) = self.game.doc.class_of(parent) else {
             return TargetKind::Workspace;
         };
-        if studio_core::doc::is_a(cls.as_str(), "BasePart") {
+        if studio_server::doc::is_a(cls.as_str(), "BasePart") {
             TargetKind::BasePart
-        } else if studio_core::doc::is_a(cls.as_str(), "GuiObject")
-            || studio_core::doc::is_a(cls.as_str(), "LayerCollector")
+        } else if studio_server::doc::is_a(cls.as_str(), "GuiObject")
+            || studio_server::doc::is_a(cls.as_str(), "LayerCollector")
         {
             TargetKind::GuiObject
         } else {
@@ -2547,11 +2547,11 @@ impl Editor {
     pub fn insert_from_file(&mut self) {
         use crate::file_dialog::{Kind, Purpose};
         let d = rfd::AsyncFileDialog::new()
-            .add_filter("All Supported Assets", studio_core::asset_import::ALL_IMPORT_EXTENSIONS)
+            .add_filter("All Supported Assets", studio_server::asset_import::ALL_IMPORT_EXTENSIONS)
             .add_filter("Roblox Models", &["rbxm", "rbxmx"])
-            .add_filter("3D Models & Meshes", studio_core::asset_import::MESH_3D_EXTENSIONS)
-            .add_filter("Images", studio_core::asset_import::IMAGE_EXTENSIONS)
-            .add_filter("Audio", studio_core::asset_import::AUDIO_EXTENSIONS);
+            .add_filter("3D Models & Meshes", studio_server::asset_import::MESH_3D_EXTENSIONS)
+            .add_filter("Images", studio_server::asset_import::IMAGE_EXTENSIONS)
+            .add_filter("Audio", studio_server::asset_import::AUDIO_EXTENSIONS);
         self.dialogs.start(Purpose::InsertModel, d, Kind::PickFile);
     }
 
@@ -2559,7 +2559,7 @@ impl Editor {
         use crate::file_dialog::{Kind, Purpose};
         let d = rfd::AsyncFileDialog::new()
             .set_title("Import 3D Model")
-            .add_filter("3D Models & Meshes", studio_core::asset_import::MESH_3D_EXTENSIONS);
+            .add_filter("3D Models & Meshes", studio_server::asset_import::MESH_3D_EXTENSIONS);
         self.dialogs.start(Purpose::InsertModel, d, Kind::PickFile);
     }
 
@@ -2574,7 +2574,7 @@ impl Editor {
         });
         let parent = self.paste_target(false);
         let target = if drop_target.is_some() {
-            studio_core::asset_import::TargetKind::Workspace
+            studio_server::asset_import::TargetKind::Workspace
         } else {
             self.import_target_kind(parent)
         };
@@ -2584,7 +2584,7 @@ impl Editor {
         match std::thread::Builder::new()
             .name("model-import".into())
             .spawn(move || {
-                let result = studio_core::asset_import::import_local_file(&path, target);
+                let result = studio_server::asset_import::import_local_file(&path, target);
                 let _ = tx.send(PendingModelImport { path, parent, drop_target, doc_id, result });
             })
         {
@@ -2637,7 +2637,7 @@ impl Editor {
                     None => {
                         let p = ray_origin + ray_dir * 64.0;
                         if self.game.snap_move && self.game.move_inc > 0.0 {
-                            let s = |v: f32| studio_core::math::snap(v, self.game.move_inc);
+                            let s = |v: f32| studio_server::math::snap(v, self.game.move_inc);
                             Vec3::new(s(p.x), s(p.y), s(p.z))
                         } else {
                             p
@@ -2856,7 +2856,7 @@ impl Editor {
         }
     }
 
-    pub fn export_asset_file(&mut self, asset: studio_core::asset_import::ExportableAsset) {
+    pub fn export_asset_file(&mut self, asset: studio_server::asset_import::ExportableAsset) {
         #[cfg(not(target_arch = "wasm32"))]
         if self.pending_asset_export.is_some() {
             self.warn("An asset export is already running");
@@ -2865,14 +2865,14 @@ impl Editor {
         let doc_dir = self.game.doc.path.as_deref().and_then(std::path::Path::parent);
         #[cfg(target_arch = "wasm32")]
         {
-            match studio_core::asset_import::resolve_exportable_asset_bytes(
+            match studio_server::asset_import::resolve_exportable_asset_bytes(
                 &asset.uri,
                 doc_dir,
                 asset.unwrap_decal,
                 false,
             ) {
                 Ok(bytes) => {
-                    let ext = studio_core::asset_import::detect_asset_extension(&bytes)
+                    let ext = studio_server::asset_import::detect_asset_extension(&bytes)
                         .unwrap_or(asset.default_ext);
                     let filename = format!("{}.{ext}", asset.stem);
                     crate::file_dialog::download_bytes(&filename, &bytes);
@@ -2884,14 +2884,14 @@ impl Editor {
         #[cfg(not(target_arch = "wasm32"))]
         {
             use crate::file_dialog::{Kind, Purpose};
-            let detected_ext = studio_core::asset_import::resolve_exportable_asset_bytes(
+            let detected_ext = studio_server::asset_import::resolve_exportable_asset_bytes(
                 &asset.uri,
                 doc_dir,
                 asset.unwrap_decal,
                 false,
             )
             .ok()
-            .and_then(|b| studio_core::asset_import::detect_asset_extension(&b))
+            .and_then(|b| studio_server::asset_import::detect_asset_extension(&b))
             .unwrap_or(asset.default_ext);
             let default_name = format!("{}.{detected_ext}", asset.stem);
             let d = rfd::AsyncFileDialog::new()
@@ -2956,7 +2956,7 @@ impl Editor {
         if std::env::var_os("STUDIO_PICK_TRACE").is_some() {
             eprintln!("[pick selection] {:?}", self.game.doc.selection.iter().map(|r| self.game.doc.dom.get_by_ref(*r).map(|i| (&i.name, &i.class))).collect::<Vec<_>>());
         }
-        if !studio_core::studio_settings::explorer_expand_selection() {
+        if !studio_server::studio_settings::explorer_expand_selection() {
             self.last_selection.clone_from(&self.game.doc.selection);
             return;
         }
@@ -3387,7 +3387,7 @@ impl Editor {
             }
             max_t
         });
-        let snap_v = |v: f32| studio_core::math::snap(v, if self.game.snap_move { self.game.move_inc } else { 0.0 });
+        let snap_v = |v: f32| studio_server::math::snap(v, if self.game.snap_move { self.game.move_inc } else { 0.0 });
         let (hit, sky_fallback) = match best {
             Some((t, exact_y)) if t < 500.0 => {
                 let mut h = ray.at(t);
@@ -3434,7 +3434,7 @@ impl Editor {
                 .with_property(
                     "CFrame",
                     rbx_dom_weak::types::CFrame::new(
-                        studio_core::math::rv3(pos),
+                        studio_server::math::rv3(pos),
                         rbx_dom_weak::types::Matrix3::identity(),
                     ),
                 );
@@ -3613,7 +3613,7 @@ impl Editor {
             found = true;
         }
         for r in self.selected_attachments() {
-            if let Some(xf) = studio_core::attachment::world(&self.game.doc, r, true) {
+            if let Some(xf) = studio_server::attachment::world(&self.game.doc, r, true) {
                 lo = lo.min(xf.pos);
                 hi = hi.max(xf.pos);
                 found = true;
@@ -3631,7 +3631,7 @@ impl Editor {
         match self.selection_bounds() {
             Some((mn, mx)) => {
                 self.game.cam.frame((mn + mx) * 0.5, (mx - mn).length() * 0.5);
-                self.game.cam.mode = studio_render::camera::CameraMode::Orbit;
+                self.game.cam.mode = studio_renderer::camera::CameraMode::Orbit;
             }
             None => self.warn("Select a part to focus on"),
         }
@@ -4092,7 +4092,7 @@ impl Editor {
         self.pinch_scale = None;
             self.part_drag = None;
             self.marquee = None;
-            if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers) {
+            if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::Draggers) {
                 self.lock_return_dragger = self.active_roblox_dragger_stem();
                 self.lock_return_tool = (self.tool != Tool::None).then_some(self.tool);
             } else {
@@ -4110,7 +4110,7 @@ impl Editor {
         }
         let prev_dragger = self.lock_return_dragger.take();
         let prev_tool = self.lock_return_tool.take();
-        if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers) {
+        if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::Draggers) {
             self.tool = prev_tool
                 .filter(|t| !matches!(t, Tool::Select | Tool::Move | Tool::Scale | Tool::Rotate | Tool::Lock))
                 .unwrap_or(Tool::None);
@@ -4200,7 +4200,7 @@ impl Editor {
                 self.autosave.on_clean_exit();
                 self.disconnect_live_session();
                 crate::studio_settings::flush();
-                studio_core::studio_settings::flush();
+                studio_server::studio_settings::flush();
                 #[cfg(target_arch = "wasm32")]
                 {
                     // `std::process::exit(0)` traps WASM with `RuntimeError: unreachable`
@@ -4232,7 +4232,7 @@ impl Editor {
         {
             self.disconnect_live_session();
             crate::studio_settings::flush();
-            studio_core::studio_settings::flush();
+            studio_server::studio_settings::flush();
             if let Some(w) = web_sys::window() {
                 let _ = w.location().reload();
             }
@@ -4274,7 +4274,7 @@ impl Editor {
                 ui.label(RichText::new(format!("● {s}")).color(theme::error()).strong());
                 ui.separator();
             }
-            let tool_label = if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers)
+            let tool_label = if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::Draggers)
                 && self.tool == Tool::None
             {
                 self.active_roblox_dragger_label().unwrap_or(self.tool.label())
@@ -4672,7 +4672,7 @@ impl TabViewer for Viewer<'_> {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
-        let _p = studio_core::bench::scope(match tab {
+        let _p = studio_server::bench::scope(match tab {
             Tab::Viewport => "viewport",
             Tab::PlayClient(_) => "play_client",
             Tab::Explorer => "explorer",
@@ -4832,13 +4832,13 @@ impl TabViewer for Viewer<'_> {
                 let rect = ui.available_rect_before_wrap();
                 let mut c = ui.new_child(egui::UiBuilder::new().max_rect(rect));
                 c.set_clip_rect(rect);
-                let p = self.ed.profiler.get_or_insert_with(studio_profiler_ui::ProfilerWindow::new);
+                let p = self.ed.profiler.get_or_insert_with(studio_profiler::ProfilerWindow::new);
                 p.can_open_scripts = true;
                 p.show(&mut c);
                 if let Some((path, line)) = p.take_open_script() {
                     self.ed.open_script_named(&path, line);
                 }
-                if let Some(r) = studio_core::profiler::pixel_inspect::take_select_instance() {
+                if let Some(r) = studio_server::profiler::pixel_inspect::take_select_instance() {
                     if self.ed.game.doc.dom.get_by_ref(r).is_some() {
                         self.ed.select(vec![r]);
                     }
@@ -5222,7 +5222,7 @@ impl StudioApp {
             // desktop). That's not fatal: skip the window this frame, and
             // after a run of failures dock its tabs back.
             let builder = w.builder();
-            let shown = studio_core::crash::recoverable(std::panic::AssertUnwindSafe(|| ctx.show_viewport_immediate(id, builder, |ui, class| {
+            let shown = studio_server::crash::recoverable(std::panic::AssertUnwindSafe(|| ctx.show_viewport_immediate(id, builder, |ui, class| {
                 ed.ui.popped_class = Some(class);
                 let vctx = ui.ctx().clone();
                 if vctx.input(|i| i.focused) && crate::os_clipboard::take_pending_paste_key().is_some() {
@@ -5269,7 +5269,7 @@ impl StudioApp {
                     w.fails += 1;
                     eprintln!("studio: panel window {} could not be shown ({} frames)", w.key, w.fails);
                     ctx.request_repaint();
-                    w.fails >= studio_core::mech::PANEL_WINDOW_MAX_FAILS
+                    w.fails >= studio_server::mech::PANEL_WINDOW_MAX_FAILS
                 }
             };
             if close {
@@ -5467,8 +5467,8 @@ impl eframe::App for StudioApp {
         self.ed.flush_camera_state();
         self.ed.autosave.on_clean_exit();
         crate::studio_settings::flush();
-        studio_core::studio_settings::flush();
-        studio_render::pipeline_cache::save(true);
+        studio_server::studio_settings::flush();
+        studio_renderer::pipeline_cache::save(true);
         crate::plugin_host::widgets_ui::on_exit();
         if let Some(s) = self.layout.as_mut() {
             s.save(&self.dock, &self.panels, &self.ed);
@@ -5530,7 +5530,7 @@ impl eframe::App for StudioApp {
                 clamp_mobile_max_texture_side(
                     raw,
                     ctx.input(|i| i.max_texture_side),
-                    studio_core::studio_settings::mobile_ui(),
+                    studio_server::studio_settings::mobile_ui(),
                 );
                 let clamp_max_side = raw
                     .max_texture_side
@@ -5597,7 +5597,7 @@ impl eframe::App for StudioApp {
                 // Drain raw HTML5 Pointer Lock mouse deltas (CSS px) and inject
                 // them as `Event::MouseMoved` so Shift Lock, first-person, and
                 // right-drag orbit camera receive unclamped motion.
-                let (ldx, ldy) = studio_core::studio_vfs::take_pointer_lock_delta();
+                let (ldx, ldy) = studio_server::studio_vfs::take_pointer_lock_delta();
                 if ldx != 0.0 || ldy != 0.0 {
                     let zoom = ctx.zoom_factor().max(0.1);
                     raw.events.push(egui::Event::MouseMoved(egui::vec2(ldx / zoom, ldy / zoom)));
@@ -5722,7 +5722,7 @@ impl eframe::App for StudioApp {
             raw.safe_area_insets = Some(egui::SafeAreaInsets::default());
             for ev in &raw.events {
                 if let egui::Event::WindowFocused(focused) = *ev {
-                    studio_core::android_telemetry::push(
+                    studio_server::android_telemetry::push(
                         "input",
                         &format!("win_focus={focused} raw_focused={}", raw.focused),
                     );
@@ -5813,7 +5813,7 @@ impl eframe::App for StudioApp {
                 .unwrap_or_default()
             });
             let explorer_dragging = crate::explorer::explorer_drag_active(ctx);
-            let desktop_dock = !studio_core::studio_settings::mobile_ui();
+            let desktop_dock = !studio_server::studio_settings::mobile_ui();
             let block_scroll = self.ed.mobile_ui.customize_mode
                 || self.ed.mobile_ui.desktop_fly_customize
                 || self.ed.mobile_ui.script_touch_select
@@ -5971,21 +5971,21 @@ impl eframe::App for StudioApp {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        studio_render::gpu_health::check();
+        studio_renderer::gpu_health::check();
         // The driver's pipeline cache goes to disk once a burst of pipeline
         // builds is over (pipeline_cache.rs): the next start skips them.
-        studio_render::pipeline_cache::save(false);
-        if let Some(message) = studio_render::gpu_health::take_uncaptured() {
+        studio_renderer::pipeline_cache::save(false);
+        if let Some(message) = studio_renderer::gpu_health::take_uncaptured() {
             self.ed.warn(message);
         }
         self.last_ui_frame = Some(Instant::now());
         if self.egui_ctx.is_none() {
-            studio_core::load_trace::mark("first ui pass");
+            studio_server::load_trace::mark("first ui pass");
             let ctx_clone = ui.ctx().clone();
             #[cfg(target_os = "ios")]
             {
                 let wake_ctx = ctx_clone.clone();
-                studio_core::ios_ffi::set_input_wake_callback(move || {
+                studio_server::ios_ffi::set_input_wake_callback(move || {
                     wake_ctx.request_repaint();
                 });
             }
@@ -6159,8 +6159,8 @@ impl StudioApp {
             self.ed.game.doc.mark_render_readers();
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if studio_core::default_scripts::studio_dir().is_none() {
-            studio_core::studio_content::spawn_background_install_if_missing();
+        if studio_server::default_scripts::studio_dir().is_none() {
+            studio_server::studio_content::spawn_background_install_if_missing();
         }
         if let Some(ctx) = &self.egui_ctx {
             ctx.request_repaint();
@@ -6214,7 +6214,7 @@ impl StudioApp {
     /// Fixed-step and harness runs stay frame-driven, so they replay the same.
     fn hidden_interval(&self) -> Option<std::time::Duration> {
         let ed = &self.ed;
-        if studio_core::studio_settings::performance_value("background") == "pause"
+        if studio_server::studio_settings::performance_value("background") == "pause"
             || ed.game.fixed_dt.is_some()
             || ed.harness.run.screenshot.is_some()
             || ed.harness.run.bench.is_some()
@@ -6235,7 +6235,7 @@ impl StudioApp {
     fn hidden_tick(&mut self, now: Instant) -> Option<Instant> {
         let interval = self.hidden_interval()?;
         if now >= self.last_hidden_tick + interval {
-            let _p = studio_core::bench::scope("hidden_tick");
+            let _p = studio_server::bench::scope("hidden_tick");
             self.last_hidden_tick = now;
             self.watchdog.hidden();
             let ed = &mut self.ed;
@@ -6298,7 +6298,7 @@ impl StudioApp {
     }
 
     fn tick_plugins(ed: &mut Editor, last_tick: &mut Instant, now: Instant) {
-        let _p = studio_core::bench::scope("plugin_tick");
+        let _p = studio_server::bench::scope("plugin_tick");
         let dt = now.saturating_duration_since(std::mem::replace(last_tick, now)).as_secs_f32();
         let step = ed.game.fixed_dt.map_or_else(|| frame_grid(dt) as f64, f64::from);
         ed.plugin_tick(step);
@@ -6318,14 +6318,14 @@ impl StudioApp {
         // A display frame ends here and the next begins (the profiler gathers
         // every thread's records at this boundary).
         if !crate::native_loop::NATIVE_FRAMES.load(std::sync::atomic::Ordering::Relaxed) {
-            studio_core::profiler::frame(studio_core::profiler::FrameKind::Render);
+            studio_server::profiler::frame(studio_server::profiler::FrameKind::Render);
         }
         // (the whole frame, for --bench: the editor's and --no-ui's alike)
-        let _frame_scope = studio_core::bench::scope("frame");
-        studio_core::sim_clock::advance();
+        let _frame_scope = studio_server::bench::scope("frame");
+        studio_server::sim_clock::advance();
         #[cfg(not(target_arch = "wasm32"))]
         if std::env::var_os("STUDIO_GAME_CLOCK").is_none() {
-            if let Some(sim_dt) = studio_core::sim_clock::dt_f64() {
+            if let Some(sim_dt) = studio_server::sim_clock::dt_f64() {
                 studio_engine::runtime::advance_sim_clock_frame(sim_dt);
             }
         }
@@ -6350,11 +6350,11 @@ impl StudioApp {
         // Files opened from Android intents / Open With + low-memory trimming.
         #[cfg(target_os = "android")]
         {
-            while let Some(p) = studio_core::android_ffi::take_pending_open_url() {
+            while let Some(p) = studio_server::android_ffi::take_pending_open_url() {
                 ed.open_mobile_file(p);
             }
             static LAST_TRIM: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-            if studio_core::platform::low_memory() {
+            if studio_server::platform::low_memory() {
                 let should_trim = LAST_TRIM.lock().ok().is_some_and(|mut slot| {
                     let due = slot.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(10));
                     if due {
@@ -6372,20 +6372,20 @@ impl StudioApp {
                     ed.assistant.trim_memory(true);
                     ed.game.assets.trim_memory();
                     ed.game.textures.evict_all_loose();
-                    studio_core::assets::clear_mesh_triangles_cache();
-                    studio_core::mesh_bvh::clear_cache();
+                    studio_server::assets::clear_mesh_triangles_cache();
+                    studio_server::mesh_bvh::clear_cache();
                     studio_physics::physics::clear_caches();
                     studio_engine::gui::clear_measured_cache();
                     studio_engine::runtime::domains::media::clear_pcm_cache();
-                    studio_core::heap::trim_async();
-                    studio_core::android_telemetry::flush_now();
+                    studio_server::heap::trim_async();
+                    studio_server::android_telemetry::flush_now();
                 }
             }
         }
         // Files opened from iOS Files / AirDrop / Share Sheet.
         #[cfg(target_os = "ios")]
         {
-            while let Some(p) = studio_core::ios_ffi::take_pending_open_url() {
+            while let Some(p) = studio_server::ios_ffi::take_pending_open_url() {
                 ed.open_mobile_file(p);
             }
             // Periodic iOS Jetsam footprint tracking (logs whenever footprint shifts >= 32 MiB or every 15s on first samples).
@@ -6393,11 +6393,11 @@ impl StudioApp {
             if let Ok(mut slot) = LAST_MEM_LOG.lock() {
                 let due = slot.is_none_or(|(t, _)| t.elapsed() >= std::time::Duration::from_secs(10));
                 if due {
-                    if let Some((used, avail)) = studio_core::platform::memory_stats_mb() {
+                    if let Some((used, avail)) = studio_server::platform::memory_stats_mb() {
                         let prev = slot.map(|(_, u)| u).unwrap_or(u64::MAX);
                         if prev == u64::MAX || used.abs_diff(prev) >= 32 {
                             let (h_used, h_alloc, metal) =
-                                studio_core::platform::memory_breakdown_mb().unwrap_or((0, 0, 0));
+                                studio_server::platform::memory_breakdown_mb().unwrap_or((0, 0, 0));
                             log::info!(
                                 target: "studio::mem",
                                 "[mem] heartbeat: footprint={used} MiB, avail={avail} MiB, heap={h_used}/{h_alloc} MiB, metal={metal} MiB, playing={} | {}",
@@ -6420,11 +6420,11 @@ impl StudioApp {
                 last_avail_mb: None,
                 ineffective_streak: 0,
             });
-            let avail_mb = studio_core::platform::memory_stats_mb().map(|(_, avail)| avail);
-            let os_warning = studio_core::ios_ffi::take_memory_warning();
+            let avail_mb = studio_server::platform::memory_stats_mb().map(|(_, avail)| avail);
+            let os_warning = studio_server::ios_ffi::take_memory_warning();
             let low_headroom = !os_warning && avail_mb.is_some_and(|avail| avail < 260);
             if !os_warning && avail_mb.is_some_and(|avail| avail >= 650) {
-                studio_render::gpu_health::clear_memory_pressure();
+                studio_renderer::gpu_health::clear_memory_pressure();
             }
             if os_warning || low_headroom {
                 let tight = avail_mb.is_none_or(|avail| avail < 450);
@@ -6437,7 +6437,7 @@ impl StudioApp {
                     } else {
                         "iOS low-headroom trim"
                     };
-                    studio_core::platform::log_memory(&format!(
+                    studio_server::platform::log_memory(&format!(
                         "{label} (before trim) | {}",
                         ed.game.memory_detail()
                     ));
@@ -6453,18 +6453,18 @@ impl StudioApp {
                     if tight {
                         ed.game.assets.trim_memory();
                         studio_engine::bytecode_cache::clear_memory();
-                        studio_core::core_scripts::clear_cache();
+                        studio_server::core_scripts::clear_cache();
                     }
                     ed.game.textures.evict_all_loose();
-                    studio_core::assets::clear_mesh_triangles_cache();
-                    studio_core::mesh_bvh::clear_cache();
+                    studio_server::assets::clear_mesh_triangles_cache();
+                    studio_server::mesh_bvh::clear_cache();
                     studio_physics::physics::clear_caches();
                     studio_engine::gui::clear_measured_cache();
                     studio_engine::runtime::domains::media::clear_pcm_cache();
                     if let Some(rs) = ed.game.render_state.as_ref() {
                         let _ = rs.device.poll(egui_wgpu::wgpu::PollType::Poll);
                     }
-                    studio_render::gpu_health::note_memory_pressure(
+                    studio_renderer::gpu_health::note_memory_pressure(
                         label,
                         if os_warning {
                             "UIApplicationDidReceiveMemoryWarningNotification"
@@ -6473,13 +6473,13 @@ impl StudioApp {
                         },
                         tight,
                     );
-                    studio_core::heap::trim_async();
-                    let after_avail_mb = studio_core::platform::memory_stats_mb().map(|(_, avail)| avail);
+                    studio_server::heap::trim_async();
+                    let after_avail_mb = studio_server::platform::memory_stats_mb().map(|(_, avail)| avail);
                     if let Ok(mut gate) = TRIM_GATE.lock() {
                         gate.note_after_trim(avail_mb, after_avail_mb);
                     }
-                    studio_core::platform::log_memory(&format!("{label} (after trim)"));
-                    studio_core::android_telemetry::flush_now();
+                    studio_server::platform::log_memory(&format!("{label} (after trim)"));
+                    studio_server::android_telemetry::flush_now();
                 }
             }
         }
@@ -6528,7 +6528,7 @@ impl StudioApp {
                     .as_deref()
                 {
                     Some("rbxl" | "rbxlx") => ed.request(PendingAction::Open(Some(path))),
-                    Some(ext) if !ed.start.visible && studio_core::asset_import::is_supported_import_ext(ext) => {
+                    Some(ext) if !ed.start.visible && studio_server::asset_import::is_supported_import_ext(ext) => {
                         ed.insert_model_file_at(path, drop_pos);
                     }
                     _ => {}
@@ -6546,7 +6546,7 @@ impl StudioApp {
         let now = Instant::now();
         let dt = now.duration_since(ed.last_frame).as_secs_f32();
         ed.last_frame = now;
-        studio_core::load_trace::frame(ed.game.frame_no.saturating_sub(1) as u64, dt as f64 * 1000.0);
+        studio_server::load_trace::frame(ed.game.frame_no.saturating_sub(1) as u64, dt as f64 * 1000.0);
         if ctx.current_pass_index() == 0 {
             ed.fps = ed.fps_counter.record(now, ed.last_work_ms, ed.game.is_playing());
         }
@@ -6559,12 +6559,12 @@ impl StudioApp {
         if play_starting {
             ctx.request_repaint();
         }
-        if ed.game.play.is_some() && !studio_core::profiler::pixel_inspect::freeze_frame() {
+        if ed.game.play.is_some() && !studio_server::profiler::pixel_inspect::freeze_frame() {
             let step = ed.game.play_step(dt);
             if ed.game.fixed_dt.is_some() && ed.harness.run.play_started.is_some() {
                 ed.harness.run.advance_play_game_time(step, ed.game.fixed_dt);
             }
-            let _p = studio_core::bench::scope("play_tick");
+            let _p = studio_server::bench::scope("play_tick");
             crate::present_trace::mark("sim0");
             ed.play_tick(&ctx, step);
             crate::present_trace::mark("sim1");
@@ -6658,7 +6658,7 @@ impl StudioApp {
         }
         ed.sync_explorer_to_selection();
         {
-            let _p = studio_core::bench::scope("scene_sync");
+            let _p = studio_server::bench::scope("scene_sync");
             ed.game.scene.sync(&mut ed.game.doc);
         }
 
@@ -6700,7 +6700,7 @@ impl StudioApp {
             ));
         });
         let ed = &mut self.ed;
-        let mobile_mode = studio_core::studio_settings::mobile_ui();
+        let mobile_mode = studio_server::studio_settings::mobile_ui();
         if ed.ui.sync_zoom_for_mode(mobile_mode) {
             ed.virtual_mouse.sync_mode(mobile_mode);
             ed.mobile_ui.virtual_keyboard.sync_mode(mobile_mode);
@@ -6769,7 +6769,7 @@ impl StudioApp {
         ed.mcp_ensure_init();
         let deferred_grid = ed.shortcuts(&ctx);
 
-        if studio_core::studio_settings::mobile_ui() {
+        if studio_server::studio_settings::mobile_ui() {
             ed.ui.play_client_frame_dt = dt;
             ed.mobile_editor_ui(ui, &ctx);
             ed.mobile_plugin_widgets_ui(&ctx);
@@ -6798,7 +6798,7 @@ impl StudioApp {
             ed.confirm_ui(&ctx);
             ed.autosave_windows(&ctx);
             ed.account_window(&ctx);
-            if ed.builtin_tools.use_native(studio_core::studio_settings::BuiltinTool::RigBuilder) {
+            if ed.builtin_tools.use_native(studio_server::studio_settings::BuiltinTool::RigBuilder) {
                 ed.character_builder_window(&ctx);
             }
             ed.cloud_windows(&ctx);
@@ -6813,7 +6813,7 @@ impl StudioApp {
                 }
             }
             crate::studio_settings::tick();
-            studio_core::studio_settings::tick();
+            studio_server::studio_settings::tick();
             self.watchdog.stage("mobile UI", "harness and screenshot readback");
             self.finish_frame(&ctx, frame_start, dt);
             return;
@@ -6824,8 +6824,8 @@ impl StudioApp {
         ed.ui.space.update(&ctx);
         let compact = ed.ui.space.compact;
         let (dock_side_l, dock_side_r, dock_bot_pad) = {
-            let _p = studio_core::bench::scope("editor_chrome");
-            let touch_dev = studio_core::studio_settings::touch_device();
+            let _p = studio_server::bench::scope("editor_chrome");
+            let touch_dev = studio_server::studio_settings::touch_device();
             let screen = ctx.content_rect();
             let portrait = screen.height() > screen.width();
             let insets = if touch_dev {
@@ -6862,7 +6862,7 @@ impl StudioApp {
                         }),
                 )
                 .show(ui, |ui| {
-                    let _p = studio_core::bench::scope("menu_bar");
+                    let _p = studio_server::bench::scope("menu_bar");
                     let _ = ed.studio_menu_bar(ui);
                 });
             if ed.start.visible {
@@ -6880,7 +6880,7 @@ impl StudioApp {
                         }),
                 )
                 .show(ui, |ui| {
-                    let _p = studio_core::bench::scope("test_toolbar");
+                    let _p = studio_server::bench::scope("test_toolbar");
                     ed.studio_top_row(ui);
                 });
             if !ed.ui.space.collapsed() {
@@ -6897,7 +6897,7 @@ impl StudioApp {
                             }),
                     )
                     .show(ui, |ui| {
-                        let _p = studio_core::bench::scope("ribbon");
+                        let _p = studio_server::bench::scope("ribbon");
                         ed.studio_ribbon(ui);
                     });
             } else {
@@ -6929,7 +6929,7 @@ impl StudioApp {
         self.ed.ui.play_server_clicked = false;
         self.sync_play_client_tabs(&ctx);
 
-        let _dock_scope = studio_core::bench::scope("dock_panels");
+        let _dock_scope = studio_server::bench::scope("dock_panels");
         let windows: Vec<(String, String)> = self.panels.popped.iter().map(|w| (w.key.clone(), w.title())).collect();
         let mut dock_rect = egui::Rect::NOTHING;
         let mut dock_sep_w = 1.0_f32;
@@ -6957,7 +6957,7 @@ impl StudioApp {
                 dock_sep_w = style.separator.width;
                 dock_sep_extra = style.separator.extra;
                 let mut inner;
-                let dock_ui = if studio_core::studio_settings::touch_device() && !self.ed.viewport_fullscreen.active() {
+                let dock_ui = if studio_server::studio_settings::touch_device() && !self.ed.viewport_fullscreen.active() {
                     dock_rect = self.reserve_dock_strips(ui.max_rect());
                     inner = ui.new_child(egui::UiBuilder::new().max_rect(dock_rect));
                     inner.set_clip_rect(dock_rect);
@@ -7042,8 +7042,8 @@ impl StudioApp {
             }
             let found = self.panels.locate(&self.dock, &tab);
             let open = want.unwrap_or(found.is_none());
-            let touch_desktop = studio_core::studio_settings::touch_device()
-                && !studio_core::studio_settings::mobile_ui();
+            let touch_desktop = studio_server::studio_settings::touch_device()
+                && !studio_server::studio_settings::mobile_ui();
             match (found, open) {
                 (Some(_), false) => {
                     if let Some((spot, frac)) = crate::panels::measure_panel_edge_size(&self.dock, tab) {
@@ -7633,7 +7633,7 @@ impl StudioApp {
         let vm_kb_open = crate::android_bridge::is_ime_visible()
             || ed.mobile_ui.customize_mode
             || ed.mobile_ui.desktop_fly_customize;
-        let pill_bounds = if !studio_core::studio_settings::mobile_ui() && !ed.ui.viewport_hidden && !ed.start.visible {
+        let pill_bounds = if !studio_server::studio_settings::mobile_ui() && !ed.ui.viewport_hidden && !ed.start.visible {
             ed.game.viewport_rect
         } else {
             ctx.content_rect()
@@ -7717,11 +7717,11 @@ impl StudioApp {
             crate::android_bridge::sync_web_text_rects(&[], &[]);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        ed.export_jobs.modal(&ctx, studio_core::studio_settings::mobile_ui());
+        ed.export_jobs.modal(&ctx, studio_server::studio_settings::mobile_ui());
         finish_mobile_ime_and_clipboard(&ctx);
         if ed.game.is_play_starting() {
             let screen = ctx.content_rect();
-            let mobile = studio_core::studio_settings::mobile_ui();
+            let mobile = studio_server::studio_settings::mobile_ui();
             let compact = mobile && screen.height() > screen.width();
             let area = egui::Area::new(egui::Id::new("play_starting_pill"))
                 .order(egui::Order::Foreground);
@@ -7777,7 +7777,7 @@ impl StudioApp {
         ed.game.quality_frame_cpu_ms = Some(work_ms);
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
-            studio_core::android_telemetry::record_frame(dt * 1000.0, work_ms);
+            studio_server::android_telemetry::record_frame(dt * 1000.0, work_ms);
             let mode = if ed.game.is_playing() {
                 "play"
             } else if ed.hud.viewport_drawn {
@@ -7787,7 +7787,7 @@ impl StudioApp {
             };
             let vp = ctx.content_rect();
             let dpr = ctx.pixels_per_point();
-            studio_core::android_telemetry::maybe_emit_perf_heartbeat(
+            studio_server::android_telemetry::maybe_emit_perf_heartbeat(
                 mode,
                 (vp.width() * dpr).round() as u32,
                 (vp.height() * dpr).round() as u32,
@@ -7796,7 +7796,7 @@ impl StudioApp {
             );
         }
         crate::script_editor::web_dom::end_frame(&ctx, ed.start.visible || ed.ui.setup_open);
-        if studio_core::profiler::active() {
+        if studio_server::profiler::active() {
             studio_player::profiler_counters::sample(&ed.game);
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -7804,19 +7804,19 @@ impl StudioApp {
                 TC.with(|tc| {
                     let (mut s, mut r) = tc.get();
                     use std::sync::atomic::Ordering::Relaxed;
-                    use studio_core::profiler::Cat;
-                    studio_player::profiler_counters::rate_from_total("Team Create sent", Cat::Network, studio_net::rtcio::BYTES_SENT.load(Relaxed), &mut s);
-                    studio_player::profiler_counters::rate_from_total("Team Create received", Cat::Network, studio_net::rtcio::BYTES_RECEIVED.load(Relaxed), &mut r);
+                    use studio_server::profiler::Cat;
+                    studio_player::profiler_counters::rate_from_total("Team Create sent", Cat::Network, studio_network::rtcio::BYTES_SENT.load(Relaxed), &mut s);
+                    studio_player::profiler_counters::rate_from_total("Team Create received", Cat::Network, studio_network::rtcio::BYTES_RECEIVED.load(Relaxed), &mut r);
                     tc.set((s, r));
                 });
             }
         }
         // STUDIO_GPU_TIMING: resolve this frame's GPU timestamps, collect finished ones.
-        if let Some(rs) = ed.game.render_state.as_ref().filter(|_| studio_render::gpu_timing::on()) {
+        if let Some(rs) = ed.game.render_state.as_ref().filter(|_| studio_renderer::gpu_timing::on()) {
             // (after the frame's submits, which may still be on the render
             // thread; a job only while GPU spans are timed)
             let (device, queue) = (rs.device.clone(), rs.queue.clone());
-            studio_render::render_thread::run(move || studio_render::gpu_timing::end_frame(&device, &queue));
+            studio_renderer::render_thread::run(move || studio_renderer::gpu_timing::end_frame(&device, &queue));
         }
         if ed.harness.run.bench_frame(&mut ed.game, &ctx, work_ms, dt) {
             ed.finish_run(&ctx, "bench");
@@ -7832,7 +7832,7 @@ impl StudioApp {
             && ed.harness.selftest.is_none()
             && !ed.game.account.busy()
         {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / studio_core::mech::APP_THROTTLE_FPS));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / studio_server::mech::APP_THROTTLE_FPS));
         } else if ed.drag.is_some()
             || ed.game.play.is_some()
             || ed.game.is_play_starting()
@@ -7862,7 +7862,7 @@ impl StudioApp {
     fn fullscreen_frame(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, frame_start: Instant, dt: f32) {
         let ed = &mut self.ed;
         {
-            let _p = studio_core::bench::scope("scene_sync");
+            let _p = studio_server::bench::scope("scene_sync");
             ed.game.scene.sync(&mut ed.game.doc);
         }
         if (ctx.zoom_factor() - ed.ui.zoom).abs() > 1e-3 {
@@ -7876,7 +7876,7 @@ impl StudioApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::bg()))
             .show(ui, |ui| {
-                let _p = studio_core::bench::scope("viewport");
+                let _p = studio_server::bench::scope("viewport");
                 // Multi-client Play: the root view is the Server; the focused
                 // Client lives in a dock tab that is not drawn here.
                 match ed.game.focused_play_client().filter(|_| ed.game.is_multi_window()) {
@@ -7917,7 +7917,7 @@ impl StudioApp {
     fn no_ui_frame(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, frame_start: Instant, dt: f32) {
         let ed = &mut self.ed;
         {
-            let _p = studio_core::bench::scope("scene_sync");
+            let _p = studio_server::bench::scope("scene_sync");
             ed.game.scene.sync(&mut ed.game.doc);
         }
         if (ctx.zoom_factor() - ed.ui.zoom).abs() > 1e-3 {
@@ -7954,7 +7954,7 @@ impl StudioApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::bg()))
             .show(ui, |ui| {
-                let _p = studio_core::bench::scope("viewport");
+                let _p = studio_server::bench::scope("viewport");
                 ed.viewport_ui(ui);
             });
         // Open plugin widgets as fixed panels over the view (no dock here).
@@ -8009,7 +8009,7 @@ impl Editor {
                         self.ui.server_client_count = n.min(8) as u8;
                         self.start_play_multi(n);
                     } else {
-                        let clients = studio_core::studio_settings::clients();
+                        let clients = studio_server::studio_settings::clients();
                         if clients > 1 {
                             self.ui.run_type = crate::studio_ui::RunType::ServerClients;
                             self.ui.server_client_count = clients.min(8) as u8;
@@ -8020,7 +8020,7 @@ impl Editor {
                     }
                 },
             );
-            self.harness.run.play_started = Some(studio_core::sim_clock::now());
+            self.harness.run.play_started = Some(studio_server::sim_clock::now());
         }
         if let Some(reason) = self.harness.run.tick_before_shot(&mut self.game, self.last_work_ms) {
             self.finish_run(ctx, reason);
@@ -8208,7 +8208,7 @@ mod insert_gui_tests {
     use super::apply_insert_gui_defaults;
     use rbx_dom_weak::types::{Color3, ContentId, Enum, Font, UDim, UDim2, Variant};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::{self, Document};
+    use studio_server::doc::{self, Document};
 
     fn insert(doc: &mut Document, parent: rbx_dom_weak::types::Ref, class: &str) -> rbx_dom_weak::types::Ref {
         let b = apply_insert_gui_defaults(
@@ -8484,7 +8484,7 @@ mod insert_gui_tests {
         let _ = std::fs::remove_file(&path);
 
         assert_ne!(ed.game.doc.id, orig_doc_id);
-        assert_eq!(ed.game.doc.kind, studio_core::doc::DocKind::Place);
+        assert_eq!(ed.game.doc.kind, studio_server::doc::DocKind::Place);
         assert!(ed.game.doc.path.is_none(), "opening a model must not bind doc.path to the .rbxm file");
         assert!(!ed.game.doc.dirty(), "freshly opened model place should start clean");
         let root = ed.game.doc.dom.root_ref();
@@ -9007,7 +9007,7 @@ fn apply_android_ime_event(ev: &str, events: &mut Vec<egui::Event>) {
 /// Injects queued IME text/key events from Android's `ImeBridgeView` into `RawInput`.
 #[cfg(target_os = "android")]
 fn drain_android_ime_events(raw: &mut egui::RawInput) {
-    for ev in studio_core::android_ffi::take_ime_events() {
+    for ev in studio_server::android_ffi::take_ime_events() {
         apply_android_ime_event(&ev, &mut raw.events);
     }
 }
@@ -9347,7 +9347,7 @@ fn drain_ios_input_events(ctx: &egui::Context, raw: &mut egui::RawInput) -> bool
     static LAST_MOD_MASK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     static DEFERRED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-    let mask = studio_core::ios_ffi::modifier_flags();
+    let mask = studio_server::ios_ffi::modifier_flags();
     let prev = LAST_MOD_MASK.swap(mask, std::sync::atomic::Ordering::Relaxed);
     if mask != prev {
         raw.events.push(egui::Event::ModifiersChanged(ios_mods_from_mask(mask)));
@@ -9357,7 +9357,7 @@ fn drain_ios_input_events(ctx: &egui::Context, raw: &mut egui::RawInput) -> bool
         .lock()
         .map(|mut q| std::mem::take(&mut *q))
         .unwrap_or_default();
-    incoming.extend(studio_core::ios_ffi::take_input_events());
+    incoming.extend(studio_server::ios_ffi::take_input_events());
 
     let (ready, deferred) = partition_ios_input_events(incoming);
     if !deferred.is_empty() {
@@ -10313,7 +10313,7 @@ pub(crate) fn selection_should_ungroup_doc(doc: &Document) -> bool {
 mod selection_ungroup_tests {
     use super::selection_should_ungroup_doc;
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     #[test]
     fn selection_should_ungroup_for_single_model_or_folder_only() {
@@ -10669,7 +10669,7 @@ fn clip_alt_g_resets_in_viewport_without_toggling_workspace_grid() {
     state.rig_cache.root_ref = Some(ed.game.doc.dom.root_ref());
     ops::create_new_animation(state, "Test".into());
     let path = vec!["Head".to_owned()];
-    let xf = studio_core::math::Xform {
+    let xf = studio_server::math::Xform {
         pos: glam::Vec3::Y,
         rot: glam::Mat3::from_rotation_y(0.5),
     };

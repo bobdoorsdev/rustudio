@@ -15,7 +15,7 @@ use glam::Vec3;
 
 // The probe frame's types and sizes are render's (`env_probe_gpu`): the
 // renderer consumes them, so they cannot point up at this module.
-use studio_render::render::env_probe_gpu::{capture_tasks, ProbeFrame, Task};
+use studio_renderer::render::env_probe_gpu::{capture_tasks, ProbeFrame, Task};
 
 /// FInt Studio: rays per region pass.
 pub const RAYS: usize = 32;
@@ -283,9 +283,9 @@ fn commit(
 /// (runtime_ext.rs cast_swept, plain rays): CanQuery only counts once
 /// CanCollide is off; stored collision pieces, then the mesh, then the box
 /// for MeshParts and unions; exact balls, cylinders and wedges.
-pub fn world_ray(d: &studio_core::doc::Document, scene: &studio_render::scene::Scene, o: Vec3, dir: Vec3, len: f32) -> Option<f32> {
+pub fn world_ray(d: &studio_server::doc::Document, scene: &studio_renderer::scene::Scene, o: Vec3, dir: Vec3, len: f32) -> Option<f32> {
     use rbx_dom_weak::types::Variant;
-    let ray = studio_core::math::Ray { origin: o, dir };
+    let ray = studio_server::math::Ray { origin: o, dir };
     let mut best: Option<f32> = None;
     scene.raycast_candidates(o, dir, len, |idx, sp, cur_max_t| {
         if let Some(b) = scene.bounds.get(idx) {
@@ -301,9 +301,9 @@ pub fn world_ray(d: &studio_core::doc::Document, scene: &studio_render::scene::S
             return cur_max_t;
         }
         let Some(class) = d.class_of(sp.r) else { return cur_max_t };
-        let Some(xf) = studio_render::scene::xform_of(d, sp.r) else { return cur_max_t };
+        let Some(xf) = studio_renderer::scene::xform_of(d, sp.r) else { return cur_max_t };
         let size = sp.size;
-        let mesh_class = class == "MeshPart" || studio_core::doc::is_a(&class, "PartOperation");
+        let mesh_class = class == "MeshPart" || studio_server::doc::is_a(&class, "PartOperation");
         let t = if mesh_class {
             let fidelity = studio_physics::physics_mesh::fidelity(d, sp.r);
             let pieces = match studio_physics::physics_mesh::of_part_id(d, sp.r) {
@@ -311,8 +311,8 @@ pub fn world_ray(d: &studio_core::doc::Document, scene: &studio_render::scene::S
                 _ => None,
             };
             if let Some(id) = pieces {
-                let initial = studio_render::scene::vec3_of(d.prop(sp.r, "InitialSize"))
-                    .or_else(|| studio_render::scene::vec3_of(d.prop(sp.r, "MeshSize")))
+                let initial = studio_renderer::scene::vec3_of(d.prop(sp.r, "InitialSize"))
+                    .or_else(|| studio_renderer::scene::vec3_of(d.prop(sp.r, "MeshSize")))
                     .filter(|v| v.max_element() > 0.0)
                     .unwrap_or(size);
                 let scale = studio_physics::physics_mesh::scale(initial, size);
@@ -322,12 +322,12 @@ pub fn world_ray(d: &studio_core::doc::Document, scene: &studio_render::scene::S
                 studio_physics::physics_mesh::pieces(id).and_then(|p| studio_physics::physics_mesh::ray(&p, &xf, scale, o, dir, len)).map(|h| h.0)
             } else {
                 let id = if class == "MeshPart" {
-                    studio_render::scene::content_string(d.prop(sp.r, "MeshId"))
+                    studio_renderer::scene::content_string(d.prop(sp.r, "MeshId"))
                 } else {
-                    studio_core::mesh::union_mesh(d, sp.r).map(|m| m.id)
+                    studio_server::mesh::union_mesh(d, sp.r).map(|m| m.id)
                 };
                 let gxf = match &id {
-                    Some(id) => studio_core::math::Xform { pos: xf.pos + xf.rot * (studio_core::mesh_bvh::union_offset(id) * size), rot: xf.rot },
+                    Some(id) => studio_server::math::Xform { pos: xf.pos + xf.rot * (studio_server::mesh_bvh::union_offset(id) * size), rot: xf.rot },
                     None => xf,
                 };
                 if fidelity == Some(studio_physics::physics_mesh::FIDELITY_BOX) {
@@ -336,7 +336,7 @@ pub fn world_ray(d: &studio_core::doc::Document, scene: &studio_render::scene::S
                     if ray.hit_obb(&gxf, size).is_none() {
                         return cur_max_t;
                     }
-                    match id.as_deref().filter(|i| !i.is_empty()).and_then(studio_core::mesh_bvh::for_mesh) {
+                    match id.as_deref().filter(|i| !i.is_empty()).and_then(studio_server::mesh_bvh::for_mesh) {
                         Some(bvh) => {
                             let inv = gxf.rot.transpose();
                             let s = size.max(Vec3::splat(1e-4));

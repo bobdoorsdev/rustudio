@@ -38,10 +38,10 @@ pub struct EditorState {
 impl Default for EditorState {
     fn default() -> Self {
         EditorState {
-            snap_move: studio_core::mech::SNAP_ON_BY_DEFAULT,
-            move_inc: studio_core::mech::MOVE_SNAP,
-            snap_rotate: studio_core::mech::SNAP_ON_BY_DEFAULT,
-            rotate_inc: studio_core::mech::ROTATE_SNAP_DEG,
+            snap_move: studio_server::mech::SNAP_ON_BY_DEFAULT,
+            move_inc: studio_server::mech::MOVE_SNAP,
+            snap_rotate: studio_server::mech::SNAP_ON_BY_DEFAULT,
+            rotate_inc: studio_server::mech::ROTATE_SNAP_DEG,
             local_space: false,
             collisions: false,
             join_surfaces: false,
@@ -114,7 +114,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
             num(if e.snap_rotate { e.rotate_inc as f64 } else { 0.0 })
         }
         ("StudioService", "StudioLocaleId") => lstr(lua, "en_US")?,
-        ("StudioService", "Secrets") => lstr(lua, &studio_core::experience_security::load_local_secrets_json())?,
+        ("StudioService", "Secrets") => lstr(lua, &studio_server::experience_security::load_local_secrets_json())?,
         ("StudioService", "UseLocalSpace") => written_or(lua, r, key, Value::Boolean(e.local_space))?,
         ("StudioService", "HoverInstance") => written_or(lua, r, key, Value::Nil)?,
         ("StudioService", "AlignDraggedObjects") => written_or(lua, r, key, Value::Boolean(e.align_dragged))?,
@@ -209,8 +209,8 @@ pub fn newindex(lua: &Lua, r: Ref, class: &str, key: &str, value: &Value) -> mlu
                 return Err(type_err(key, "string", value));
             };
             let raw = s.to_str()?.to_string();
-            let prev = studio_core::experience_security::load_local_secrets_json();
-            studio_core::experience_security::save_local_secrets_json(&raw)
+            let prev = studio_server::experience_security::load_local_secrets_json();
+            studio_server::experience_security::save_local_secrets_json(&raw)
                 .map_err(rt_err)?;
             if prev != raw {
                 let mut w = world(lua)?;
@@ -283,7 +283,7 @@ pub fn call(
         "GetDeviceAsync" if class == "StudioDeviceSimulatorService" => lstr(lua, "default").and_then(ret1),
         // The widget's close callback (called when the widget closes; no
         // plugin widget ever closes in studio's play session).
-        "BindToClose" if studio_core::doc::is_a(class, "PluginGui") => (|| {
+        "BindToClose" if studio_server::doc::is_a(class, "PluginGui") => (|| {
             let f = arg(args, 1);
             if !matches!(f, Value::Nil | Value::Function(_)) {
                 return Err(rt_err(format!("Unable to cast {} to Function", f.type_name())));
@@ -300,8 +300,8 @@ pub fn call(
 mod tests {
     use crate::runtime::{security, RunMode, Runtime, World};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
-    use studio_core::log::Level;
+    use studio_server::doc::Document;
+    use studio_server::log::Level;
 
     /// A plugin's StudioDeviceSimulatorService:GetDeviceAsync() with no
     /// device emulated answers Studio's DefaultEmulationDeviceId.

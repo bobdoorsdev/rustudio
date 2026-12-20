@@ -3,7 +3,7 @@
 
 use crate::runtime::{security, RunMode, Runtime, World};
 use rbx_dom_weak::types::{Attributes, Variant};
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 fn probe(setting: Option<Variant>, legacy: bool) {
     let mut doc = Document::new_place();
@@ -12,7 +12,7 @@ fn probe(setting: Option<Variant>, legacy: bool) {
         attrs.insert("RbxLegacyAnimationBlending".into(), value);
         doc.set_prop_live(
             doc.workspace().unwrap(),
-            studio_core::ukey!("Attributes"),
+            studio_server::ukey!("Attributes"),
             Variant::Attributes(attrs),
         );
     }
@@ -116,7 +116,7 @@ fn default_blending_shares_each_priority_per_joint() {
 #[test]
 fn legacy_rotation_uses_the_current_sum_to_choose_the_hemisphere() {
     use glam::{Mat3, Vec3};
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
 
     let sample = |rank, angle, weight| {
         (

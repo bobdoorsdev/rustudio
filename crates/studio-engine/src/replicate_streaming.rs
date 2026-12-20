@@ -10,7 +10,7 @@ use std::sync::{
 use glam::Vec3;
 use rbx_dom_weak::types::{Ref, Variant};
 use rustc_hash::{FxHashMap, FxHashSet};
-use studio_core::{
+use studio_server::{
     doc::{self, Document},
     terrain::Voxels,
     terrain_store,
@@ -44,7 +44,7 @@ pub fn sample_stream_pressure(time: f64, next_check: &mut f64) -> Option<bool> {
         return None;
     }
     *next_check = time + 1.0;
-    Some(studio_core::platform::low_memory())
+    Some(studio_server::platform::low_memory())
 }
 
 #[derive(Clone)]
@@ -187,7 +187,7 @@ pub struct Streaming {
     terrain_loaded: FxHashSet<CellKey>,
     terrain_outside_until: FxHashMap<CellKey, f64>,
     /// The client's terrain: the server's chunks in `terrain_loaded`, kept
-    /// as a shared grid (`studio_core::terrain_store`) so a chunk streaming
+    /// as a shared grid (`studio_server::terrain_store`) so a chunk streaming
     /// in or out writes that chunk and the client's readers (physics, drawn
     /// meshes, raycasts) copy only it, instead of the loaded set being
     /// encoded and decoded whole each time.
@@ -310,8 +310,8 @@ pub fn enabled(d: &Document) -> bool {
         return false;
     }
     // (StreamingEnabled, or AuthorityMode Server, which streams whatever
-    // the file says: studio_core::authority.)
-    studio_core::authority::effective(d).streaming
+    // the file says: studio_server::authority.)
+    studio_server::authority::effective(d).streaming
 }
 
 /// Workspace.StreamingIntegrityMode, or the older StreamingPauseMode when
@@ -339,7 +339,7 @@ fn enum_property(d: &Document, r: Ref, name: &str) -> u32 {
 }
 
 fn radius(d: &Document, r: Ref, name: &str, fallback: f32) -> f32 {
-    use studio_core::mech::{STREAM_RADIUS_MAX, STREAM_RADIUS_MIN};
+    use studio_server::mech::{STREAM_RADIUS_MAX, STREAM_RADIUS_MIN};
     // Workspace validates the integer before GCJob rounds to whole rings.
     // The target is also raised to the current minimum when selecting cells.
     match d.prop(r, name) {
@@ -532,7 +532,7 @@ impl StreamingIndex {
     }
 
     fn index(&mut self, d: &Document) {
-        let _scope = studio_core::bench::scope("rep_stream_index");
+        let _scope = studio_server::bench::scope("rep_stream_index");
         if !self.nodes.is_empty() {
             self.prev_epoch_ids = self.nodes.iter().map(|n| n.id).collect();
         }
@@ -1143,7 +1143,7 @@ impl Streaming {
         self.index.lock().unwrap().parts.keys().copied().collect()
     }
 
-    pub fn unstreamed_parts(&self, mapped: &studio_core::RefMap) -> Vec<Ref> {
+    pub fn unstreamed_parts(&self, mapped: &studio_server::RefMap) -> Vec<Ref> {
         self.index
             .lock()
             .unwrap()
@@ -1177,7 +1177,7 @@ impl Streaming {
 
     pub fn take_unstreamed_updates(
         &mut self,
-        mapped: &studio_core::RefMap,
+        mapped: &studio_server::RefMap,
     ) -> (u64, bool, Vec<(Ref, bool)>) {
         if self.unstreamed_reset {
             self.unstreamed_reset = false;
@@ -1260,7 +1260,7 @@ impl Streaming {
         idx: &StreamingIndex,
         server: &Document,
         client: &Document,
-        c2s: &studio_core::RefMap,
+        c2s: &studio_server::RefMap,
         focus: Ref,
         occupied: Bounds,
     ) -> Bounds {
@@ -1293,7 +1293,7 @@ impl Streaming {
 
     #[cfg(test)]
     fn mechanism_bounds(
-        &self, server: &Document, client: &Document, c2s: &studio_core::RefMap, focus: Ref, occupied: Bounds,
+        &self, server: &Document, client: &Document, c2s: &studio_server::RefMap, focus: Ref, occupied: Bounds,
     ) -> Bounds {
         let idx = self.index.lock().unwrap();
         self.mechanism_bounds_with_index(&idx, server, client, c2s, focus, occupied)
@@ -1310,7 +1310,7 @@ impl Streaming {
         if self.integrity == 3 {
             let max = center.map(|c| c.saturating_add(self.min_rings));
             let bounds = occupied.unwrap_or(focus);
-            let limit = Vec3::splat(studio_core::mech::STREAM_FOCUS_LIMIT);
+            let limit = Vec3::splat(studio_server::mech::STREAM_FOCUS_LIMIT);
             let lo = cell((bounds.center - bounds.half).clamp(-limit, limit));
             let end = ((bounds.center + bounds.half).clamp(-limit, limit) / CELL).ceil().as_ivec3().to_array();
             let hi = std::array::from_fn(|i| end[i].saturating_sub(1).max(lo[i]));
@@ -1326,7 +1326,7 @@ impl Streaming {
         &self,
         idx: &StreamingIndex,
         d: &Document,
-        mapped: &studio_core::RefMap,
+        mapped: &studio_server::RefMap,
         lo: CellKey,
         hi: CellKey,
     ) -> bool {
@@ -1362,7 +1362,7 @@ impl Streaming {
 
     /// Collects unmapped server refs (and their unmapped Workspace ancestor
     /// chain) currently required to clear `GameplayPaused` in `pause_area`.
-    pub fn collect_pause_missing(&self, d: &Document, mapped: &studio_core::RefMap) -> FxHashSet<Ref> {
+    pub fn collect_pause_missing(&self, d: &Document, mapped: &studio_server::RefMap) -> FxHashSet<Ref> {
         let mut out = FxHashSet::default();
         let Some((lo, hi)) = self.pause_area else {
             return out;
@@ -1410,7 +1410,7 @@ impl Streaming {
     /// Re-evaluates `paused` against the already-computed `pause_area` after
     /// streaming arrivals have landed in `mapped`, so `GameplayPaused` clears
     /// on the same tick that required `StreamingMinRadius` parts arrive.
-    pub fn refresh_pause_after_delivery(&mut self, d: &Document, mapped: &studio_core::RefMap) {
+    pub fn refresh_pause_after_delivery(&mut self, d: &Document, mapped: &studio_server::RefMap) {
         if !self.paused || !self.initial_stream_delivered() {
             return;
         }
@@ -1429,7 +1429,7 @@ impl Streaming {
         &mut self,
         idx: &StreamingIndex,
         d: &Document,
-        mapped: &studio_core::RefMap,
+        mapped: &studio_server::RefMap,
         focus: Option<Bounds>,
         occupied: Option<Bounds>,
     ) {
@@ -1451,7 +1451,7 @@ impl Streaming {
 
     #[cfg(test)]
     fn update_pause(
-        &mut self, d: &Document, mapped: &studio_core::RefMap, focus: Option<Bounds>, occupied: Option<Bounds>,
+        &mut self, d: &Document, mapped: &studio_server::RefMap, focus: Option<Bounds>, occupied: Option<Bounds>,
     ) {
         let index = Arc::clone(&self.index);
         let idx = index.lock().unwrap();
@@ -1506,7 +1506,7 @@ impl Streaming {
         &mut self,
         idx: &StreamingIndex,
         d: &Document,
-        mapped: &studio_core::RefMap,
+        mapped: &studio_server::RefMap,
     ) -> (bool, bool, bool, Vec<Ref>) {
         let mut previous = std::mem::take(&mut self.moved_previous);
         let assemblies_changed = self.seen_assemblies_rev != idx.assemblies_rev;
@@ -1991,8 +1991,8 @@ impl Streaming {
     }
 
     pub fn step(
-        &mut self, d: &Document, time: f64, requests: Vec<StreamRequest>, mapped: &studio_core::RefMap,
-        physics: Option<&Physics>, client: Option<(&Document, &studio_core::RefMap)>,
+        &mut self, d: &Document, time: f64, requests: Vec<StreamRequest>, mapped: &studio_server::RefMap,
+        physics: Option<&Physics>, client: Option<(&Document, &studio_server::RefMap)>,
     ) -> bool {
         let index = Arc::clone(&self.index);
         let mut idx = index.lock().unwrap();
@@ -2098,7 +2098,7 @@ impl Streaming {
                 }
             }
         }
-        let _scope = studio_core::bench::scope("rep_stream_interest");
+        let _scope = studio_server::bench::scope("rep_stream_interest");
         self.next_step = time + INTERVAL;
         self.last_full_select = time;
         self.evaluated_cell = region;
@@ -2252,7 +2252,7 @@ impl Streaming {
             }
         }
         if dirty || *old != next {
-            let _scope = studio_core::bench::scope("rep_stream_terrain");
+            let _scope = studio_server::bench::scope("rep_stream_terrain");
             let keys: Vec<CellKey> = if dirty {
                 old.union(&next).copied().collect()
             } else {
@@ -2281,7 +2281,7 @@ impl Streaming {
     /// Attach continuations keep their parent's sequence. Later writes and
     /// requests cannot postpone an earlier batch. Returns true exactly once
     /// for Workspace.PersistentLoaded.
-    pub fn finish_delivery(&mut self, last: u64, first_waiting: Option<u64>, mapped: &studio_core::RefMap) -> bool {
+    pub fn finish_delivery(&mut self, last: u64, first_waiting: Option<u64>, mapped: &studio_server::RefMap) -> bool {
         let delivered = |through: &mut Option<u64>| {
             let end = *through.get_or_insert(last);
             first_waiting.is_none_or(|seq| seq > end)
@@ -2329,7 +2329,7 @@ impl Streaming {
         idx: &StreamingIndex,
         d: &Document,
         region: Option<CellKey>,
-        mapped: &studio_core::RefMap,
+        mapped: &studio_server::RefMap,
     ) -> bool {
         self.min_evaluated_cell = region;
         let Some(center) = region else {
@@ -2420,7 +2420,7 @@ impl Streaming {
     pub fn take_arrivals_unseen(
         &mut self,
         d: &Document,
-        mapped: &studio_core::RefMap,
+        mapped: &studio_server::RefMap,
         queued: &FxHashSet<Ref>,
     ) -> (Vec<Ref>, Vec<Ref>) {
         if self.pending_arrivals.is_empty() {
@@ -2518,7 +2518,7 @@ mod tests {
         let recovered = request(a.player);
         assert!(a.update_requests(3., vec![recovered.clone()]));
         assert!(!recovered.complete.load(Ordering::Relaxed));
-        a.finish_delivery(1, None, &studio_core::RefMap::default());
+        a.finish_delivery(1, None, &studio_server::RefMap::default());
         assert!(recovered.complete.load(Ordering::Relaxed));
         assert!(a.update_pressure(Some(true)));
         assert!(a.update_requests(4., vec![]));
@@ -2539,7 +2539,7 @@ mod tests {
         let a = request(0.);
         let b = request(63.);
         let c = request(64.);
-        let mapped = studio_core::RefMap::default();
+        let mapped = studio_server::RefMap::default();
         let done = |r: &StreamRequest| r.complete.load(Ordering::Relaxed);
         assert!(state.update_requests(0., vec![a.clone()]));
         state.finish_delivery(1, Some(1), &mapped);
@@ -2577,7 +2577,7 @@ mod tests {
         state.target_started = true;
         state.integrity = 3;
         state.min_rings = 1;
-        let mut mapped: studio_core::RefMap = state.part_refs().into_iter()
+        let mut mapped: studio_server::RefMap = state.part_refs().into_iter()
             .filter(|&r| r != part).map(|r| (r, Ref::new())).collect();
         let focus = |x| Some(Bounds { center: Vec3::new(x, 32.0, 32.0), half: Vec3::ONE });
         // At x=63 the focus ends on the face. Then its leading edge
@@ -2596,7 +2596,7 @@ mod tests {
         assert!(!state.paused);
 
         let mut terrain = Voxels::empty();
-        terrain.fill_box([-4, 0, 0], [-1, 1, 1], studio_core::terrain::material_index("Rock").unwrap());
+        terrain.fill_box([-4, 0, 0], [-1, 1, 1], studio_server::terrain::material_index("Rock").unwrap());
         state.integrity = 3;
         state.index.lock().unwrap().terrain = Some(Arc::new(terrain));
         state.update_pause(&doc, &mapped, focus(-10.0), None);
@@ -2631,7 +2631,7 @@ mod tests {
         stream.min_rings = 1;
         stream.joined = true;
         stream.target_started = true;
-        let mapped: studio_core::RefMap = stream.part_refs().into_iter().filter(|&r| r != missing).map(|r| (r, r)).collect();
+        let mapped: studio_server::RefMap = stream.part_refs().into_iter().filter(|&r| r != missing).map(|r| (r, r)).collect();
         let initial = stream.occupied_bounds(&d, focus, None).unwrap();
         let extent = stream.mechanism_bounds(&d, &d, &mapped, focus, initial);
         stream.update_pause(&d, &mapped, bounds(&d, focus), Some(extent));
@@ -2688,7 +2688,7 @@ mod tests {
         stream.min_rings = 1;
         stream.joined = true;
         stream.target_started = true;
-        let mut mapped: studio_core::RefMap = stream.part_refs().into_iter()
+        let mut mapped: studio_server::RefMap = stream.part_refs().into_iter()
             .filter(|&r| r != missing).map(|r| (r, Ref::new())).collect();
         let focus_bounds = bounds(&d, focus);
         // Neither part touches the next X cell. The half diagonal of the
@@ -2858,8 +2858,8 @@ mod tests {
 
     #[test]
     fn streamed_terrain_by_chunk_is_a_full_rebuild() {
-        use studio_core::terrain::{self, dirty_solid_chunks, dirty_water_chunks};
-        use studio_core::terrain_store::{resolve, Update};
+        use studio_server::terrain::{self, dirty_solid_chunks, dirty_water_chunks};
+        use studio_server::terrain_store::{resolve, Update};
         let rock = terrain::material_index("Rock").unwrap();
         let water = terrain::material_index("Water").unwrap();
         let mut doc = Document::new_place();
@@ -2946,7 +2946,7 @@ mod tests {
         state.spawn_focus = Some(Vec3::splat(32.0));
         state.memory_check_at = f64::INFINITY;
         state.joined = true;
-        let mut mapped: studio_core::RefMap = state.part_refs().into_iter()
+        let mut mapped: studio_server::RefMap = state.part_refs().into_iter()
             .filter(|&r| r != first && r != second).map(|r| (r, Ref::new())).collect();
         state.step(&doc, 1.0, Vec::new(), &mapped, None, None);
         state.step(&doc, 1.25, Vec::new(), &mapped, None, None);
@@ -3151,7 +3151,7 @@ mod tests {
         let mut peer = Streaming::with_index(Arc::clone(&shared), &doc);
         peer.player = Ref::new();
         peer.memory_check_at = f64::INFINITY;
-        let mapped: studio_core::RefMap = [(ws, ws)].into_iter().collect();
+        let mapped: studio_server::RefMap = [(ws, ws)].into_iter().collect();
 
         // Initial join + target phase at t=1.0 and t=1.2.
         peer.spawn_focus = Some(Vec3::ZERO);
@@ -3223,7 +3223,7 @@ mod tests {
         let mut peer = Streaming::with_index(Arc::clone(&shared), &doc);
         peer.player = Ref::new();
         peer.memory_check_at = f64::INFINITY;
-        let mapped: studio_core::RefMap = [(ws, ws)].into_iter().collect();
+        let mapped: studio_server::RefMap = [(ws, ws)].into_iter().collect();
 
         // Initial join + target phase at origin (only near_part visible).
         peer.spawn_focus = Some(Vec3::ZERO);

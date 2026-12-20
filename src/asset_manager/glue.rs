@@ -4,10 +4,10 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use crate::app::Editor;
 use crate::file_dialog::Purpose;
@@ -318,7 +318,7 @@ impl Editor {
             .and_then(|s| s.to_str())
             .unwrap_or("asset");
         let base_dir = if in_memory.is_some() { None } else { path.parent() };
-        let dom = studio_core::asset_import::import_local_bytes_with_siblings(
+        let dom = studio_server::asset_import::import_local_bytes_with_siblings(
             name, bytes, base_dir, companions, target,
         )?;
         let refs = self.game.doc.try_paste_dom(dom, parent, "Insert from file");

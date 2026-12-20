@@ -3,7 +3,7 @@
 //! Studio's is an in-window dialog like Studio Settings.
 
 use egui::{vec2, RichText};
-use studio_core::devices::{self, CustomDevices, Device, FormButton};
+use studio_server::devices::{self, CustomDevices, Device, FormButton};
 use studio_engine::theme;
 
 use super::toolbar::{form_icon, FORMS};

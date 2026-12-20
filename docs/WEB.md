@@ -3,15 +3,15 @@
 Studio compiles to `wasm32-unknown-unknown` (WebGPU / WebGL2) and runs in desktop and mobile browsers, including iOS Safari and Android Chrome.
 
 - **Hosted instance:** <https://web.studio.org>
-- **Self-hosted release:** download `studio-web.tar.gz` from [GitHub Releases](https://github.com/studio-org/studio/releases)
+- **Self-hosted release:** download `studio-website.tar.gz` from [GitHub Releases](https://github.com/studio-org/studio/releases)
 
 ## Quick Start (Self-Hosting from Release)
 
 Requirements: **Node.js 20+**, **Python 3** (optional: `python3-pil` for smaller PBR material textures).
 
 ```bash
-tar -xzf studio-web.tar.gz
-cd studio-web
+tar -xzf studio-website.tar.gz
+cd studio-website
 ./start.sh
 ```
 
@@ -47,18 +47,18 @@ The Account popover adapts automatically based on where Studio Web is hosted:
 ## Production Architecture (`web.studio.org`)
 
 - **Cloudflare Worker (`proxy/`):** Mounts `web.studio.org/__rbx/*`, `/__rbx_health`, and `/__diag` across Cloudflare's global edge with 24h edge caching for unauthenticated `*.rbxcdn.com` assets. Never logs or stores `.ROBLOSECURITY` cookies.
-- **Cloudflare R2 static Worker (`tools/web/r2-static-worker/`):** Mounts `web.studio.org/studio-web-*`, `/studio-*`, `/DataModelPatch.rbxm`, and `/rbx-assets/*` backed by R2 (`studio-web-static`) with edge caching and automatic origin fallback. Pre-compressed `.br`/`.gz` WASM/JS bundles and Studio packs fill Cloudflare PoPs directly from R2 instead of hitting `cloudflared` or the VPS, and previous hashed bundles stay available for open tabs.
+- **Cloudflare R2 static Worker (`tools/web/r2-static-worker/`):** Mounts `web.studio.org/studio-website-*`, `/studio-*`, `/DataModelPatch.rbxm`, and `/rbx-assets/*` backed by R2 (`studio-website-static`) with edge caching and automatic origin fallback. Pre-compressed `.br`/`.gz` WASM/JS bundles and Studio packs fill Cloudflare PoPs directly from R2 instead of hitting `cloudflared` or the VPS, and previous hashed bundles stay available for open tabs.
 - **Browser Cache API persistence (`web/index.html`):** Persists the content-hashed WASM bundle in `caches.open("studio-app-v1")` (pruning old hashes automatically on release updates) and caches Studio packs with 12-hour freshness + `If-None-Match` (`304`) revalidation so repeat visits skip re-downloading large bundles even when the browser HTTP disk cache evicts them (`?nocache=1` bypasses).
 - **Origin VPS + Cloudflare Tunnel (`cloudflared`):** Serves `index.html`, fallback static files, and the hardened Team Create WebSocket-to-UDP relay (`wss://web.studio.org/__tc_udp` -> Roblox `128.116.0.0/16` UDMUX only, with `Origin` allowlist + per-IP/global socket caps). Zero open inbound HTTP/HTTPS/UDP ports.
-- **Web updates** use `tools/web/deploy-vps.sh --release-remote studio-web vX.Y.Z` (uploads `dist/` to R2 first, then updates the VPS), `--local studio-web`, or `--release vX.Y.Z` directly on the VPS. When `CLOUDFLARE_R2_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set in GitHub Actions secrets, `v*` release tags also upload `dist/` to R2 automatically. Static files go live from disk. With the split router active, changes to the web server, Team Create or Roblox WebSocket modules restart only `studio-web.service`. This can interrupt Team Create. On a combined server the script stages changes without an automatic restart. Use `--restart` to apply staged code explicitly or `--no-restart` to defer it.
+- **Web updates** use `tools/web/deploy-vps.sh --release-remote studio-website vX.Y.Z` (uploads `dist/` to R2 first, then updates the VPS), `--local studio-website`, or `--release vX.Y.Z` directly on the VPS. When `CLOUDFLARE_R2_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set in GitHub Actions secrets, `v*` release tags also upload `dist/` to R2 automatically. Static files go live from disk. With the split router active, changes to the web server, Team Create or Roblox WebSocket modules restart only `studio-website.service`. This can interrupt Team Create. On a combined server the script stages changes without an automatic restart. Use `--restart` to apply staged code explicitly or `--no-restart` to defer it.
 
 ## Separate MCP service on the Ubuntu VPS
 
-The default self-hosted server still embeds MCP. The optional split layout keeps the existing Cloudflare Tunnel origin at `127.0.0.1:8088`. A dedicated HAProxy process routes MCP HTTP, WebSockets, health, OAuth and discovery requests to `studio-mcp.service` on loopback port 8090. Everything else goes to `studio-web.service` on loopback port 8089. Public URLs and client settings stay the same.
+The default self-hosted server still embeds MCP. The optional split layout keeps the existing Cloudflare Tunnel origin at `127.0.0.1:8088`. A dedicated HAProxy process routes MCP HTTP, WebSockets, health, OAuth and discovery requests to `studio-mcp.service` on loopback port 8090. Everything else goes to `studio-website.service` on loopback port 8089. Public URLs and client settings stay the same.
 
 ### One-time migration
 
-Use the existing `studio` account and web unit, Node 22 and the Ubuntu HAProxy package. Run from a fresh checkout as root on the VPS. For an extracted web release use `units=services` instead. The templates assume `web.studio.org` and the original state file at `/var/lib/studio-web/mcp-state.json`. Transfer any custom MCP origin, allowlist or connection limits to the MCP unit before starting it.
+Use the existing `studio` account and web unit, Node 22 and the Ubuntu HAProxy package. Run from a fresh checkout as root on the VPS. For an extracted web release use `units=services` instead. The templates assume `web.studio.org` and the original state file at `/var/lib/studio-website/mcp-state.json`. Transfer any custom MCP origin, allowlist or connection limits to the MCP unit before starting it.
 
 Stage the files without starting either new service. The web directory needs the version of `serve-web.mjs` that supports `MCP_EMBEDDED=0`. These commands leave the current web build and Studio packs in place.
 
@@ -69,9 +69,9 @@ haproxy -c -f "$units/router.cfg"
 node --check scripts/serve-mcp.mjs
 node --check scripts/mcp-relay.mjs
 node --check scripts/serve-web.mjs
-install -d /opt/studio-mcp /etc/studio /etc/systemd/system/studio-web.service.d
+install -d /opt/studio-mcp /etc/studio /etc/systemd/system/studio-website.service.d
 install -m 0644 scripts/{serve-mcp,mcp-relay}.mjs /opt/studio-mcp/
-install -m 0644 scripts/{serve-web,mcp-relay,tc-udp-relay,rbx-ws-relay}.mjs /opt/studio-web/scripts/
+install -m 0644 scripts/{serve-web,mcp-relay,tc-udp-relay,rbx-ws-relay}.mjs /opt/studio-website/scripts/
 install -m 0644 "$units/router.cfg" /etc/studio/
 install -m 0644 "$units"/studio-{router,mcp}.service /etc/systemd/system/
 ```
@@ -79,13 +79,13 @@ install -m 0644 "$units"/studio-{router,mcp}.service /etc/systemd/system/
 Schedule a maintenance window for the following step. Stopping the combined process disconnects active MCP and Team Create sockets once. Stop it before starting MCP so the two processes never write the same state file concurrently.
 
 ```bash
-test -s /var/lib/studio-web/mcp-state.json
-systemctl stop studio-web.service
-cp -a /var/lib/studio-web/mcp-state.json /var/lib/studio-web/mcp-state.before-split.json
-install -m 0644 "$units/split-web.conf" /etc/systemd/system/studio-web.service.d/
+test -s /var/lib/studio-website/mcp-state.json
+systemctl stop studio-website.service
+cp -a /var/lib/studio-website/mcp-state.json /var/lib/studio-website/mcp-state.before-split.json
+install -m 0644 "$units/split-web.conf" /etc/systemd/system/studio-website.service.d/
 systemctl daemon-reload
 systemctl enable studio-mcp.service studio-router.service
-systemctl start studio-mcp.service studio-web.service studio-router.service
+systemctl start studio-mcp.service studio-website.service studio-router.service
 curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8088/__health
 curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8088/__mcp_health
 curl -fsS https://web.studio.org/.well-known/oauth-authorization-server
@@ -95,9 +95,9 @@ For rollback, stop and disable the router and standalone relay before restoring 
 
 ```bash
 systemctl disable --now studio-router.service studio-mcp.service
-rm -f /etc/systemd/system/studio-web.service.d/split-web.conf
+rm -f /etc/systemd/system/studio-website.service.d/split-web.conf
 systemctl daemon-reload
-systemctl restart studio-web.service
+systemctl restart studio-website.service
 ```
 
 ### Subsequent updates

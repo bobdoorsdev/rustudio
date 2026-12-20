@@ -11,7 +11,7 @@ use crate::anim_editor::{
 };
 use glam::Vec3;
 use rbx_dom_weak::{types::Ref, InstanceBuilder};
-use studio_core::{
+use studio_server::{
     body::{is_rigid_joint, joint_enabled, joint_parts},
     doc::{xform_of, Document},
     math::{cf32, cf_mul, Xform},
@@ -73,8 +73,8 @@ impl PhysicalRig {
             // Upgraded R15 shoulders use JointRotation attachments nested
             // beneath the rig attachments. Match by owning body part.
             let (Some((p, _)), Some((q, _))) = (
-                studio_core::attachment::in_part(doc, a, true),
-                studio_core::attachment::in_part(doc, b, true),
+                studio_server::attachment::in_part(doc, a, true),
+                studio_server::attachment::in_part(doc, b, true),
             ) else {
                 continue;
             };
@@ -215,7 +215,7 @@ fn add_constraint(
     };
     let mut att = [Ref::none(); 2];
     for (i, &a) in link.attachments.iter().enumerate() {
-        let (part, mut frame) = studio_core::attachment::in_part(doc, a, true)?;
+        let (part, mut frame) = studio_server::attachment::in_part(doc, a, true)?;
         scratch.dom.get_by_ref(part)?;
         // The plugin fixes axes on direct attachments only. Keep the
         // authored local rotation on nested sockets.

@@ -30,9 +30,9 @@ use studio_account::generation::{
     ImageInput, MaterialGenOutput, MaterialPreviewBatch, MaterialPreviewMaps, MaterialSample,
     ModelGenOutput, ModelGenRequest, SuggestedSize, TextureGenOutput, TextureGenRequest,
 };
-use studio_core::doc;
+use studio_server::doc;
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 use studio_engine::{theme, ti};
 
 use crate::app::Editor;
@@ -646,19 +646,19 @@ impl Editor {
             return;
         }
         if let Some(b) = tile.pbr_maps.color.clone() {
-            studio_core::assets::register_generated(&temp_map_uri(op_id, sample_idx, "color"), b);
+            studio_server::assets::register_generated(&temp_map_uri(op_id, sample_idx, "color"), b);
         }
         if let Some(b) = tile.pbr_maps.normal.clone() {
-            studio_core::assets::register_generated(&temp_map_uri(op_id, sample_idx, "normal"), b);
+            studio_server::assets::register_generated(&temp_map_uri(op_id, sample_idx, "normal"), b);
         }
         if let Some(b) = tile.pbr_maps.metalness.clone() {
-            studio_core::assets::register_generated(
+            studio_server::assets::register_generated(
                 &temp_map_uri(op_id, sample_idx, "metalness"),
                 b,
             );
         }
         if let Some(b) = tile.pbr_maps.roughness.clone() {
-            studio_core::assets::register_generated(
+            studio_server::assets::register_generated(
                 &temp_map_uri(op_id, sample_idx, "roughness"),
                 b,
             );

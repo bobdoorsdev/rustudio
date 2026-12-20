@@ -7,7 +7,7 @@
 //! an animated segmented progress indicator.
 
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Pos2, Rect, RichText, Sense, Stroke, Vec2};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 use studio_engine::theme;
 
 use crate::android_bridge::{self, HapticKind};
@@ -59,9 +59,9 @@ enum PerfPreset {
 
 impl PerfPreset {
     fn current() -> Self {
-        let q = studio_core::studio_settings::performance_value("quality");
-        let detail = studio_core::studio_settings::performance_value("detail");
-        let res = studio_core::studio_settings::performance_value("resolution");
+        let q = studio_server::studio_settings::performance_value("quality");
+        let detail = studio_server::studio_settings::performance_value("detail");
+        let res = studio_server::studio_settings::performance_value("resolution");
         if q == "automatic" {
             Self::Auto
         } else if detail == "low" || res == "50" {
@@ -74,7 +74,7 @@ impl PerfPreset {
     fn apply(self) {
         let q_def = if cfg!(target_os = "ios") {
             "manual"
-        } else if studio_core::studio_settings::weak_gpu() {
+        } else if studio_server::studio_settings::weak_gpu() {
             "automatic"
         } else {
             "manual"
@@ -91,30 +91,30 @@ impl PerfPreset {
         };
         match self {
             Self::Auto => {
-                studio_core::studio_settings::set_choice("quality", "automatic", q_def);
-                studio_core::studio_settings::set_choice("resolution", res_def, res_def);
-                studio_core::studio_settings::set_choice("shadows", sh_def, sh_def);
-                studio_core::studio_settings::set_choice("ssao", ssao_def, ssao_def);
-                studio_core::studio_settings::set_choice("grass", gr_def, gr_def);
+                studio_server::studio_settings::set_choice("quality", "automatic", q_def);
+                studio_server::studio_settings::set_choice("resolution", res_def, res_def);
+                studio_server::studio_settings::set_choice("shadows", sh_def, sh_def);
+                studio_server::studio_settings::set_choice("ssao", ssao_def, ssao_def);
+                studio_server::studio_settings::set_choice("grass", gr_def, gr_def);
             }
             Self::Battery => {
-                studio_core::studio_settings::set_choice("quality", "manual", q_def);
-                studio_core::studio_settings::set_choice("detail", "low", "high");
-                studio_core::studio_settings::set_choice("resolution", "50", res_def);
-                studio_core::studio_settings::set_choice("shadows", "off", sh_def);
-                studio_core::studio_settings::set_choice("ssao", "off", ssao_def);
-                studio_core::studio_settings::set_choice("grass", "off", gr_def);
+                studio_server::studio_settings::set_choice("quality", "manual", q_def);
+                studio_server::studio_settings::set_choice("detail", "low", "high");
+                studio_server::studio_settings::set_choice("resolution", "50", res_def);
+                studio_server::studio_settings::set_choice("shadows", "off", sh_def);
+                studio_server::studio_settings::set_choice("ssao", "off", ssao_def);
+                studio_server::studio_settings::set_choice("grass", "off", gr_def);
             }
             Self::High => {
-                studio_core::studio_settings::set_choice("quality", "manual", q_def);
-                studio_core::studio_settings::set_choice("detail", "high", "high");
-                studio_core::studio_settings::set_choice("resolution", "100", res_def);
-                studio_core::studio_settings::set_choice("shadows", "reduced", sh_def);
-                studio_core::studio_settings::set_choice("ssao", "off", ssao_def);
-                studio_core::studio_settings::set_choice("grass", "reduced", gr_def);
+                studio_server::studio_settings::set_choice("quality", "manual", q_def);
+                studio_server::studio_settings::set_choice("detail", "high", "high");
+                studio_server::studio_settings::set_choice("resolution", "100", res_def);
+                studio_server::studio_settings::set_choice("shadows", "reduced", sh_def);
+                studio_server::studio_settings::set_choice("ssao", "off", ssao_def);
+                studio_server::studio_settings::set_choice("grass", "reduced", gr_def);
             }
         }
-        studio_core::studio_settings::flush();
+        studio_server::studio_settings::flush();
     }
 }
 
@@ -171,7 +171,7 @@ impl Editor {
         }
 
         let screen = ctx.content_rect();
-        let touch = studio_core::studio_settings::touch_device()
+        let touch = studio_server::studio_settings::touch_device()
             || cfg!(any(target_os = "android", target_os = "ios"));
         let insets = if touch {
             android_bridge::safe_insets_for(&ctx)
@@ -385,7 +385,7 @@ impl Editor {
         if finish {
             self.ui.setup_open = false;
             ctx.data_mut(|d| d.remove::<WizardAnim>(state_id));
-            studio_core::studio_settings::set_setup_done(true);
+            studio_server::studio_settings::set_setup_done(true);
             ctx.request_repaint();
         } else {
             ctx.data_mut(|d| d.insert_temp(state_id, anim));
@@ -422,7 +422,7 @@ impl Editor {
                         android_bridge::haptic(HapticKind::Tick);
                         if crate::addons::select_ui_theme(&sw.id) {
                             theme::apply(ctx);
-                            studio_core::studio_settings::flush();
+                            studio_server::studio_settings::flush();
                         }
                     }
                 }
@@ -441,8 +441,8 @@ impl Editor {
         );
         ui.add_space(4.0);
 
-        let is_mobile_ui = studio_core::studio_settings::mobile_ui();
-        let default_mobile = studio_core::studio_settings::default_mobile_ui();
+        let is_mobile_ui = studio_server::studio_settings::mobile_ui();
+        let default_mobile = studio_server::studio_settings::default_mobile_ui();
         let gap = 10.0;
         let layout_w = ((inner_w - gap) * 0.5).floor();
         let layout_h = if compact { 140.0 } else { 148.0 };
@@ -459,7 +459,7 @@ impl Editor {
                 is_mobile_ui,
             ) {
                 android_bridge::haptic(HapticKind::Click);
-                studio_core::studio_settings::set_mobile_ui(true);
+                studio_server::studio_settings::set_mobile_ui(true);
             }
             if layout_card(
                 ui,
@@ -472,7 +472,7 @@ impl Editor {
                 !is_mobile_ui,
             ) {
                 android_bridge::haptic(HapticKind::Click);
-                studio_core::studio_settings::set_mobile_ui(false);
+                studio_server::studio_settings::set_mobile_ui(false);
             }
         });
 

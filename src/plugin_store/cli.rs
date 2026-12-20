@@ -156,7 +156,7 @@ pub fn to_binary(bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
     let dom = rbx_xml::from_reader_default(bytes).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
-    studio_core::doc::binary_to_writer(&mut out, &dom, dom.root().children()).map_err(|e| e.to_string())?;
+    studio_server::doc::binary_to_writer(&mut out, &dom, dom.root().children()).map_err(|e| e.to_string())?;
     Ok(out)
 }
 

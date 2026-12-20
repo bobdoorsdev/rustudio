@@ -1289,7 +1289,7 @@ private final class StudioIosTextInputView: UIView, UITextInput, UITextInteracti
     }
 }
 
-/// Native UIKit/AVFoundation bridge called from Rust (`crates/studio-core/src/ios_ffi.rs`).
+/// Native UIKit/AVFoundation bridge called from Rust (`crates/studio-server/src/ios_ffi.rs`).
 private final class StudioIosBridge: NSObject {
     static let shared = StudioIosBridge()
 

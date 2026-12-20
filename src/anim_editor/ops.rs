@@ -1609,7 +1609,7 @@ mod tests {
         deselect_keyframe, is_keyframe_selected, select_all_keyframes, select_keyframe,
     };
     use glam::Mat3;
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
 
     fn make_state_with_anim() -> EditorState {
         let mut state = EditorState::new();

@@ -16,7 +16,7 @@ use egui::{Align, Color32, Layout, RichText, Sense, Vec2};
 use super::manager::PluginManager;
 use super::permissions::{self, Ask};
 use super::{PluginKind, PluginSource};
-use studio_core::assets::SharedClient;
+use studio_server::assets::SharedClient;
 use studio_engine::theme;
 
 /// Kind of a Built-in Suite entry shown in Manage Plugins.
@@ -167,7 +167,7 @@ impl ManageUi {
             .filter(|p| p.kind == PluginKind::Local)
             .map(|p| p.id.clone())
             .collect();
-        self.import_local_watch = Some((existing, studio_core::log::debug_entry_count()));
+        self.import_local_watch = Some((existing, studio_server::log::debug_entry_count()));
         self.import_status = None;
     }
 
@@ -213,10 +213,10 @@ pub fn show_with_suite(
             .filter(|p| p.kind == PluginKind::Local && !prev_ids.contains(&p.id))
             .map(|p| p.name.clone())
             .collect();
-        let cur_log_len = studio_core::log::debug_entry_count();
+        let cur_log_len = studio_server::log::debug_entry_count();
         let mut err_msg: Option<String> = None;
         if cur_log_len != prev_log_len {
-            let snap = studio_core::log::debug_snapshot("", None, &[]);
+            let snap = studio_server::log::debug_snapshot("", None, &[]);
             if let Some(line) = snap
                 .lines()
                 .rev()
@@ -1309,7 +1309,7 @@ pub fn open_plugins_folder(m: &mut PluginManager) {
     match m.store.ensure_plugins_dir() {
         Ok(d) => {
             if std::env::var_os("STUDIO_NO_OPEN").is_none() {
-                let _ = studio_core::platform::open_path(&d);
+                let _ = studio_server::platform::open_path(&d);
             }
             m.lines.push(super::manager::Line { level: super::watcher::Level::Info, text: format!("Plugins folder: {}", d.display()) });
         }

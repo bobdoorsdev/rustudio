@@ -10,7 +10,7 @@ fn login_session() -> Result<Arc<studio_account::Session>, String> {
     // server's with every request sent to a closed port; REE
     // loopback/character_appearance_offline "GroupService:GetGroupInfoAsync()
     // failed because HTTP unknown error (HttpError: ConnectFail)")
-    if studio_core::assets::offline() {
+    if studio_server::assets::offline() {
         return Err("HTTP unknown error (HttpError: ConnectFail)".into());
     }
     let config = studio_account::AccountConfig::load().map_err(|e| e.to_string())?;
@@ -46,7 +46,7 @@ struct Jobs {
     /// Step sequence number for the current frame's web-social delivery budget.
     step_seq: u64,
     /// Wall clock when the first completion was delivered in `step_seq`.
-    step_first_delivery: Option<studio_core::time::Instant>,
+    step_first_delivery: Option<studio_server::time::Instant>,
     /// Number of completions delivered so far in `step_seq`.
     step_deliveries: u32,
 }
@@ -81,11 +81,11 @@ impl Jobs {
         }
         if self.step_seq != step_seq {
             self.step_seq = step_seq;
-            self.step_first_delivery = Some(studio_core::time::Instant::now());
+            self.step_first_delivery = Some(studio_server::time::Instant::now());
             self.step_deliveries = 1;
         } else {
             self.step_first_delivery
-                .get_or_insert_with(studio_core::time::Instant::now);
+                .get_or_insert_with(studio_server::time::Instant::now);
             self.step_deliveries = self.step_deliveries.saturating_add(1);
         }
     }
@@ -1070,7 +1070,7 @@ end
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     #[test]
     fn poll_paces_burst_across_steps_while_delivering_first_immediately() {
@@ -1123,7 +1123,7 @@ mod tests {
                 // Simulate a heavy reactive callback queueing a large DescendantAdded burst.
                 let mut w = rt.world_mut().unwrap();
                 let root = w.d().dom.root_ref();
-                let key = studio_core::ukey!("DescendantAdded");
+                let key = studio_server::ukey!("DescendantAdded");
                 for _ in 0..WEB_SOCIAL_EVENT_BACKLOG_LIMIT {
                     w.events.push((root, key, Vec::new(), 0, 0));
                 }

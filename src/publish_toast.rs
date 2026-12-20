@@ -15,7 +15,7 @@ use egui::{
     vec2, Align2, Color32, CornerRadius, CursorIcon, Frame, Id, Margin, Order, RichText, Sense,
     Shadow, Stroke,
 };
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 use studio_engine::theme;
 
 /// Auto-dismiss duration for completed publish toasts (`5000 ms`).
@@ -241,7 +241,7 @@ impl PublishToasts {
         let dark = theme::is_dark();
         let palette = ToastPalette::active();
         let screen = ctx.content_rect();
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let bottom_offset = if mobile {
             let insets = crate::android_bridge::safe_insets_for(ctx);
             (insets[3].max(12.0) + 84.0).min((screen.height() * 0.35).max(32.0))

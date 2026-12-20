@@ -56,10 +56,10 @@ fn legacy(name: &str) -> (&'static str, u32, bool) {
 /// The nearest local face file of a family (`rbxasset://fonts/families/X.json`).
 fn face_path(family_json: &str, weight: u32, italic: bool) -> Option<std::path::PathBuf> {
     #[cfg(target_arch = "wasm32")]
-    let raw = studio_core::assets::read_studio_file(family_json.strip_prefix("rbxasset://").unwrap_or(family_json))?;
+    let raw = studio_server::assets::read_studio_file(family_json.strip_prefix("rbxasset://").unwrap_or(family_json))?;
     #[cfg(not(target_arch = "wasm32"))]
     let raw = {
-        let p = studio_core::assets::resolve(family_json, None)?;
+        let p = studio_server::assets::resolve(family_json, None)?;
         std::fs::read(p).ok()?
     };
     let j: serde_json::Value = serde_json::from_slice(&raw).ok()?;
@@ -72,13 +72,13 @@ fn face_path(family_json: &str, weight: u32, italic: bool) -> Option<std::path::
         #[cfg(target_arch = "wasm32")]
         let file = {
             let rel = id.strip_prefix("rbxasset://")?;
-            if studio_core::assets::read_studio_file(rel).is_none() {
+            if studio_server::assets::read_studio_file(rel).is_none() {
                 continue;
             }
             std::path::PathBuf::from(rel)
         };
         #[cfg(not(target_arch = "wasm32"))]
-        let Some(file) = studio_core::assets::resolve(id, None).filter(|p| p.is_file()) else { continue };
+        let Some(file) = studio_server::assets::resolve(id, None).filter(|p| p.is_file()) else { continue };
         let w = f.get("weight")?.as_u64()? as u32;
         let it = f.get("style")?.as_str()? == "italic";
         let cost = w.abs_diff(weight) + if it != italic { 1000 } else { 0 };
@@ -104,7 +104,7 @@ thread_local! {
 /// it wraps at). Lines are TextSize tall; widths round up.
 pub fn text_size(text: &str, size: f32, family_json: &str, weight: u32, italic: bool, width: f32) -> [f32; 2] {
     let legacy_scale = if family_json.ends_with("/LegacyArial.json") {
-        studio_core::mech::GUI_LEGACY_TEXT_SCALE
+        studio_server::mech::GUI_LEGACY_TEXT_SCALE
     } else {
         1.0
     };
@@ -129,7 +129,7 @@ pub fn text_size(text: &str, size: f32, family_json: &str, weight: u32, italic: 
         if !ms.faces.contains_key(&path) {
             let name = path.display().to_string();
             #[cfg(target_arch = "wasm32")]
-            let font_bytes = studio_core::assets::read_studio_file(&name).map(|b| b.as_ref().clone());
+            let font_bytes = studio_server::assets::read_studio_file(&name).map(|b| b.as_ref().clone());
             #[cfg(not(target_arch = "wasm32"))]
             let font_bytes = std::fs::read(&path).ok();
             if let Some(bytes) = font_bytes {
@@ -139,7 +139,7 @@ pub fn text_size(text: &str, size: f32, family_json: &str, weight: u32, italic: 
                 ms.fonts.set_measure_only(true);
                 let fam = FontFamily::Name(name.into());
                 let line = ms.fonts.with_pixels_per_point(1.0).row_height(&FontId::new(100.0, fam.clone())) / 100.0;
-                let em = studio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
+                let em = studio_server::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
                 ms.faces.insert(path.clone(), (fam, em));
             }
         }
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn edit_mode_text_service_get_text_bounds_async_works_for_plugins() {
-        let mut doc = studio_core::doc::Document::empty();
+        let mut doc = studio_server::doc::Document::empty();
         let ts = doc.dom.insert(doc.dom.root_ref(), rbx_dom_weak::InstanceBuilder::new("TextService"));
         let _ = ts;
         let rt = crate::studio_hooks::new_runtime().unwrap();

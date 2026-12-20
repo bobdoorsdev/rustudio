@@ -51,8 +51,8 @@ use std::sync::mpsc::Receiver;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
 
-use studio_core::log::{Level, LogLine};
-use studio_core::time::{Duration, Instant};
+use studio_server::log::{Level, LogLine};
+use studio_server::time::{Duration, Instant};
 use serde_json::{json, Value as J};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -193,7 +193,7 @@ pub(crate) struct BatchUploadOutcome {
 /// capture finishes, times out, or is cancelled.
 pub(crate) struct ProfileGuard {
     active: bool,
-    prev_cfg: studio_core::profiler::Config,
+    prev_cfg: studio_server::profiler::Config,
     was_paused: bool,
     scripts_changed: bool,
     prev_script_live: bool,
@@ -204,7 +204,7 @@ pub(crate) struct ProfileGuard {
 
 impl ProfileGuard {
     pub(crate) fn new(
-        prev_cfg: studio_core::profiler::Config,
+        prev_cfg: studio_server::profiler::Config,
         was_paused: bool,
         scripts_changed: bool,
         prev_script_live: bool,
@@ -237,13 +237,13 @@ impl ProfileGuard {
             studio_engine::script_profiler::set_live(self.prev_script_live);
             studio_engine::script_profiler::set_sample_hz(self.prev_sample_hz);
         }
-        studio_core::profiler::set_config(self.prev_cfg.clone());
+        studio_server::profiler::set_config(self.prev_cfg.clone());
         if self.was_paused {
-            studio_core::profiler::pause();
+            studio_server::profiler::pause();
         } else {
-            studio_core::profiler::resume();
+            studio_server::profiler::resume();
         }
-        studio_core::profiler::disable();
+        studio_server::profiler::disable();
     }
 }
 

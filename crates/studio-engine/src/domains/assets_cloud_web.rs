@@ -108,7 +108,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             let token = jobs.next;
             jobs.pending.insert(token, rx);
             drop(jobs);
-            let client = studio_core::assets::session_client();
+            let client = studio_server::assets::session_client();
             wasm_bindgen_futures::spawn_local(async move {
                 let downloader = client
                     .as_ref()
@@ -130,12 +130,12 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                             } else {
                                 Err("HTTP 401 (Unauthorized)".to_string())
                             }
-                        } else if let Some(b) = studio_core::studio_vfs::read_rbx_asset(id) {
+                        } else if let Some(b) = studio_server::studio_vfs::read_rbx_asset(id) {
                             Ok(b.as_ref().clone())
                         } else if let Some(d) = downloader {
                             match d.download_asset_or_public_async(id, None).await {
                                 Ok(b) => {
-                                    studio_core::studio_vfs::insert_rbx_asset(id, std::sync::Arc::new(b.clone()));
+                                    studio_server::studio_vfs::insert_rbx_asset(id, std::sync::Arc::new(b.clone()));
                                     Ok(b)
                                 }
                                 Err(e) => Err(studio_asset_error(id, &e.to_string())),
@@ -143,7 +143,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                         } else {
                             match studio_account::api::public_asset_async(id).await {
                                 Ok(b) => {
-                                    studio_core::studio_vfs::insert_rbx_asset(id, std::sync::Arc::new(b.clone()));
+                                    studio_server::studio_vfs::insert_rbx_asset(id, std::sync::Arc::new(b.clone()));
                                     Ok(b)
                                 }
                                 Err(e) => Err(studio_asset_error(id, &e.to_string())),
@@ -184,7 +184,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                     let id=match v? {
                         Value::Integer(n) if n>=0=>n as u64,
                         Value::Number(n) if n>=0. && n.is_finite()=>n as u64,
-                        Value::String(s)=>{let raw=s.to_string_lossy();studio_core::assets::asset_ref(&raw).map(|a|a.id).or_else(||raw.parse().ok()).ok_or_else(||rt_err("Unable to cast value to ContentId"))?},
+                        Value::String(s)=>{let raw=s.to_string_lossy();studio_server::assets::asset_ref(&raw).map(|a|a.id).or_else(||raw.parse().ok()).ok_or_else(||rt_err("Unable to cast value to ContentId"))?},
                         _=>return Err(rt_err("Unable to cast value to ContentId")),
                     };
                     ids.push(id);
@@ -206,8 +206,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             let response=(|| {
                 // Resolve offline pins before waiting for a session. Keep the
                 // normal worker, yield, decoding and insertion paths on a hit.
-                if studio_core::assets::offline() {
-                    let store = || studio_core::assets::local_assets_dir()
+                if studio_server::assets::offline() {
+                    let store = || studio_server::assets::local_assets_dir()
                         .ok_or_else(|| "HTTP 401 (Unauthorized)".to_string());
                     if let Read::Latest(asset) = &read {
                         let version = load::latest_version(&store()?, *asset)?;
@@ -254,12 +254,12 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         Ok(match result {
             Ok(Reply::Json(v))=>(true,Value::String(lua.create_string(v)?),None),
             Ok(Reply::Asset(bytes,id))=>{
-                if studio_core::fbx::is_fbx(&bytes) {
+                if studio_server::fbx::is_fbx(&bytes) {
                     let r=crate::runtime::ext::load_fbx(lua,id,&bytes)?;
                     return Ok((true,inst_value(lua,r)?,None));
                 }
-                let mut tmp=studio_core::doc::Document::decode(load::model_bytes(&bytes)).map_err(|e|rt_err(format!("Asset {id} could not be decoded: {e}")))?;
-                let roots = studio_core::doc::prune_model_dom(&mut tmp, false);
+                let mut tmp=studio_server::doc::Document::decode(load::model_bytes(&bytes)).map_err(|e|rt_err(format!("Asset {id} could not be decoded: {e}")))?;
+                let roots = studio_server::doc::prune_model_dom(&mut tmp, false);
                 let r=crate::runtime::ext::create_any(lua,"Model")?;
                 let mut w=world(lua)?;
                 for child in roots{tmp.transfer(child,&mut w.dm().dom,r);}
@@ -269,7 +269,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             },
             Err(e)=>match e.strip_prefix('\u{1}').and_then(|r|r.split_once('\u{1}')) {
                 Some((id,msg))=>{
-                    world(lua)?.output.push((studio_core::log::Level::Warn,format!("ContentId: rbxassetid://{id} failed due to: {msg}")));
+                    world(lua)?.output.push((studio_server::log::Level::Warn,format!("ContentId: rbxassetid://{id} failed due to: {msg}")));
                     (true,Value::Nil,Some(msg.to_string()))
                 }
                 None=>(true,Value::Nil,Some(e)),

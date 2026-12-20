@@ -25,10 +25,10 @@ use rbx_dom_weak::types::{Enum, NetAssetRef, Ref, SharedString, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
 
 use super::csg::{self, Poly, Shape};
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 use crate::ltypes::*;
-use studio_core::math::Xform;
-use studio_core::time::{Duration, Instant};
+use studio_server::math::Xform;
+use studio_server::time::{Duration, Instant};
 use studio_physics::physics_mesh::{self, PhysicalConfig};
 use crate::runtime::*;
 
@@ -104,7 +104,7 @@ fn shape_of_str(doc: &Document, r: Ref) -> Result<Shape, String> {
         return Ok(Shape::CornerWedge);
     }
     if doc::is_a(class, "Part") {
-        return Ok(match studio_render::scene::enum_u32(doc.prop(r, "Shape")) {
+        return Ok(match studio_renderer::scene::enum_u32(doc.prop(r, "Shape")) {
             Some(0) => Shape::Ball,
             Some(2) => Shape::Cylinder,
             Some(3) => Shape::Wedge,
@@ -116,18 +116,18 @@ fn shape_of_str(doc: &Document, r: Ref) -> Result<Shape, String> {
         return Ok(Shape::Block);
     }
     if doc::is_a(class, "PartOperation") {
-        let Some(id) = studio_core::mesh::union_mesh(doc, r).map(|m| m.id) else {
+        let Some(id) = studio_server::mesh::union_mesh(doc, r).map(|m| m.id) else {
             return Ok(Shape::Block);
         };
-        let off = studio_core::mesh_bvh::union_offset(&id);
-        return match studio_core::assets::mesh_colored_triangles(&id) {
+        let off = studio_server::mesh_bvh::union_offset(&id);
+        return match studio_server::assets::mesh_colored_triangles(&id) {
             Some(t) => Ok(Shape::ColoredMesh(t, off)),
             None => Err("CSG: Improperly formed or stored Union. Missing child data. (error -6)".into()),
         };
     }
     let mesh_id = if class == "MeshPart" {
-        studio_render::scene::content_string(doc.prop(r, "MeshId"))
-            .or_else(|| studio_render::scene::content_string(doc.prop(r, "MeshContent")))
+        studio_renderer::scene::content_string(doc.prop(r, "MeshId"))
+            .or_else(|| studio_renderer::scene::content_string(doc.prop(r, "MeshContent")))
     } else {
         return Err(UNKNOWN.to_string());
     };
@@ -135,8 +135,8 @@ fn shape_of_str(doc: &Document, r: Ref) -> Result<Shape, String> {
         // An empty MeshPart is its box.
         return Ok(Shape::Block);
     };
-    let off = studio_core::mesh_bvh::union_offset(&id);
-    match studio_core::assets::mesh_triangles(&id) {
+    let off = studio_server::mesh_bvh::union_offset(&id);
+    match studio_server::assets::mesh_triangles(&id) {
         Some(t) => Ok(Shape::Mesh(t, off)),
         None => Err("CSG: Improperly formed or stored Union. Missing child data. (error -6)".into()),
     }
@@ -147,8 +147,8 @@ fn polys_of_str(doc: &Document, r: Ref) -> Result<(Vec<Poly>, Xform), String> {
     if !doc::is_a(&class, "BasePart") || class == "Terrain" {
         return Err(UNKNOWN.to_string());
     }
-    let xf = studio_render::scene::xform_of(doc, r).ok_or_else(|| UNKNOWN.to_string())?;
-    let size = studio_render::scene::vec3_of(doc.prop(r, "Size")).unwrap_or(Vec3::ONE);
+    let xf = studio_renderer::scene::xform_of(doc, r).ok_or_else(|| UNKNOWN.to_string())?;
+    let size = studio_renderer::scene::vec3_of(doc.prop(r, "Size")).unwrap_or(Vec3::ONE);
     let shape = shape_of_str(doc, r)?;
     Ok((csg::part_polys(&shape, &xf, size, color_of(doc, r)), xf))
 }
@@ -213,7 +213,7 @@ fn piece_in_str(
     if out.len() > MAX_TRIS {
         return Err("CSG: Resulting mesh after simplification has triangle count above the supported 20k limit! (error -14)".into());
     }
-    let mesh = match studio_core::mesh::encode_solid_mesh_holder(&out) {
+    let mesh = match studio_server::mesh::encode_solid_mesh_holder(&out) {
         Ok(bytes) => UnionMeshBlob::SolidMesh(bytes),
         Err(_) => {
             let bytes = csg::csgmdl(&out).map_err(|_| {
@@ -447,7 +447,7 @@ fn csg_options(lua: &Lua, v: &Value) -> mlua::Result<Opts> {
                 want_bool(&val)?;
             }
             "UseDynamicConvexDecomposition" => {
-                world(lua)?.output.push((studio_core::log::Level::Warn, "UseDynamicConvexDecomposition is ignored because it is deprecated.".into()));
+                world(lua)?.output.push((studio_server::log::Level::Warn, "UseDynamicConvexDecomposition is ignored because it is deprecated.".into()));
             }
             _ => return Err(rt_err(format!("Key '{key}' is not a valid member of CSGOptions"))),
         }
@@ -493,7 +493,7 @@ fn csg_spawn(job: Box<dyn FnOnce() + Send>) {
                         g.recv()
                     };
                     let Ok(task) = task else { break };
-                    let _s = studio_core::bench::scope("csg_compute");
+                    let _s = studio_server::bench::scope("csg_compute");
                     #[cfg(test)]
                     CSG_SOLVED_OFF_MAIN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     task();
@@ -648,7 +648,7 @@ fn v3(v: &Value) -> Option<Vec3> {
 fn rand01() -> f32 {
     use std::cell::Cell;
     thread_local! {
-        static SEED: Cell<u64> = Cell::new(studio_core::time::SystemTime::now().duration_since(studio_core::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1);
+        static SEED: Cell<u64> = Cell::new(studio_server::time::SystemTime::now().duration_since(studio_server::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1);
     }
     SEED.with(|s| {
         let mut x = s.get();
@@ -691,7 +691,7 @@ fn fragment_sites(lua: &Lua, args: &MultiValue) -> mlua::Result<MultiValue> {
         if !d.class_of(part).is_some_and(|c| doc::is_a(&c, "BasePart")) {
             return Err(rt_err("GeometryService:GenerateFragmentSites: Parameter 1 must be a BasePart."));
         }
-        (studio_render::scene::xform_of(d, part).unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY }), studio_render::scene::vec3_of(d.prop(part, "Size")).unwrap_or(Vec3::ONE))
+        (studio_renderer::scene::xform_of(d, part).unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY }), studio_renderer::scene::vec3_of(d.prop(part, "Size")).unwrap_or(Vec3::ONE))
     };
     let opts = arg(args, 1);
     option_keys(&opts, &["SiteSpacing", "Origin", "Radius"])?;
@@ -859,7 +859,7 @@ fn mesh_part_from_snapshot(lua: &Lua, snap: &MainPropsSnapshot, fid: &Fid, p: Pi
         N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
     };
     let id = format!("rbxtemp://studio/geometry/mesh/{n}");
-    studio_core::assets::register_generated(&id, p.mesh.bytes().to_vec());
+    studio_server::assets::register_generated(&id, p.mesh.bytes().to_vec());
     let mut w = world(lua)?;
     let d = w.dm();
     let mut b = InstanceBuilder::new("MeshPart").with_name("MeshPart");
@@ -1023,7 +1023,7 @@ fn constraints_to_preserve(lua: &Lua, args: &MultiValue) -> mlua::Result<MultiVa
         let d = w.d();
         let boxes: Vec<(Ref, Xform, Vec3)> = dest
             .iter()
-            .filter_map(|r| Some((*r, studio_render::scene::xform_of(d, *r)?, studio_render::scene::vec3_of(d.prop(*r, "Size"))?)))
+            .filter_map(|r| Some((*r, studio_renderer::scene::xform_of(d, *r)?, studio_renderer::scene::vec3_of(d.prop(*r, "Size"))?)))
             .collect();
         let home = |p: Vec3| -> Option<Ref> {
             let mut best: Option<(Ref, f32)> = None;
@@ -1037,7 +1037,7 @@ fn constraints_to_preserve(lua: &Lua, args: &MultiValue) -> mlua::Result<MultiVa
             best.map(|b| b.0)
         };
         let touching = |other: Ref| -> Vec<Ref> {
-            let (Some(oxf), Some(os)) = (studio_render::scene::xform_of(d, other), studio_render::scene::vec3_of(d.prop(other, "Size"))) else { return Vec::new() };
+            let (Some(oxf), Some(os)) = (studio_renderer::scene::xform_of(d, other), studio_renderer::scene::vec3_of(d.prop(other, "Size"))) else { return Vec::new() };
             let grow = Vec3::splat(2.0 * (tolerance + 0.01));
             boxes.iter().filter(|(_, xf, s)| studio_physics::query_shapes::obb_obb(xf, *s + grow, &oxf, os)).map(|b| b.0).collect()
         };
@@ -1095,7 +1095,7 @@ fn constraints_to_preserve(lua: &Lua, args: &MultiValue) -> mlua::Result<MultiVa
                     if !atts.contains(&a) {
                         continue;
                     }
-                    let p = studio_core::attachment::world(d, a, true).map(|x| x.pos).unwrap_or(Vec3::ZERO);
+                    let p = studio_server::attachment::world(d, a, true).map(|x| x.pos).unwrap_or(Vec3::ZERO);
                     let h = home(p);
                     let mut row: Row = vec![("Attachment", a)];
                     if let Some(h) = h {
@@ -1257,15 +1257,15 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
                 let mut editable_mesh_id = None;
                 if !is_object_content {
                     if let Some(v) = d.prop(src, "MeshId") {
-                        if studio_core::doc::content_string(Some(v.clone()))
+                        if studio_server::doc::content_string(Some(v.clone()))
                             .is_some_and(|s| !s.is_empty())
                         {
                             list.push(("MeshId", v));
                         }
                     }
                 } else if let Some(v) = d.prop(src, "MeshId") {
-                    if studio_core::doc::content_string(Some(v.clone()))
-                        .is_some_and(|s| s.starts_with(studio_core::editable_source::MESH_OBJ_PREFIX))
+                    if studio_server::doc::content_string(Some(v.clone()))
+                        .is_some_and(|s| s.starts_with(studio_server::editable_source::MESH_OBJ_PREFIX))
                     {
                         editable_mesh_id = Some(v);
                     }
@@ -1283,7 +1283,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
                 w.dm().mark_prop(this, rbx_dom_weak::ustr("MeshId"));
             }
             crate::runtime::editable::link_like(src, this);
-            studio_render::skin::forget_lookup(this);
+            studio_renderer::skin::forget_lookup(this);
             Ok(MultiValue::new())
         }
         _ => Ok(MultiValue::new()),
@@ -1327,7 +1327,7 @@ fn ops_poll(lua: &Lua, id: u64) -> mlua::Result<MultiValue> {
                 Err(_) => Some(Err("CSG worker exited unexpectedly".into())),
             }
         } else {
-            match studio_core::sim_clock::job_recv(&job.rx) {
+            match studio_server::sim_clock::job_recv(&job.rx) {
                 Ok(v) => Some(v),
                 Err(mpsc::TryRecvError::Empty) => None,
                 Err(mpsc::TryRecvError::Disconnected) => Some(Err("CSG worker exited unexpectedly".into())),
@@ -1482,7 +1482,7 @@ pub fn encode_child_data(doc: &Document, parts: &[Ref], union_xf: Xform) -> Vec<
             .unwrap_or_default();
         if let Some(inst) = tmp.get_by_ref(clone_r) {
             if doc::is_a(inst.class.as_str(), "BasePart") {
-                let world_xf = studio_render::scene::xform_of(doc, orig_r)
+                let world_xf = studio_renderer::scene::xform_of(doc, orig_r)
                     .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
                 let local_xf = Xform {
                     pos: inv_rot * (world_xf.pos - union_xf.pos),
@@ -1501,7 +1501,7 @@ pub fn encode_child_data(doc: &Document, parts: &[Ref], union_xf: Xform) -> Vec<
         }
     }
     let mut out = Vec::new();
-    let _ = studio_core::doc::binary_to_writer(&mut out, &tmp, &roots);
+    let _ = studio_server::doc::binary_to_writer(&mut out, &tmp, &roots);
     out
 }
 
@@ -1513,7 +1513,7 @@ pub fn decode_separate_dom(doc: &Document, op: Ref) -> Result<rbx_dom_weak::Weak
     if !is_part_operation(doc, op) {
         return Err("Separate failed: instance is not a PartOperation".into());
     }
-    let bytes = studio_core::mesh::csg_child_data(doc, op)
+    let bytes = studio_server::mesh::csg_child_data(doc, op)
         .ok_or_else(|| "Separate failed: the union has no part data".to_string())?;
     let mut sub = Document::decode(&bytes)
         .map_err(|_| "Separate failed: the union has no part data".to_string())?;
@@ -1521,10 +1521,10 @@ pub fn decode_separate_dom(doc: &Document, op: Ref) -> Result<rbx_dom_weak::Weak
     if roots.is_empty() {
         return Err("Separate failed: the union has no part data".into());
     }
-    let op_xf = studio_render::scene::xform_of(doc, op)
+    let op_xf = studio_renderer::scene::xform_of(doc, op)
         .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
-    let op_size = studio_render::scene::vec3_of(doc.prop(op, "Size")).unwrap_or(Vec3::ONE);
-    let init_size = studio_render::scene::vec3_of(doc.prop(op, "InitialSize")).unwrap_or(op_size);
+    let op_size = studio_renderer::scene::vec3_of(doc.prop(op, "Size")).unwrap_or(Vec3::ONE);
+    let init_size = studio_renderer::scene::vec3_of(doc.prop(op, "InitialSize")).unwrap_or(op_size);
     let scale = Vec3::new(
         if init_size.x.abs() > 1e-5 { op_size.x / init_size.x } else { 1.0 },
         if init_size.y.abs() > 1e-5 { op_size.y / init_size.y } else { 1.0 },

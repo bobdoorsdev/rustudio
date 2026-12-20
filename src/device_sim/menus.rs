@@ -3,8 +3,8 @@
 //! neither) and the touch controls' help.
 
 use egui::{pos2, vec2, Align2, CornerRadius, FontId, Rect, RichText, Sense, Stroke};
-use studio_core::devices::{self, DeviceRef, FormButton};
-use studio_core::mech;
+use studio_server::devices::{self, DeviceRef, FormButton};
+use studio_server::mech;
 use studio_engine::theme;
 use studio_player::device_view::Scaling;
 
@@ -15,7 +15,7 @@ use super::{DeviceSim, Popup};
 /// and whether it should close (a pick, or a press outside it).
 pub fn show(ctx: &egui::Context, sim: &DeviceSim, anchor: Rect, max_height: f32) -> (Option<String>, bool) {
     let Some(which) = sim.popup else { return (None, false) };
-    let mobile = studio_core::studio_settings::mobile_ui();
+    let mobile = studio_server::studio_settings::mobile_ui();
     let right_aligned = !matches!(which, Popup::Devices);
     let pivot = if right_aligned { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
     let at = if right_aligned { anchor.right_bottom() + vec2(0.0, 4.0) } else { anchor.left_bottom() + vec2(0.0, 4.0) };

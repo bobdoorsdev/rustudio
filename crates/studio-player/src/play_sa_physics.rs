@@ -12,7 +12,7 @@ use studio_physics::humanoid::{FrameIn, Humanoid};
 use studio_physics::physics::{
     live, UnpredictedColliderDelta, UnpredictedColliderState,
 };
-use studio_render::scene::{vec3_of, xform_of};
+use studio_renderer::scene::{vec3_of, xform_of};
 
 const STEP: f32 = 1.0 / mech::SIM_HZ as f32;
 
@@ -579,7 +579,7 @@ impl CharacterSim {
         let transforms = &mut self.dynamic.transforms;
         let body = p.humanoid_body_handle(model);
         let needs_rest = body.is_none() || body != self.posed_on;
-        let key = studio_core::ukey!("Transform");
+        let key = studio_server::ukey!("Transform");
         let transform = |r| match doc.dom.get_by_ref(r)?.properties.get(&key)? {
             Variant::CFrame(cf) => Some(Xform::from_cframe(cf)),
             _ => None,

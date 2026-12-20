@@ -40,7 +40,7 @@ pub fn file() -> PathBuf {
     if let Some(p) = std::env::var_os("STUDIO_PLUGIN_SHORTCUTS") {
         return PathBuf::from(p);
     }
-    studio_core::paths::config().join("studio").join("plugin-shortcuts.json")
+    studio_server::paths::config().join("studio").join("plugin-shortcuts.json")
 }
 
 impl Shortcuts {

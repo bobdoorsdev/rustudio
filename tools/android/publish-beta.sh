@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds (unless --skip-build) and publishes a signed Android beta APK +
-# latest.json update manifest to web.studio.org (/opt/studio-web/android/).
+# latest.json update manifest to web.studio.org (/opt/studio-website/android/).
 
 # Usage:
 #   ./tools/android/publish-beta.sh --notes "Keyboard & updater fixes"
@@ -11,8 +11,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$(pwd)
 
-SSH_HOST="${STUDIO_WEB_HOST:-studio-web}"
-REMOTE_DIR="${STUDIO_ANDROID_REMOTE_DIR:-/opt/studio-web/android}"
+SSH_HOST="${STUDIO_WEB_HOST:-studio-website}"
+REMOTE_DIR="${STUDIO_ANDROID_REMOTE_DIR:-/opt/studio-website/android}"
 BASE_URL="${STUDIO_ANDROID_BASE_URL:-https://web.studio.org/android}"
 NOTES=""
 BUMP=1

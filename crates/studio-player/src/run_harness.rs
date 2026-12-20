@@ -1,7 +1,7 @@
 //! Timing, input and capture shared by Studio and the standalone player.
 
 use std::{path::PathBuf, time::Instant};
-use studio_core::{log::Level, mech};
+use studio_server::{log::Level, mech};
 use studio_engine::runtime::STACK_MARK;
 use crate::game::Game;
 
@@ -18,9 +18,9 @@ pub struct RunHarness {
     /// `--play`: start a Play session right after loading.
     pub start_play: bool,
     /// `--bench`: frame-time measurement.
-    pub bench: Option<studio_core::bench::Bench>,
+    pub bench: Option<studio_server::bench::Bench>,
     /// `--profile-capture OUT`: a profiler capture of `--seconds` written to OUT.
-    pub profile: Option<studio_core::profiler::cli::CliCapture>,
+    pub profile: Option<studio_server::profiler::cli::CliCapture>,
     /// `--camera x,y,z,yaw,pitch`: starting camera (degrees).
     pub camera: Option<[f32; 5]>,
     /// `--shots T1,T2,…`: a window and a viewport screenshot at each time
@@ -118,7 +118,7 @@ impl RunHarness {
     /// Advances `play_game_time` by one fixed-step frame without accumulating
     /// `f32` rounding drift (uses the exact `f64` `sim_clock` step when active).
     pub fn advance_play_game_time(&mut self, step: f32, fixed_dt: Option<f32>) {
-        let dt = match (fixed_dt, studio_core::sim_clock::dt_f64()) {
+        let dt = match (fixed_dt, studio_server::sim_clock::dt_f64()) {
             (Some(f), Some(exact)) if (step - f).abs() <= f32::EPSILON => exact,
             _ => f64::from(step),
         };
@@ -133,7 +133,7 @@ impl RunHarness {
                     return Some(t as f32);
                 }
             }
-            self.play_started.map(|t| studio_core::sim_clock::since(t).as_secs_f32())
+            self.play_started.map(|t| studio_server::sim_clock::since(t).as_secs_f32())
         } else {
             Some(self.unheld_now() - self.held)
         }
@@ -141,7 +141,7 @@ impl RunHarness {
 
     /// Seconds since start, holds included.
     pub fn unheld_now(&self) -> f32 {
-        studio_core::sim_clock::since(self.started).as_secs_f32()
+        studio_server::sim_clock::since(self.started).as_secs_f32()
     }
 }
 
@@ -192,7 +192,7 @@ impl RunHarness {
                 eprintln!("--result: can't write {}: {e}", out.display());
             }
         }
-        studio_core::telemetry::flush();
+        studio_server::telemetry::flush();
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -457,7 +457,7 @@ impl RunHarness {
                     for r in links {
                         dom.destroy(r);
                     }
-                    let copy = studio_core::doc::Document::from_play_dom(dom, String::new());
+                    let copy = studio_server::doc::Document::from_play_dom(dom, String::new());
                     match copy.encode_all(false).and_then(|b| std::fs::write(&place, b).map_err(|e| e.to_string())) {
                         Ok(()) => eprintln!("[place] {place}"),
                         Err(e) => eprintln!("save place failed: {e}"),
@@ -516,7 +516,7 @@ impl RunHarness {
                     eprintln!("log: can't write {}: {e}", out.display());
                 }
             }
-            studio_core::telemetry::flush();
+            studio_server::telemetry::flush();
             if multi {
                 self.shot_next += 1;
                 self.screenshot_requested = false;
@@ -556,7 +556,7 @@ impl RunHarness {
             // Edit-mode benchmark: turn the camera slowly so several views count.
             // (STUDIO_BENCH_STILL=1: the camera stays put, an idle editor)
             if !b.play && std::env::var_os("STUDIO_BENCH_STILL").is_none() {
-                game.cam.yaw += studio_core::mech::BENCH_TURN_DEG_PER_S.to_radians() * dt;
+                game.cam.yaw += studio_server::mech::BENCH_TURN_DEG_PER_S.to_radians() * dt;
                 game.cam.focus = game.cam.pos + game.cam.forward() * (game.cam.focus - game.cam.pos).length();
             }
             // Play benches count from Play's start (a live join can take a
@@ -1108,7 +1108,7 @@ impl Game {
                     })
                     .unwrap_or_default();
                 let size =
-                    studio_render::scene::vec3_of(self.doc.prop(r, "Size")).unwrap_or_default();
+                    studio_renderer::scene::vec3_of(self.doc.prop(r, "Size")).unwrap_or_default();
                 format!(
                     "{} n={n} size={size:.1} pos={pos:.1} vel={vel:.1} kids={kids:?}",
                     path.join(".")
@@ -1209,7 +1209,7 @@ mod tests {
             input: super::HarnessInput::default(),
             shot_after: None,
             log_out: None,
-            started: studio_core::time::Instant::now(),
+            started: studio_server::time::Instant::now(),
             screenshot: None,
             screenshot_requested: false,
             start_play: false,
@@ -1220,7 +1220,7 @@ mod tests {
             shot_next: 0,
             shot_lines: Vec::new(),
             from_play: true,
-            play_started: Some(studio_core::sim_clock::now()),
+            play_started: Some(studio_server::sim_clock::now()),
             play_game_time: None,
             frame_ms: Vec::new(),
             last_frame: None,

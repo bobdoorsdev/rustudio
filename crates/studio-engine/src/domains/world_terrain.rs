@@ -35,7 +35,7 @@ use rbx_dom_weak::types::Ref;
 use super::util::*;
 use crate::ltypes::*;
 use crate::runtime::*;
-use studio_core::terrain::{self, Voxels};
+use studio_server::terrain::{self, Voxels};
 
 #[path = "world_terrain_ops.rs"]
 mod ops;
@@ -281,7 +281,7 @@ fn region_transform_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) ->
             Some(rbx_dom_weak::types::Variant::BinaryString(b)) => AsRef::<[u8]>::as_ref(&b).to_vec(),
             _ => Vec::new(),
         };
-        studio_core::terrain_region::Region::from_smooth_grid(&grid, min, max)
+        studio_server::terrain_region::Region::from_smooth_grid(&grid, min, max)
             .map_err(|e| rt_err(format!("TerrainRegion:{name}: {e}")))?
     };
     let out = src.apply_transform(rot, size, sub);
@@ -582,7 +582,7 @@ fn slot_call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Resul
                             .d()
                             .prop(this, "MaterialColors")
                             .as_ref()
-                            .and_then(studio_core::terrain_mat::material_colors_bytes)
+                            .and_then(studio_server::terrain_mat::material_colors_bytes)
                         {
                             Some(b) => [b[m as usize * 3], b[m as usize * 3 + 1], b[m as usize * 3 + 2]],
                             None => terrain::material_color(m),

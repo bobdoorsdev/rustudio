@@ -18,7 +18,7 @@ use crate::{
     plugin_host::native::NativeHostCtx,
 };
 use glam::{EulerRot, Mat3, Quat, Vec3};
-use studio_core::{doc::Document, math::Xform};
+use studio_server::{doc::Document, math::Xform};
 use serde::Deserialize;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};

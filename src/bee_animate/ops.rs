@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{EulerRot, Mat3, Quat, Vec3};
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use serde::{Deserialize, Serialize};
 
 use crate::anim_editor::constants::TICK_FREQUENCY;
@@ -991,7 +991,7 @@ fn builtin_poses() -> Vec<SavedPose> {
 
 #[cfg(all(not(target_arch = "wasm32"), not(test)))]
 fn poses_path() -> std::path::PathBuf {
-    studio_core::paths::config()
+    studio_server::paths::config()
         .join("studio")
         .join("bee_animate_poses.json")
 }

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use studio_account::badges::{
     BadgeIconUpload, BadgesApi, CreateBadgeRequest, OrderingBin, PaymentSourceType,
 };
-use studio_core::time::Duration;
+use studio_server::time::Duration;
 use serde_json::{json, Value as J};
 
 use super::{Op, Step};

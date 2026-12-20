@@ -26,7 +26,7 @@ use super::ext::{abs_now, AbsBox};
 use super::{world, RunMode, Side, World};
 use mlua::{Lua, Value};
 use rbx_dom_weak::types::Ref;
-use studio_core::doc;
+use studio_server::doc;
 
 #[derive(Default)]
 pub struct ServerGui {

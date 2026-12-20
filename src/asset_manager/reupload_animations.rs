@@ -24,8 +24,8 @@ use rbx_dom_weak::types::{Content, ContentId, Ref, Variant};
 use rbx_dom_weak::{ustr, Ustr};
 use studio_account::cloud::{AssetUploadRequest, CloudApi, Endpoints};
 #[cfg(not(target_arch = "wasm32"))]
-use studio_core::assets::AssetRef;
-use studio_core::doc::{self, Document};
+use studio_server::assets::AssetRef;
+use studio_server::doc::{self, Document};
 use studio_engine::theme;
 
 use crate::app::Editor;
@@ -824,7 +824,7 @@ fn format_download_error(asset_id: u64, raw: &str) -> String {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn cache_uploaded_animation_disk(asset_id: u64, rbxm_bytes: &[u8]) {
-    let cache_path = studio_core::assets::cache_path(AssetRef {
+    let cache_path = studio_server::assets::cache_path(AssetRef {
         id: asset_id,
         version: None,
     });
@@ -832,8 +832,8 @@ fn cache_uploaded_animation_disk(asset_id: u64, rbxm_bytes: &[u8]) {
         let _ = std::fs::create_dir_all(parent);
     }
     if std::fs::write(&cache_path, rbxm_bytes).is_ok() {
-        studio_core::assets::forget_refusals();
-        studio_core::assets::content_track(&format!("rbxassetid://{asset_id}"), 2);
+        studio_server::assets::forget_refusals();
+        studio_server::assets::content_track(&format!("rbxassetid://{asset_id}"), 2);
     }
 }
 
@@ -913,7 +913,7 @@ fn run_reupload_batch(
     tx: Sender<BatchEvent>,
     notify: Arc<dyn Fn() + Send + Sync>,
 ) {
-    studio_core::assets::forget_refusals();
+    studio_server::assets::forget_refusals();
     let workers = REUPLOAD_CONCURRENCY.min(jobs.len().max(1));
     let queue = Arc::new(std::sync::Mutex::new(std::collections::VecDeque::from(jobs)));
     let mut handles = Vec::with_capacity(workers);
@@ -947,7 +947,7 @@ fn run_reupload_batch(
                             // + anonymous delivery for public animations).
                             match api.session.download_asset(id, None) {
                                 Ok(bytes) if !bytes.is_empty() => Ok(bytes),
-                                auth_err => match studio_core::assets::public_cached(id) {
+                                auth_err => match studio_server::assets::public_cached(id) {
                                     Ok(bytes) if !bytes.is_empty() => Ok((*bytes).clone()),
                                     pub_err => match auth_err {
                                         Err(e) => Err(e.0),
@@ -1050,9 +1050,9 @@ impl Editor {
         self.asset_manager.experience_rev = u64::MAX;
         self.asset_manager.navigate(super::Scope::Experience);
         if mobile {
-            studio_core::studio_settings::set_mobile_ui(true);
+            studio_server::studio_settings::set_mobile_ui(true);
         } else {
-            studio_core::studio_settings::set_mobile_ui(false);
+            studio_server::studio_settings::set_mobile_ui(false);
             self.ui
                 .panel_requests
                 .push((crate::app::Tab::AssetManager, Some(true)));
@@ -1246,7 +1246,7 @@ impl Editor {
                 }
                 let new_ids: Vec<u64> = id_map.values().copied().collect();
                 #[cfg(not(target_arch = "wasm32"))]
-                studio_core::assets::forget_refusals();
+                studio_server::assets::forget_refusals();
                 if self.game.assets.retry_ids(&new_ids) {
                     self.game.asset_gen += 1;
                 }
@@ -1320,10 +1320,10 @@ impl Editor {
         );
         let narrow = safe.width() < 640.0
             || safe.height() < 500.0
-            || studio_core::studio_settings::mobile_ui();
+            || studio_server::studio_settings::mobile_ui();
         let touch_sized = narrow
-            || studio_core::studio_settings::touch_device()
-            || studio_core::studio_settings::mobile_ui();
+            || studio_server::studio_settings::touch_device()
+            || studio_server::studio_settings::mobile_ui();
         let pad = if narrow { Vec2::new(12.0, 12.0) } else { Vec2::splat(40.0) };
         let max_size = (safe.size() - pad).max(Vec2::new(260.0, 220.0));
         let def_size = if narrow {
@@ -1697,7 +1697,7 @@ impl Editor {
                                                 .await
                                             {
                                                 Ok(u) => {
-                                                    studio_core::studio_vfs::insert_rbx_asset(
+                                                    studio_server::studio_vfs::insert_rbx_asset(
                                                         u.asset_id,
                                                         Arc::new(rbxm),
                                                     );

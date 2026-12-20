@@ -20,7 +20,7 @@ use studio_account::code_assist::{
     DEFAULT_RELATED_TRAILING_TOKENS, DEFAULT_REQUIRED_FILES, DEFAULT_REQUIRED_TOKENS,
     DEFAULT_TRAILING_TOKENS, slice_leading_tokens, slice_trailing_tokens,
 };
-use studio_core::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use studio_server::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use studio_engine::theme;
 
 use super::edit_ops;
@@ -933,7 +933,7 @@ impl CodeAssistManager {
     pub fn ensure_worker(
         &mut self,
         account_id: Option<u64>,
-        shared_client: Option<studio_core::assets::SharedClient>,
+        shared_client: Option<studio_server::assets::SharedClient>,
         enabled: bool,
         ctx: &egui::Context,
     ) {
@@ -965,7 +965,7 @@ impl CodeAssistManager {
     fn start_worker(
         &mut self,
         account_id: u64,
-        shared_client: Option<studio_core::assets::SharedClient>,
+        shared_client: Option<studio_server::assets::SharedClient>,
         ctx: egui::Context,
     ) {
         let Some(shared) = shared_client else {

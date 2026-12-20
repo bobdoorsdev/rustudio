@@ -20,8 +20,8 @@ use egui::{
     Align2, Color32, CornerRadius, Event, FontId, Id, Modifiers, MouseWheelUnit, Order,
     PointerButton, Pos2, Rect, Shape, Stroke, StrokeKind, TouchId, TouchPhase, Vec2,
 };
-use studio_core::studio_settings::{self as rs, VirtualMouseLayout};
-use studio_core::time::Instant;
+use studio_server::studio_settings::{self as rs, VirtualMouseLayout};
+use studio_server::time::Instant;
 use studio_engine::theme;
 
 use crate::android_bridge::{self, HapticKind};

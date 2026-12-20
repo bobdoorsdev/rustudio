@@ -114,7 +114,7 @@ pub(crate) struct GpuCanvasTarget {
 impl Drop for GpuCanvasTarget {
     fn drop(&mut self) {
         if self.world {
-            studio_render::world_gui::unregister_native(self.tex_id);
+            studio_renderer::world_gui::unregister_native(self.tex_id);
         }
         self.renderer.write().free_texture(&self.tex_id);
     }
@@ -151,7 +151,7 @@ impl GpuCanvasTarget {
             wgpu::FilterMode::Linear,
         );
         if world {
-            studio_render::world_gui::register_native(tex_id, texture.clone());
+            studio_renderer::world_gui::register_native(tex_id, texture.clone());
         }
         let job = Arc::new(GpuCanvasJob {
             tex_id,
@@ -640,9 +640,9 @@ pub(crate) fn render_world_passes(
         GpuCanvasBatch::encode_passes(passes, &rs.device, &rs.queue, &mut enc, resources, textures)
     });
     if !rendered.is_empty() {
-        studio_render::render_thread::perform(&rs.queue, vec![enc], None);
+        studio_renderer::render_thread::perform(&rs.queue, vec![enc], None);
         for id in rendered {
-            studio_render::world_gui::native_changed(id);
+            studio_renderer::world_gui::native_changed(id);
         }
     }
     missing

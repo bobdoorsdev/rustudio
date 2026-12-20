@@ -15,7 +15,7 @@ use mlua::{Lua, MultiValue, ObjectLike, Table, Value};
 use rbx_dom_weak::types::{Ref, Tags, Variant};
 use rbx_dom_weak::Ustr;
 use rustc_hash::{FxHashMap, FxHashSet};
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 
 use crate::runtime::*;
 
@@ -374,9 +374,9 @@ fn is_property_member(class: Ustr, key: Ustr) -> bool {
             .is_some_and(|r| r.not_scriptable)
         {
             false
-        } else if let Some(api) = studio_core::api::get() {
+        } else if let Some(api) = studio_server::api::get() {
             api.lookup(class.as_str(), key.as_str())
-                .is_some_and(|(_, mem)| mem.kind == studio_core::api::Kind::Property)
+                .is_some_and(|(_, mem)| mem.kind == studio_server::api::Kind::Property)
         } else {
             false
         };
@@ -407,7 +407,7 @@ fn prop_enum_type(class: Ustr, key: Ustr) -> Option<&'static str> {
                 })
             })
             .or_else(|| {
-                let api = studio_core::api::get()?;
+                let api = studio_server::api::get()?;
                 let (_, mem) = api.lookup(class.as_str(), key.as_str())?;
                 mem.value_type.as_ref().and_then(|(cat, name)| (cat == "Enum").then_some(name.as_str()))
             });
@@ -560,7 +560,7 @@ fn position_of(w: &World, r: Ref) -> Option<Vec3> {
     let inst = d.dom.get_by_ref(r)?;
     let cls = inst.class.as_str();
     if doc::is_a(cls, "BasePart") {
-        return studio_render::scene::xform_of(d, r).map(|x| x.pos);
+        return studio_renderer::scene::xform_of(d, r).map(|x| x.pos);
     }
     if doc::is_a(cls, "Model") {
         return Some(crate::runtime::model_pivot(w, r).pos);
@@ -571,7 +571,7 @@ fn position_of(w: &World, r: Ref) -> Option<Vec3> {
             _ => Vec3::ZERO,
         };
         let parent = inst.parent();
-        if let Some(pxf) = studio_render::scene::xform_of(d, parent) {
+        if let Some(pxf) = studio_renderer::scene::xform_of(d, parent) {
             return Some(pxf.pos + pxf.rot * local);
         }
         return Some(local);

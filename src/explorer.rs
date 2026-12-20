@@ -9,13 +9,13 @@ mod query;
 mod search;
 
 use std::collections::HashSet;
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 use egui::{Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use rbx_dom_weak::types::Ref;
 
 use crate::app::Editor;
-use studio_core::doc::{DocKind, Document};
+use studio_server::doc::{DocKind, Document};
 use crate::icons;
 use studio_engine::theme;
 
@@ -27,8 +27,8 @@ fn folder_icon_tint(inst: &rbx_dom_weak::Instance, dark: bool) -> Option<Color32
     if inst.class.as_str() != "Folder" {
         return None;
     }
-    let rgb = match inst.properties.get(&studio_core::doc::key("IconTint"))? {
-        rbx_types::Variant::Color3(c) => studio_core::doc::folder_icon_rgb(*c),
+    let rgb = match inst.properties.get(&studio_server::doc::key("IconTint"))? {
+        rbx_types::Variant::Color3(c) => studio_server::doc::folder_icon_rgb(*c),
         rbx_types::Variant::Color3uint8(c) => [c.r, c.g, c.b],
         _ => return None,
     };
@@ -51,9 +51,9 @@ const INDENT: f32 = 14.0;
 
 #[inline]
 fn explorer_row_h() -> f32 {
-    if studio_core::studio_settings::mobile_ui() {
+    if studio_server::studio_settings::mobile_ui() {
         MOBILE_ROW_H
-    } else if studio_core::studio_settings::touch_device() {
+    } else if studio_server::studio_settings::touch_device() {
         TOUCH_DESKTOP_ROW_H
     } else {
         ROW_H
@@ -274,7 +274,7 @@ impl ExplorerState {
         self.expand_ancestors(doc, r);
         self.renaming = Some((r, name));
         self.rename_select_all = true;
-        self.rename_grace = if studio_core::studio_settings::mobile_ui() { 8 } else { 2 };
+        self.rename_grace = if studio_server::studio_settings::mobile_ui() { 8 } else { 2 };
         self.scroll_to = Some(r);
         true
     }
@@ -469,7 +469,7 @@ impl Editor {
     }
 
     fn explorer_ui_inner(&mut self, ui: &mut egui::Ui) {
-        let _p = studio_core::bench::scope("explorer_build");
+        let _p = studio_server::bench::scope("explorer_build");
         // The keyboard belongs to the Explorer after a click in it.
         let panel = ui.max_rect();
         if let Some(p) = ui.input(|i| if i.pointer.any_pressed() { i.pointer.press_origin() } else { None }) {
@@ -591,10 +591,10 @@ impl Editor {
                 }
             }
         }
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let touch_multi = !mobile
             && (cfg!(any(target_os = "ios", target_os = "android"))
-                || studio_core::studio_settings::touch_device());
+                || studio_server::studio_settings::touch_device());
         if mobile && self.explorer.renaming.is_some() {
             // Pin the rename box at the top of Explorer on mobile so shrinking
             // the drawer above Android's soft keyboard never scrolls or unmounts
@@ -753,7 +753,7 @@ impl Editor {
             });
         }
         // Clearing the search keeps what was picked in it in view.
-        if studio_core::studio_settings::explorer_expand_selection()
+        if studio_server::studio_settings::explorer_expand_selection()
             && self.explorer.filter.trim().is_empty() && !self.explorer.last_filter.trim().is_empty() {
             let sel = self.game.doc.selection.clone();
             for &s in &sel {
@@ -786,7 +786,7 @@ impl Editor {
         let rows = match &self.explorer.rows_cache {
             Some((k, rows)) if *k == key => rows.clone(),
             _ => {
-                let _p = studio_core::bench::scope("explorer_rebuild");
+                let _p = studio_server::bench::scope("explorer_rebuild");
                 let (rows, forced, matches) = flatten(&self.game.doc, &self.explorer);
                 self.explorer.matches = matches;
                 let rows = std::rc::Rc::new(rows);
@@ -837,7 +837,7 @@ impl Editor {
                     && o.x <= left_third_x
                     && ui.ctx().layer_id_at(o) == Some(ui.layer_id())
             });
-        let touch_dev = mobile || studio_core::studio_settings::touch_device();
+        let touch_dev = mobile || studio_server::studio_settings::touch_device();
         let pointer_on_grip = touch_dev
             && ptr_down
             && ptr_origin.is_some_and(|o| {
@@ -907,8 +907,8 @@ impl Editor {
         });
         if dragging {
             ui.ctx().request_repaint();
-            if studio_core::studio_settings::mobile_ui()
-                || studio_core::studio_settings::touch_device()
+            if studio_server::studio_settings::mobile_ui()
+                || studio_server::studio_settings::touch_device()
             {
                 if let (Some(payload), Some(pos)) = (
                     egui::DragAndDrop::payload::<DragRefs>(ui.ctx()),
@@ -1153,10 +1153,10 @@ impl Editor {
         let selected = self.selection_contains(r);
         let expanded = self.explorer.expanded.contains(&r) || self.explorer.forced_open.contains(&r);
 
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let touch_multi = !mobile
             && (cfg!(any(target_os = "ios", target_os = "android"))
-                || studio_core::studio_settings::touch_device());
+                || studio_server::studio_settings::touch_device());
         let row_sense = if mobile {
             Sense::click()
         } else {
@@ -1209,7 +1209,7 @@ impl Editor {
                 let _ = resp.clone().on_hover_text(format!("Selected by {peer_name}"));
             }
         }
-        let touch_row = mobile || studio_core::studio_settings::touch_device();
+        let touch_row = mobile || studio_server::studio_settings::touch_device();
         let renaming = self.explorer.renaming.as_ref().is_some_and(|(rr, _)| *rr == r);
         // Script uncommitted draft indicator dot in Explorer.
         if matches!(class.as_str(), "Script" | "LocalScript" | "ModuleScript")
@@ -1537,7 +1537,7 @@ impl Editor {
 
         // Touch long-press on any Explorer row opens its context menu (works in
         // both Mobile UI and Desktop UI on touch devices).
-        let touch = mobile || studio_core::studio_settings::touch_device();
+        let touch = mobile || studio_server::studio_settings::touch_device();
         let inline_btn_down = eye.as_ref().is_some_and(|b| b.is_pointer_button_down_on())
             || plus.as_ref().is_some_and(|b| b.is_pointer_button_down_on())
             || mob_more.as_ref().is_some_and(|b| b.is_pointer_button_down_on())
@@ -1849,7 +1849,7 @@ impl Editor {
                     actions.push(RowAction::Action("export_bundle"));
                     ui.close();
                 }
-                for asset in studio_core::asset_import::exportable_assets_of(&self.game.doc, r) {
+                for asset in studio_server::asset_import::exportable_assets_of(&self.game.doc, r) {
                     if item(ui, asset.menu_label, true) {
                         actions.push(RowAction::ExportAssetFile(asset));
                         ui.close();
@@ -2017,13 +2017,13 @@ impl Editor {
                 }
             }
             RowAction::Insert(class, parent) => {
-                if studio_core::studio_settings::explorer_expand_selection() {
+                if studio_server::studio_settings::explorer_expand_selection() {
                     self.explorer.expanded.insert(parent);
                 }
                 self.insert_class(class, parent);
             }
             RowAction::InsertDialog(parent, at) => {
-                if studio_core::studio_settings::explorer_expand_selection() {
+                if studio_server::studio_settings::explorer_expand_selection() {
                     self.explorer.expanded.insert(parent);
                 }
                 self.open_insert_popup(parent, at);
@@ -2151,7 +2151,7 @@ enum RowAction {
     SaveSelection,
     ExportObj,
     ExportGltf,
-    ExportAssetFile(studio_core::asset_import::ExportableAsset),
+    ExportAssetFile(studio_server::asset_import::ExportableAsset),
     PublishAsPlugin,
     Action(&'static str),
     SelectChildren(Ref),
@@ -2175,7 +2175,7 @@ mod tests {
         let red = doc.insert(ws, InstanceBuilder::new("Folder"));
         let blue = doc.insert(ws, InstanceBuilder::new("Folder"));
         let tint = |d: &Document, r, dark| folder_icon_tint(d.dom.get_by_ref(r).unwrap(), dark);
-        let key = studio_core::doc::key("IconTint");
+        let key = studio_server::doc::key("IconTint");
         assert_eq!(tint(&doc, red, true), None);
         let old_icons = doc.icon_revision;
         doc.set_props("Tint", vec![
@@ -2258,7 +2258,7 @@ mod tests {
         assert!(flatten(&doc, &st).0.iter().any(|row| row.0 == blur));
         st.filter = "UIBlur".into();
         assert!(flatten(&doc, &st).2.contains(&blur));
-        assert!(studio_core::beta::check_publish(&doc).is_err());
+        assert!(studio_server::beta::check_publish(&doc).is_err());
     }
 
     #[test]
@@ -2399,7 +2399,7 @@ mod tests {
         use egui::{Event, PointerButton, TouchPhase};
         for mobile in [false, true] {
             let _ui_mode =
-                studio_core::studio_settings::override_ui_mode_for_thread(Some(mobile), Some(true));
+                studio_server::studio_settings::override_ui_mode_for_thread(Some(mobile), Some(true));
             let ctx = egui::Context::default();
             let mut harness = crate::app::Harness::test_empty();
             harness.no_plugins = true;
@@ -2459,7 +2459,7 @@ mod tests {
     #[test]
     fn touch_desktop_rows_match_show_rows_stride_without_bottom_gap() {
         let _ui_mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+            studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         assert_eq!(explorer_row_h(), TOUCH_DESKTOP_ROW_H);
 
         let ctx = egui::Context::default();
@@ -2522,7 +2522,7 @@ mod tests {
     #[test]
     fn context_menu_items_show_hover_and_align_with_submenus() {
         let _ui_mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
+            studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
 
         let ctx = egui::Context::default();
         theme::apply(&ctx);
@@ -2661,7 +2661,7 @@ mod tests {
     #[test]
     fn show_hidden_objects_refreshes_explorer_cache_and_lists_services() {
         let _ui_mode =
-            studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
+            studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
         let _prefs_off = crate::service_visibility::override_prefs_for_thread(Some(
             crate::service_visibility::Prefs::default(),
         ));

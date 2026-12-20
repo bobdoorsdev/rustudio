@@ -257,7 +257,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         .set_name("=studio.avatar.rules")
         .call(())?;
     let warnf = lua.create_function(|lua, msg: String| {
-        world(lua)?.output.push((studio_core::log::Level::Warn, msg));
+        world(lua)?.output.push((studio_server::log::Level::Warn, msg));
         Ok(())
     })?;
     lua.load(include_str!("avatar_aes.luau"))
@@ -281,7 +281,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         Ok(match web::poll_asset(job as u64) {
             None => MultiValue::from_iter([Value::Boolean(false)]),
             Some(Err(e)) => MultiValue::from_iter([Value::Nil, Value::String(lua.create_string(&e)?)]),
-            Some(Ok(bytes)) => match studio_core::doc::Document::decode(&bytes) {
+            Some(Ok(bytes)) => match studio_server::doc::Document::decode(&bytes) {
                 Err(e) => MultiValue::from_iter([Value::Nil, Value::String(lua.create_string(&e)?)]),
                 Ok(mut tmp) => {
                     let model = {
@@ -321,9 +321,9 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         }
         // (FFlagHumanoidApplyDescriptionErrorMessage, off in the player's
         // compiled-in defaults; Roblox's served client flags decide first)
-        let newer = studio_core::client_flags::current()
+        let newer = studio_server::client_flags::current()
             .and_then(|f| f.flag("HumanoidApplyDescriptionErrorMessage", 0))
-            .unwrap_or_else(|| studio_core::engine_flags::engine_variable("HumanoidApplyDescriptionErrorMessage") == Some("true"));
+            .unwrap_or_else(|| studio_server::engine_flags::engine_variable("HumanoidApplyDescriptionErrorMessage") == Some("true"));
         Ok(Some(if newer {
             "Humanoid::ApplyDescription() on a server-created Humanoid can only be called on the server"
         } else {
@@ -349,8 +349,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             wrap_bind,
             spawn_effect_played,
             spawn_effects_enabled,
-            studio_core::mech::SPAWN_EFFECT_LIFETIME_S,
-            studio_core::mech::SPAWN_EFFECT_DESTROY_DELAY_S,
+            studio_server::mech::SPAWN_EFFECT_LIFETIME_S,
+            studio_server::mech::SPAWN_EFFECT_DESTROY_DELAY_S,
             wrap_prepare,
             wrap_cage,
             wrap_target,
@@ -387,7 +387,7 @@ pub fn step(lua: &Lua, _dt: f64) -> mlua::Result<()> {
 mod tests {
     use crate::runtime::{RunMode, Runtime, World};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     /// OutfitChanged fires once per apply on each body part a removed Shirt /
     /// Pants covered, and on nothing when an apply leaves the clothing alone.

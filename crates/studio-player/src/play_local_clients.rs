@@ -13,16 +13,16 @@ use std::sync::{
     Arc, Condvar, Mutex,
 };
 use std::thread::{self, JoinHandle};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use egui::Rect;
 use rbx_dom_weak::types::Ref;
-use studio_core::log::LogLine;
+use studio_server::log::LogLine;
 use studio_engine::{
     gui::{GuiBox, GuiEvent},
     runtime::Side,
 };
-use studio_render::snapshot::{RenderSnapshot, SnapshotSource};
+use studio_renderer::snapshot::{RenderSnapshot, SnapshotSource};
 
 use crate::{
     game::{Game, GameHost, InputFlip},
@@ -211,7 +211,7 @@ pub(super) struct ClientMailbox {
     pub frames: Vec<ClientPublishedFrame>,
     pub log: Vec<LogLine>,
     pub scopes: Vec<(&'static str, f64, u64)>,
-    pub terrain_lod: Vec<studio_core::terrain::LodMesh>,
+    pub terrain_lod: Vec<studio_server::terrain::LodMesh>,
     pub joined: bool,
     pub disconnected: Option<String>,
     /// Highest display `frame_no` whose step has finished publishing.
@@ -248,7 +248,7 @@ impl JoinTracker {
         Vec<ClientPublishedFrame>,
         Vec<LogLine>,
         Vec<(&'static str, f64, u64)>,
-        Vec<studio_core::terrain::LodMesh>,
+        Vec<studio_server::terrain::LodMesh>,
     )> {
         let mut mb = mailbox.lock().ok()?;
         let should_wait = !wait_budget.is_zero()
@@ -356,7 +356,7 @@ impl PendingClientInput {
     }
 
     fn apply_frame(&mut self, game: &mut Game, frame: ClientInputFrame) {
-        studio_core::bench::set_lua_profiling(frame.profile_lua);
+        studio_server::bench::set_lua_profiling(frame.profile_lua);
         self.is_focused = frame.is_focused;
         self.needs_snapshot = frame.needs_snapshot;
         self.full_quality = frame.full_quality;
@@ -581,7 +581,7 @@ impl LocalClientWorker {
         Vec<ClientPublishedFrame>,
         Vec<LogLine>,
         Vec<(&'static str, f64, u64)>,
-        Vec<studio_core::terrain::LodMesh>,
+        Vec<studio_server::terrain::LodMesh>,
     )> {
         self.join_tracker.drain(&self.mailbox, &self.mailbox_ready, wait_budget)
     }
@@ -727,7 +727,7 @@ fn run_client_thread(
                 }
             }
             let received = {
-                let _wait = studio_core::profiler::scope("client_wait", studio_core::profiler::Cat::Script);
+                let _wait = studio_server::profiler::scope("client_wait", studio_server::profiler::Cat::Script);
                 cmd_rx.recv_timeout(wait)
             };
             match received {
@@ -811,19 +811,19 @@ fn run_client_thread(
         let dt = step_start
             .duration_since(last_step)
             .as_secs_f32()
-            .clamp(1.0 / 360.0, studio_core::mech::MAX_FRAME_DT);
+            .clamp(1.0 / 360.0, studio_server::mech::MAX_FRAME_DT);
         last_step = step_start;
 
         if joined {
-            if studio_core::profiler::active() {
-                use studio_core::profiler::{counter_unit, mark, Cat, Unit};
+            if studio_server::profiler::active() {
+                use studio_server::profiler::{counter_unit, mark, Cat, Unit};
                 counter_unit("Client step gap", Cat::Script, Unit::Ms, raw_gap_ms);
                 if raw_gap_ms >= CLIENT_STALL_MS {
                     mark("client_step_stall", Cat::Script);
                 }
             }
             if raw_gap_ms >= CLIENT_STALL_MS {
-                studio_core::bench::add("client_step_stalls", raw_gap_ms, 1);
+                studio_server::bench::add("client_step_stalls", raw_gap_ms, 1);
             }
         }
 
@@ -831,7 +831,7 @@ fn run_client_thread(
         let mut poll_assets_ms = 0.0f64;
         let mut tick_ms = 0.0f64;
         let step_result = {
-            let _scope = studio_core::bench::scope("client_step");
+            let _scope = studio_server::bench::scope("client_step");
             let t_poll = trace.then(Instant::now);
             game.poll_assets();
             if let Some(t) = t_poll {
@@ -859,12 +859,12 @@ fn run_client_thread(
                         .unwrap_or(false);
                     let want_snap = (pending.needs_snapshot || !source.has_captured()) && queue_has_room;
                     let frame = {
-                        let _cap = studio_core::bench::scope("client_capture");
+                        let _cap = studio_server::bench::scope("client_capture");
                         capture_client_frame(&mut game, &mut source, client_id, &name, want_snap)
                     };
                     let capture_ms = t_cap.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1000.0);
                     let log = std::mem::take(&mut game.log);
-                    let scopes = studio_core::bench::take_sections();
+                    let scopes = studio_server::bench::take_sections();
                     let terrain_lod = game.mesh_terrain_lod();
                     let step_secs = step_start.elapsed().as_secs_f32();
                     let t_mb = trace.then(Instant::now);
@@ -993,7 +993,7 @@ fn handle_cmd(
             audible,
             profile_lua,
         } => {
-            studio_core::bench::set_lua_profiling(profile_lua);
+            studio_server::bench::set_lua_profiling(profile_lua);
             if frame_no != 0 {
                 game.frame_no = frame_no;
             }
@@ -1036,10 +1036,10 @@ fn handle_cmd(
             let _ = reply.send(frame);
         }
         ClientCmd::TakeLuaProfile { reply } => {
-            let _ = reply.send(studio_core::bench::take_lua());
+            let _ = reply.send(studio_server::bench::take_lua());
         }
         ClientCmd::TakeApiProfile { reply } => {
-            let _ = reply.send(studio_core::bench::take_api());
+            let _ = reply.send(studio_server::bench::take_api());
         }
         ClientCmd::Shutdown => return true,
     }

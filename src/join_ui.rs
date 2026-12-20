@@ -3,10 +3,10 @@
 //! batches, time since the last data) so a slow join is visibly alive and a
 //! stuck one is visibly stuck.
 
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use egui::{Color32, RichText};
-use studio_net::live::JoinStage;
+use studio_network::live::JoinStage;
 
 use crate::app::Editor;
 use studio_engine::theme;

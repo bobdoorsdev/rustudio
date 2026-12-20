@@ -2,11 +2,11 @@
 //! script a call came from, an API site's key, and a VM's random seed.
 //!
 //! Each wrapper walks the stack and passes plain Rust data to
-//! `telemetry`, `bench` or `sim_clock` in studio-core.
+//! `telemetry`, `bench` or `sim_clock` in studio-server.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use studio_core::{bench, sim_clock, telemetry};
+use studio_server::{bench, sim_clock, telemetry};
 
 /// The script running now (its chunk name), from the Lua stack.
 pub fn current_script(lua: &mlua::Lua) -> String {
@@ -107,7 +107,7 @@ fn mix(base: u64, n: u64) -> u64 {
 /// Under STUDIO_DETERMINISTIC or --fixed-dt: gives this VM its seed base (one per Play side) and
 /// seeds its math.random from it. No-op on the wall clock.
 pub fn seed_vm(lua: &mlua::Lua, base: u64) {
-    if !(studio_core::deterministic() || sim_clock::on()) {
+    if !(studio_server::deterministic() || sim_clock::on()) {
         return;
     }
     lua.set_app_data(Seeds { base, n: 0 });
@@ -119,7 +119,7 @@ pub fn seed_vm(lua: &mlua::Lua, base: u64) {
 /// BrickColor.Random()): `fallback` on the wall clock, this VM's next seed
 /// under STUDIO_DETERMINISTIC or --fixed-dt.
 pub fn seed(lua: &mlua::Lua, fallback: u64) -> u64 {
-    if !(studio_core::deterministic() || sim_clock::on()) {
+    if !(studio_server::deterministic() || sim_clock::on()) {
         return fallback;
     }
     match lua.app_data_mut::<Seeds>() {

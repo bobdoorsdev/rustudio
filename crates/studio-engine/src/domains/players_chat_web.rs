@@ -91,10 +91,10 @@ pub fn poll(key: &str, job: Job) -> Poll {
     {
         crate::runtime::domains::spawn_io(move || {
             let r = (|| {
-                if !studio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
+                if !studio_server::assets::wait_for_session(std::time::Duration::from_secs(20)) {
                     return Err("HTTP 401 (Unauthorized)".to_string());
                 }
-                let shared = studio_core::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
+                let shared = studio_server::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
                 let guard = shared.lock().map_err(|_| "account busy".to_string())?;
                 let c = guard.as_ref().ok_or("HTTP 401 (Unauthorized)")?;
                 job(c)
@@ -138,7 +138,7 @@ pub fn poll_public(key: &str, job: PublicJob) -> Poll {
     #[cfg(not(target_arch = "wasm32"))]
     {
         crate::runtime::domains::spawn_io(move || {
-            let r = match studio_core::assets::session_client() {
+            let r = match studio_server::assets::session_client() {
                 Some(shared) => match shared.lock() {
                     Ok(guard) => job(guard.as_ref()),
                     Err(_) => job(None),
@@ -158,7 +158,7 @@ mod wasm_jobs {
     use super::*;
 
     fn session_cookie() -> Option<String> {
-        studio_core::assets::session_client()
+        studio_server::assets::session_client()
             .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|cl| cl.session.downloader().cookie_value())))
     }
 
@@ -413,8 +413,8 @@ mod wasm_jobs {
     pub fn identity(uid: i64) -> Job {
         Box::pin(async move {
             let u = get_json(&format!("https://users.roblox.com/v1/users/{uid}"), false).await?;
-            let now_days = studio_core::time::SystemTime::now()
-                .duration_since(studio_core::time::UNIX_EPOCH)
+            let now_days = studio_server::time::SystemTime::now()
+                .duration_since(studio_server::time::UNIX_EPOCH)
                 .map(|d| d.as_secs() as i64 / 86400)
                 .unwrap_or(0);
             let age = u["created"].as_str().and_then(days_of).map(|d| (now_days - d).max(0)).unwrap_or(0);
@@ -681,8 +681,8 @@ pub fn name_from_user_id(id: i64) -> PublicJob {
 pub fn identity(uid: i64) -> Job {
     Box::new(move |c| {
         let u = get_json(c, &format!("https://users.roblox.com/v1/users/{uid}"))?;
-        let now_days = studio_core::time::SystemTime::now()
-            .duration_since(studio_core::time::UNIX_EPOCH)
+        let now_days = studio_server::time::SystemTime::now()
+            .duration_since(studio_server::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as i64 / 86400)
             .unwrap_or(0);
         let age = u["created"].as_str().and_then(days_of).map(|d| (now_days - d).max(0)).unwrap_or(0);

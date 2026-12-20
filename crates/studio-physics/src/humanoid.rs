@@ -11,7 +11,7 @@
 
 use glam::{Mat3, Vec3};
 
-use studio_core::body::State;
+use studio_server::body::State;
 
 // ---------------------------------------------------------------- constants
 

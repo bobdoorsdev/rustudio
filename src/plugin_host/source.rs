@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use rbx_dom_weak::types::Ref;
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
-use studio_core::core_scripts::Bytecode;
+use studio_server::core_scripts::Bytecode;
 
 /// A decoded plugin model: its instance tree plus any ProtectedString Luau
 /// bytecode extracted from `Source` properties (built-in plugins ship compiled
@@ -145,7 +145,7 @@ impl PluginSource {
 /// Decodes a Studio built-in plugin `.rbxm` (ProtectedString Luau bytecode
 /// sources, embedded HASH / SIGN signature chunks stripped).
 pub fn read_builtin_file(path: &Path) -> Result<PluginModel, String> {
-    let patch = studio_core::core_scripts::read(path)?;
+    let patch = studio_server::core_scripts::read(path)?;
     Ok(PluginModel {
         dom: Arc::new(patch.dom),
         bytecode: Arc::new(patch.bytecode),
@@ -194,11 +194,11 @@ pub fn builtin_dir_order(dir: &Path, filter: Option<&[String]>) -> Result<Vec<Pl
 /// preserving any `ProtectedString` Luau bytecode in binary `.rbxm` files.
 fn decode_model_parts(bytes: &[u8]) -> Result<(WeakDom, HashMap<Ref, Bytecode>), String> {
     if bytes.starts_with(b"<roblox!") {
-        if let Ok(patch) = studio_core::core_scripts::decode(bytes) {
+        if let Ok(patch) = studio_server::core_scripts::decode(bytes) {
             return Ok((patch.dom, patch.bytecode));
         }
     }
-    let dom = studio_core::doc::Document::decode(bytes)?;
+    let dom = studio_server::doc::Document::decode(bytes)?;
     Ok((dom, HashMap::new()))
 }
 
@@ -365,7 +365,7 @@ pub fn studio_suite_plugins_dir() -> Option<PathBuf> {
                 }
             }
         }
-        let data = studio_core::paths::data().join("studio").join("plugins");
+        let data = studio_server::paths::data().join("studio").join("plugins");
         if data.is_dir() {
             return Some(data);
         }

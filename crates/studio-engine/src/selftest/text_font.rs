@@ -14,7 +14,7 @@
 use crate::runtime::{RunMode, Runtime, Side, World};
 use rbx_dom_weak::types::{Font, FontStyle, FontWeight};
 use rbx_dom_weak::InstanceBuilder;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Runs `src` as a client LocalScript with a child TextLabel `L` that has
 /// only a stored FontFace (as a place file from Studio has it).
@@ -65,7 +65,7 @@ fn source_sans() -> Font {
 /// what studio measured for Legacy in Play).
 #[test]
 fn font_reads_from_stored_font_face() {
-    let has_fonts = studio_core::assets::resolve("rbxasset://fonts/families/SourceSansPro.json", None)
+    let has_fonts = studio_server::assets::resolve("rbxasset://fonts/families/SourceSansPro.json", None)
         .is_some_and(|p| p.is_file());
     let out = run(
         source_sans(),

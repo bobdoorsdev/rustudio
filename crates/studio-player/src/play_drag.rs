@@ -25,8 +25,8 @@ thread_local! {
 
 /// The face normal of `part`'s box nearest the point `p`.
 fn face_normal(d: &Document, part: Ref, p: Vec3) -> Vec3 {
-    let Some(x) = studio_render::scene::xform_of(d, part) else { return Vec3::Y };
-    let h = studio_render::scene::vec3_of(d.prop(part, "Size")).unwrap_or(Vec3::ONE) * 0.5;
+    let Some(x) = studio_renderer::scene::xform_of(d, part) else { return Vec3::Y };
+    let h = studio_renderer::scene::vec3_of(d.prop(part, "Size")).unwrap_or(Vec3::ONE) * 0.5;
     let l = x.rot.transpose() * (p - x.pos) / h.max(Vec3::splat(1e-4));
     let a = l.abs();
     if a.x >= a.y && a.x >= a.z {
@@ -59,7 +59,7 @@ impl Game {
                 Variant::Ref(c) if c.is_some() => c,
                 _ => return None,
             };
-            studio_render::scene::xform_of(d, c)
+            studio_renderer::scene::xform_of(d, c)
         });
         cam.unwrap_or_else(|| studio_engine::ltypes::look_at(fallback.0, fallback.0 + fallback.1, Vec3::Y))
     }
@@ -118,8 +118,8 @@ impl Game {
                 let Some((hit_ref, hit)) = p.hit else { return };
                 let Some(part) = self.drag_s(p.side, hit_ref) else { return };
                 let Some(det) = drag::detector_for(&self.doc, part) else { return };
-                let reach = studio_render::scene::f32_of(self.doc.prop(det, "MaxActivationDistance")).unwrap_or(32.0);
-                if let (Some(at), Some(x)) = (self.character_pos_for_drag(), studio_render::scene::xform_of(&self.doc, part)) {
+                let reach = studio_renderer::scene::f32_of(self.doc.prop(det, "MaxActivationDistance")).unwrap_or(32.0);
+                if let (Some(at), Some(x)) = (self.character_pos_for_drag(), studio_renderer::scene::xform_of(&self.doc, part)) {
                     if (x.pos - at).length() > reach {
                         return;
                     }
@@ -180,7 +180,7 @@ impl Game {
                     Some(Variant::Ref(r)) if r.is_some() && cd.exists(r) => Some(r),
                     _ => None,
                 })?;
-            return studio_render::scene::xform_of(cd, root).map(|xf| xf.pos);
+            return studio_renderer::scene::xform_of(cd, root).map(|xf| xf.pos);
         }
         None
     }
@@ -229,8 +229,8 @@ impl Game {
                 let Some((hit_ref, hit)) = p.hit else { return };
                 let Some(part) = self.drag_s(p.side, hit_ref) else { return };
                 let Some(det) = drag::detector_for(&self.doc, part) else { return };
-                let reach = studio_render::scene::f32_of(self.doc.prop(det, "MaxActivationDistance")).unwrap_or(32.0);
-                if let (Some(at), Some(x)) = (self.character_pos_for_drag(), studio_render::scene::xform_of(&self.doc, part)) {
+                let reach = studio_renderer::scene::f32_of(self.doc.prop(det, "MaxActivationDistance")).unwrap_or(32.0);
+                if let (Some(at), Some(x)) = (self.character_pos_for_drag(), studio_renderer::scene::xform_of(&self.doc, part)) {
                     if (x.pos - at).length() > reach {
                         return;
                     }
@@ -303,8 +303,8 @@ impl Game {
             return;
         };
         let Some(det) = drag::detector_for(&self.doc, part) else { return };
-        let reach = studio_render::scene::f32_of(self.doc.prop(det, "MaxActivationDistance")).unwrap_or(32.0);
-        if let (Some(at), Some(x)) = (self.character_pos_for_drag(), studio_render::scene::xform_of(&self.doc, part)) {
+        let reach = studio_renderer::scene::f32_of(self.doc.prop(det, "MaxActivationDistance")).unwrap_or(32.0);
+        if let (Some(at), Some(x)) = (self.character_pos_for_drag(), studio_renderer::scene::xform_of(&self.doc, part)) {
             if (x.pos - at).length() > reach + 4.0 {
                 return;
             }

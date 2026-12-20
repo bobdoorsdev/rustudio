@@ -612,7 +612,7 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
         // (the in-game menu's buttons and tabs are Builder Sans Medium)
         ("builder-sans-medium", "BuilderSans-Medium.otf", FontFamily::Name("medium".into())),
     ] {
-        if let Some(bytes) = studio_core::assets::read_studio_file(&format!("content/fonts/{file}")) {
+        if let Some(bytes) = studio_server::assets::read_studio_file(&format!("content/fonts/{file}")) {
             defs.font_data.insert(
                 key.into(),
                 Arc::new(egui::FontData::from_owned(bytes.as_ref().clone())),
@@ -625,7 +625,7 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
         ("builder-mono", "BuilderMono-Regular.otf", FontFamily::Monospace),
         ("builder-mono-bold", "BuilderMono-Bold.otf", FontFamily::Name("mono-bold".into())),
     ] {
-        if let Some(bytes) = studio_core::assets::read_studio_file(&format!("content/fonts/{file}")) {
+        if let Some(bytes) = studio_server::assets::read_studio_file(&format!("content/fonts/{file}")) {
             defs.font_data.insert(
                 key.into(),
                 Arc::new(egui::FontData::from_owned(bytes.as_ref().clone())),
@@ -759,10 +759,10 @@ mod tests {
 
     #[test]
     fn proportional_and_monospace_fall_back_to_cjk_font() {
-        let has_studio_cjk = studio_core::default_scripts::studio_dir()
+        let has_studio_cjk = studio_server::default_scripts::studio_dir()
             .map(|s| s.join("PlatformContent/pc/fonts/NotoSansCJKjp-Regular.otf").is_file())
             .unwrap_or(false);
-        let has_sys_cjk = studio_core::platform::cjk_fallback_font_file().is_some();
+        let has_sys_cjk = studio_server::platform::cjk_fallback_font_file().is_some();
         if !has_studio_cjk && !has_sys_cjk {
             return;
         }

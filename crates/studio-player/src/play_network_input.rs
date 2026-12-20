@@ -8,7 +8,7 @@ use studio_engine::runtime::{BindKind, PlayPeer};
 
 pub(super) type Schemas = Vec<(Ref, Vec<(String, Kind, Val)>)>;
 
-fn map_instance(value: &mut Val, refs: &studio_core::RefMap) {
+fn map_instance(value: &mut Val, refs: &studio_server::RefMap) {
     if let Val::Inst(r) = value {
         *r = refs.get(r).copied().unwrap_or_else(Ref::none);
     }
@@ -67,7 +67,7 @@ pub(super) fn import(rt: &Runtime, map: &RepMap, mut schemas: Schemas) {
     controls::import_schemas(&rt.lua, &schemas, &map.s2c);
 }
 
-fn to_wire(input: &mut InputFrame, refs: &studio_core::RefMap) {
+fn to_wire(input: &mut InputFrame, refs: &studio_server::RefMap) {
     input.actions.retain_mut(|(id, _)| {
         let Some(&wire) = refs.get(id) else { return false };
         *id = wire;
@@ -346,7 +346,7 @@ mod tests {
         let mut host = Game::new(None);
         let dt = 1.0 / 60.;
         host.fixed_dt = Some(dt);
-        studio_core::authority::set_server(&mut host.doc);
+        studio_server::authority::set_server(&mut host.doc);
         host.start_play_multi(0, &mut (), false, None);
         for i in 0..2 {
             assert_eq!(host.add_play_slot(&mut (), true), Some(i));
@@ -584,7 +584,7 @@ mod tests {
         let mut host = Game::new(None);
         let dt = 1.0 / 60.0;
         host.fixed_dt = Some(dt);
-        studio_core::authority::set_server(&mut host.doc);
+        studio_server::authority::set_server(&mut host.doc);
         host.start_play_multi(0, &mut (), false, None);
         assert_eq!(host.add_play_slot(&mut (), true), Some(0));
         host.server_front();
@@ -622,7 +622,7 @@ mod tests {
         let mut host = Game::new(None);
         let dt = 1.0 / 60.0;
         host.fixed_dt = Some(dt);
-        studio_core::authority::set_server(&mut host.doc);
+        studio_server::authority::set_server(&mut host.doc);
         host.start_play_multi(0, &mut (), false, None);
         let ctx = egui::Context::default();
         // Host runs 200 ticks BEFORE the guest joins (simulating CoreScripts init delay).

@@ -20,11 +20,11 @@ use egui::{
 use glam::Vec3;
 use rbx_dom_weak::types::{Attributes, Ref, UniqueId, Variant};
 use rbx_dom_weak::ustr;
-use studio_core::doc::{self, Document};
-use studio_core::math::Xform;
-use studio_core::time::{SystemTime, UNIX_EPOCH};
+use studio_server::doc::{self, Document};
+use studio_server::math::Xform;
+use studio_server::time::{SystemTime, UNIX_EPOCH};
 use studio_engine::{theme, ti};
-use studio_render::camera::Camera;
+use studio_renderer::camera::Camera;
 use serde::{Deserialize, Serialize};
 
 /// Attribute key storing the serialized JSON array of [`PartComment`]s on an
@@ -416,7 +416,7 @@ pub fn adornee_offset_from_world_pos(
             return pivot.inverse().apply(world_pos).to_array();
         }
     } else if doc::is_a(class, "Attachment") {
-        if let Some(xf) = studio_core::attachment::world(doc, target, true) {
+        if let Some(xf) = studio_server::attachment::world(doc, target, true) {
             return xf.inverse().apply(world_pos).to_array();
         }
     }
@@ -448,7 +448,7 @@ pub fn workspace_annotation_world_pos(doc: &Document, ann_ref: Ref) -> Option<Ve
         }
     }
     if doc::is_a(class, "Attachment") {
-        if let Some(xf) = studio_core::attachment::world(doc, target, true) {
+        if let Some(xf) = studio_server::attachment::world(doc, target, true) {
             return Some(xf.apply(offset));
         }
     }
@@ -770,7 +770,7 @@ pub fn world_anchor_for(doc: &Document, target: Ref, local_offset: Option<[f32; 
     }
 
     if doc::is_a(class, "Attachment") {
-        let xf = studio_core::attachment::world(doc, target, true)?;
+        let xf = studio_server::attachment::world(doc, target, true)?;
         return Some(match local_offset {
             Some(off) => xf.apply(Vec3::from_array(off)),
             None => xf.pos + Vec3::Y * DEFAULT_PIN_LIFT,

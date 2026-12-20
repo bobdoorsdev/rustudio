@@ -3,7 +3,7 @@
 
 use rbx_dom_weak::InstanceBuilder;
 
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use crate::runtime::{RunMode, Runtime, World};
 
 pub fn run_with(src: &str, setup: impl FnOnce(&mut Document), steps: usize) -> String {
@@ -392,16 +392,16 @@ print(pcall(function() return GS:CreateBasicMeshPart(Enum.BasicMeshPartShape.Cap
 fn union_survey() {
     use rbx_dom_weak::types::Variant;
     let path = std::env::var("RS_UNION_SURVEY").unwrap();
-    let d = studio_core::doc::Document::open(std::path::Path::new(&path)).unwrap();
+    let d = studio_server::doc::Document::open(std::path::Path::new(&path)).unwrap();
     let mut n = 0;
     for r in d.subtree(d.dom.root_ref()) {
         let Some(c) = d.class_of(r) else { continue };
-        if !studio_core::doc::is_a(&c, "PartOperation") {
+        if !studio_server::doc::is_a(&c, "PartOperation") {
             continue;
         }
-        let Some(m) = studio_core::mesh::union_mesh(&d, r) else { continue };
-        let Some(bytes) = studio_core::assets::generated(&m.id) else { continue };
-        let Ok(md) = studio_core::mesh::parse(&bytes) else { continue };
+        let Some(m) = studio_server::mesh::union_mesh(&d, r) else { continue };
+        let Some(bytes) = studio_server::assets::generated(&m.id) else { continue };
+        let Ok(md) = studio_server::mesh::parse(&bytes) else { continue };
         let v = |k: &str| match d.prop(r, k) {
             Some(Variant::Vector3(v)) => format!("{:.3},{:.3},{:.3}", v.x, v.y, v.z),
             _ => "-".into(),
@@ -418,7 +418,7 @@ fn union_survey() {
 }
 
 /// Runs `src`, then hands back the world's document.
-fn run_doc(src: &str, steps: usize) -> (String, studio_core::doc::Document) {
+fn run_doc(src: &str, steps: usize) -> (String, studio_server::doc::Document) {
     let mut d = Document::new_place();
     let sss = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
     let s = d.dom.insert(sss, InstanceBuilder::new("Script").with_name("T").with_property("Source", src.to_string()));
@@ -497,12 +497,12 @@ print("parts", #workspace:GetPartBoundsInBox(CFrame.new(3.5,12.5,0),Vector3.new(
     assert!(out.contains("ray GS 13.00 GS 12.00 miss BP 13.00"), "{out}");
     assert!(out.contains("parts 1"), "{out}");
 
-    let check = |doc: &mut studio_core::doc::Document, label: &str| {
+    let check = |doc: &mut studio_server::doc::Document, label: &str| {
         let ws = doc.workspace().unwrap();
-        let find = |doc: &studio_core::doc::Document, n: &str| doc.find_named(ws, n).unwrap();
+        let find = |doc: &studio_server::doc::Document, n: &str| doc.find_named(ws, n).unwrap();
         let gs = find(doc, "GS");
         let bp = find(doc, "BP");
-        let draw = |r| studio_render::scene::part_draw(doc, doc.dom.get_by_ref(r).unwrap()).unwrap().draw.xf.pos;
+        let draw = |r| studio_renderer::scene::part_draw(doc, doc.dom.get_by_ref(r).unwrap()).unwrap().draw.xf.pos;
         assert!((draw(gs) - Vec3::new(1.0, 10.5, 0.0)).length() < 1e-3, "{label}: drawn at {:?}", draw(gs));
         assert!((draw(bp) - Vec3::new(41.0, 10.5, 0.0)).length() < 1e-3, "{label}: centred union drawn at {:?}", draw(bp));
         // 1-stud cubes dropped on it: x 2.5 lands on its top (13); x -2.6
@@ -510,18 +510,18 @@ print("parts", #workspace:GetPartBoundsInBox(CFrame.new(3.5,12.5,0),Vector3.new(
         // catch it at 12); with Box fidelity x 3.4 lands on the box top.
         // (Default fidelity is a convex decomposition: it rounds the
         // geometry's outer corners, as for MeshParts.)
-        let drop = |doc: &mut studio_core::doc::Document, x: f32| {
+        let drop = |doc: &mut studio_server::doc::Document, x: f32| {
             doc.dom.insert(ws, InstanceBuilder::new("Part").with_name("Drop")
                 .with_property("Size", rbx_dom_weak::types::Vector3::new(1.0, 1.0, 1.0))
-                .with_property("CFrame", studio_core::math::Xform { pos: Vec3::new(x, 16.0, 0.0), rot: glam::Mat3::IDENTITY }.to_cframe()))
+                .with_property("CFrame", studio_server::math::Xform { pos: Vec3::new(x, 16.0, 0.0), rot: glam::Mat3::IDENTITY }.to_cframe()))
         };
-        let settle = |doc: &mut studio_core::doc::Document, cubes: &[rbx_dom_weak::types::Ref]| -> Vec<f32> {
+        let settle = |doc: &mut studio_server::doc::Document, cubes: &[rbx_dom_weak::types::Ref]| -> Vec<f32> {
             let mut p = studio_physics::physics::Physics::new(doc);
             for _ in 0..120 {
                 p.sync(doc);
                 p.step(doc, 1.0 / 60.0);
             }
-            let ys = cubes.iter().map(|c| studio_render::scene::xform_of(doc, *c).unwrap().pos.y).collect();
+            let ys = cubes.iter().map(|c| studio_renderer::scene::xform_of(doc, *c).unwrap().pos.y).collect();
             doc.remove(cubes);
             ys
         };
@@ -538,7 +538,7 @@ print("parts", #workspace:GetPartBoundsInBox(CFrame.new(3.5,12.5,0),Vector3.new(
     let mut doc = doc;
     check(&mut doc, "made");
     let bytes = doc.encode_all(false).unwrap();
-    let mut back = studio_core::doc::Document::from_place_bytes(&bytes, "reload".into()).unwrap();
+    let mut back = studio_server::doc::Document::from_place_bytes(&bytes, "reload".into()).unwrap();
     check(&mut back, "reloaded");
 }
 
@@ -762,7 +762,7 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     use glam::{Mat3, Vec3};
     use rbx_dom_weak::types::{Color3uint8, Variant, Vector3};
     use rbx_dom_weak::ustr;
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
     use super::ops;
 
     let make_part = |doc: &mut Document, parent: rbx_dom_weak::types::Ref, name: &str, pos: Vec3, size: Vec3, rgb: [u8; 3]| {
@@ -791,14 +791,14 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     assert_eq!(name_of(&doc, u).as_deref(), Some("Union"));
     assert!(doc.dom.get_by_ref(a).is_none());
     assert!(doc.dom.get_by_ref(b).is_none());
-    let u_size = studio_render::scene::vec3_of(doc.prop(u, "Size")).unwrap();
+    let u_size = studio_renderer::scene::vec3_of(doc.prop(u, "Size")).unwrap();
     assert!((u_size - Vec3::new(6.0, 4.0, 4.0)).length() < 1e-3, "u_size={u_size}");
 
     // Verify nested multi-color preservation: union the Red+Blue union with a Green part.
     let c = make_part(&mut doc, ws, "GreenBox", Vec3::new(-2.0, 2.0, 0.0), Vec3::new(4.0, 4.0, 4.0), [0, 255, 0]);
     let u2 = ops::doc_union(&mut doc, &[u, c]).expect("nested union");
-    let mesh_id = studio_core::mesh::union_mesh(&doc, u2).unwrap().id;
-    let tris = studio_core::assets::mesh_colored_triangles(&mesh_id).unwrap();
+    let mesh_id = studio_server::mesh::union_mesh(&doc, u2).unwrap().id;
+    let tris = studio_server::assets::mesh_colored_triangles(&mesh_id).unwrap();
     let has_red = tris.iter().any(|(_, col)| col.is_some_and(|x| x[0] > 0.9 && x[1] < 0.1 && x[2] < 0.1));
     let has_blue = tris.iter().any(|(_, col)| col.is_some_and(|x| x[2] > 0.9 && x[0] < 0.1 && x[1] < 0.1));
     let has_green = tris.iter().any(|(_, col)| col.is_some_and(|x| x[1] > 0.9 && x[0] < 0.1 && x[2] < 0.1));
@@ -831,10 +831,10 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     }
     let ra = sep_by_name["RedBox"];
     let rb = sep_by_name["BlueBox"];
-    let ra_xf = studio_render::scene::xform_of(&doc, ra).unwrap();
-    let rb_xf = studio_render::scene::xform_of(&doc, rb).unwrap();
-    let ra_sz = studio_render::scene::vec3_of(doc.prop(ra, "Size")).unwrap();
-    let rb_sz = studio_render::scene::vec3_of(doc.prop(rb, "Size")).unwrap();
+    let ra_xf = studio_renderer::scene::xform_of(&doc, ra).unwrap();
+    let rb_xf = studio_renderer::scene::xform_of(&doc, rb).unwrap();
+    let ra_sz = studio_renderer::scene::vec3_of(doc.prop(ra, "Size")).unwrap();
+    let rb_sz = studio_renderer::scene::vec3_of(doc.prop(rb, "Size")).unwrap();
     // Original local offsets were (-1,0,0) and (+1,0,0); scaled 2x -> (-2,0,0) and (+2,0,0);
     // rotated +90° around Y -> (0,0,+2) and (0,0,-2) relative to new_pos!
     assert!((ra_xf.pos - (new_pos + Vec3::new(0.0, 0.0, 2.0))).length() < 1e-3, "ra_pos={}", ra_xf.pos);
@@ -858,7 +858,7 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     assert_eq!(name_of(&doc, neg).as_deref(), Some("NegativePart"));
 
     // Verify NegateOperation visual rendering parity: translucent red, no vertex colors, no shadow light.
-    let neg_draw = studio_render::scene::part_draw(&doc, doc.dom.get_by_ref(neg).unwrap()).unwrap();
+    let neg_draw = studio_renderer::scene::part_draw(&doc, doc.dom.get_by_ref(neg).unwrap()).unwrap();
     assert!(neg_draw.draw.alpha <= 0.5 + 1e-5, "neg alpha={}", neg_draw.draw.alpha);
     assert!(neg_draw.draw.color[0] > neg_draw.draw.color[1] * 2.0, "neg color={:?}", neg_draw.draw.color);
     assert!(!neg_draw.mesh_asset.as_ref().unwrap().vertex_colors);
@@ -867,7 +867,7 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     // Passing [neg, solid] (negative FIRST) still subtracts neg from solid!
     let carved = ops::doc_union(&mut doc, &[neg, solid]).expect("carved union");
     assert_eq!(doc.class_of(carved).as_deref(), Some("UnionOperation"));
-    let carved_sz = studio_render::scene::vec3_of(doc.prop(carved, "Size")).unwrap();
+    let carved_sz = studio_renderer::scene::vec3_of(doc.prop(carved, "Size")).unwrap();
     assert!((carved_sz - Vec3::new(2.0, 4.0, 4.0)).length() < 1e-3, "carved_sz={carved_sz}");
 
     // Separating carved brings back Solid + NegativePart; negating NegativePart un-negates back to Cutter!
@@ -885,7 +885,7 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     let inter = ops::doc_intersect(&mut doc, &[ia, ib]).expect("intersect");
     assert_eq!(doc.class_of(inter).as_deref(), Some("IntersectOperation"));
     assert_eq!(name_of(&doc, inter).as_deref(), Some("Intersection"));
-    let inter_sz = studio_render::scene::vec3_of(doc.prop(inter, "Size")).unwrap();
+    let inter_sz = studio_renderer::scene::vec3_of(doc.prop(inter, "Size")).unwrap();
     assert!((inter_sz - Vec3::new(2.0, 4.0, 4.0)).length() < 1e-3, "inter_sz={inter_sz}");
 
     let far1 = make_part(&mut doc, ws, "Far1", Vec3::new(100.0, 0.0, 0.0), Vec3::splat(2.0), [255, 255, 255]);
@@ -904,14 +904,14 @@ fn editor_solid_modeling_union_negate_intersect_separate_and_undo() {
     assert!(n_sep.iter().all(|&r| doc.class_of(r).as_deref() == Some("NegateOperation")));
 
     // 6. SmoothingAngle live mesh smoothing test.
-    let mut cube_mesh = studio_core::mesh::parse(&super::csg::csgmdl(
+    let mut cube_mesh = studio_server::mesh::parse(&super::csg::csgmdl(
         &super::csg::triangles(&super::csg::part_polys(&super::csg::Shape::Block, &Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY }, Vec3::splat(2.0), [1.0; 3]))
             .into_iter()
             .map(|(t, c)| (t.map(|p| p.as_vec3()), c))
             .collect::<Vec<_>>(),
     ).unwrap()).unwrap();
     let sharp = cube_mesh.normals[0];
-    studio_core::mesh::apply_smoothing_angle(&mut cube_mesh, 100.0);
+    studio_server::mesh::apply_smoothing_angle(&mut cube_mesh, 100.0);
     assert!((cube_mesh.normals[0] - sharp).length() > 0.3, "expected smoothed cube corner normal, got {:?}", cube_mesh.normals[0]);
 }
 
@@ -1077,8 +1077,8 @@ fn editor_union_serializes_modern_solid_mesh_holder_for_roblox_publish() {
     use glam::{Mat3, Vec3};
     use rbx_dom_weak::types::{Color3uint8, Enum, Variant, Vector3};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
-    use studio_core::math::Xform;
+    use studio_server::doc::Document;
+    use studio_server::math::Xform;
 
     let mut doc = Document::new_place();
     let ws = doc.workspace().unwrap();
@@ -1115,7 +1115,7 @@ fn editor_union_serializes_modern_solid_mesh_holder_for_roblox_publish() {
     };
     assert_eq!(&holder.data()[..2], &[0x03, 0x01]);
     assert_eq!(&holder.data()[14..23], b"SolidMesh");
-    let mesh = studio_core::mesh::parse(holder.data()).expect("SolidMeshHolder parses");
+    let mesh = studio_server::mesh::parse(holder.data()).expect("SolidMeshHolder parses");
     assert!(!mesh.positions.is_empty());
     assert_eq!(mesh.colors.len(), mesh.positions.len());
     assert!(
@@ -1144,8 +1144,8 @@ fn editor_non_manifold_corner_union_falls_back_to_tangent_complete_mesh_data2() 
     use glam::{Mat3, Vec3};
     use rbx_dom_weak::types::{Color3uint8, Variant, Vector3};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
-    use studio_core::math::Xform;
+    use studio_server::doc::Document;
+    use studio_server::math::Xform;
 
     let mut doc = Document::new_place();
     let ws = doc.workspace().unwrap();
@@ -1179,10 +1179,10 @@ fn editor_non_manifold_corner_union_falls_back_to_tangent_complete_mesh_data2() 
         other => panic!("non-manifold union should fall back to MeshData2, got {other:?}"),
     };
     assert!(
-        !studio_core::mesh::csgmdl_missing_tangents(md2.data()),
+        !studio_server::mesh::csgmdl_missing_tangents(md2.data()),
         "fallback MeshData2 must include tangents"
     );
-    let parsed = studio_core::mesh::parse(md2.data()).expect("fallback MeshData2 parses");
+    let parsed = studio_server::mesh::parse(md2.data()).expect("fallback MeshData2 parses");
     assert!(!parsed.positions.is_empty());
     assert!(parsed.projection_tags.iter().all(|&t| (1..=6).contains(&t)));
 }

@@ -25,7 +25,7 @@ editor's own text.
 Read straight from the Studio install at run time (read only, never
 copied; found as `STUDIO_STUDIO_DIR`, else the folder the content link
 points into, else the copy studio downloads on first run from Roblox's
-deployment CDN into `~/.local/share/studio/studio` (`crates/studio-core/src/studio_content.rs`),
+deployment CDN into `~/.local/share/studio/studio` (`crates/studio-server/src/studio_content.rs`),
 else `~/.local/share/studio/studio`):
 
 | File in the game's folder | Used for |
@@ -42,7 +42,7 @@ else `~/.local/share/studio/studio`):
 
 Studio's rules and default values (camera speed settings, the fly speed-up
 rule, wheel zoom, snap increments) are written into studio's own code; no
-Studio code is copied. Tuning values in `crates/studio-core/src/mech.rs`
+Studio code is copied. Tuning values in `crates/studio-server/src/mech.rs`
 (camera speed, wheel step, field of view, snap increments, part defaults,
 theme colours, R15 hip height, resting height, jump apex, fall time, and walk
 speed) are based on observed Studio behaviour and measurements taken by

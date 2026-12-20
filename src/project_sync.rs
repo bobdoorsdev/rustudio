@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use rbx_dom_weak::types::Ref;
 use rbx_dom_weak::ustr;
 
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 use crate::project::{self, Origin, Reader, Snap};
 
 #[path = "project_write.rs"]
@@ -386,7 +386,7 @@ impl ProjectState {
             }
         }
         let since = self.pending_since?;
-        if since.elapsed().as_millis() < studio_core::mech::PROJECT_DEBOUNCE_MS as u128 {
+        if since.elapsed().as_millis() < studio_server::mech::PROJECT_DEBOUNCE_MS as u128 {
             return None;
         }
         self.pending_since = None;

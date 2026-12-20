@@ -1,6 +1,6 @@
 //! Shared GPU mipmap generator (render-pass `textureLoad` polyphase box filter).
 //!
-//! Used by both `egui-wgpu` (native GUI / 3D FX mipmaps) and `studio-render`
+//! Used by both `egui-wgpu` (native GUI / 3D FX mipmaps) and `studio-renderer`
 //! (3D part textures, SurfaceAppearance maps, emissive masks, and MaterialArrays).
 //! Using `textureLoad` with exact polyphase weights handles non-power-of-two
 //! (NPOT) dimensions without dropping odd edge texels, works on every wgpu

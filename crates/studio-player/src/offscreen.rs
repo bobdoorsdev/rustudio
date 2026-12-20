@@ -149,7 +149,7 @@ pub fn run<A: eframe::App>(
     let frame = rs.as_ref().map(|rs| target(rs, size));
     let mut app = make(&ctx, rs.clone());
     let start = Instant::now();
-    let sim_start = studio_core::sim_clock::now();
+    let sim_start = studio_server::sim_clock::now();
     // STUDIO_HEADLESS_HZ: another display rate (a 144 Hz monitor's vsync).
     let hz = std::env::var("STUDIO_HEADLESS_HZ")
         .ok()
@@ -160,15 +160,15 @@ pub fn run<A: eframe::App>(
     let mut next = Instant::now();
     let mut events: Vec<egui::Event> = vec![egui::Event::WindowFocused(true)];
     loop {
-        let egui_time = if studio_core::sim_clock::on() {
-            studio_core::sim_clock::since(sim_start).as_secs_f64()
+        let egui_time = if studio_server::sim_clock::on() {
+            studio_server::sim_clock::since(sim_start).as_secs_f64()
         } else {
             start.elapsed().as_secs_f64()
         };
         let mut raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, points)),
             time: Some(egui_time),
-            predicted_dt: studio_core::sim_clock::dt().unwrap_or_else(|| period.as_secs_f32()),
+            predicted_dt: studio_server::sim_clock::dt().unwrap_or_else(|| period.as_secs_f32()),
             max_texture_side: font_limit,
             focused: true,
             events: std::mem::take(&mut events),
@@ -219,8 +219,8 @@ pub fn run<A: eframe::App>(
             let screen = egui_wgpu::ScreenDescriptor { size_in_pixels: size, pixels_per_point: ppp };
             // (egui shows the viewport texture the frame drew: its commands
             // are submitted first)
-            studio_render::render_thread::wait();
-            let encode = studio_core::bench::scope("offscreen_egui_encode");
+            studio_renderer::render_thread::wait();
+            let encode = studio_server::bench::scope("offscreen_egui_encode");
             let mut renderer = rs.renderer.write();
             for (id, deltas) in &textures_delta.set {
                 for delta in deltas {
@@ -248,8 +248,8 @@ pub fn run<A: eframe::App>(
             let commands = enc.finish();
             drop(encode);
             {
-                let _submit = studio_core::bench::scope("offscreen_egui_submit");
-                studio_render::gpu_timing::submit_finished(&rs.device, &rs.queue, "gpu: egui (offscreen)", extra.into_iter().chain([commands]));
+                let _submit = studio_server::bench::scope("offscreen_egui_submit");
+                studio_renderer::gpu_timing::submit_finished(&rs.device, &rs.queue, "gpu: egui (offscreen)", extra.into_iter().chain([commands]));
             }
             for id in &textures_delta.free {
                 renderer.free_texture(id);
@@ -268,7 +268,7 @@ pub fn run<A: eframe::App>(
                 // Wall time waiting for this submission, including driver
                 // callbacks and queue contention. GPU timestamps measure a
                 // different interval and must not be added to this one.
-                let _wait = studio_core::bench::scope("offscreen_gpu_wait");
+                let _wait = studio_server::bench::scope("offscreen_gpu_wait");
                 let _ = rs.device.poll(wgpu::PollType::wait_indefinitely());
             }
         } else {
@@ -289,7 +289,7 @@ pub fn run<A: eframe::App>(
         if opts.paced {
             // RunService:setThrottleFramerateEnabled(true): at most APP_THROTTLE_FPS.
             let step = if studio_engine::runtime::THROTTLE_FRAMERATE.load(std::sync::atomic::Ordering::Relaxed) {
-                period.max(Duration::from_secs_f32(1.0 / studio_core::mech::APP_THROTTLE_FPS))
+                period.max(Duration::from_secs_f32(1.0 / studio_server::mech::APP_THROTTLE_FPS))
             } else {
                 period
             };
@@ -308,7 +308,7 @@ pub fn run<A: eframe::App>(
 /// The interactive window presents in mailbox mode (Settings > studio >
 /// Performance > Presentation, `STUDIO_PERF_PRESENT=fifo` forces Fifo).
 pub fn interactive_mailbox() -> bool {
-    studio_core::studio_settings::performance_value("present") != "fifo"
+    studio_server::studio_settings::performance_value("present") != "fifo"
 }
 
 pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
@@ -349,13 +349,13 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
             // driver before WARP, its only DX12 adapter. The vendored
             // egui-wgpu tries the next one when a device can't be made.
             setup.native_adapter_selector = Some(std::sync::Arc::new(|adapters, surface| {
-                let ranked = studio_render::gpu_caps::rank_adapters(adapters, surface);
+                let ranked = studio_renderer::gpu_caps::rank_adapters(adapters, surface);
                 #[cfg(target_os = "android")]
                 if egui_wgpu::wgpu::Backends::from_env().is_none() {
                     let mut skipped: Option<(String, &'static str)> = None;
                     for adapter in ranked {
                         let info = adapter.get_info();
-                        if let Some(reason) = studio_render::gpu_caps::android_vulkan_blocklist_reason(&info) {
+                        if let Some(reason) = studio_renderer::gpu_caps::android_vulkan_blocklist_reason(&info) {
                             skipped.get_or_insert((info.name, reason));
                             continue;
                         }
@@ -379,19 +379,19 @@ pub fn wgpu_options(bench_mode: bool) -> egui_wgpu::WgpuConfiguration {
                 // Only what the adapter offers (gpu_caps.rs): unchanged on a
                 // capable GPU; OpenGL's 16 texture units, WARP's limits and
                 // the like get the renderer's reduced binding set.
-                d.required_limits = studio_render::gpu_caps::required_limits(&adapter.limits());
+                d.required_limits = studio_renderer::gpu_caps::required_limits(&adapter.limits());
                 // Studio HBAO writes its full-resolution R8 visibility UAV.
                 d.required_features |= adapter.features() & egui_wgpu::wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
                 // Hardware per-fragment depth clamping for sun shadow cascades
                 // (prevents giant parts like Baseplate from clipping out of cascade 0).
                 d.required_features |= adapter.features() & egui_wgpu::wgpu::Features::DEPTH_CLIP_CONTROL;
                 // STUDIO_GPU_TIMING: timestamp queries (gpu_timing.rs).
-                d.required_features |= studio_render::gpu_timing::features(adapter.features());
+                d.required_features |= studio_renderer::gpu_timing::features(adapter.features());
                 // The driver's pipeline cache, kept between runs (Vulkan;
                 // pipeline_cache.rs): a second start skips the shader compiles
                 // of its first. Skipped on PowerVR / low-limit Android Vulkan
                 // drivers whose pipeline-cache IO crashes on launch.
-                if !studio_render::gpu_caps::skip_pipeline_cache(&adapter.get_info(), &adapter.limits()) {
+                if !studio_renderer::gpu_caps::skip_pipeline_cache(&adapter.get_info(), &adapter.limits()) {
                     d.required_features |= adapter.features() & egui_wgpu::wgpu::Features::PIPELINE_CACHE;
                 }
                 // GPU memory in blocks sized for memory use (8-64 MB), not

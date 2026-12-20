@@ -919,17 +919,17 @@ pub fn call(lua: &Lua, class: &str, name: &str, this: Ref, args: &MultiValue) ->
 
 /// Decodes an image asset referenced by ContentId (`rbxtemp://`, `rbxassetid://`,
 /// `rbxasset://`, or file path) into RGBA8 pixels + dimensions.
-fn load_heightmap_image(id: &str) -> Result<studio_core::texture::Rgba, String> {
+fn load_heightmap_image(id: &str) -> Result<studio_server::texture::Rgba, String> {
     if id.is_empty() {
         return Err("Empty asset id".into());
     }
-    let bytes = if let Some(g) = studio_core::assets::generated(id) {
+    let bytes = if let Some(g) = studio_server::assets::generated(id) {
         g
     } else if let Some(b) = {
         #[cfg(target_arch = "wasm32")]
         {
             id.strip_prefix("rbxasset://")
-                .and_then(studio_core::assets::read_studio_file)
+                .and_then(studio_server::assets::read_studio_file)
                 .or_else(|| {
                     crate::plugin_store::web_fs::read(std::path::Path::new(id))
                         .map(std::sync::Arc::new)
@@ -937,7 +937,7 @@ fn load_heightmap_image(id: &str) -> Result<studio_core::texture::Rgba, String> 
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            studio_core::assets::content_blocking(id)
+            studio_server::assets::content_blocking(id)
                 .ok()
                 .or_else(|| std::fs::read(id).ok().map(std::sync::Arc::new))
         }
@@ -946,7 +946,7 @@ fn load_heightmap_image(id: &str) -> Result<studio_core::texture::Rgba, String> 
     } else {
         return Err(format!("Could not load image {id}"));
     };
-    studio_core::texture::decode(&bytes).map_err(|e| format!("Invalid image {id}: {e}"))
+    studio_server::texture::decode(&bytes).map_err(|e| format!("Invalid image {id}: {e}"))
 }
 
 /// `HeightmapImporterService` methods used by Studio's built-in TerrainEditor:
@@ -1011,10 +1011,10 @@ pub(super) fn heightmap_call(
                 .ok_or_else(|| rt_err(format!("HeightmapImporterService:{name}: Region3 expected")))?;
             let hm_id = arg_string(args, 2).unwrap_or_default();
             let cm_id = arg_string(args, 3).unwrap_or_default();
-            let grass = studio_core::terrain::material_index("Grass").unwrap_or(2);
+            let grass = studio_server::terrain::material_index("Grass").unwrap_or(2);
             let default_mat = if name == "ImportHeightmap" {
                 opt_ud::<studio_engine::ltypes::LEnumItem>(&argv(args, 4))
-                    .and_then(|e| studio_core::terrain::material_index(&e.name))
+                    .and_then(|e| studio_server::terrain::material_index(&e.name))
                     .unwrap_or(grass)
             } else {
                 match argv(args, 4) {
@@ -1025,8 +1025,8 @@ pub(super) fn heightmap_call(
             };
             let hm_img = load_heightmap_image(&hm_id).map_err(rt_err)?;
             let cm_img = if cm_id.is_empty() { None } else { load_heightmap_image(&cm_id).ok() };
-            let lo = (rg.min / studio_core::terrain::VOXEL).round().as_ivec3().to_array();
-            let hi = (rg.max / studio_core::terrain::VOXEL).round().as_ivec3().to_array();
+            let lo = (rg.min / studio_server::terrain::VOXEL).round().as_ivec3().to_array();
+            let hi = (rg.max / studio_server::terrain::VOXEL).round().as_ivec3().to_array();
             let size = [0, 1, 2].map(|k| (hi[k] - lo[k]).max(1));
 
             let terrain_ref = {
@@ -1052,19 +1052,19 @@ pub(super) fn heightmap_call(
                         w.terrain_edit = Some((r, v));
                         match w.d().prop(terrain_ref, "SmoothGrid") {
                             Some(rbx_dom_weak::types::Variant::BinaryString(b)) => {
-                                studio_core::terrain::Voxels::decode(AsRef::<[u8]>::as_ref(&b))
-                                    .unwrap_or_else(|_| studio_core::terrain::Voxels::empty())
+                                studio_server::terrain::Voxels::decode(AsRef::<[u8]>::as_ref(&b))
+                                    .unwrap_or_else(|_| studio_server::terrain::Voxels::empty())
                             }
-                            _ => studio_core::terrain::Voxels::empty(),
+                            _ => studio_server::terrain::Voxels::empty(),
                         }
                     }
                 } else {
                     match w.d().prop(terrain_ref, "SmoothGrid") {
                         Some(rbx_dom_weak::types::Variant::BinaryString(b)) => {
-                            studio_core::terrain::Voxels::decode(AsRef::<[u8]>::as_ref(&b))
-                                .unwrap_or_else(|_| studio_core::terrain::Voxels::empty())
+                            studio_server::terrain::Voxels::decode(AsRef::<[u8]>::as_ref(&b))
+                                .unwrap_or_else(|_| studio_server::terrain::Voxels::empty())
                         }
-                        _ => studio_core::terrain::Voxels::empty(),
+                        _ => studio_server::terrain::Voxels::empty(),
                     }
                 }
             };

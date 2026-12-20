@@ -4,7 +4,7 @@ use rbx_dom_weak::InstanceBuilder;
 
 use super::set_async_beta;
 use crate::runtime::{RunMode, Runtime, World};
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Runs `src` as a server Script in a new place for a few frames; the output.
 fn run(src: &str) -> String {
@@ -190,9 +190,9 @@ op:CommitBlock(b)
     }
     let w = rt.leave();
     set_async_beta(false);
-    let v = studio_core::terrain::Voxels::from_dom(&w.d().dom).expect("SmoothGrid").expect("decodes");
+    let v = studio_server::terrain::Voxels::from_dom(&w.d().dom).expect("SmoothGrid").expect("decodes");
     assert_eq!(v.get(0, 0, 0), (6, 1.0));
-    let meshes = studio_core::terrain::build_meshes(&v);
+    let meshes = studio_server::terrain::build_meshes(&v);
     assert!(meshes.iter().any(|m| m.material == 6 && !m.indices.is_empty()), "no Sand mesh");
 }
 

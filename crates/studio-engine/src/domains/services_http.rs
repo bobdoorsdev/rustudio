@@ -76,7 +76,7 @@ pub fn studio_headers(mut h: Vec<(String, String)>, place_id: i64) -> Vec<(Strin
     }
     h.push(("Roblox-Id".into(), place_id.to_string()));
     let r = |n: usize| -> String {
-        let mut x = studio_core::time::SystemTime::now().duration_since(studio_core::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0) as u64
+        let mut x = studio_server::time::SystemTime::now().duration_since(studio_server::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0) as u64
             ^ NEXT.load(Ordering::Relaxed).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         (0..n)
             .map(|i| {
@@ -107,7 +107,7 @@ pub fn start(req: Request) -> u64 {
         .name("studio-http".into())
         .spawn(move || {
             let r = {
-                let _p = studio_core::profiler::scope("http_request", studio_core::profiler::Cat::Network);
+                let _p = studio_server::profiler::scope("http_request", studio_server::profiler::Cat::Network);
                 run(req)
             };
             done().lock().unwrap().insert(id, r);
@@ -253,7 +253,7 @@ pub fn start_internal(req: Request) -> u64 {
         .name("studio-http-internal".into())
         .spawn(move || {
             let r = {
-                let _p = studio_core::profiler::scope("http_internal", studio_core::profiler::Cat::Network);
+                let _p = studio_server::profiler::scope("http_internal", studio_server::profiler::Cat::Network);
                 run_internal(req)
             };
             done().lock().unwrap().insert(id, r);
@@ -268,7 +268,7 @@ async fn run_wasm(req: Request, internal: bool) -> Result<Response, String> {
     let is_rbx = is_roblox_domain(&req.url);
     if is_rbx {
         let cookie = if internal {
-            studio_core::assets::session_client()
+            studio_server::assets::session_client()
                 .and_then(|c| {
                     c.lock()
                         .ok()
@@ -391,8 +391,8 @@ fn run_internal(req: Request) -> Result<Response, String> {
     let method = req.method.clone();
     let url = req.url.clone();
     let res = if is_roblox_domain(&req.url) {
-        let _ = studio_core::assets::wait_for_session(Duration::from_secs(10));
-        let session = studio_core::assets::session_client()
+        let _ = studio_server::assets::wait_for_session(Duration::from_secs(10));
+        let session = studio_server::assets::session_client()
             .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|c| c.session.downloader())));
         if let Some(s) = session {
             let (status, status_message, headers, body) = s

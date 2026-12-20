@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, RichText, Stroke};
@@ -1932,8 +1932,8 @@ impl Editor {
     /// Executes a clipboard / selection / local-undo action on script `r`.
     /// Returns `true` if handled on the script editor.
     pub fn exec_script_edit_action(&mut self, ctx: &egui::Context, r: Ref, action: &str) -> bool {
-        let touch = studio_core::studio_settings::touch_device()
-            || studio_core::studio_settings::mobile_ui();
+        let touch = studio_server::studio_settings::touch_device()
+            || studio_server::studio_settings::mobile_ui();
         match action {
             "copy" => {
                 if let Some(txt) = self.script_mobile_action(ctx, r, ScriptMobileAction::Copy) {
@@ -2471,7 +2471,7 @@ impl Editor {
         ctx: &egui::Context,
         script_ref: Ref,
         new_text: &str,
-        cursor_atoms: &[studio_net::jupiter::Atom],
+        cursor_atoms: &[studio_network::jupiter::Atom],
     ) {
         let mut text_changed = false;
         if let Some(buf) = self.scripts.bufs.get_mut(&script_ref) {
@@ -2492,12 +2492,12 @@ impl Editor {
         if let Some(mut st) = egui::TextEdit::load_state(ctx, ed_id) {
             if let Some(cr) = st.cursor.char_range() {
                 let max_ch = new_text.chars().count();
-                let p = studio_net::jupiter::transform_char_offset(
+                let p = studio_network::jupiter::transform_char_offset(
                     cr.primary.index.0,
                     cursor_atoms,
                 )
                 .min(max_ch);
-                let s = studio_net::jupiter::transform_char_offset(
+                let s = studio_network::jupiter::transform_char_offset(
                     cr.secondary.index.0,
                     cursor_atoms,
                 )
@@ -2627,7 +2627,7 @@ impl Editor {
         // Undo/redo or a script change elsewhere: follow the document, transforming
         // the caret/selection across the diff so remote updates never scramble typing.
         if ((!focused && !dom_focused) || follow_live_source) && buf.text != source {
-            let atoms = studio_net::jupiter::diff_to_atoms(&buf.text, &source);
+            let atoms = studio_network::jupiter::diff_to_atoms(&buf.text, &source);
             buf.text = source.clone();
             buf.checked = None;
             buf.autocomplete.dismiss();
@@ -2637,9 +2637,9 @@ impl Editor {
             if let Some(mut st) = egui::TextEdit::load_state(ui.ctx(), editor_id) {
                 if let Some(cr) = st.cursor.char_range() {
                     let max_ch = buf.text.chars().count();
-                    let p = studio_net::jupiter::transform_char_offset(cr.primary.index.0, &atoms)
+                    let p = studio_network::jupiter::transform_char_offset(cr.primary.index.0, &atoms)
                         .min(max_ch);
-                    let s = studio_net::jupiter::transform_char_offset(cr.secondary.index.0, &atoms)
+                    let s = studio_network::jupiter::transform_char_offset(cr.secondary.index.0, &atoms)
                         .min(max_ch);
                     st.cursor.set_char_range(Some(egui::text::CCursorRange::two(
                         egui::text::CCursor::new(s),
@@ -3274,10 +3274,10 @@ impl Editor {
         };
 
         // ----------------------------------------- Code Canvas + Overview Ruler + Bottom Problems Drawer + Status Footer
-        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
-        let touch_editor = mobile || studio_core::studio_settings::touch_device();
+        let mobile = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
+        let touch_editor = mobile || studio_server::studio_settings::touch_device();
         let touch_scroll_mode = touch_editor && !self.mobile_ui.script_touch_select;
-        let desktop_touch_chrome = touch_editor && !studio_core::studio_settings::mobile_ui();
+        let desktop_touch_chrome = touch_editor && !studio_server::studio_settings::mobile_ui();
         let zoom = ui.ctx().zoom_factor().max(0.5);
         let ime_h_raw = crate::android_bridge::ime_height_dp(ui.ctx().pixels_per_point());
         let ime_h = crate::android_bridge::scale_ime_height_for_zoom(ime_h_raw, zoom);
@@ -7092,7 +7092,7 @@ mod tests {
         // Remote collaborator inserts a header line at offset 0.
         let header = "-- remote peer edit\n";
         let merged = format!("{header}{initial}");
-        let atoms = vec![studio_net::jupiter::Atom::insert(0, header)];
+        let atoms = vec![studio_network::jupiter::Atom::insert(0, header)];
         app.ed.apply_live_script_text(&ctx, script, &merged, &atoms);
 
         assert_eq!(app.ed.scripts.bufs.get(&script).unwrap().text, merged);

@@ -1687,7 +1687,7 @@ mod tests {
     #[ignore]
     #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android"), not(target_os = "ios")))]
     fn live_os_clipboard_roundtrip() {
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let part = doc.insert(
             ws,

@@ -2,14 +2,14 @@
 use std::path::{Path, PathBuf};
 
 use egui::{RichText, Vec2};
-use studio_core::doc::{DocKind, Document};
+use studio_server::doc::{DocKind, Document};
 use studio_engine::theme;
 
 use super::{artwork_badge, card, custom_thumb, grid, Do, Editor, Instant, PreviewTarget, StartPage};
 
 fn preview_path(file: &Path) -> PathBuf {
     let key = blake3::hash(file.as_os_str().as_encoded_bytes());
-    studio_core::paths::cache()
+    studio_server::paths::cache()
         .join("studio/recent-previews")
         .join(format!("{key}.png"))
 }

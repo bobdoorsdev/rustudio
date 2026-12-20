@@ -199,7 +199,7 @@ impl Default for CommandBarPlugin {
 
 impl CommandBarPlugin {
     fn default_state_path() -> PathBuf {
-        studio_core::paths::config()
+        studio_server::paths::config()
             .join("studio")
             .join("command_bar.json")
     }
@@ -209,7 +209,7 @@ impl CommandBarPlugin {
             return;
         }
         self.initialized = true;
-        if interactive && !studio_core::deterministic() {
+        if interactive && !studio_server::deterministic() {
             let path = Self::default_state_path();
             let loaded = load_state(&path);
             self.open = loaded.open;
@@ -666,7 +666,7 @@ impl NativePlugin for CommandBarPlugin {
         let mut bookmark_anchor: Option<Rect> = None;
         let input_id = egui::Id::new("studio_command_bar_input");
 
-        let (side_l, side_r) = if studio_core::studio_settings::touch_device() {
+        let (side_l, side_r) = if studio_server::studio_settings::touch_device() {
             let insets = crate::android_bridge::safe_insets_for(&ctx);
             (
                 insets[0].round().clamp(0.0, 120.0) as i8,

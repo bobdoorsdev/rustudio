@@ -468,7 +468,7 @@ unsafe extern "C-unwind" fn index_vector3(l: *mut ffi::lua_State) -> c_int {
                 match bytes {
                     b"Magnitude" | b"magnitude" => { ffi::lua_pushnumber(l, v.length() as f64); return 1; }
                     b"Unit" | b"unit" => {
-                        let [ux, uy, uz] = studio_core::math::cf32::unit3([v.x, v.y, v.z]);
+                        let [ux, uy, uz] = studio_server::math::cf32::unit3([v.x, v.y, v.z]);
                         ffi::lua_pushvector(l, ux, uy, uz);
                         return 1;
                     }
@@ -482,7 +482,7 @@ unsafe extern "C-unwind" fn index_vector3(l: *mut ffi::lua_State) -> c_int {
 
 unsafe extern "C-unwind" fn index_cframe(l: *mut ffi::lua_State) -> c_int {
     unsafe {
-        let p = ffi::lua_touserdatatagged(l, 1, crate::ltypes::CFRAME_TAG) as *const studio_core::math::Xform;
+        let p = ffi::lua_touserdatatagged(l, 1, crate::ltypes::CFRAME_TAG) as *const studio_server::math::Xform;
         if !p.is_null() && ffi::lua_type(l, 2) == ffi::LUA_TSTRING {
             let mut len = 0usize;
             let kp = ffi::lua_tolstring(l, 2, &mut len);
@@ -513,7 +513,7 @@ unsafe extern "C-unwind" fn index_cframe(l: *mut ffi::lua_State) -> c_int {
                     b"YVector" => { let v = x.rot.y_axis; ffi::lua_pushvector(l, v.x, v.y, v.z); return 1; }
                     b"ZVector" => { let v = x.rot.z_axis; ffi::lua_pushvector(l, v.x, v.y, v.z); return 1; }
                     b"Rotation" => {
-                        crate::ltypes::cframe_push(l, studio_core::math::Xform { pos: glam::Vec3::ZERO, rot: x.rot });
+                        crate::ltypes::cframe_push(l, studio_server::math::Xform { pos: glam::Vec3::ZERO, rot: x.rot });
                         return 1;
                     }
                     _ => {}
@@ -565,12 +565,12 @@ unsafe extern "C-unwind" fn index_udim2(l: *mut ffi::lua_State) -> c_int {
 }
 
 /// The CFrame at 1 (self already known to be one).
-unsafe fn cframe_at(l: *mut ffi::lua_State) -> Option<studio_core::math::Xform> {
+unsafe fn cframe_at(l: *mut ffi::lua_State) -> Option<studio_server::math::Xform> {
     unsafe { crate::ltypes::cframe_at(l, 1) }
 }
 
 /// The CFrame at `i`, if the value there is one.
-unsafe fn cframe_idx(l: *mut ffi::lua_State, i: c_int) -> Option<studio_core::math::Xform> {
+unsafe fn cframe_idx(l: *mut ffi::lua_State, i: c_int) -> Option<studio_server::math::Xform> {
     unsafe { crate::ltypes::cframe_at(l, i) }
 }
 
@@ -584,7 +584,7 @@ unsafe fn native_get(l: *mut ffi::lua_State, meta: &TypeMeta) -> Option<c_int> {
                 let f: fn(glam::Vec3) -> Pushed = match key {
                     "Magnitude" | "magnitude" => |v| Pushed::Num(v.length() as f64),
                     "Unit" | "unit" => |v| {
-                        let [ux, uy, uz] = studio_core::math::cf32::unit3([v.x, v.y, v.z]);
+                        let [ux, uy, uz] = studio_server::math::cf32::unit3([v.x, v.y, v.z]);
                         Pushed::Vec(glam::Vec3::new(ux, uy, uz))
                     },
                     _ => return None,
@@ -697,7 +697,7 @@ unsafe fn native_get(l: *mut ffi::lua_State, meta: &TypeMeta) -> Option<c_int> {
                 }
             }
             "CFrame" => {
-                let f: fn(&studio_core::math::Xform) -> Pushed = match key {
+                let f: fn(&studio_server::math::Xform) -> Pushed = match key {
                     "Position" | "p" => |x| Pushed::Vec(x.pos),
                     "X" | "x" => |x| Pushed::Num(x.pos.x as f64),
                     "Y" | "y" => |x| Pushed::Num(x.pos.y as f64),
@@ -706,7 +706,7 @@ unsafe fn native_get(l: *mut ffi::lua_State, meta: &TypeMeta) -> Option<c_int> {
                     "RightVector" | "rightVector" | "XVector" => |x| Pushed::Vec(x.rot.x_axis),
                     "UpVector" | "upVector" | "YVector" => |x| Pushed::Vec(x.rot.y_axis),
                     "ZVector" => |x| Pushed::Vec(x.rot.z_axis),
-                    "Rotation" => |x| Pushed::Cf(studio_core::math::Xform { pos: glam::Vec3::ZERO, rot: x.rot }),
+                    "Rotation" => |x| Pushed::Cf(studio_server::math::Xform { pos: glam::Vec3::ZERO, rot: x.rot }),
                     _ => return None,
                 };
                 // (A CFrame's tag is its type: no metatable compare.)
@@ -727,7 +727,7 @@ unsafe fn native_get(l: *mut ffi::lua_State, meta: &TypeMeta) -> Option<c_int> {
 enum Pushed {
     Num(f64),
     Vec(glam::Vec3),
-    Cf(studio_core::math::Xform),
+    Cf(studio_server::math::Xform),
 }
 
 impl Pushed {
@@ -1035,7 +1035,7 @@ unsafe fn vec_at(l: *mut ffi::lua_State, i: c_int) -> Option<glam::Vec3> {
 /// Pushes a new CFrame; false (nothing pushed) if it can't be made here.
 /// (Reached only from the CFrame type's own functions: the metatable is
 /// installed.)
-unsafe fn push_cframe(l: *mut ffi::lua_State, x: studio_core::math::Xform) -> bool {
+unsafe fn push_cframe(l: *mut ffi::lua_State, x: studio_server::math::Xform) -> bool {
     unsafe {
         if ffi::lua_checkstack(l, 2) == 0 {
             return false;
@@ -1045,8 +1045,8 @@ unsafe fn push_cframe(l: *mut ffi::lua_State, x: studio_core::math::Xform) -> bo
     }
 }
 
-unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -> Option<studio_core::math::Xform> {
-    use studio_core::math::Xform;
+unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -> Option<studio_server::math::Xform> {
+    use studio_server::math::Xform;
     use glam::{Mat3, Vec3};
     unsafe {
         match (id, n) {
@@ -1072,12 +1072,12 @@ unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -
                 let (x, y, z) = (num_at(l, 1)?, num_at(l, 2)?, num_at(l, 3)?);
                 Some(Xform {
                     pos: Vec3::ZERO,
-                    rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::from_euler("XYZ", x, y, z)),
+                    rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::from_euler("XYZ", x, y, z)),
                 })
             }
             (17, 2) => Some(Xform {
                 pos: Vec3::ZERO,
-                rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::from_axis_angle(
+                rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::from_axis_angle(
                     vec_at(l, 1)?.to_array(),
                     num_at(l, 2)?,
                 )),
@@ -1086,7 +1086,7 @@ unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -
                 let (x, y, z) = (num_at(l, 1)?, num_at(l, 2)?, num_at(l, 3)?);
                 Some(Xform {
                     pos: Vec3::ZERO,
-                    rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::from_euler("YXZ", x, y, z)),
+                    rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::from_euler("YXZ", x, y, z)),
                 })
             }
             (10, 2) => Some(crate::ltypes::look_at(vec_at(l, 1)?, vec_at(l, 2)?, Vec3::Y)),
@@ -1096,7 +1096,7 @@ unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -
                 let dir = vec_at(l, 2)?;
                 Some(Xform {
                     pos: p,
-                    rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::look_along(
+                    rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::look_along(
                         [dir.x, dir.y, dir.z],
                         [0.0, 1.0, 0.0],
                     )),
@@ -1108,7 +1108,7 @@ unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -
                 let up = vec_at(l, 3)?;
                 Some(Xform {
                     pos: p,
-                    rot: studio_core::math::cf32::mat3_of(studio_core::math::cf32::look_along(
+                    rot: studio_server::math::cf32::mat3_of(studio_server::math::cf32::look_along(
                         [dir.x, dir.y, dir.z],
                         [up.x, up.y, up.z],
                     )),
@@ -1122,13 +1122,13 @@ unsafe fn cf_ctor_fast(l: *mut ffi::lua_State, id: ffi::lua_Integer, n: c_int) -
 /// CFrame `*` / `+` / `-` (op 1 / 2 / 3) on the two operands; the number
 /// of results pushed, None to take the implementation.
 unsafe fn cf_op_fast(l: *mut ffi::lua_State, op: ffi::lua_Integer) -> Option<c_int> {
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
     unsafe {
         let a = cframe_idx(l, 1)?;
         let out = match op {
             1 => {
                 if let Some(v) = vec_at(l, 2) {
-                    let rv = studio_core::math::cf32::mat_vec(&studio_core::math::cf32::rot_of(&a.rot), [v.x, v.y, v.z]);
+                    let rv = studio_server::math::cf32::mat_vec(&studio_server::math::cf32::rot_of(&a.rot), [v.x, v.y, v.z]);
                     ffi::lua_pushvector(l, rv[0] + a.pos.x, rv[1] + a.pos.y, rv[2] + a.pos.z);
                     return Some(1);
                 }
@@ -1239,7 +1239,7 @@ unsafe fn dt_op_fast(l: *mut ffi::lua_State, op: ffi::lua_Integer) -> Option<c_i
 /// stack before the method name pushed at n + 1).
 unsafe fn cf_method_fast(l: *mut ffi::lua_State, name: &[u8], n: c_int) -> Option<c_int> {
     use crate::ltypes::{cf_inv, cf_mul};
-    use studio_core::math::{cf32, Xform};
+    use studio_server::math::{cf32, Xform};
     unsafe {
         let a = cframe_idx(l, 1)?;
         // A CFrame argument (its tag says so).
@@ -1374,13 +1374,13 @@ unsafe fn v3_method_fast(l: *mut ffi::lua_State, name: &[u8], n: c_int) -> Optio
             (b"Angle", 2) => {
                 let o = vec_at(l, 2)?;
                 let c = a.cross(o);
-                num_out(studio_core::crt32::atan2(c.length(), a.dot(o)))
+                num_out(studio_server::crt32::atan2(c.length(), a.dot(o)))
             }
             (b"Angle", 3) => {
                 let o = vec_at(l, 2)?;
                 let ax = vec_at(l, 3)?;
                 let c = a.cross(o);
-                let mut ang = studio_core::crt32::atan2(c.length(), a.dot(o));
+                let mut ang = studio_server::crt32::atan2(c.length(), a.dot(o));
                 if c.dot(ax) < 0.0 {
                     ang = -ang;
                 }
@@ -1435,7 +1435,7 @@ unsafe fn v2_method_fast(l: *mut ffi::lua_State, name: &[u8], n: c_int) -> Optio
             (b"Max", 2) => v2_out(a.max(vector2_at(l, 2)?.0)),
             (b"Angle", 2) => {
                 let b = vector2_at(l, 2)?.0;
-                let ang = studio_core::crt32::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+                let ang = studio_server::crt32::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
                 num_out(ang.abs() as f64)
             }
             (b"Angle", 3) => {
@@ -1444,7 +1444,7 @@ unsafe fn v2_method_fast(l: *mut ffi::lua_State, name: &[u8], n: c_int) -> Optio
                     _ => return None,
                 };
                 let b = vector2_at(l, 2)?.0;
-                let ang = studio_core::crt32::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+                let ang = studio_server::crt32::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
                 num_out((if signed { ang } else { ang.abs() }) as f64)
             }
             (b"FuzzyEq", 2) => {
@@ -1829,7 +1829,7 @@ pub fn install_cframe(lua: &Lua) -> mlua::Result<()> {
     unsafe {
         lua.exec_raw::<()>(&mt, |l| {
             ffi::lua_setuserdatametatable(l, crate::ltypes::CFRAME_TAG);
-            crate::ltypes::cframe_push(l, studio_core::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY });
+            crate::ltypes::cframe_push(l, studio_server::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY });
             crate::ltypes::probe_cframe_header(l);
             ffi::lua_settop(l, 0);
         })?;
@@ -2251,7 +2251,7 @@ mod tests {
     fn catalog_params_use_the_studio_off_sale_key() {
         let rt = crate::runtime::Runtime::new().unwrap();
         use crate::runtime::{RunMode, World};
-        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_server::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         rt.lua.load(r#"
             local p = CatalogSearchParams.new()
@@ -3058,7 +3058,7 @@ unsafe extern "C-unwind" fn ctor_cframe_new(l: *mut ffi::lua_State) -> c_int {
             if let (Some(x), Some(y), Some(z)) = (num_at(l, 1), num_at(l, 2), num_at(l, 3)) {
                 crate::ltypes::cframe_push(
                     l,
-                    studio_core::math::Xform { pos: glam::Vec3::new(x, y, z), rot: glam::Mat3::IDENTITY },
+                    studio_server::math::Xform { pos: glam::Vec3::new(x, y, z), rot: glam::Mat3::IDENTITY },
                 );
                 return 1;
             }
@@ -3066,13 +3066,13 @@ unsafe extern "C-unwind" fn ctor_cframe_new(l: *mut ffi::lua_State) -> c_int {
             let p = ffi::lua_tovector(l, 1);
             crate::ltypes::cframe_push(
                 l,
-                studio_core::math::Xform { pos: glam::Vec3::new(*p, *p.add(1), *p.add(2)), rot: glam::Mat3::IDENTITY },
+                studio_server::math::Xform { pos: glam::Vec3::new(*p, *p.add(1), *p.add(2)), rot: glam::Mat3::IDENTITY },
             );
             return 1;
         } else if n == 0 {
             crate::ltypes::cframe_push(
                 l,
-                studio_core::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY },
+                studio_server::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY },
             );
             return 1;
         }

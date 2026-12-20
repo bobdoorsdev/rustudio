@@ -1,4 +1,4 @@
-//! Play with Workspace.AuthorityMode Server (studio_core::authority):
+//! Play with Workspace.AuthorityMode Server (studio_server::authority):
 //! the settings it plays with.
 
 use crate::game::Game;
@@ -16,7 +16,7 @@ fn tick(game: &mut Game, n: usize) {
 
 fn server_place() -> Game {
     let mut game = Game::new(None);
-    studio_core::authority::set_server(&mut game.doc);
+    studio_server::authority::set_server(&mut game.doc);
     game
 }
 
@@ -203,7 +203,7 @@ fn a_hitch_runs_four_frames_and_drops_the_rest() {
 /// PlayerModule reads the key, as in Play).
 #[test]
 fn the_character_walks_under_fixed_simulation() {
-    if studio_core::default_scripts::studio_dir().is_none() {
+    if studio_server::default_scripts::studio_dir().is_none() {
         return;
     }
     let mut game = fixed_play(true, 1.0 / 60.0);

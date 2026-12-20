@@ -14,11 +14,11 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use rbx_dom_weak::types::Ref;
-use studio_core::doc::Document;
-use studio_core::studio_settings::{BuiltinTool, BuiltinToolChoices};
-use studio_render::camera::Camera;
-use studio_render::render::LineVertex;
-use studio_render::scene::Scene;
+use studio_server::doc::Document;
+use studio_server::studio_settings::{BuiltinTool, BuiltinToolChoices};
+use studio_renderer::camera::Camera;
+use studio_renderer::render::LineVertex;
+use studio_renderer::scene::Scene;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Level;
@@ -246,7 +246,7 @@ impl SuitePrefs {
             return PathBuf::from("/web-plugins/plugin_suite.json");
         }
         #[cfg(not(target_arch = "wasm32"))]
-        studio_core::paths::config()
+        studio_server::paths::config()
             .join("studio")
             .join("plugin_suite.json")
     }

@@ -369,7 +369,7 @@ fn parse(text: &str) -> Option<Rules> {
 fn rules() -> Option<&'static Rules> {
     static RULES: OnceLock<Option<Rules>> = OnceLock::new();
     RULES
-        .get_or_init(|| parse(&studio_core::api::dump_text()?))
+        .get_or_init(|| parse(&studio_server::api::dump_text()?))
         .as_ref()
 }
 
@@ -464,7 +464,7 @@ pub fn rule(class: &str, name: &str) -> Option<&'static Rule> {
     if class == "AnimationClipProvider" && name == "ReloadAnimationClipAsync" {
         return Some(&RELOAD_CLIP_RULE);
     }
-    if studio_core::doc::is_a(class, "StatsItem") {
+    if studio_server::doc::is_a(class, "StatsItem") {
         if matches!(name, "GetValue" | "GetValueString") {
             return Some(&STATS_ITEM_FN_RULE);
         }
@@ -472,7 +472,7 @@ pub fn rule(class: &str, name: &str) -> Option<&'static Rule> {
             return Some(&STATS_ITEM_PROP_RULE);
         }
     }
-    if (studio_core::doc::is_a(class, "LayerCollector") && name == "InputSinkEnabled")
+    if (studio_server::doc::is_a(class, "LayerCollector") && name == "InputSinkEnabled")
         || (class == "Players" && matches!(name, "BanningEnabled" | "UseStrafingAnimations"))
         || (class == "Workspace"
             && matches!(
@@ -627,7 +627,7 @@ unsafe fn set_sandboxed_bit(l: *mut ffi::lua_State, on: bool) {
 }
 
 /// Whether `r` is currently parented under the DataModel root (or is the root itself).
-fn is_in_datamodel(d: &studio_core::doc::Document, r: Ref) -> bool {
+fn is_in_datamodel(d: &studio_server::doc::Document, r: Ref) -> bool {
     let root = d.dom.root_ref();
     let mut cur = r;
     for _ in 0..256 {
@@ -650,7 +650,7 @@ fn is_in_datamodel(d: &studio_core::doc::Document, r: Ref) -> bool {
 /// `r` is inside an `Instance.Sandboxed = true` container, returning
 /// `(is_sandboxed, effective_caps)` where `effective_caps` is the intersection
 /// of `Capabilities` across every sandboxed ancestor (and `r` itself).
-pub fn instance_sandbox(d: &studio_core::doc::Document, r: Ref) -> (bool, u64) {
+pub fn instance_sandbox(d: &studio_server::doc::Document, r: Ref) -> (bool, u64) {
     let mut cur = r;
     let mut sandboxed = false;
     let mut caps = ALL_GAME_SANDBOX_CAPS;
@@ -1262,7 +1262,7 @@ fn parse_sandbox_rules(text: &str) -> Option<SandboxRules> {
 /// or memory cost for unsandboxed sessions).
 fn sandbox_rules() -> Option<&'static SandboxRules> {
     static SR: OnceLock<Option<SandboxRules>> = OnceLock::new();
-    SR.get_or_init(|| parse_sandbox_rules(&studio_core::api::dump_text()?)).as_ref()
+    SR.get_or_init(|| parse_sandbox_rules(&studio_server::api::dump_text()?)).as_ref()
 }
 
 fn sandbox_rule(class: &str, name: &str) -> Option<&'static SandboxRule> {
@@ -1818,7 +1818,7 @@ fn lower_alias_rule<'a>(class: &str, key: &str, buf: &'a mut [u8; 64]) -> Option
     if rule.not_scriptable || !matches!(rule.kind, MKind::Function) {
         return None;
     }
-    if studio_core::api::get().is_some_and(|api| api.lookup(class, key).is_some()) {
+    if studio_server::api::get().is_some_and(|api| api.lookup(class, key).is_some()) {
         return None;
     }
     Some((cap, rule))

@@ -17,7 +17,7 @@
   <link data-trunk rel="inline" type="js" href="script-editor.js" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link data-trunk rel="rust" href="../crates/studio-web/Cargo.toml" data-bin="studio-web" data-cargo-profile-release="release-web" data-wasm-opt="3" data-wasm-opt-params="--enable-simd --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int --enable-exception-handling --enable-reference-types --enable-multivalue --enable-mutable-globals" />
+  <link data-trunk rel="rust" href="../crates/studio-website/Cargo.toml" data-bin="studio-website" data-cargo-profile-release="release-web" data-wasm-opt="3" data-wasm-opt-params="--enable-simd --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int --enable-exception-handling --enable-reference-types --enable-multivalue --enable-mutable-globals" />
   <script>
     // Cache #studio_canvas CSS dimensions via ResizeObserver so Rust's
     // raw_input_hook never forces a synchronous getBoundingClientRect() reflow
@@ -2197,7 +2197,7 @@
 
       const classify = (url) => {
         if (!url) return null;
-        if (/studio-web-[a-f0-9]+_bg\.wasm(?:$|\?)/i.test(url)) {
+        if (/studio-website-[a-f0-9]+_bg\.wasm(?:$|\?)/i.test(url)) {
           return { phase: "boot", label: "Downloading WebAssembly engine…", cacheKind: "wasm" };
         }
         if (/studio-boot\.pack\.gz(?:$|\?)/i.test(url)) {
@@ -2246,7 +2246,7 @@
           const keys = await cache.keys();
           await Promise.all(
             keys
-              .filter((req) => /studio-web-[a-f0-9]+_bg\.wasm$/i.test(req.url) && req.url !== keepKey)
+              .filter((req) => /studio-website-[a-f0-9]+_bg\.wasm$/i.test(req.url) && req.url !== keepKey)
               .map((req) => cache.delete(req).catch(() => {}))
           );
         } catch {}

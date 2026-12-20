@@ -55,9 +55,9 @@ use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use super::util::*;
-use studio_core::doc;
+use studio_server::doc;
 use crate::ltypes::*;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 thread_local! {
@@ -112,7 +112,7 @@ fn dragger(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Result<
             let moves: Vec<(Ref, Xform)> = {
                 let w = world(lua)?;
                 let d = w.d();
-                let r = studio_core::math::Ray { origin: ray.origin, dir: ray.direction };
+                let r = studio_server::math::Ray { origin: ray.origin, dir: ray.direction };
                 let Some(ws) = d.workspace() else { return none() };
                 let mut best: Option<(f32, Ref)> = None;
                 for i in d.dom.descendants_of(ws) {
@@ -213,7 +213,7 @@ pub fn wireframes(doc: u64) -> Vec<(Ref, Wire)> {
 /// on top: the line shader reads those flags) and texts (world point,
 /// text, pixel size, colour).
 #[allow(clippy::type_complexity)]
-pub fn wire_geometry(d: &studio_core::doc::Document) -> (Vec<([f32; 3], [f32; 4])>, Vec<(Vec3, String, f32, [f32; 4])>) {
+pub fn wire_geometry(d: &studio_server::doc::Document) -> (Vec<([f32; 3], [f32; 4])>, Vec<(Vec3, String, f32, [f32; 4])>) {
     let mut lines = Vec::new();
     let mut texts = Vec::new();
     let root = d.dom.root_ref();
@@ -227,9 +227,9 @@ pub fn wire_geometry(d: &studio_core::doc::Document) -> (Vec<([f32; 3], [f32; 4]
             xf(d, adornee, "CFrame")
         } else if d
             .class_of(adornee)
-            .is_some_and(|c| studio_core::doc::is_a(&c, "Attachment"))
+            .is_some_and(|c| studio_server::doc::is_a(&c, "Attachment"))
         {
-            studio_core::attachment::world(d, adornee, true)
+            studio_server::attachment::world(d, adornee, true)
         } else {
             match d.dom.get_by_ref(adornee).and_then(|i| i.properties.get(&rbx_dom_weak::ustr("WorldPivotData")).cloned()) {
                 Some(Variant::OptionalCFrame(Some(cf))) => Some(Xform::from_cframe(&cf)),
@@ -373,12 +373,12 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
         }
         ("Beam", "SetTextureOffset") => {
             let id = world(lua).ok()?.d().id;
-            studio_render::effects::set_texture_offset(id, this, num_arg(args, 1).unwrap_or(0.0) as f32);
+            studio_renderer::effects::set_texture_offset(id, this, num_arg(args, 1).unwrap_or(0.0) as f32);
             none()
         }
         ("Trail", "Clear") => {
             let id = world(lua).ok()?.d().id;
-            studio_render::effects::clear(id, this);
+            studio_renderer::effects::clear(id, this);
             none()
         }
         ("JointsService", "SetJoinAfterMoveInstance" | "SetJoinAfterMoveTarget") => {
@@ -469,7 +469,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
         ("Tool", "GripRight") => vec3(lua, grip(lua, r)?.rot.x_axis)?,
         ("Tool", "GripUp") => vec3(lua, grip(lua, r)?.rot.y_axis)?,
         ("Decal", "ResampleMode") => {
-            match studio_render::scene::enum_u32(world(lua)?.d().prop(r, key)).and_then(|v| LEnumItem::from_value("ResamplerMode", v)) {
+            match studio_renderer::scene::enum_u32(world(lua)?.d().prop(r, key)).and_then(|v| LEnumItem::from_value("ResamplerMode", v)) {
                 Some(e) => enum_value(lua, e)?,
                 None => enum_item(lua, "ResamplerMode", "Default")?,
             }
@@ -489,7 +489,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
                                 continue;
                             }
                             let is_hinge = (cls == "HingeConstraint"
-                                && studio_render::scene::enum_u32(d.prop(j, "ActuatorType")) == Some(1))
+                                && studio_renderer::scene::enum_u32(d.prop(j, "ActuatorType")) == Some(1))
                                 || cls == "Rotate";
                             if is_hinge {
                                 seen.insert(j);
@@ -584,7 +584,7 @@ pub fn flag_captured(rt: &Runtime, a: Ref, b: Ref) {
 #[cfg(test)]
 mod tests {
     use crate::runtime::{RunMode, Runtime, World};
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     /// FlagStand.FlagCaptured(player) through a server script, from touches
     /// the way play.rs reports them (`flag_captured` beside Touched).

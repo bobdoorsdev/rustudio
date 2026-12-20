@@ -130,16 +130,16 @@ pub(crate) fn require_serial(lua: &Lua) -> mlua::Result<()> {
 }
 
 pub(super) fn check_method(lua: &Lua, class: &str, name: &str) -> mlua::Result<()> {
-    if parallel(lua) && !studio_core::api::get()
-        .and_then(|api| api.lookup(class, name)).is_some_and(|(_, m)| m.thread_safety == studio_core::api::ThreadSafety::Safe) {
+    if parallel(lua) && !studio_server::api::get()
+        .and_then(|api| api.lookup(class, name)).is_some_and(|(_, m)| m.thread_safety == studio_server::api::ThreadSafety::Safe) {
         return Err(rt_err(format!("studio: {class}.{name} requires the serial Actor phase")));
     }
     Ok(())
 }
 
 pub(super) fn check_read(lua: &Lua, class: &str, name: &str) -> mlua::Result<()> {
-    if parallel(lua) && studio_core::api::get().and_then(|api| api.lookup(class, name))
-        .is_some_and(|(_, m)| m.kind == studio_core::api::Kind::Property && m.thread_safety == studio_core::api::ThreadSafety::Unsafe) {
+    if parallel(lua) && studio_server::api::get().and_then(|api| api.lookup(class, name))
+        .is_some_and(|(_, m)| m.kind == studio_server::api::Kind::Property && m.thread_safety == studio_server::api::ThreadSafety::Unsafe) {
         return Err(rt_err(format!("studio: reading {class}.{name} requires the serial Actor phase")));
     }
     Ok(())
@@ -178,7 +178,7 @@ pub(super) fn drain_foreign_disconnects(lua: &Lua) {
     for (key, id) in mine {
         let empty = signals(lua).is_ok_and(|mut s| {
             let mut e = s.remove_conn_by_id(&key, id);
-            if key.1 == studio_core::ukey!("AncestryChanged") {
+            if key.1 == studio_server::ukey!("AncestryChanged") {
                 e |= s.remove_connections(&key, true, |c| c.id == id);
             }
             e

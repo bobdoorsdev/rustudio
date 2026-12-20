@@ -77,7 +77,7 @@ pub enum Indicator {
 /// drafts and commits in flight (a handful), not the place's instances: the
 /// status bar asks every frame, and a big live place has hundreds of
 /// thousands of them.
-fn lacking(doc: &studio_core::doc::Document, live: &LiveView) -> Vec<String> {
+fn lacking(doc: &studio_server::doc::Document, live: &LiveView) -> Vec<String> {
     let mut out: Vec<String> = live.unsynced.iter().map(|u| u.message.clone()).collect();
     let mut ids: Vec<u64> = live.drafts.ids().collect();
     ids.extend(live.live_scripting.script_commits.values().map(|c| c.server_id));
@@ -340,7 +340,7 @@ impl crate::app::Editor {
             return;
         };
 
-        let mobile = studio_core::studio_settings::mobile_ui();
+        let mobile = studio_server::studio_settings::mobile_ui();
         let screen = ctx.content_rect();
         let compact = mobile && screen.height() > screen.width();
         let stack_offset = if self.game.is_play_starting() { 42.0 } else { 0.0 };

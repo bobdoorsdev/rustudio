@@ -382,9 +382,9 @@ pub mod audio {
 pub mod audio_scene {
     use glam::{Mat3, Vec3};
     use rbx_dom_weak::types::{Ref, Variant};
-    use studio_core::doc::{self, Document};
-    use studio_core::math::Xform;
-    use studio_render::scene::{self, xform_of};
+    use studio_server::doc::{self, Document};
+    use studio_server::math::Xform;
+    use studio_renderer::scene::{self, xform_of};
 
     use super::audio_dsp::{rolloff, Settings};
 

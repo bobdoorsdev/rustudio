@@ -7,10 +7,10 @@
 //! its latest saved version. The old server's player leaves (PlayerRemoving,
 //! BindToClose) about half a second after the client's OnTeleport events.
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
-use studio_core::doc::Document;
-use studio_core::log::Level;
+use studio_server::doc::Document;
+use studio_server::log::Level;
 use studio_engine::play_teleport::{self, Arrival, Request};
 
 use crate::game::Game;

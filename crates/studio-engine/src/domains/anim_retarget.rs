@@ -23,8 +23,8 @@ use std::collections::HashMap;
 use glam::{Mat3, Quat, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
 
-use studio_core::doc::Document;
-use studio_core::math::Xform;
+use studio_server::doc::Document;
+use studio_server::math::Xform;
 
 #[path = "anim_retarget_robust.rs"]
 mod robust;
@@ -376,7 +376,7 @@ pub fn build_character_rig(doc: &Document, model: Ref, root_part: Ref) -> Rig {
         if !crate::rig::is_animated_joint(&i.class) {
             continue;
         }
-        if let Some((p0, p1, c0, c1)) = studio_core::body::joint_frames(doc, i.referent()) {
+        if let Some((p0, p1, c0, c1)) = studio_server::body::joint_frames(doc, i.referent()) {
             joints.push((p0, p1, c0, c1, i.referent()));
         }
     }

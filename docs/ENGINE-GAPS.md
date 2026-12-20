@@ -1,7 +1,7 @@
 # Engine gaps (measured)
 
 What real games touch that studio doesn't implement, counted by the gap
-telemetry (`STUDIO_GAPS=FILE`, crates/studio-core/src/telemetry.rs) while playing the
+telemetry (`STUDIO_GAPS=FILE`, crates/studio-server/src/telemetry.rs) while playing the
 fidelity corpus: **Place A** (lobby, START GAME, 60 s of a Map 1 match with
 walking and firing), the **demo** scene and the **control** place (Play,
 walking, jumping, clicking). Every member is checked against Roblox's API
@@ -236,7 +236,7 @@ engine's sources (build.rs) now covers both.
 
 ## Round 14: every script-reachable member exists
 
-**Stubs.** `tools/gen_stubs.py` writes `crates/studio-core/src/api_stubs.rs` from the dump:
+**Stubs.** `tools/gen_stubs.py` writes `crates/studio-server/src/api_stubs.rs` from the dump:
 4646 members a game script may reach (Security None; properties by read
 security), each with a typed default (`false`, `0`, `""`, `{}`, the enum's
 item 0, `Vector3.new()`…, a signal). `crates/studio-engine/src/stubs.rs` answers from it only
@@ -304,7 +304,7 @@ Diagnosed with probes on both sides (round 13):
    (0 `ZHit` remotes). With no kills the player was downed at ~88 s, the
    session ended and its folder (with Round / RoundState) was deleted:
    that is the nil the probes read. **Fixed**: one shared table per Play
-   session (crates/studio-core/src/collision_groups.rs) used by both runtimes' queries and by
+   session (crates/studio-server/src/collision_groups.rs) used by both runtimes' queries and by
    the physics (rapier interaction groups; the character collides as its
    root part's group).
 2. **SetAttribute fired on an unchanged value** (2236 AttributeChanged for

@@ -26,7 +26,7 @@ pub fn call(lua: &Lua, class: &str, name: &str, _this: Ref, args: &MultiValue) -
             let is_src = world(lua)?
                 .d()
                 .class_of(script)
-                .is_some_and(|c| studio_core::doc::is_a(&c, "LuaSourceContainer"));
+                .is_some_and(|c| studio_server::doc::is_a(&c, "LuaSourceContainer"));
             // (Not a script: Studio does nothing and raises nothing, F48.)
             if !is_src {
                 return ret0();

@@ -13,8 +13,8 @@ mod progress {
     pub(super) fn active() -> bool { false }
 }
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::{assets, doc::{self, Document}, mesh};
-use studio_render::{render::{self, MeshKind}, scene, skin};
+use studio_server::{assets, doc::{self, Document}, mesh};
+use studio_renderer::{render::{self, MeshKind}, scene, skin};
 
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 const DEFAULT_METERS_PER_STUD: f32 = 0.28;
@@ -97,16 +97,16 @@ fn export_asset_bytes(_doc:&Document,id:&str)->Result<Arc<Vec<u8>>,String>{
     progress::phase("Assets", id);
     if !assets::place_content_ok(id){return Err(format!("asset access denied: {id}"));}
     if let Some(bytes)=assets::generated(id){return Ok(bytes);}
-    if let Some(bytes)=studio_core::studio_vfs::read_uri(id){return Ok(bytes);}
+    if let Some(bytes)=studio_server::studio_vfs::read_uri(id){return Ok(bytes);}
     if let Some(a)=assets::asset_ref(id){
         if a.version.is_some(){return Err(format!("requested asset version is not cached: {id}"));}
-        if let Some(bytes)=studio_core::studio_vfs::read_rbx_asset(a.id){return Ok(bytes);}
+        if let Some(bytes)=studio_server::studio_vfs::read_rbx_asset(a.id){return Ok(bytes);}
         return Err(format!("asset not cached in browser: {id}"));
     }
     Err(format!("asset not cached: {id}"))
 }
 
-use studio_core::texture::Rgba;
+use studio_server::texture::Rgba;
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -114,15 +114,15 @@ struct ExportImage { key: String, rgba: Arc<Rgba> }
 #[derive(Default)]
 struct ExportImageCache {
     images: HashMap<String, Result<Arc<Rgba>, String>>,
-    packs: HashMap<u64, Result<studio_core::texture_pack::Pack, String>>,
+    packs: HashMap<u64, Result<studio_server::texture_pack::Pack, String>>,
 }
 impl ExportImageCache {
-    fn native_pack(&mut self, doc: &Document, id: u64) -> Result<studio_core::texture_pack::Pack, String> {
+    fn native_pack(&mut self, doc: &Document, id: u64) -> Result<studio_server::texture_pack::Pack, String> {
         self.packs.entry(id).or_insert_with(|| {
             let uri = format!("rbxassetid://{id}");
             let bytes = export_asset_bytes(doc, &uri)
                 .map_err(|e| format!("material pack {id}: {e}"))?;
-            studio_core::texture_pack::parse_pack(&String::from_utf8_lossy(&bytes))
+            studio_server::texture_pack::parse_pack(&String::from_utf8_lossy(&bytes))
                 .map_err(|e| format!("material pack {id}: {e}"))
         }).clone()
     }
@@ -136,7 +136,7 @@ impl ExportImageCache {
                 }
             }).map_err(|e| e.to_string())?
                 .ok_or_else(|| format!("texture still loading: {id}; export again after loading"))?;
-            let rgba = studio_core::texture::decode(&bytes)?;
+            let rgba = studio_server::texture::decode(&bytes)?;
             if rgba.width == 0 || rgba.height == 0 || rgba.width > 8192 || rgba.height > 8192
                 || (rgba.width as usize).checked_mul(rgba.height as usize).and_then(|n| n.checked_mul(4)) != Some(rgba.pixels.len()) {
                 return Err("invalid or oversized export texture".into());
@@ -278,7 +278,7 @@ fn native_material_uvs(corners: &mut [Corner], size: Vec3, tile: f32, offset: Ve
 fn export_native_material(doc: &Document, r: Ref, sp: &scene::ScenePart,
     color: [f32; 3], m: &mut ExportMaterial, cache: &mut ExportImageCache,
     gltf: bool, notes: &mut Vec<String>) -> bool {
-    use studio_render::matpack;
+    use studio_renderer::matpack;
     if sp.variant || sp.texture_id.is_some() || sp.emissive.is_some()
         || scene::surface_maps(doc, r).is_some() || sp.draw.placeholder || sp.draw.material >= 0.5 {
         return false;
@@ -570,7 +570,7 @@ fn extra_mesh(doc:&Document, r:Ref, roots:&[Ref], name:&str, group:&str, xf:Xfor
     } else { obj_geometry(corners,xf,size,unit,name,group,&material,index,images) }
 }
 
-fn terrain_corners(mesh:&studio_core::terrain::MaterialMesh, indices:&[u32])->Result<Vec<Corner>,String>{
+fn terrain_corners(mesh:&studio_server::terrain::MaterialMesh, indices:&[u32])->Result<Vec<Corner>,String>{
     if mesh.positions.len()!=mesh.normals.len() || indices.len()%3!=0{return Err("Invalid terrain mesh".into());}
     let mut out=Vec::with_capacity(indices.len());
     for tri in indices.chunks_exact(3){
@@ -582,22 +582,22 @@ fn terrain_corners(mesh:&studio_core::terrain::MaterialMesh, indices:&[u32])->Re
         }
         let normal=(v[1].p-v[0].p).cross(v[2].p-v[0].p);
         let face=scene::decal_face_of(normal).unwrap_or(1);
-        for corner in &mut v{corner.uv=scene::decal_face_uv(face,corner.p/studio_core::terrain::VOXEL);}
+        for corner in &mut v{corner.uv=scene::decal_face_uv(face,corner.p/studio_server::terrain::VOXEL);}
         out.extend(v);
     }
     Ok(out)
 }
 fn terrain_material(doc:&Document,r:Ref,id:u8)->ExportMaterial{
-    use studio_core::terrain;
+    use studio_server::terrain;
     let water=terrain::is_water(id);
-    let default=studio_core::terrain_mat::material(id,doc::use_2022_materials(doc)).map(|m|m.default_color).unwrap_or_else(||terrain::material_color(id)).map(|v|v as f32/255.0);
+    let default=studio_server::terrain_mat::material(id,doc::use_2022_materials(doc)).map(|m|m.default_color).unwrap_or_else(||terrain::material_color(id)).map(|v|v as f32/255.0);
     let color=if water {
         match doc.prop(r,"WaterColor"){
             Some(Variant::Color3(c))=>[c.r,c.g,c.b],
             Some(Variant::Color3uint8(c))=>[c.r,c.g,c.b].map(|v|v as f32/255.0),_=>default,
         }
     }else{
-        doc.prop(r,"MaterialColors").as_ref().and_then(studio_core::terrain_mat::material_colors_bytes)
+        doc.prop(r,"MaterialColors").as_ref().and_then(studio_server::terrain_mat::material_colors_bytes)
             .and_then(|bytes|{let i=id as usize*3;bytes.get(i..i+3).map(|c|[c[0],c[1],c[2]].map(|v|v as f32/255.0))}).unwrap_or(default)
     }.map(|v|if v.is_finite(){v.clamp(0.0,1.0)}else{1.0});
     let t=doc::f32_of(doc.prop(r,"WaterTransparency")).unwrap_or(0.3);
@@ -623,21 +623,21 @@ fn terrain_cached_acr(pack:u64, fidelity:&str)->Result<Arc<Rgba>,String>{
     let width=read_u32(20).ok_or("short terrain KTX2 header")?;
     let levels=read_u32(40).ok_or("short terrain KTX2 header")?.max(1);
     if width==0 || width>4096 || !width.is_power_of_two() || read_u32(24)!=Some(width) || levels>width.ilog2()+1 {return Err("invalid terrain KTX2 dimensions".into());}
-    let levels=studio_render::matpack::ktx2_levels(&data)?;
+    let levels=studio_renderer::matpack::ktx2_levels(&data)?;
     let index=levels.iter().position(|(s,_)|*s==512).unwrap_or(0);
     let (size,pixels)=levels.into_iter().nth(index).ok_or("empty terrain texture")?;
     if size==0 || pixels.len()!=size as usize*size as usize*4{return Err("invalid terrain texture".into());}
     Ok(Arc::new(Rgba{width:size,height:size,pixels}))
 }
 fn terrain_maps(doc:&Document,pack:u64,cache:&mut ExportImageCache,notes:&mut Vec<String>)->TerrainMaps{
-    use studio_core::texture_pack;
+    use studio_server::texture_pack;
     if !texture_pack::is_variant_pack(pack) && !assets::place_content_ok(&format!("rbxassetid://{pack}")) {
         notes.push(format!("Terrain pack {pack}: asset access denied"));return TerrainMaps::default();
     }
     #[cfg(not(target_arch = "wasm32"))]
     if !texture_pack::is_variant_pack(pack) && !std::env::var("STUDIO_TERRAIN_ACR").is_ok_and(|v|v=="0") {
         if let (Ok(base),Ok(normal),Ok(spec))=(terrain_cached_acr(pack,"0240"),terrain_cached_acr(pack,"2240"),terrain_cached_acr(pack,"4240")) {
-            return TerrainMaps{base:Some(base),normal:Some(normal),spec:Some(spec),acr:true,ycocg:studio_core::terrain_mat::pre2022_pack(pack),..Default::default()};
+            return TerrainMaps{base:Some(base),normal:Some(normal),spec:Some(spec),acr:true,ycocg:studio_server::terrain_mat::pre2022_pack(pack),..Default::default()};
         }
     }
     let p=match texture_pack::variant_pack(pack).map(Ok).unwrap_or_else(||cache.native_pack(doc,pack)){
@@ -650,12 +650,12 @@ fn terrain_maps(doc:&Document,pack:u64,cache:&mut ExportImageCache,notes:&mut Ve
 }
 #[derive(Clone)]
 struct TerrainFace {
-    tex:studio_core::terrain_mat::Tex, maps:TerrainMaps, color:[f32;3],
+    tex:studio_server::terrain_mat::Tex, maps:TerrainMaps, color:[f32;3],
     avg:[f32;3], recolor:[f32;3], tint:bool,
 }
 fn terrain_faces(doc:&Document,r:Ref,cache:&mut ExportImageCache,notes:&mut Vec<String>,used:&HashSet<u8>,
     packs:&mut HashMap<u64,TerrainMaps>,faces:&mut HashMap<u8,TerrainFace>){
-    use studio_core::terrain_mat as tm;
+    use studio_server::terrain_mat as tm;
     let modern=doc::use_2022_materials(doc);
     for &pal in used {
         if faces.contains_key(&pal){continue;}
@@ -679,8 +679,8 @@ fn terrain_sample_image(img:Option<&Arc<Rgba>>,uv:Vec2,default:[f32;4])->[f32;4]
     let at=|x:i32,y:i32,k:usize|img.pixels[(y.rem_euclid(img.height as i32) as usize*img.width as usize+x.rem_euclid(img.width as i32) as usize)*4+k] as f32/255.0;
     std::array::from_fn(|k|{let a=at(x,y,k)*(1.0-f.x)+at(x+1,y,k)*f.x;let b=at(x,y+1,k)*(1.0-f.x)+at(x+1,y+1,k)*f.x;a*(1.0-f.y)+b*f.y})
 }
-fn terrain_uv(p:Vec3,axis:u8,rnd:u8,tex:&studio_core::terrain_mat::Tex)->Vec2{
-    use studio_core::terrain::{AXIS_U,AXIS_V};
+fn terrain_uv(p:Vec3,axis:u8,rnd:u8,tex:&studio_server::terrain_mat::Tex)->Vec2{
+    use studio_server::terrain::{AXIS_U,AXIS_V};
     let i=(axis as usize).min(17);
     let uv=Vec2::new(p.dot(Vec3::from_array(AXIS_U[i])),p.dot(Vec3::from_array(AXIS_V[i])))*tex.tiling;
     let r=(rnd as f32/128.0-1.0)*tex.rotation;
@@ -715,7 +715,7 @@ fn terrain_blend_weights(b:Vec3,s:[TerrainSample;3],f:[&TerrainFace;3])->Vec3{
 }
 // Each page is at most 512 tiles. Padding is filled by extending the nearest
 // triangle edge; atlas images are owned by this batch, not the source cache.
-fn terrain_bake(tris:&[studio_core::terrain::TerrainVertex],faces:&HashMap<u8,TerrainFace>,tile:u32,key:&str,gltf:bool)->Result<(Vec<Corner>,ExportMaterial),String>{
+fn terrain_bake(tris:&[studio_server::terrain::TerrainVertex],faces:&HashMap<u8,TerrainFace>,tile:u32,key:&str,gltf:bool)->Result<(Vec<Corner>,ExportMaterial),String>{
     progress::check()?;
     let count=tris.len()/3;let cols=(count as f32).sqrt().ceil().max(1.0) as u32;
     let rows=(count as u32).div_ceil(cols);let (width,height)=(cols*tile,rows*tile);
@@ -845,7 +845,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
             done += 1;
         }
         if class=="Terrain" {
-            use studio_core::terrain::{self,Voxels};
+            use studio_server::terrain::{self,Voxels};
             // Only the selected Terrain instance is exported. Its SmoothGrid
             // is read directly; no voxel edits or renderer state changes.
             let voxels=match doc.prop(r,"SmoothGrid"){
@@ -859,7 +859,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
             // Use the visual mesher: palette, axis and per-corner randoms
             // are lost by the collision/material mesh builder.
             let modern=doc::use_2022_materials(doc);
-            let cube=|id|studio_core::terrain_mat::material(id,modern).is_some_and(|m|m.cube);
+            let cube=|id|studio_server::terrain_mat::material(id,modern).is_some_and(|m|m.cube);
             let mut keys=Vec::new();
             for k in voxels.chunk_keys(){keys.push(k);for a in 0..3{let mut n=k;n[a]-=1;keys.push(n);}}
             keys.sort_unstable();keys.dedup();
@@ -920,7 +920,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
             if a.id.starts_with("studio-truss:") {
                 if !size.is_finite() || size.min_element() <= 0.0 || size.max_element()/size.min_element() > 4096.0 { return Err("Invalid or excessive truss dimensions".into()); }
                 let style = a.id.rsplit(':').next().and_then(|v|v.parse::<u32>().ok()).ok_or("Invalid truss style")?;
-                let (p,n,uv) = studio_core::truss::generate(size,style);
+                let (p,n,uv) = studio_server::truss::generate(size,style);
                 p.into_iter().zip(n).zip(uv).map(|((p,n),uv)|Corner{p,n,uv}).collect::<Vec<_>>()
             } else {
             if !meshes.contains_key(&a.id) {
@@ -964,7 +964,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
                 // None means an undeformed rest pose, not a failed load.
                 let pose = skin::pose(doc, r, base);
                 let skin_scale = skin::scale_of(doc, r, base);
-                let palette = pose.as_ref().map(|p| p.0.clone()).unwrap_or_else(|| vec![studio_core::math::Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY }; base.skin.bones.len()]);
+                let palette = pose.as_ref().map(|p| p.0.clone()).unwrap_or_else(|| vec![studio_server::math::Xform { pos: Vec3::ZERO, rot: glam::Mat3::IDENTITY }; base.skin.bones.len()]);
                 let valid_skin = gltf.is_some() && base.whole && valid_weights(base);
                 size = base.extent * skin_scale;
                 if valid_skin {
@@ -1007,8 +1007,8 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
         } else {ExportMaterial{color:c,alpha,..Default::default()}};
         if let Some(tile) = material.native_tile {
             let identity = u64::from_str_radix(&r.to_string()[16..], 16).unwrap_or(0);
-            let offset = Vec2::from_array(studio_render::matpack::uv_offset(size.abs(), sp.draw.material_id, identity));
-            let tiling = studio_render::matpack::consts(sp.draw.material_id, doc::use_2022_materials(doc))[0];
+            let offset = Vec2::from_array(studio_renderer::matpack::uv_offset(size.abs(), sp.draw.material_id, identity));
+            let tiling = studio_renderer::matpack::consts(sp.draw.material_id, doc::use_2022_materials(doc))[0];
             native_material_uvs(&mut corners, size.abs(), tile, offset, tiling);
         }
         if let Some(tile)=material.variant_tiles{variant_uvs(&mut corners,size.abs(),tile);}
@@ -1186,7 +1186,7 @@ mod tests {
 // glTF is right-handed Y-up, like Roblox. Blender's importer converts to Z-up.
 // A skin is emitted per MeshPart, using the same palette as the renderer.
 use glam::{Mat4, Quat};
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use serde_json::{json, Value};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1322,8 +1322,8 @@ fn motor_rigs(doc: &Document, roots: &[Ref], unit: f32)
     // Some plugins parent Motor6Ds outside their two parts. Scan the DOM once,
     // but never pull unselected geometry into the exported skeleton.
     for i in doc.dom.descendants_of(doc.dom.root_ref()) {
-        if i.class != "Motor6D" || !studio_core::body::joint_enabled(doc, i.referent()) { continue; }
-        let Some((p0,p1,c0,c1)) = studio_core::body::joint_frames_for(doc, i) else { continue; };
+        if i.class != "Motor6D" || !studio_server::body::joint_enabled(doc, i.referent()) { continue; }
+        let Some((p0,p1,c0,c1)) = studio_server::body::joint_frames_for(doc, i) else { continue; };
         if !parts.contains(&p0) || !parts.contains(&p1) { continue; }
         let k = edges.len();
         edges.push(MotorEdge { p0,p1,c0,c1,name:i.name.clone() });
@@ -2425,7 +2425,7 @@ mod material_export_tests {
     }
     #[test]
     fn native_material_pavement_is_a_real_pack_in_both_tables() {
-        use studio_render::matpack;
+        use studio_renderer::matpack;
         for modern in [false,true] {
             let p = matpack::entry(836, modern).unwrap();
             assert_ne!(p.pack, 0);
@@ -2441,9 +2441,9 @@ mod material_export_tests {
             .with_property("Material", rbx_dom_weak::types::Enum::from_u32(836)));
         let sp = scene::part_draw(&doc, doc.dom.get_by_ref(part).unwrap()).unwrap();
         assert_eq!(sp.draw.material_id,836);
-        let entry = studio_render::matpack::entry(836,doc::use_2022_materials(&doc)).unwrap();
+        let entry = studio_renderer::matpack::entry(836,doc::use_2022_materials(&doc)).unwrap();
         let mut cache = ExportImageCache::default();
-        let pack = studio_core::texture_pack::parse_pack("<roblox><texturepack_version>2</texturepack_version><color>10</color><normal>11</normal><roughness>12</roughness></roblox>").unwrap();
+        let pack = studio_server::texture_pack::parse_pack("<roblox><texturepack_version>2</texturepack_version><color>10</color><normal>11</normal><roughness>12</roughness></roblox>").unwrap();
         cache.packs.insert(entry.pack,Ok(pack));
         for (id,px) in [(10,[180,180,180,255]),(11,[128,128,0,255]),(12,[96,0,0,255])] {
             cache.images.insert(format!("source:rbxassetid://{id}"),Ok(Arc::new(Rgba{width:1,height:1,pixels:px.to_vec()})));
@@ -2499,7 +2499,7 @@ mod material_export_tests {
         assert_eq!(j["images"].as_array().unwrap().len(),2);
         assert_eq!(j["materials"][0]["alphaMode"],"BLEND");
         assert_eq!(j["materials"][0]["normalTexture"]["index"],j["materials"][1]["pbrMetallicRoughness"]["baseColorTexture"]["index"]);
-        for img in j["images"].as_array().unwrap(){let view=&j["bufferViews"][img["bufferView"].as_u64().unwrap() as usize];let off=view["byteOffset"].as_u64().unwrap() as usize;let len=view["byteLength"].as_u64().unwrap() as usize;assert_eq!(off%4,0);assert!(studio_core::texture::decode(&bin[off..off+len]).is_ok());}
+        for img in j["images"].as_array().unwrap(){let view=&j["bufferViews"][img["bufferView"].as_u64().unwrap() as usize];let off=view["byteOffset"].as_u64().unwrap() as usize;let len=view["byteLength"].as_u64().unwrap() as usize;assert_eq!(off%4,0);assert!(studio_server::texture::decode(&bin[off..off+len]).is_ok());}
     }
     #[test]
     fn material_obj_relative_images_and_png_roundtrip(){
@@ -2508,7 +2508,7 @@ mod material_export_tests {
         let mut out=ObjImages{folder:"fixture_textures".into(),..Default::default()};
         let mut mtl=String::new();out.material(&mut mtl,&mat,1).unwrap();out.material(&mut mtl,&mat,2).unwrap();
         assert_eq!(out.files.len(),1);assert!(mtl.contains("map_Kd fixture_textures/tex_0.png"));assert!(mtl.contains("norm fixture_textures/tex_0.png"));
-        assert_eq!(studio_core::texture::decode(&out.files[0]).unwrap(),*img.rgba);
+        assert_eq!(studio_server::texture::decode(&out.files[0]).unwrap(),*img.rgba);
     }
     #[test]
     fn material_variant_uv_scales_in_studs(){
@@ -2548,7 +2548,7 @@ mod export_memory_tests {
 mod terrain_export_tests {
     use super::*;
     #[test] fn terrain_meshes_have_valid_export_corners(){
-        use studio_core::terrain::{self,Voxels};
+        use studio_server::terrain::{self,Voxels};
         let mut v=Voxels::empty();
         v.set([0,0,0],2,1.0);v.set([1,0,0],2,1.0);v.set([2,0,0],terrain::WATER,1.0);
         let meshes=terrain::build_solid_meshes(&v);assert!(!meshes.is_empty());
@@ -2560,12 +2560,12 @@ mod terrain_export_tests {
 mod terrain_bake_tests {
     use super::*;
     #[test] fn terrain_bake_contains_top_and_side_colors(){
-        use studio_core::terrain::TerrainVertex;
+        use studio_server::terrain::TerrainVertex;
         let tris=[0,1,2].map(|i|TerrainVertex{pos:[[0.0,0.0,0.0],[1.0,0.0,0.0],[0.0,0.0,1.0]][i],normal:[0,127,0,i as i8],palette:[6,7,7,0],axis:[8,0,0,0],rand:[0;4],wind_local:[0.0;4]});
         let mut faces=HashMap::new();
         for t in tris.chunks_exact(3){for &pal in &t[0].palette[..3]{
             let c=if pal%3==0{[0.0,1.0,0.0]}else{[0.6,0.0,0.0]};
-            faces.insert(pal,TerrainFace{tex:studio_core::terrain_mat::Tex{tiling:0.25,blend_max:1.0,blend_scale:0.1,..Default::default()},maps:TerrainMaps::default(),color:c,avg:c,recolor:[1.0,1.0,0.0],tint:false});
+            faces.insert(pal,TerrainFace{tex:studio_server::terrain_mat::Tex{tiling:0.25,blend_max:1.0,blend_scale:0.1,..Default::default()},maps:TerrainMaps::default(),color:c,avg:c,recolor:[1.0,1.0,0.0],tint:false});
         }}
         let (corners,mat)=terrain_bake(&tris,&faces,16,"test",true).unwrap();
         assert_eq!(corners.len(),tris.len());assert!(corners.iter().all(|c|c.uv.is_finite()&&c.uv.min_element()>=0.0&&c.uv.max_element()<=1.0));
@@ -2743,7 +2743,7 @@ mod in_memory_export_tests {
         let view = &json["bufferViews"][images[0]["bufferView"].as_u64().unwrap() as usize];
         let off = view["byteOffset"].as_u64().unwrap() as usize;
         let len = view["byteLength"].as_u64().unwrap() as usize;
-        let decoded = studio_core::texture::decode(&bin[off..off + len]).unwrap();
+        let decoded = studio_server::texture::decode(&bin[off..off + len]).unwrap();
         assert_eq!((decoded.width, decoded.height), (2, 1));
     }
 
@@ -2775,7 +2775,7 @@ mod in_memory_export_tests {
         assert!(mtl_text.contains("map_Kd SceneModel_textures/tex_0.png"));
 
         let tex_png = entries.get("SceneModel_textures/tex_0.png").expect("missing texture PNG");
-        let decoded = studio_core::texture::decode(tex_png).unwrap();
+        let decoded = studio_server::texture::decode(tex_png).unwrap();
         assert_eq!((decoded.width, decoded.height), (2, 1));
     }
 
@@ -2812,7 +2812,7 @@ mod in_memory_export_tests {
 
         let sp = scene::part_draw(&doc, doc.dom.get_by_ref(part).unwrap()).unwrap();
         let mut cache = ExportImageCache::default();
-        let pack = studio_core::texture_pack::parse_pack(&format!(
+        let pack = studio_server::texture_pack::parse_pack(&format!(
             "<roblox><texturepack_version>2</texturepack_version><color>rbxassetid://{color_id}</color></roblox>"
         ))
         .unwrap();

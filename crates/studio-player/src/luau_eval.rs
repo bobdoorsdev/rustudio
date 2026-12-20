@@ -238,7 +238,7 @@ mod tests {
     fn eval_env_hides_host_globals() {
         use studio_engine::runtime::{RunMode, Runtime, World};
         let rt = Runtime::new().unwrap();
-        rt.enter(World::new(studio_core::doc::Document::new_place(), RunMode::Run));
+        rt.enter(World::new(studio_server::doc::Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();
         let code = "return getfenv(0).__rs_caller_script == nil, getfenv().__rs_caller_script == nil, typeof(game)";
         start(&rt.lua, code, 1, studio_engine::runtime::security::COMMAND).unwrap();

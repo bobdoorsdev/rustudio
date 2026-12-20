@@ -45,7 +45,7 @@ fn has_icon(class: &str) -> bool {
 }
 
 fn is_class(name: &str) -> bool {
-    studio_core::doc::db().classes.contains_key(name) || studio_core::api::get().is_some_and(|a| a.classes.contains_key(name))
+    studio_server::doc::db().classes.contains_key(name) || studio_server::api::get().is_some_and(|a| a.classes.contains_key(name))
 }
 
 /// Files PromptImportFile handed out: File instance → its path.
@@ -100,7 +100,7 @@ pub fn call(lua: &Lua, class: &str, name: &str, this: Ref, args: &MultiValue) ->
             // and meshes a plugin previews with it).
             let id = format!("rbxtemp://{}", this_id(this));
             if let Ok(b) = read_file_bytes(&path) {
-                studio_core::assets::register_generated(&id, b);
+                studio_server::assets::register_generated(&id, b);
             }
             ret1(lstr(lua, &id)?)
         })(),
@@ -310,7 +310,7 @@ fn prompt_poll(lua: &Lua, (id, kind, a_arg, extra): (u64, String, Value, Value))
             if let Some(p) = paths.into_iter().next() {
                 let sel: Vec<Ref> = world(lua)?.d().selection.clone();
                 if let Err(e) = world(lua)?.d().save_selection_to(&sel, &p) {
-                    world(lua)?.output.push((studio_core::log::Level::Error, format!("Save failed: {e}")));
+                    world(lua)?.output.push((studio_server::log::Level::Error, format!("Save failed: {e}")));
                 }
             }
             #[cfg(target_arch = "wasm32")]
@@ -327,7 +327,7 @@ fn prompt_poll(lua: &Lua, (id, kind, a_arg, extra): (u64, String, Value, Value))
 }
 
 /// ImportFbxAnimation: the file's animation as a KeyframeSequence in
-/// Workspace (crates/studio-core/src/fbx_anim.rs, api_fbx_anim.rs). After the pick, a rig
+/// Workspace (crates/studio-server/src/fbx_anim.rs, api_fbx_anim.rs). After the pick, a rig
 /// that isn't a Model is refused (Studio, measured with a Part); any file
 /// Studio can't read gives "Import failed".
 fn import_anim(lua: &Lua, path: &std::path::Path, rig: &Value, is_r15: &Value) -> Result<Value, String> {
@@ -337,8 +337,8 @@ fn import_anim(lua: &Lua, path: &std::path::Path, rig: &Value, is_r15: &Value) -
         return Err("A Model rig must be passed as the first argument".into());
     }
     let r15 = !matches!(is_r15, Value::Boolean(false));
-    let bytes = read_file_bytes(path).map_err(|_| studio_core::fbx_anim::IMPORT_FAILED.to_string())?;
-    let clip = studio_core::fbx_anim::read(&bytes, r15)?;
+    let bytes = read_file_bytes(path).map_err(|_| studio_server::fbx_anim::IMPORT_FAILED.to_string())?;
+    let clip = studio_server::fbx_anim::read(&bytes, r15)?;
     let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let r = super::fbx_anim::build(lua, &clip, &stem, r15)?;
     let v = inst_value(lua, r).map_err(|e| e.to_string())?;
@@ -353,10 +353,10 @@ fn import_anim(lua: &Lua, path: &std::path::Path, rig: &Value, is_r15: &Value) -
 }
 
 /// ImportFbxRig: the file's meshes as a parentless Model (studio's FBX
-/// importer, crates/studio-core/src/fbx.rs).
+/// importer, crates/studio-server/src/fbx.rs).
 fn import_3d(lua: &Lua, path: &std::path::Path, rig: bool, _extra: &Value) -> Result<Value, String> {
     let bytes = read_file_bytes(path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
-    if !studio_core::fbx::is_fbx(&bytes) {
+    if !studio_server::fbx::is_fbx(&bytes) {
         return Err("Unsupported file format".into());
     }
     if !rig {

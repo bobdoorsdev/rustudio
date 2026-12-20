@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder};
 use studio_account::assistant::ToolDefinition;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use serde_json::{json, Value as J};
 
 use crate::app::Editor;
@@ -660,7 +660,7 @@ fn exec_search_game_tree(doc: &Document, args: &J) -> ToolExec {
             continue;
         };
         let matches_type = instance_type
-            .map(|t| studio_core::doc::is_a(inst.class.as_str(), t))
+            .map(|t| studio_server::doc::is_a(inst.class.as_str(), t))
             .unwrap_or(true);
         let matches_kw = matches_type
             && (keywords.is_empty() || {
@@ -825,7 +825,7 @@ fn exec_script_search(doc: &Document, args: &J) -> ToolExec {
         .collect();
     let mut matches = Vec::new();
     for inst in doc.dom.descendants() {
-        if !studio_core::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
+        if !studio_server::doc::is_a(inst.class.as_str(), "LuaSourceContainer") {
             continue;
         }
         let full = tree::path(doc, inst.referent());
@@ -890,7 +890,7 @@ fn exec_multi_edit(ed: &mut Editor, args: &J) -> ToolExec {
     let script_ref = match resolve_path(&ed.game.doc, raw_path) {
         Ok(r) => {
             let cls = ed.game.doc.class_of(r).unwrap_or_default();
-            if !studio_core::doc::is_a(cls.as_str(), "LuaSourceContainer") {
+            if !studio_server::doc::is_a(cls.as_str(), "LuaSourceContainer") {
                 return ToolExec::err(format!(
                     "'{}' is a {cls}, not a Script/LocalScript/ModuleScript.",
                     tree::path(&ed.game.doc, r)
@@ -1239,7 +1239,7 @@ fn exec_generate_material(ed: &Editor, args: &J) -> ToolExec {
         ed.game
             .doc
             .class_of(r)
-            .is_some_and(|c| studio_core::doc::is_a(&c, "BasePart") && c != "Terrain")
+            .is_some_and(|c| studio_server::doc::is_a(&c, "BasePart") && c != "Terrain")
     });
     let apply_to_selection = args
         .get("applyToSelection")

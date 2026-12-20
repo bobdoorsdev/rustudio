@@ -66,7 +66,7 @@ pub fn set_test_args(lua: &Lua, args: &str) -> mlua::Result<()> {
 /// After an EndTest stop: with STUDIO_TEST_RESULT=FILE (a headless test
 /// run driven by an agent), writes {"value": EndTest's value, "output":
 /// [[level, text]…]} there and exits.
-pub fn report_test_run(value: &str, log: &[studio_core::log::LogLine]) {
+pub fn report_test_run(value: &str, log: &[studio_server::log::LogLine]) {
     let Some(path) = std::env::var_os("STUDIO_TEST_RESULT") else {
         return;
     };

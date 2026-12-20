@@ -567,7 +567,7 @@ pub fn file() -> PathBuf {
     if let Some(p) = std::env::var_os("STUDIO_SHORTCUTS") {
         return PathBuf::from(p);
     }
-    studio_core::paths::config().join("studio").join("shortcuts.json")
+    studio_server::paths::config().join("studio").join("shortcuts.json")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

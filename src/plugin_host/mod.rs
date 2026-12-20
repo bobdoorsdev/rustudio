@@ -51,7 +51,7 @@ use mlua::Value;
 use rbx_dom_weak::types::Ref;
 
 use crate::app::Level;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use studio_engine::runtime::{RunMode, Runtime, Side, World, STACK_MARK};
 
 pub use source::PluginSource;
@@ -413,7 +413,7 @@ impl PluginHost {
         self.load_builtin_dir_with_choices(
             dir,
             filter,
-            studio_core::studio_settings::BuiltinToolChoices::all_roblox(),
+            studio_server::studio_settings::BuiltinToolChoices::all_roblox(),
         )
     }
 
@@ -424,7 +424,7 @@ impl PluginHost {
         &mut self,
         dir: &std::path::Path,
         filter: Option<&[String]>,
-        choices: studio_core::studio_settings::BuiltinToolChoices,
+        choices: studio_server::studio_settings::BuiltinToolChoices,
     ) -> Vec<Result<PluginId, String>> {
         let eager = filter.is_some() || builtin_lazy::eager_env();
         if !choices.plugins_enabled && filter.is_none() {
@@ -462,36 +462,36 @@ impl PluginHost {
     /// `STUDIO_BUILTIN_PLUGINS_DIR`, `STUDIO_BUILTIN_PLUGINS` filter, and
     /// per-tool native/Roblox choices).
     pub fn load_builtins(&mut self) -> Vec<Result<PluginId, String>> {
-        self.load_builtins_with_choices(studio_core::studio_settings::BuiltinToolChoices::from_settings())
+        self.load_builtins_with_choices(studio_server::studio_settings::BuiltinToolChoices::from_settings())
     }
 
     /// Loads Studio's built-in plugins using an explicit `BuiltinToolChoices`
     /// snapshot.
     pub fn load_builtins_with_choices(
         &mut self,
-        choices: studio_core::studio_settings::BuiltinToolChoices,
+        choices: studio_server::studio_settings::BuiltinToolChoices,
     ) -> Vec<Result<PluginId, String>> {
         if !choices.plugins_enabled {
             return Vec::new();
         }
-        let Some(dir) = studio_core::core_scripts::builtin_plugins_dir() else {
+        let Some(dir) = studio_server::core_scripts::builtin_plugins_dir() else {
             self.log.push((
                 Level::Warn,
                 format!(
                     "Built-in plugins enabled, but no {} folder was found in the Studio install",
-                    studio_core::core_scripts::BUILTIN_PLUGINS_DIR
+                    studio_server::core_scripts::BUILTIN_PLUGINS_DIR
                 ),
             ));
             return Vec::new();
         };
-        let filter = studio_core::studio_settings::builtin_plugins_filter();
+        let filter = studio_server::studio_settings::builtin_plugins_filter();
         self.load_builtin_dir_with_choices(&dir, filter.as_deref(), choices)
     }
 
     /// Replaces the currently registered built-in plugins when a new place
     /// opens (so changes to `builtin_plugins` or per-tool choices apply on
     /// place reopen without restarting).
-    pub fn replace_builtins(&mut self, choices: studio_core::studio_settings::BuiltinToolChoices) {
+    pub fn replace_builtins(&mut self, choices: studio_server::studio_settings::BuiltinToolChoices) {
         let builtin_ids: std::collections::HashSet<PluginId> = self
             .specs
             .iter()
@@ -715,7 +715,7 @@ impl PluginHost {
     /// Synchronizes loaded native Rust built-in plugins against `choices`.
     pub fn sync_native_builtins(
         &mut self,
-        choices: studio_core::studio_settings::BuiltinToolChoices,
+        choices: studio_server::studio_settings::BuiltinToolChoices,
         ctx: Option<&mut native::NativeHostCtx<'_>>,
     ) {
         let next = &mut self.next;
@@ -832,7 +832,7 @@ impl PluginHost {
     ) -> (
         Vec<(Ref, studio_engine::runtime::ext::SoundCmd)>,
         Vec<(Ref, f64)>,
-        Option<(u32, Option<studio_core::math::Xform>, Option<Ref>)>,
+        Option<(u32, Option<studio_server::math::Xform>, Option<Ref>)>,
     ) {
         let Some(w) = self.edit.as_mut().and_then(|e| e.world.as_mut()) else {
             return (Vec::new(), Vec::new(), None);
@@ -1041,7 +1041,7 @@ impl PluginHost {
                     builtin_lazy::WakeOn::SelectionClass(cls) => doc
                         .selection
                         .iter()
-                        .any(|r| doc.class_of(*r).is_some_and(|c| studio_core::doc::is_a(&c, cls))),
+                        .any(|r| doc.class_of(*r).is_some_and(|c| studio_server::doc::is_a(&c, cls))),
                     _ => false,
                 });
                 if hit {
@@ -1343,7 +1343,7 @@ impl PluginHost {
             if let Ok(w) = studio_engine::runtime::world(&e.rt.lua) {
                 pins.extend(w.d().history_refs());
             }
-            e.rt.collect(&|r| pins.contains(&r), studio_core::mech::GC_BUDGET);
+            e.rt.collect(&|r| pins.contains(&r), studio_server::mech::GC_BUDGET);
         }
         let gc_busy = studio_engine::runtime::world(&e.rt.lua).is_ok_and(|w| w.gc_busy);
         if gc_busy || gc_due {

@@ -13,7 +13,7 @@ use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::Ref;
 
 use super::*;
-use studio_core::doc::{Change, FinishOp, HistoryEvent};
+use studio_server::doc::{Change, FinishOp, HistoryEvent};
 
 /// Instances an undo made inside the VM took to the editor's limbo, lent
 /// back to the DOM for the frame so handlers can read them (the host

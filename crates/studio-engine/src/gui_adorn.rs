@@ -12,8 +12,8 @@ use egui::{Pos2, Shape, Stroke};
 use glam::{Mat3, Vec3};
 
 use super::*;
-use studio_core::math::Xform;
-use studio_render::scene::{vec3_of, xform_of};
+use studio_server::math::Xform;
+use studio_renderer::scene::{vec3_of, xform_of};
 
 const HANDLE_R: f32 = 0.55;
 const HANDLE_HIT_SLOP_TOUCH: f32 = 28.0;
@@ -199,7 +199,7 @@ fn adornee(d: &Document, a: Ref) -> Option<(Xform, Vec3)> {
         return Some((xform_of(d, ad)?, vec3_of(d.prop(ad, "Size")).unwrap_or(Vec3::ONE)));
     }
     if doc::is_a(&class, "Attachment") {
-        let xf = studio_core::attachment::world(d, ad, true).unwrap_or(Xform {
+        let xf = studio_server::attachment::world(d, ad, true).unwrap_or(Xform {
             pos: Vec3::ZERO,
             rot: Mat3::IDENTITY,
         });
@@ -464,8 +464,8 @@ impl Gui {
 
     /// Collects depth-tested (`AlwaysOnTop == false`) 3D adornments for GPU `AdornPass`,
     /// so walls and parts occlude them against the scene depth buffer.
-    pub fn collect_depth_tested_adornments(&mut self, d: &Document, cam_pos: Vec3) -> Vec<studio_render::adorn::AdornDraw> {
-        use studio_render::adorn::{AdornDraw, AdornShading, AdornShape};
+    pub fn collect_depth_tested_adornments(&mut self, d: &Document, cam_pos: Vec3) -> Vec<studio_renderer::adorn::AdornDraw> {
+        use studio_renderer::adorn::{AdornDraw, AdornShading, AdornShape};
         self.depth_tested_adorn_gpu = true;
         let mut out = Vec::new();
         let mut list: Vec<Ref> = self.adorn_roots.iter().copied().filter(|r| d.exists(*r)).collect();
@@ -498,7 +498,7 @@ impl Gui {
                         let srgb = adorn_rgb(d, a, "SurfaceColor3", "SurfaceColor", rgb);
                         out.push(AdornDraw {
                             xf: cf,
-                            scale: size + Vec3::splat(2.0 * studio_core::mech::SELECTION_BOX_SURFACE_PAD),
+                            scale: size + Vec3::splat(2.0 * studio_server::mech::SELECTION_BOX_SURFACE_PAD),
                             shape: AdornShape::Box,
                             color: [srgb[0], srgb[1], srgb[2], 1.0 - surf_t],
                             always_on_top: false,
@@ -509,7 +509,7 @@ impl Gui {
                         let lt = num(d, a, "LineThickness", 0.15).max(0.001);
                         let max_dim = size.max_element();
                         let dist_sq = (cf.pos - cam_pos).length_squared();
-                        let lod_thresh = studio_core::mech::SELECTION_BOX_LINE_LOD_FACTOR * lt;
+                        let lod_thresh = studio_server::mech::SELECTION_BOX_LINE_LOD_FACTOR * lt;
                         if dist_sq > max_dim * max_dim && (dist_sq - max_dim * max_dim) > lod_thresh * lod_thresh {
                             out.push(AdornDraw {
                                 xf: cf,
@@ -572,7 +572,7 @@ impl Gui {
                     if alpha > 0.001 {
                         out.push(AdornDraw {
                             xf: cf,
-                            scale: Vec3::splat(rad + studio_core::mech::SELECTION_SPHERE_OUTLINE_OFFSET),
+                            scale: Vec3::splat(rad + studio_server::mech::SELECTION_SPHERE_OUTLINE_OFFSET),
                             shape: AdornShape::OutlineSphere,
                             color,
                             always_on_top: false,
@@ -582,9 +582,9 @@ impl Gui {
                 }
                 "SurfaceSelection" => {
                     // SurfaceSelection ignores Transparency; only Visible hides it.
-                    let face = studio_render::scene::enum_u32(d.prop(a, "TargetSurface")).unwrap_or(0);
+                    let face = studio_renderer::scene::enum_u32(d.prop(a, "TargetSurface")).unwrap_or(0);
                     let h = size * 0.5;
-                    let w = studio_core::mech::SURFACE_SELECTION_BORDER_THICKNESS * 2.0;
+                    let w = studio_server::mech::SURFACE_SELECTION_BORDER_THICKNESS * 2.0;
                     let border_color = [rgb[0], rgb[1], rgb[2], 1.0];
                     // (normal_axis, normal_sign, u_axis, v_axis)
                     let (n_ax, n_s, u_ax, v_ax) = match face {
@@ -886,7 +886,7 @@ impl Gui {
                     if self.depth_tested_adorn_gpu {
                         continue;
                     }
-                    let face = studio_render::scene::enum_u32(d.prop(a, "TargetSurface")).unwrap_or(0);
+                    let face = studio_renderer::scene::enum_u32(d.prop(a, "TargetSurface")).unwrap_or(0);
                     let h = size * 0.5 + Vec3::splat(0.02);
                     let pt = |x: f32, y: f32, z: f32| cf.apply(Vec3::new(x * h.x, y * h.y, z * h.z));
                     let quad = match face {
@@ -905,7 +905,7 @@ impl Gui {
                         _ => rbx_dom_weak::types::Faces::all(),
                     };
                     // Enum.HandlesStyle: Resize = 0 (spheres), Movement = 1 (arrows/cones)
-                    let style = studio_render::scene::enum_u32(d.prop(a, "Style")).unwrap_or(0);
+                    let style = studio_renderer::scene::enum_u32(d.prop(a, "Style")).unwrap_or(0);
                     use rbx_dom_weak::types::Faces as F;
                     let mut items: Vec<(f32, Vec3, Vec3, Vec3)> = Vec::with_capacity(6);
                     for (flag, n) in [
@@ -1555,7 +1555,7 @@ mod tests {
 
     #[test]
     fn selection_adornments_decouple_surface_and_outline_transparency() {
-        use studio_render::adorn::AdornShape;
+        use studio_renderer::adorn::AdornShape;
 
         // SelectionSphere with Transparency=1, SurfaceTransparency=0 -> surface only, radius = 0.5 * min(size).
         let (d, _p, a) = make_part_and_adorn(
@@ -1605,7 +1605,7 @@ mod tests {
         let draws = gui.collect_depth_tested_adornments(&d, Vec3::new(0.0, 0.0, 5.0));
         assert_eq!(draws.len(), 13);
         assert!((draws[0].color[3] - 0.5).abs() < 1e-5);
-        assert_eq!(draws[0].shading, studio_render::adorn::AdornShading::Unlit);
+        assert_eq!(draws[0].shading, studio_renderer::adorn::AdornShading::Unlit);
         assert!((draws[1].scale.y - 0.02).abs() < 1e-5);
         assert!((draws[1].scale.x - 2.02).abs() < 1e-5);
         assert!((draws[5].scale.y - 1.98).abs() < 1e-5);
@@ -1628,7 +1628,7 @@ mod tests {
         assert_eq!(draws.len(), 4);
         assert!(draws.iter().all(|d| {
             d.shape == AdornShape::Box
-                && d.shading == studio_render::adorn::AdornShading::SceneLit
+                && d.shading == studio_renderer::adorn::AdornShading::SceneLit
                 && (d.color[3] - 1.0).abs() < 1e-5
                 && (d.scale.min_element() - 0.4).abs() < 1e-5
         }));

@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, time::Instant};
 
-use studio_core::{doc::Document, log::LogLine};
+use studio_server::{doc::Document, log::LogLine};
 use studio_engine::{runtime::RunMode, theme};
 
 use crate::{
@@ -37,7 +37,7 @@ struct PlayerApp {
     last_work_ms: f32,
     applied_theme_rev: u64,
     /// Ctrl+F6: the profiler over the lower part of the window.
-    profiler: Option<studio_profiler_ui::ProfilerWindow>,
+    profiler: Option<studio_profiler::ProfilerWindow>,
 }
 
 impl PlayerApp {
@@ -65,9 +65,9 @@ impl PlayerApp {
         game.info(format!(
             "studio {} ready. Reflection database has {} classes.",
             env!("CARGO_PKG_VERSION"),
-            studio_core::doc::db().classes.len()
+            studio_server::doc::db().classes.len()
         ));
-        for line in studio_core::crash::unseen_reports() {
+        for line in studio_server::crash::unseen_reports() {
             game.error(line);
         }
         if game.renderer.is_none() && !run.no_render {
@@ -95,7 +95,7 @@ impl PlayerApp {
             game.cam.pitch = pitch.to_radians();
             game.cam.focus = game.cam.pos + game.cam.forward() * 50.0;
         }
-        game.fixed_dt = studio_core::sim_clock::dt().or_else(|| {
+        game.fixed_dt = studio_server::sim_clock::dt().or_else(|| {
             std::env::var("STUDIO_FIXED_DT").ok()?.parse::<f32>().ok()
                 .filter(|hz| *hz > 0.0).map(|hz| 1.0 / hz)
         });
@@ -113,11 +113,11 @@ impl PlayerApp {
     }
 
     fn frame(&mut self, ui: &mut egui::Ui) {
-        studio_core::profiler::frame(studio_core::profiler::FrameKind::Render);
-        let _frame_scope = studio_core::bench::scope("frame");
-        studio_core::sim_clock::advance();
+        studio_server::profiler::frame(studio_server::profiler::FrameKind::Render);
+        let _frame_scope = studio_server::bench::scope("frame");
+        studio_server::sim_clock::advance();
         if std::env::var_os("STUDIO_GAME_CLOCK").is_none() {
-            if let Some(sim_dt) = studio_core::sim_clock::dt_f64() {
+            if let Some(sim_dt) = studio_server::sim_clock::dt_f64() {
                 studio_engine::runtime::advance_sim_clock_frame(sim_dt);
             }
         }
@@ -135,7 +135,7 @@ impl PlayerApp {
         self.last_frame = frame_start;
         let game = &mut self.game;
         game.frame_no += 1;
-        studio_core::load_trace::frame(game.frame_no - 1, dt as f64 * 1000.0);
+        studio_server::load_trace::frame(game.frame_no - 1, dt as f64 * 1000.0);
         game.poll_assets();
         game.game_keys(&ctx, true);
         if let Some(net) = &mut self.network {
@@ -147,7 +147,7 @@ impl PlayerApp {
             }
             if game.is_playing() {
                 self.run.start_play = false;
-                self.run.play_started.get_or_insert_with(studio_core::sim_clock::now);
+                self.run.play_started.get_or_insert_with(studio_server::sim_clock::now);
                 if game.fixed_dt.is_some() {
                     self.run.advance_play_game_time(step, game.fixed_dt);
                 }
@@ -157,12 +157,12 @@ impl PlayerApp {
             if game.fixed_dt.is_some() {
                 self.run.advance_play_game_time(step, game.fixed_dt);
             }
-            let _scope = studio_core::bench::scope("play_tick");
+            let _scope = studio_server::bench::scope("play_tick");
             game.play_tick(&ctx, step, &mut self.host, true, self.run.input.shift);
-            if studio_core::motion_trace::on() {
-                if let (Some(s), Some(p)) = (game.play.as_ref(), studio_core::motion_trace::own_root(&game.doc)) {
+            if studio_server::motion_trace::on() {
+                if let (Some(s), Some(p)) = (game.play.as_ref(), studio_server::motion_trace::own_root(&game.doc)) {
                     let c = game.cam.pos;
-                    studio_core::motion_trace::record('D', format_args!(
+                    studio_server::motion_trace::record('D', format_args!(
                         "{dt:.6} {:.6} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}", s.time, p.x, p.y, p.z, c.x, c.y, c.z
                     ));
                 }
@@ -180,14 +180,14 @@ impl PlayerApp {
         self.run.end_value = self.host.end_value.take().or(self.run.end_value.take());
         game.scene.sync(&mut game.doc);
         egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::bg())).show(ui, |ui| {
-            let _scope = studio_core::bench::scope("viewport");
+            let _scope = studio_server::bench::scope("viewport");
             game.player_viewport(ui, self.run.started);
         });
         // Ctrl+F6 (Studio's MicroProfiler key in a game): the profiler overlay;
         // STUDIO_PROFILER_OVERLAY=1 opens it from the start (checks).
         if let Some(on) = studio_engine::gui::share().microprofiler_req.take() {
             self.profiler = if on {
-                Some(self.profiler.take().unwrap_or_else(studio_profiler_ui::ProfilerWindow::new))
+                Some(self.profiler.take().unwrap_or_else(studio_profiler::ProfilerWindow::new))
             } else {
                 None
             };
@@ -197,7 +197,7 @@ impl PlayerApp {
         if toggle {
             self.profiler = match self.profiler.take() {
                 Some(_) => None,
-                None => Some(studio_profiler_ui::ProfilerWindow::new()),
+                None => Some(studio_profiler::ProfilerWindow::new()),
             };
         }
         if let Some(p) = self.profiler.as_mut() {
@@ -223,7 +223,7 @@ impl PlayerApp {
         if self.network.is_none() && self.run.start_play && game.viewport_rect.is_positive() && game.frame_no >= 2 {
             self.run.start_play = false;
             let multi = self.multi_clients.or_else(|| {
-                let n = studio_core::studio_settings::clients();
+                let n = studio_server::studio_settings::clients();
                 (n > 1).then_some(n)
             });
             if let Some(n) = multi {
@@ -237,17 +237,17 @@ impl PlayerApp {
             } else {
                 game.start_play(RunMode::Play, &mut self.host, false, None);
             }
-            self.run.play_started = Some(studio_core::sim_clock::now());
+            self.run.play_started = Some(studio_server::sim_clock::now());
         }
         let reason = self.run.tick_before_shot(game, self.last_work_ms)
             .or_else(|| self.run.tick_shots(game, &ctx, |_, _, _| {}));
         self.last_work_ms = frame_start.elapsed().as_secs_f32() * 1000.0;
         crate::profiler_counters::sample(game);
-        if let Some(rs) = game.render_state.as_ref().filter(|_| studio_render::gpu_timing::on()) {
+        if let Some(rs) = game.render_state.as_ref().filter(|_| studio_renderer::gpu_timing::on()) {
             // (after the frame's submits, which may still be on the render
             // thread; a job only while GPU spans are timed)
             let (device, queue) = (rs.device.clone(), rs.queue.clone());
-            studio_render::render_thread::run(move || studio_render::gpu_timing::end_frame(&device, &queue));
+            studio_renderer::render_thread::run(move || studio_renderer::gpu_timing::end_frame(&device, &queue));
         }
         let bench_done = self.run.bench_frame(game, &ctx, self.last_work_ms, dt);
         if let Some(reason) = reason.or(bench_done.then_some("bench")) {
@@ -260,7 +260,7 @@ impl PlayerApp {
         }
         // RunService:setThrottleFramerateEnabled(true): the next frame waits.
         if studio_engine::runtime::THROTTLE_FRAMERATE.load(std::sync::atomic::Ordering::Relaxed) {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / studio_core::mech::APP_THROTTLE_FPS));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f32(1.0 / studio_server::mech::APP_THROTTLE_FPS));
         } else {
             ctx.request_repaint();
         }
@@ -269,8 +269,8 @@ impl PlayerApp {
 
 impl eframe::App for PlayerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        studio_render::gpu_health::check();
-        studio_render::pipeline_cache::save(false);
+        studio_renderer::gpu_health::check();
+        studio_renderer::pipeline_cache::save(false);
         self.frame(ui);
     }
 
@@ -284,8 +284,8 @@ impl eframe::App for PlayerApp {
     }
 
     fn on_exit(&mut self) {
-        studio_render::pipeline_cache::save(true);
-        studio_core::telemetry::flush();
+        studio_renderer::pipeline_cache::save(true);
+        studio_server::telemetry::flush();
     }
 }
 
@@ -303,7 +303,7 @@ pub fn run() -> eframe::Result<()> {
     let mut bench: Option<PathBuf> = None;
     let mut profile_capture: Option<PathBuf> = None;
     let mut profile_instr = false;
-    let mut seconds = studio_core::mech::PERF_SECONDS;
+    let mut seconds = studio_server::mech::PERF_SECONDS;
     let mut seconds_given = false;
     let mut shot_after = None;
     let mut shots = Vec::new();
@@ -445,7 +445,7 @@ pub fn run() -> eframe::Result<()> {
             "--clients" => {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<usize>() {
-                    Ok(n) if n >= 1 => studio_core::studio_settings::set_clients(n),
+                    Ok(n) if n >= 1 => studio_server::studio_settings::set_clients(n),
                     _ => {
                         eprintln!("--clients: expected integer >= 1, got {v:?}");
                         std::process::exit(2);
@@ -489,7 +489,7 @@ pub fn run() -> eframe::Result<()> {
             "--fail-on-error" => fail_on_error = true,
             "--fixed-dt" => {
                 let v = args.next().unwrap_or_default();
-                match studio_core::sim_clock::parse_dt(&v) {
+                match studio_server::sim_clock::parse_dt(&v) {
                     Some(dt) => fixed_dt = Some(dt),
                     None => {
                         eprintln!("--fixed-dt: can't read {v:?} (1/60, 0.0166 or 60hz)");
@@ -501,7 +501,7 @@ pub fn run() -> eframe::Result<()> {
                 let v = args.next().unwrap_or_default();
                 match v.parse::<f64>() {
                     Ok(ms) if ms.is_finite() && ms >= 0.0 => {
-                        studio_core::studio_settings::set_rtt_ms(ms);
+                        studio_server::studio_settings::set_rtt_ms(ms);
                     }
                     _ => {
                         eprintln!("--rtt: expected non-negative milliseconds, got {v:?}");
@@ -571,14 +571,14 @@ pub fn run() -> eframe::Result<()> {
     if let Some(place) = place_context {
         studio_account::session::set_place_context(place);
     }
-    studio_core::load_trace::init();
-    studio_core::crash::install();
+    studio_server::load_trace::init();
+    studio_server::crash::install();
     let _ = studio_engine::runtime::process_start();
     studio_engine::runtime::luau_flags();
-    studio_render::matpack::init_from_env();
-    studio_core::studio_settings::init(std::env::var_os("STUDIO_LAYOUT").is_some());
+    studio_renderer::matpack::init_from_env();
+    studio_server::studio_settings::init(std::env::var_os("STUDIO_LAYOUT").is_some());
     if profile_capture.is_none() {
-        studio_core::profiler::load_saved_config();
+        studio_server::profiler::load_saved_config();
     }
     // A place played from the start: its client's CoreScripts decode while
     // the window makes its GPU device.
@@ -587,7 +587,7 @@ pub fn run() -> eframe::Result<()> {
         crate::play::prefetch_for_play();
     }
     if let Some(dt) = fixed_dt {
-        studio_core::sim_clock::enable(dt);
+        studio_server::sim_clock::enable(dt);
     }
     demo |= network.is_none() && screenshot.is_some() && open.is_none();
     let (show_core_gui, show_core_gui_explicit) = crate::run_harness::resolve_show_core_gui(
@@ -599,7 +599,7 @@ pub fn run() -> eframe::Result<()> {
             shot_after,
             log_out,
             input: HarnessInput { actions, pointer: None, shift: false, mods: egui::Modifiers::NONE },
-            started: studio_core::sim_clock::now(),
+            started: studio_server::sim_clock::now(),
             held: 0.0,
             screenshot,
             screenshot_requested: false,
@@ -630,11 +630,11 @@ pub fn run() -> eframe::Result<()> {
                     .as_ref()
                     .map(|p| p.display().to_string())
                     .unwrap_or_else(|| "new place".into());
-                studio_core::bench::Bench::new(Some(out), &label, true, seconds)
+                studio_server::bench::Bench::new(Some(out), &label, true, seconds)
             }),
-            profile: profile_capture.map(|out| studio_core::profiler::cli::CliCapture::new(out, seconds, true, profile_instr)),
+            profile: profile_capture.map(|out| studio_server::profiler::cli::CliCapture::new(out, seconds, true, profile_instr)),
     };
-    let bench_mode = run.bench.is_some() || studio_core::sim_clock::on();
+    let bench_mode = run.bench.is_some() || studio_server::sim_clock::on();
     let (width, height) = window_arg(&argv)
         .unwrap_or(if run.bench.is_some() { (1265, 900) } else { (1600, 900) });
     let wgpu_options = offscreen::wgpu_options(bench_mode);
@@ -686,9 +686,9 @@ pub fn run() -> eframe::Result<()> {
 /// creating buffers crashed the driver at exit. A job's panic, re-raised by
 /// `wait`, doesn't stop the exit.
 fn drain_render_thread() {
-    let _ = std::panic::catch_unwind(studio_render::render_thread::wait);
-    let limit = std::time::Duration::from_secs_f32(studio_core::mech::GPU_WORKER_EXIT_WAIT_S);
-    if !studio_render::render_thread::quiesce(limit) {
+    let _ = std::panic::catch_unwind(studio_renderer::render_thread::wait);
+    let limit = std::time::Duration::from_secs_f32(studio_server::mech::GPU_WORKER_EXIT_WAIT_S);
+    if !studio_renderer::render_thread::quiesce(limit) {
         eprintln!("studio: a GPU worker was still busy at exit");
     }
 }

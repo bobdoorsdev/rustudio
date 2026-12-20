@@ -70,17 +70,17 @@ pub mod msg {
 /// callback, and to whom it is attributed. None: allowed, or not a
 /// property the dump has.
 pub fn deny_write(class: &str, name: &str) -> Option<Deny> {
-    let (decl, member, m) = studio_core::api::get()?.lookup_entry(class, name)?;
-    (m.kind == studio_core::api::Kind::Property && !m.simulation_access).then_some(Deny { class: decl, member })
+    let (decl, member, m) = studio_server::api::get()?.lookup_entry(class, name)?;
+    (m.kind == studio_server::api::Kind::Property && !m.simulation_access).then_some(Deny { class: decl, member })
 }
 
 /// Whether calling the method `name` of `class` is refused inside a
 /// callback. None: allowed, or not a method the dump has.
 pub fn deny_call(class: &str, name: &str) -> Option<Deny> {
-    let (decl, member, m) = studio_core::api::get()?.lookup_entry(class, name)?;
-    (m.kind == studio_core::api::Kind::Function
+    let (decl, member, m) = studio_server::api::get()?.lookup_entry(class, name)?;
+    (m.kind == studio_server::api::Kind::Function
         && !m.simulation_access
-        && m.thread_safety != studio_core::api::ThreadSafety::Safe)
+        && m.thread_safety != studio_server::api::ThreadSafety::Safe)
         .then_some(Deny { class: decl, member })
 }
 
@@ -137,13 +137,13 @@ pub fn check(lua: &Lua, r: Ref, class: &str, member: &str, access: Access) -> ml
 #[cfg(test)]
 mod tests {
     use super::super::{BindKind, RunMode, Runtime, World};
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     /// A Server Authority server world with the fixed simulation on, a
     /// part "P" (anchored) and a HingeConstraint "H" in the Workspace.
     fn world() -> Runtime {
         let mut doc = Document::new_place();
-        studio_core::authority::set_server(&mut doc);
+        studio_server::authority::set_server(&mut doc);
         let rt = Runtime::new().unwrap();
         let mut w = World::new(doc, RunMode::Run);
         w.sim.fixed = true;
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn a_humanoid_cloned_on_the_client_is_speculative() {
         let mut doc = Document::new_place();
-        studio_core::authority::set_server(&mut doc);
+        studio_server::authority::set_server(&mut doc);
         let rt = Runtime::new().unwrap();
         let mut w = World::new(doc, RunMode::Run);
         w.sim.fixed = true;
@@ -321,7 +321,7 @@ mod tests {
     #[test]
     fn a_recycled_humanoid_clone_starts_fresh() {
         let mut doc = Document::new_place();
-        studio_core::authority::set_server(&mut doc);
+        studio_server::authority::set_server(&mut doc);
         let rt = Runtime::new().unwrap();
         let mut w = World::new(doc, RunMode::Run);
         w.sim.fixed = true;

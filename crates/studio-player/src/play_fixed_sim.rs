@@ -1,5 +1,5 @@
 //! Play under fixed simulation (Workspace.UseFixedSimulation, and every
-//! AuthorityMode Server place: studio_core::authority, fixed_sim.rs).
+//! AuthorityMode Server place: studio_server::authority, fixed_sim.rs).
 //!
 //! Each rendered frame runs `k` whole 1/60 s simulation frames
 //! (`FixedSim::advance`, at most 4). Studio 0.749's order (measured), on
@@ -141,11 +141,11 @@ impl Game {
             self.finish_play_tick(host, input, StepResult::default(), keys);
             return;
         }
-        let step = 1.0 / studio_core::mech::SIM_HZ as f32;
+        let step = 1.0 / studio_server::mech::SIM_HZ as f32;
         let sim_dt = k as f32 * step;
         let client_count = self.play.as_ref().map_or(0, |s| s.client_count);
         {
-            let _s = studio_core::bench::scope("p2a_lua_pre");
+            let _s = studio_server::bench::scope("p2a_lua_pre");
             if mode == RunMode::Play && !studio_path() {
                 for idx in 0..client_count {
                     self.swap_client(idx);
@@ -166,14 +166,14 @@ impl Game {
             let frame = first + u64::from(i);
             let last = i + 1 == k;
             if server_authority {
-                let _s = studio_core::bench::scope("p2_input_stream");
+                let _s = studio_server::bench::scope("p2_input_stream");
                 for idx in 0..client_count {
                     self.swap_client(idx);
                     self.copy_inputs(frame);
                 }
             }
             {
-                let _s = studio_core::bench::scope("p2_sim_binds");
+                let _s = studio_server::bench::scope("p2_sim_binds");
                 self.sim_binds_both(mode, BindKind::Animation, frame);
                 if server_authority {
                     for idx in 0..client_count {
@@ -195,10 +195,10 @@ impl Game {
                     if !s.network_proxy() { s.predict_client_frame(frame, true); }
                 }
             }
-            let sc = studio_core::bench::scope("p2_character");
+            let sc = studio_server::bench::scope("p2_character");
             let mut hum_outs: Vec<(usize, hum_glue::HumFrameOut)> = Vec::new();
             if mode == RunMode::Play {
-                let _s = studio_core::bench::scope("p2_player_humanoid");
+                let _s = studio_server::bench::scope("p2_player_humanoid");
                 if let Some(s) = self.play.as_mut() {
                     s.physics.clear_client_movers();
                 }
@@ -215,11 +215,11 @@ impl Game {
                 }
             }
             {
-                let _s = studio_core::bench::scope("p2_npc_pre");
+                let _s = studio_server::bench::scope("p2_npc_pre");
                 self.npc_pre(step);
             }
             {
-                let _s = studio_core::bench::scope("p2_sim_binds");
+                let _s = studio_server::bench::scope("p2_sim_binds");
                 self.sim_binds_both(mode, BindKind::Simulation, frame);
             }
             if server_authority {
@@ -229,7 +229,7 @@ impl Game {
                 }
             }
             if !hum_outs.is_empty() {
-                let _s = studio_core::bench::scope("p2_client_writes");
+                let _s = studio_server::bench::scope("p2_client_writes");
                 if let Some(s) = self.play.as_mut() {
                     s.physics.clear_client_movers();
                 }
@@ -250,14 +250,14 @@ impl Game {
                     self.swap_client(idx);
                     self.hum_roots_seen();
                 }
-                let _pose = studio_core::bench::scope("p2_humanoid_pose");
+                let _pose = studio_server::bench::scope("p2_humanoid_pose");
                 for &(idx, _) in &hum_outs {
                     self.swap_client(idx);
                     self.hum_pose();
                 }
             }
             {
-                let _pose = studio_core::bench::scope("p2_npc_pose");
+                let _pose = studio_server::bench::scope("p2_npc_pose");
                 self.npc_pose();
                 self.server_pose_rigs();
             }
@@ -267,7 +267,7 @@ impl Game {
                 // An earlier simulation frame: its world ticks now, on this
                 // thread, and its poses published for the next frame's
                 // callbacks to read.
-                let _sc = studio_core::bench::scope("p3_physics_step");
+                let _sc = studio_server::bench::scope("p3_physics_step");
                 let result = {
                     let s = self.play.as_mut().expect("playing");
                     s.physics.set_realtime(realtime);
@@ -310,7 +310,7 @@ impl Game {
             for (idx, c) in carried.drain() {
                 merged.push((idx, c));
             }
-            let sc = studio_core::bench::scope("p3_physics_step");
+            let sc = studio_server::bench::scope("p3_physics_step");
             let input = PlayFrameInput {
                 mode, dt, realtime, humanoids: merged, local_input_edge: self.play_input_pose_due,
                 sim_frames: Some(k), earlier: std::mem::take(&mut earlier),
@@ -441,7 +441,7 @@ impl Game {
         });
         if let Some(Some(server_refs)) = snap {
             for sr in server_refs {
-                if let Some(xf) = studio_render::scene::xform_of(&self.doc, sr) {
+                if let Some(xf) = studio_renderer::scene::xform_of(&self.doc, sr) {
                     pre_cframes.insert(sr, xf);
                 }
             }
@@ -1030,7 +1030,7 @@ impl Game {
     /// its world step: `step_play`'s sync after PreSimulation, per
     /// simulation frame.
     fn sim_frame_sync(&mut self) {
-        let _s = studio_core::bench::scope("p2_stepped_sync");
+        let _s = studio_server::bench::scope("p2_stepped_sync");
         let client_count = self.play.as_ref().map_or(0, |s| s.client_count);
         if let Some(s) = self.play.as_mut() {
             let vel = s.server.as_mut().and_then(|server| server.world.as_mut()).map(|w| std::mem::take(&mut w.velocity_requests)).unwrap_or_default();

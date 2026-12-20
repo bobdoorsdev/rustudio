@@ -17,9 +17,9 @@ use egui::Ui;
 use rbx_dom_weak::types::Ref;
 use serde::{Deserialize, Serialize};
 
-use studio_core::doc::Document;
-use studio_core::studio_settings::BuiltinTool;
-use studio_render::render::LineVertex;
+use studio_server::doc::Document;
+use studio_server::studio_settings::BuiltinTool;
+use studio_renderer::render::LineVertex;
 
 use crate::anim_editor::constants::{AUTOMATIC_SAVE_NAME, DEFAULT_ANIMATION_NAME};
 use crate::anim_editor::model::{AnimationData, KeyframeValue, Track};
@@ -89,7 +89,7 @@ fn recovery_key(doc: &Document, rig_name: &str) -> String {
 
 #[cfg(all(not(target_arch = "wasm32"), not(test)))]
 fn recovery_file_path() -> PathBuf {
-    studio_core::paths::config()
+    studio_server::paths::config()
         .join("studio")
         .join("anim_autosave.json")
 }
@@ -385,8 +385,8 @@ pub(crate) fn animation_fingerprint(data: &AnimationData) -> u64 {
 /// Real wall-clock Unix epoch seconds (used for autosave debounce and
 /// crash-recovery timestamps; compatible with both native and wasm32).
 fn now_secs() -> f64 {
-    studio_core::time::SystemTime::now()
-        .duration_since(studio_core::time::UNIX_EPOCH)
+    studio_server::time::SystemTime::now()
+        .duration_since(studio_server::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0)
 }
@@ -1615,7 +1615,7 @@ mod tests {
 
         let mut plugin = AnimationEditorPlugin::default();
         let mut doc = Document::new_place();
-        let mut cam = studio_render::camera::Camera::default();
+        let mut cam = studio_renderer::camera::Camera::default();
         let mut requests = Vec::new();
         let mut host_ctx = NativeHostCtx {
             doc: &mut doc,

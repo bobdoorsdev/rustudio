@@ -690,7 +690,7 @@ impl AssetManager {
     fn draw_sidebar(&mut self, ui: &mut egui::Ui, rect: Rect, dctx: &DrawCtx<'_>) {
         ui.painter().rect_filled(rect, 0.0, theme::panel_dark());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(4.0, 6.0))));
-        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+        let mobile = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
         egui::ScrollArea::vertical()
             .id_salt("am_sidebar")
             .scroll_source(egui::scroll_area::ScrollSource {
@@ -1190,7 +1190,7 @@ impl AssetManager {
 
         // Only the rows on screen are drawn (a group with 8290 experiences
         // assets drew every tile each frame: 18 fps).
-        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+        let mobile = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
         egui::ScrollArea::vertical()
             .id_salt("am_grid_scroll")
             .scroll_source(egui::scroll_area::ScrollSource {
@@ -1304,7 +1304,7 @@ impl AssetManager {
 
     fn draw_asset_card(&mut self, ui: &mut egui::Ui, entry: &AssetEntry, visible: &[AssetEntry], size: Vec2, universe_id: Option<u64>) {
         let selected = self.is_selected(entry.id);
-        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+        let mobile = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
         let (r, resp) = ui.allocate_exact_size(
             size,
             if mobile { Sense::click() } else { Sense::click_and_drag() },
@@ -1505,7 +1505,7 @@ impl AssetManager {
         });
 
         let row_h = 28.0;
-        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+        let mobile = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
         egui::ScrollArea::vertical()
             .id_salt("am_list_scroll")
             .scroll_source(egui::scroll_area::ScrollSource {
@@ -1692,7 +1692,7 @@ impl AssetManager {
             return;
         };
 
-        let mobile = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+        let mobile = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
         egui::ScrollArea::vertical()
             .id_salt("am_details_scroll")
             .scroll_source(egui::scroll_area::ScrollSource {
@@ -2255,7 +2255,7 @@ impl AssetManager {
                     let is_local_importable = |p: &std::path::Path| {
                         p.extension()
                             .and_then(|e| e.to_str())
-                            .is_some_and(studio_core::asset_import::is_supported_import_ext)
+                            .is_some_and(studio_server::asset_import::is_supported_import_ext)
                     };
                     let is_local_ready = |i: &super::ImportItem| {
                         matches!(i.status, ImportStatus::Pending | ImportStatus::Failed(_))

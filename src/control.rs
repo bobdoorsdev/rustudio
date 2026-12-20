@@ -209,7 +209,7 @@ impl crate::app::Editor {
                     && self.game.viewport_rect.is_positive()
                     && !self.place_loading()
                     && self.game.draw_cache.waiting.is_empty()
-                    && studio_core::assets::content_queue_size() == 0
+                    && studio_server::assets::content_queue_size() == 0
                     && !self.game.assets.busy()
                     && !self.game.textures.decoding();
                 if std::env::var_os("STUDIO_CONTROL_DEBUG").is_some() {
@@ -221,7 +221,7 @@ impl crate::app::Editor {
                         self.game.viewport_rect.is_positive(),
                         self.place_loading(),
                         self.game.draw_cache.waiting.len(),
-                        studio_core::assets::content_queue_size(),
+                        studio_server::assets::content_queue_size(),
                         self.game.assets.busy(),
                         self.game.textures.decoding()
                     );

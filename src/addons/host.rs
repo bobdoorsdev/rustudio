@@ -4,7 +4,7 @@
 //! isolated `mlua::Lua` VM with `lua.sandbox(true)`, dangerous stdlib globals
 //! stripped (`os`, `io`, `debug`, `loadfile`, `dofile`, `collectgarbage`),
 //! memory caps, and per-callback execution time budgets enforced via
-//! `lua.set_interrupt` using `studio_core::time::Instant`.
+//! `lua.set_interrupt` using `studio_server::time::Instant`.
 //!
 //! Capabilities (`commands`, `ui`, `storage`, `notifications`) strictly gate
 //! the `studio` global API. Runtime errors and timeouts are isolated per
@@ -22,8 +22,8 @@ use mlua::{
     Value, VmState,
 };
 use studio_addons::{AddonRuntimeFiles, AddonSource, Capability, LoadedAddon};
-use studio_core::doc::Document;
-use studio_core::time::{Duration, Instant};
+use studio_server::doc::Document;
+use studio_server::time::{Duration, Instant};
 use studio_engine::{theme, ti};
 
 use super::AddonsSnapshot;
@@ -323,7 +323,7 @@ fn class_matches_filters(class: &str, filters: &[String]) -> bool {
     }
     filters
         .iter()
-        .any(|f| class == f || studio_core::doc::is_a(class, f))
+        .any(|f| class == f || studio_server::doc::is_a(class, f))
 }
 
 fn parse_hex_color32(raw: &str) -> Option<egui::Color32> {
@@ -610,7 +610,7 @@ fn default_storage_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("STUDIO_ADDON_STORAGE_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
-    studio_core::paths::state()
+    studio_server::paths::state()
         .join("studio")
         .join("addon-storage")
 }
@@ -911,7 +911,7 @@ pub struct AddonHost {
 impl Default for AddonHost {
     fn default() -> Self {
         #[cfg(not(target_arch = "wasm32"))]
-        let persist_storage = !studio_core::deterministic()
+        let persist_storage = !studio_server::deterministic()
             || std::env::var_os("STUDIO_ADDON_STORAGE_DIR").is_some();
         #[cfg(target_arch = "wasm32")]
         let persist_storage = true;
@@ -2501,8 +2501,8 @@ impl AddonHost {
         &mut self,
         painter: &egui::Painter,
         rect: egui::Rect,
-        cam: &studio_render::camera::Camera,
-        scene: &studio_render::scene::Scene,
+        cam: &studio_renderer::camera::Camera,
+        scene: &studio_renderer::scene::Scene,
     ) {
         if !self.has_viewport_overlays() {
             return;
@@ -3001,7 +3001,7 @@ impl AddonHost {
         lua.set_app_data(RefCell::new(UiNestingDepth(0)));
         lua.set_app_data(RefCell::new(AddonTextureCache::default()));
 
-        // Install interrupt watchdog using `studio_core::time::Instant` (Desktop + wasm32).
+        // Install interrupt watchdog using `studio_server::time::Instant` (Desktop + wasm32).
         lua.set_interrupt(|lua| {
             if let Some(cell) = lua.app_data_ref::<RefCell<CallBudget>>() {
                 let mut b = cell.borrow_mut();
@@ -4117,7 +4117,7 @@ fn install_sandboxed_globals(
                     .filter(|cls_key| {
                         wanted.iter().any(|w| {
                             cls_key.as_str() == w.as_str()
-                                || studio_core::doc::is_a(cls_key, w)
+                                || studio_server::doc::is_a(cls_key, w)
                         })
                     })
                     .map(String::as_str)
@@ -4192,7 +4192,7 @@ fn install_sandboxed_globals(
                 let b = br.borrow();
                 require_cap(&b, Capability::DocRead)?;
                 Ok(class_name == base_class
-                    || studio_core::doc::is_a(&class_name, &base_class))
+                    || studio_server::doc::is_a(&class_name, &base_class))
             })?,
         )?;
     }
@@ -5932,7 +5932,7 @@ fn register_canvas_type(lua: &Lua) -> LuaResult<()> {
 struct AddonViewportCtx {
     rect: egui::Rect,
     painter: egui::Painter,
-    cam: studio_render::camera::Camera,
+    cam: studio_renderer::camera::Camera,
     part_bounds: Rc<HashMap<String, ([f32; 3], [f32; 3])>>,
     snap: Rc<DocSnapshot>,
 }
@@ -7338,7 +7338,7 @@ mod tests {
     fn doc_read_and_undoable_write_commands_round_trip() {
         use rbx_dom_weak::InstanceBuilder;
         use rbx_dom_weak::types::Variant;
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
 
         let mut doc = Document::new_place();
         let ws = doc.default_parent();
@@ -7440,7 +7440,7 @@ mod tests {
     #[test]
     fn explorer_badges_context_actions_and_properties_sections() {
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
 
         let mut doc = Document::new_place();
         let ws = doc.default_parent();
@@ -7646,7 +7646,7 @@ mod tests {
     fn viewport_overlay_api_projects_and_draws_3d_primitives() {
         use rbx_dom_weak::InstanceBuilder;
         use rbx_dom_weak::types::{CFrame, Matrix3, Variant, Vector3};
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
 
         let mut doc = Document::new_place();
         let ws = doc.default_parent();
@@ -7698,9 +7698,9 @@ mod tests {
         host.sync_document(&doc);
         assert!(host.has_viewport_overlays());
 
-        let mut scene = studio_render::scene::Scene::default();
+        let mut scene = studio_renderer::scene::Scene::default();
         scene.sync(&mut doc);
-        let cam = studio_render::camera::Camera::default();
+        let cam = studio_renderer::camera::Camera::default();
         let ctx = egui::Context::default();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
@@ -8048,7 +8048,7 @@ mod tests {
             &["commands", "doc.read"],
         );
 
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         doc.title = "LazyPlace".into();
         let ws = doc.workspace().unwrap();
         let p1 = doc.insert(ws, InstanceBuilder::new("Part").with_name("P1"));
@@ -8157,7 +8157,7 @@ mod tests {
             &["commands", "doc.read"],
         );
 
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let folder = doc.insert(ws, InstanceBuilder::new("Folder").with_name("BigBox"));
         for i in 1..=5 {

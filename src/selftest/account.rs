@@ -19,7 +19,7 @@ use rbx_dom_weak::InstanceBuilder;
 use super::{SelfTest, Step};
 use crate::account_ui::SessionState;
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 const JACKET: u64 = 8516620262;
 const V2_HEAD_MESHES: [u64; 2] = [123480233606534, 75303002884456];
@@ -74,7 +74,7 @@ fn place(avatar: Option<u32>, dress: bool) -> Document {
 
 fn character(ed: &Editor) -> Option<rbx_dom_weak::types::Ref> {
     let ws = ed.game.doc.workspace()?;
-    studio_core::default_scripts::child_named(&ed.game.doc, ws, &ed.game.player_name())
+    studio_server::default_scripts::child_named(&ed.game.doc, ws, &ed.game.player_name())
 }
 
 impl SelfTest {
@@ -165,10 +165,10 @@ impl SelfTest {
                 self.r4.phase = 89;
             }
             89 => {
-                let fit = character(ed).map(|m| studio_render::wrap::fitted(&ed.game.doc, m));
+                let fit = character(ed).map(|m| studio_renderer::wrap::fitted(&ed.game.doc, m));
                 let pending = !matches!(
                     fit,
-                    Some(studio_render::wrap::Lookup::Ready(_) | studio_render::wrap::Lookup::Failed(_))
+                    Some(studio_renderer::wrap::Lookup::Ready(_) | studio_renderer::wrap::Lookup::Failed(_))
                 ) || !ed.game.draw_cache.waiting.is_empty();
                 if (pending && waited < 90) || since < 90 {
                     return false;
@@ -196,11 +196,11 @@ impl SelfTest {
             .dom
             .descendants_of(m)
             .find(|i| i.class == "Humanoid")
-            .and_then(|h| studio_render::scene::enum_u32(doc.prop(h.referent(), "RigType")))
+            .and_then(|h| studio_renderer::scene::enum_u32(doc.prop(h.referent(), "RigType")))
             .map(|v| if v == 0 { "R6" } else { "R15" })
             .unwrap_or("?")
             .to_string();
-        let torso = studio_core::default_scripts::child_named(doc, m, "Torso").is_some();
+        let torso = studio_server::default_scripts::child_named(doc, m, "Torso").is_some();
         let said = ed.game.log[self.r6.mark.min(ed.game.log.len())..]
             .iter()
             .any(|l| l.text.contains(line));
@@ -276,20 +276,20 @@ impl SelfTest {
         });
     }
 
-    fn step_catalog(&mut self, ed: &mut Editor, fit: Option<studio_render::wrap::Lookup>) {
+    fn step_catalog(&mut self, ed: &mut Editor, fit: Option<studio_renderer::wrap::Lookup>) {
         let mut notes = Vec::new();
         let mut ok = true;
         let doc = &ed.game.doc;
         let m = character(ed);
         // The current dynamic head, drawn from its Draco mesh.
-        let head = m.and_then(|m| studio_core::default_scripts::child_named(doc, m, "Head"));
+        let head = m.and_then(|m| studio_server::default_scripts::child_named(doc, m, "Head"));
         let head_mesh = head
-            .and_then(|h| studio_render::scene::content_string(doc.prop(h, "MeshContent")))
+            .and_then(|h| studio_renderer::scene::content_string(doc.prop(h, "MeshContent")))
             .unwrap_or_default();
         let head_drawn = head
             .and_then(|h| ed.game.renderer.as_ref()?.item_draws(h)?.first().copied())
             .is_some_and(|d| d.custom_mesh.is_some());
-        let head_ok = head_drawn && studio_core::assets::asset_ref(&head_mesh)
+        let head_ok = head_drawn && studio_server::assets::asset_ref(&head_mesh)
             .is_some_and(|asset| V2_HEAD_MESHES.contains(&asset.id));
         notes.push(format!(
             "R15 head mesh {head_mesh} (Roblox's current dynamic head, login only, Draco-compressed) drawn: {head_drawn}"
@@ -305,7 +305,7 @@ impl SelfTest {
         ));
         ok &= loaded;
         match fit {
-            Some(studio_render::wrap::Lookup::Ready(fit)) => {
+            Some(studio_renderer::wrap::Lookup::Ready(fit)) => {
                 let parts: std::collections::HashSet<_> =
                     fit.pieces.iter().map(|p| p.part).collect();
                 // How much of the garment lies outside each body part's box
@@ -313,7 +313,7 @@ impl SelfTest {
                 let (mut outside, mut total) = (0usize, 0usize);
                 for p in &fit.pieces {
                     let size =
-                        studio_render::scene::vec3_of(doc.prop(p.part, "Size")).unwrap_or(glam::Vec3::ONE);
+                        studio_renderer::scene::vec3_of(doc.prop(p.part, "Size")).unwrap_or(glam::Vec3::ONE);
                     for v in &p.positions {
                         total += 1;
                         let h = size * 0.5;
@@ -335,7 +335,7 @@ impl SelfTest {
                 ));
                 ok &= n > 0 && hits * 10 >= n * 9 && parts.len() >= 5 && frac > 0.6;
             }
-            Some(studio_render::wrap::Lookup::Failed(e)) => {
+            Some(studio_renderer::wrap::Lookup::Failed(e)) => {
                 ok = false;
                 notes.push(format!("fitting failed: {e}"));
             }
@@ -366,8 +366,8 @@ impl SelfTest {
                 notes.push(format!(
                     "not fitted ({}; {tree:?})",
                     match other {
-                        Some(studio_render::wrap::Lookup::Pending) => "still fitting",
-                        Some(studio_render::wrap::Lookup::None) =>
+                        Some(studio_renderer::wrap::Lookup::Pending) => "still fitting",
+                        Some(studio_renderer::wrap::Lookup::None) =>
                             "no layered garment or no WrapTargets found",
                         _ => "no character",
                     }

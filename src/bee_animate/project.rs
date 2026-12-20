@@ -13,7 +13,7 @@ use crate::{
 };
 use glam::{Mat3, Quat};
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::{
+use studio_server::{
     doc::{self, Document},
     math::Xform,
 };

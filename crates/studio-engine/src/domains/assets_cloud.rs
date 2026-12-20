@@ -113,7 +113,7 @@ pub const METHODS: &[(&str, &str)] = &[
 ];
 pub const EVENTS: &[(&str, &str)] = &[("AssetFetchFailed", "ContentProvider")];
 fn status(lua: &Lua, id: &str) -> mlua::Result<Value> {
-    let n = if id.is_empty() { 0 } else { studio_core::assets::content_fetch_status(id) };
+    let n = if id.is_empty() { 0 } else { studio_server::assets::content_fetch_status(id) };
     let s=match n {1=>"Loading",2=>"Success",3=>"Failure",_=>"None"};
     Ok(Value::UserData(lua.create_userdata(
         LEnumItem::from_name("AssetFetchStatus", s).unwrap(),
@@ -207,7 +207,7 @@ pub fn call(
             };
             return one(if name.ends_with("Signal") {
                 let sig_name = status_signal_name(&id).map_err(rt_err)?;
-                let current=studio_core::assets::content_fetch_status(&id);
+                let current=studio_server::assets::content_fetch_status(&id);
                 {
                     let mut s=lua.app_data_mut::<State>().unwrap();
                     s.watched.entry(id.clone()).or_insert((this,current));
@@ -355,7 +355,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
     Ok(match key {
         "BaseUrl" => Some(Value::String(lua.create_string("https://www.roblox.com/")?)),
         "RequestQueueSize" => Some(crate::lua_int(
-            studio_core::assets::content_queue_size() as i64,
+            studio_server::assets::content_queue_size() as i64,
         )),
         _ => None,
     })
@@ -378,7 +378,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     scene::install(lua)?;
     decal::install(lua)?;
     content::install(lua)?;
-    lua.set_app_data(State {failure_seq:studio_core::assets::content_failures_since(u64::MAX).0,..State::default()});
+    lua.set_app_data(State {failure_seq:studio_server::assets::content_failures_since(u64::MAX).0,..State::default()});
     lua.globals().set(
         "__rs_asset_begin",
         lua.create_function(|lua, (provider, ids): (Value, mlua::Table)| {
@@ -391,7 +391,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 }
                 let result = Arc::new(Mutex::new(None));
                 s.fetches.insert(id.clone(), result.clone());
-                studio_core::assets::content_track(&id,1);
+                studio_server::assets::content_track(&id,1);
                 s.statuses.insert(id.clone(), "Loading".into());
                 s.providers.insert(id.clone(), r);
                 s.watched.insert(id.clone(),(r,1));
@@ -406,7 +406,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 // thread per id put a place's 2000-asset preload lists on
                 // 2000 threads, all contending for the download slots with
                 // the map's own meshes and textures.
-                studio_core::assets::preload_content(&id, result);
+                studio_server::assets::preload_content(&id, result);
             }
             Ok(())
         })?,
@@ -425,7 +425,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             while let Some(r) = pending.pop() {
                 let Some(i) = d.dom.get_by_ref(r) else { continue };
                 pending.extend_from_slice(i.children());
-                let db = studio_core::doc::db();
+                let db = studio_server::doc::db();
                 let Some(class) = db.classes.get(i.class.as_str()) else { continue };
                 // (a ContentId and the Content that mirrors it, AnimationId and
                 // AnimationContent, are one asset: the id as written, once;
@@ -457,7 +457,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     })?)?;
     lua.globals().set(
         "__rs_preload_deadline",
-        lua.create_function(|_, ()| Ok(studio_core::assets::preload_deadline()))?,
+        lua.create_function(|_, ()| Ok(studio_server::assets::preload_deadline()))?,
     )?;
     {
         fn mesh_uri_arg(content: &Value) -> Option<String> {
@@ -475,20 +475,20 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 let Some(uri) = mesh_uri_arg(&content) else {
                     return Ok(false);
                 };
-                if studio_core::assets::generated(&uri).is_some()
-                    || studio_core::studio_vfs::read_uri(&uri).is_some()
+                if studio_server::assets::generated(&uri).is_some()
+                    || studio_server::studio_vfs::read_uri(&uri).is_some()
                 {
                     return Ok(false);
                 }
-                let Some(a) = studio_core::assets::asset_ref(&uri) else {
+                let Some(a) = studio_server::assets::asset_ref(&uri) else {
                     return Ok(false);
                 };
-                if studio_core::assets::local_asset_path(a.id).is_some() {
+                if studio_server::assets::local_asset_path(a.id).is_some() {
                     return Ok(false);
                 }
                 Ok(matches!(
-                    studio_core::assets::public_prefetch(a.id),
-                    studio_core::assets::Fetch::Pending
+                    studio_server::assets::public_prefetch(a.id),
+                    studio_server::assets::Fetch::Pending
                 ))
             })?,
         )?;
@@ -633,7 +633,7 @@ pub fn step(lua: &Lua, _: f64) -> mlua::Result<()> {
     // Only when some content's status changed (or a new id is watched):
     // asking for every watched id's status each frame was 0.85 ms a frame
     // in a live Place A match (a lock, a canonical key and a lookup per id).
-    let generation=studio_core::assets::content_status_generation();
+    let generation=studio_server::assets::content_status_generation();
     let changes: Vec<_> = {
         let s = lua.app_data_ref::<State>().unwrap();
         if s.watched.is_empty() || s.status_gen == generation {
@@ -643,7 +643,7 @@ pub fn step(lua: &Lua, _: f64) -> mlua::Result<()> {
             let mut s=lua.app_data_mut::<State>().unwrap();
             s.status_gen=generation;
             s.watched.iter().filter_map(|(id,(r,old))| {
-                let current=studio_core::assets::content_fetch_status(id);
+                let current=studio_server::assets::content_fetch_status(id);
                 (current!=*old).then(||(id.clone(),*r,current))
             }).collect()
         }
@@ -655,7 +655,7 @@ pub fn step(lua: &Lua, _: f64) -> mlua::Result<()> {
         world(lua)?.fire(r, &sig, vec![value]);
     }
     let cursor=lua.app_data_ref::<State>().unwrap().failure_seq;
-    let (next,failures)=studio_core::assets::content_failures_since(cursor);
+    let (next,failures)=studio_server::assets::content_failures_since(cursor);
     if next != cursor {
         lua.app_data_mut::<State>().unwrap().failure_seq=next;
     }
@@ -669,7 +669,7 @@ pub fn step(lua: &Lua, _: f64) -> mlua::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use rbx_dom_weak::InstanceBuilder;
     /// The preload tests one at a time: RequestQueueSize counts every
     /// content loading in the process, a held download included.
@@ -721,7 +721,7 @@ print('package-link-ok')
     /// download goes on and the status reaches Success later.
     #[test]
     fn preload_async_times_out_instead_of_holding_the_script() {
-        use studio_core::assets::{hold_download, AssetRef};
+        use studio_server::assets::{hold_download, AssetRef};
         let _one_at_a_time = PRELOADS.lock().unwrap_or_else(|e| e.into_inner());
         // (the deadline is read when the call starts; other tests' preloads
         // of generated content finish before any deadline)
@@ -766,7 +766,7 @@ print('preload-timed-out')
         let output = rt.leave().output;
         assert!(output.iter().any(|(_, s)| s.contains("preload-timed-out")), "{output:?}");
         assert!(output.iter().any(|(_, s)| s.contains("preload-arrived-later")), "{output:?}");
-        assert!(!output.iter().any(|(l, _)| matches!(l, studio_core::log::Level::Error)), "{output:?}");
+        assert!(!output.iter().any(|(l, _)| matches!(l, studio_server::log::Level::Error)), "{output:?}");
     }
 
     #[test]
@@ -894,7 +894,7 @@ __ac_test_done()
                 .to_string(),
             ),
         );
-        studio_core::assets::register_generated("rbxtemp://studio/parity-preload", vec![1]);
+        studio_server::assets::register_generated("rbxtemp://studio/parity-preload", vec![1]);
         let rt = Runtime::new().unwrap();
         rt.enter(World::new(d, RunMode::Run));
         rt.bind_globals().unwrap();

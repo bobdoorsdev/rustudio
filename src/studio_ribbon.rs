@@ -14,7 +14,7 @@ pub(crate) const DRAGGER_MENU_ID: &str = "dragger_menu";
 pub(crate) const CONSTRAINT_MENU_ID: &str = "constraint_menu";
 
 /// Model > Constraint's native menu, in Studio's order: two 10-row columns,
-/// `(class, label)`. Weld is its own ribbon button; `studio_core::constraint`
+/// `(class, label)`. Weld is its own ribbon button; `studio_server::constraint`
 /// handles 1-attachment, 2-part (`NoCollisionConstraint`), and 2-attachment
 /// insertion from the current selection.
 const CONSTRAINT_MENU_LEFT: &[(&str, &str)] = &[
@@ -1024,7 +1024,7 @@ impl Editor {
                     }
                 }
             }
-            if studio_core::studio_settings::touch_device() {
+            if studio_server::studio_settings::touch_device() {
                 for (key, action, icon, label) in [
                     ("test.undo", "undo", "arrow-back-up", "Undo"),
                     ("test.redo", "redo", "arrow-forward-up", "Redo"),
@@ -1124,7 +1124,7 @@ impl Editor {
         if en && resp.clicked() {
             self.run_action("device_simulator");
         }
-        let mob_on = studio_core::studio_settings::mobile_ui();
+        let mob_on = studio_server::studio_settings::mobile_ui();
         if top_icon(
             ui,
             "device-tablet",
@@ -1134,9 +1134,9 @@ impl Editor {
         .on_hover_text("Toggle Touch / Mobile Studio UI")
         .clicked()
         {
-            studio_core::studio_settings::set_mobile_ui(!mob_on);
+            studio_server::studio_settings::set_mobile_ui(!mob_on);
         }
-        let fly_on = studio_core::studio_settings::desktop_fly_pad();
+        let fly_on = studio_server::studio_settings::desktop_fly_pad();
         let fly_resp = top_icon(
             ui,
             "device-gamepad-2",
@@ -1163,7 +1163,7 @@ impl Editor {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let pl_on = studio_core::studio_settings::pointer_lock();
+            let pl_on = studio_server::studio_settings::pointer_lock();
             let pl_resp = top_icon(
                 ui,
                 if pl_on { "pointer-pin" } else { "pointer-off" },
@@ -1178,9 +1178,9 @@ impl Editor {
             self.ui_rects.insert("test.pointer_lock", pl_resp.rect);
             if pl_resp.clicked() {
                 let next = !pl_on;
-                studio_core::studio_settings::set_pointer_lock(next);
+                studio_server::studio_settings::set_pointer_lock(next);
                 if !next {
-                    studio_core::studio_vfs::set_pointer_lock(false);
+                    studio_server::studio_vfs::set_pointer_lock(false);
                 }
             }
         }
@@ -1246,7 +1246,7 @@ impl Editor {
     fn ribbon_tools(&mut self, ui: &mut egui::Ui, act: &mut Option<String>) {
         let roblox_draggers = self
             .builtin_tools
-            .use_roblox(studio_core::studio_settings::BuiltinTool::Draggers);
+            .use_roblox(studio_server::studio_settings::BuiltinTool::Draggers);
         for (icon, label, a, tool) in [
             ("pointer", "Select", "tool_select", Tool::Select),
             ("arrows-move", "Move", "tool_move", Tool::Move),
@@ -1712,7 +1712,7 @@ impl Editor {
     /// built-in plugin (so Home/Model/Avatar/UI draw Studio's real PNG icon
     /// with the Tabler icon as fallback, never a diamond placeholder).
     fn action_plugin_icon(&self, action: &str) -> Option<String> {
-        use studio_core::studio_settings::BuiltinTool;
+        use studio_server::studio_settings::BuiltinTool;
         if !self.builtin_tools.plugins_enabled {
             return None;
         }
@@ -1843,7 +1843,7 @@ impl Editor {
     /// buttons explain the actual reason (selection, Play mode, viewport focus,
     /// or plugin availability).
     pub(crate) fn disabled_ribbon_tooltip(&self, action: &str, label: &str) -> String {
-        use studio_core::studio_settings::BuiltinTool;
+        use studio_server::studio_settings::BuiltinTool;
         let playing = self.game.is_playing();
         match action {
             "union" => {

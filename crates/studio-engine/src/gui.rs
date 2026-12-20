@@ -23,11 +23,11 @@ use egui::{Color32, FontFamily, Pos2, Rect, TextureHandle};
 use glam::Vec3;
 use rbx_dom_weak::types::{Ref, Variant};
 
-use studio_core::assets::{AssetStore, Fetch};
-use studio_render::camera::Camera;
-use studio_core::doc::{self, Document};
-use studio_core::mech;
-use studio_render::scene::{enum_u32, f32_of};
+use studio_server::assets::{AssetStore, Fetch};
+use studio_renderer::camera::Camera;
+use studio_server::doc::{self, Document};
+use studio_server::mech;
+use studio_renderer::scene::{enum_u32, f32_of};
 
 /// GUI image decodes running or waiting to upload at once; a further image
 /// waits for a slot (estimate).
@@ -230,7 +230,7 @@ pub struct GuiShare {
     pub adorn_hot: bool,
     /// ... and it is a Handles / ArcHandles: the press is processed
     /// (UserInputService gameProcessed, no PluginMouse Button1Down: Studio,
-    /// checks/plugins/widgets/captures/studio-core.txt). A HandleAdornment
+    /// checks/plugins/widgets/captures/studio-server.txt). A HandleAdornment
     /// (Model Reflect's plane marker under the cursor) leaves it unprocessed.
     pub adorn_handles: bool,
     /// A CoreGui menu is open (`GuiService:SetMenuIsOpen` / inspect menu).
@@ -828,7 +828,7 @@ type DecodedImage = (String, Option<egui::ColorImage>);
 /// Box-filter downscale decoded RGBA8 pixels by powers of two until both
 /// dimensions fit within `max_dim` (avoids exhausting VRAM on 2 GiB GPUs when
 /// a place has hundreds of 1024²/2048² particle or BillboardGui images).
-fn downscale_rgba(mut img: studio_core::texture::Rgba, max_dim: u32) -> studio_core::texture::Rgba {
+fn downscale_rgba(mut img: studio_server::texture::Rgba, max_dim: u32) -> studio_server::texture::Rgba {
     let (mut cw, mut ch) = (img.width, img.height);
     if (cw <= max_dim && ch <= max_dim) || img.pixels.len() != (cw as usize) * (ch as usize) * 4 {
         return img;
@@ -877,7 +877,7 @@ fn decode_gui_image(bytes: &[u8], max_dim: u32) -> Option<egui::ColorImage> {
     // original image dimensions in `source_size` so `ImageRectOffset`,
     // `ImageRectSize`, and 9-slice `SliceCenter` stay aligned even when
     // downsampled or compacted.
-    let (decoded, [orig_w, orig_h]) = studio_core::texture::decode_with_orig_size(bytes, 512).ok()?;
+    let (decoded, [orig_w, orig_h]) = studio_server::texture::decode_with_orig_size(bytes, 512).ok()?;
     let img = downscale_rgba(decoded, max_dim);
     let size = [img.width as usize, img.height as usize];
     let mut base = egui::ColorImage::from_rgba_unmultiplied(size, &img.pixels);
@@ -890,7 +890,7 @@ fn decode_gui_image(bytes: &[u8], max_dim: u32) -> Option<egui::ColorImage> {
 /// ParticleCurveCrazySparklesFS and trail lighting sample unpremultiplied texels
 /// and premultiply (or split RGB/A) in the fragment shader after filtering.
 fn decode_fx_image(bytes: &[u8], max_dim: u32) -> Option<egui::ColorImage> {
-    let img = downscale_rgba(studio_core::texture::decode(bytes).ok()?, max_dim);
+    let img = downscale_rgba(studio_server::texture::decode(bytes).ok()?, max_dim);
     let size = [img.width as usize, img.height as usize];
     // `Color32::from_rgba_premultiplied` stores the four bytes untouched so
     // wgpu uploads and mipmaps straight RGBA8 without egui premultiplication.
@@ -920,7 +920,7 @@ fn decode_off_thread(job: Box<dyn FnOnce() + Send>) {
             let _ = std::thread::Builder::new().name(format!("gui-decode-{i}")).spawn(move || loop {
                 let job = rx.lock().ok().and_then(|r| r.recv().ok());
                 let Some(job) = job else { return };
-                let _p = studio_core::profiler::scope("gui_image_decode", studio_core::profiler::Cat::Assets);
+                let _p = studio_server::profiler::scope("gui_image_decode", studio_server::profiler::Cat::Assets);
                 job();
             });
         }
@@ -940,7 +940,7 @@ fn decode_off_thread(job: Box<dyn FnOnce() + Send>) {
 /// Seconds clock for TextBox blink, double-click, and key-repeat timing:
 /// follows simulated time under `--fixed-dt`, otherwise `egui`'s monotonic input time.
 pub(super) fn ui_time(ctx: &egui::Context) -> f64 {
-    studio_core::sim_clock::seconds().unwrap_or_else(|| ctx.input(|i| i.time))
+    studio_server::sim_clock::seconds().unwrap_or_else(|| ctx.input(|i| i.time))
 }
 
 /// A simulated device's screen (Device Simulator): the view's GUI is laid
@@ -989,9 +989,9 @@ pub struct Gui {
     pub hide_core_gui: bool,
     /// SurfaceGui / BillboardGui triangles (AlwaysOnTop false) for the
     /// renderer's depth-tested pass, by egui texture (round 23).
-    pub world_batches: Vec<studio_render::world_gui::GuiBatch>,
+    pub world_batches: Vec<studio_renderer::world_gui::GuiBatch>,
     /// Recycled `GuiBatch` vertex/index allocations reused across frames.
-    pub(crate) world_batch_pool: Vec<studio_render::world_gui::GuiBatch>,
+    pub(crate) world_batch_pool: Vec<studio_renderer::world_gui::GuiBatch>,
     /// ViewportFrames (drawn by the renderer, vf_render.rs): each one's
     /// render size from its last walk, the texture the renderer drew it
     /// into (`set_vf_textures`), the one that walk composited, and the
@@ -1089,7 +1089,7 @@ pub struct Gui {
     pub(crate) mouse_scroll_drag: Option<(Ref, bool, f32, Pos2)>,
     /// ParticleEmitter2D particles (gui_fx.rs).
     p2d: HashMap<Ref, fx::Emitter>,
-    p2d_clock: Option<studio_core::time::Instant>,
+    p2d_clock: Option<studio_server::time::Instant>,
     p2d_dt: f32,
     pub focus: Option<Ref>,
     /// Live editing cursor (1-based UTF-8 byte offset, or -1 unfocused) & selection anchor.
@@ -1142,9 +1142,9 @@ pub struct Gui {
     /// The character of the last key pressed and when (gui_input.rs
     /// `keyboard`): a script's CaptureFocus from that key's InputBegan must
     /// not receive its text, which can arrive a frame or two later (IME).
-    last_key_char: Option<(String, studio_core::time::Instant)>,
+    last_key_char: Option<(String, studio_server::time::Instant)>,
     /// That character, to drop once if it arrives right after the focus.
-    swallow: Option<(String, studio_core::time::Instant)>,
+    swallow: Option<(String, studio_server::time::Instant)>,
     pub events: Vec<GuiEvent>,
     /// Per-instance mirror of `share().focus_events` so unit tests do not race
     /// with parallel runtime tests draining the process-global queue.
@@ -1196,7 +1196,7 @@ pub struct Gui {
     adorn_pg_order: Option<Vec<Ref>>,
     roots_doc: u64,
     /// face_file per (family, weight, italic), with when it was looked up.
-    faces: HashMap<(String, u32, bool), (Option<String>, studio_core::time::Instant)>,
+    faces: HashMap<(String, u32, bool), (Option<String>, studio_server::time::Instant)>,
     /// Each GUI root's layout from its last walk (for frames it is skipped).
     root_boxes: rustc_hash::FxHashMap<Ref, Vec<(Ref, GuiBox)>>,
     /// ScreenGuis drawn as they were last frame (gui_input.rs `RootCache`).
@@ -3238,7 +3238,7 @@ fn weight_of(w: rbx_dom_weak::types::FontWeight) -> u32 {
 /// checks/plugins/widgets/captures/studio-wleft.png, Arimo at TextSize 12.
 pub(crate) fn legacy_text_scale(font: &(String, u32, bool)) -> f32 {
     if font.0.ends_with("/LegacyArial.json") {
-        studio_core::mech::GUI_LEGACY_TEXT_SCALE
+        studio_server::mech::GUI_LEGACY_TEXT_SCALE
     } else {
         1.0
     }
@@ -3336,11 +3336,11 @@ fn face_file(
         if failed.contains(id) {
             false
         } else if id.starts_with("rbxasset://") {
-            studio_core::studio_vfs::read_uri(id).is_some()
-                || studio_core::assets::resolve(id, None).is_some_and(|p| p.is_file())
+            studio_server::studio_vfs::read_uri(id).is_some()
+                || studio_server::assets::resolve(id, None).is_some_and(|p| p.is_file())
         } else {
             // here, or fetched by `family` (Pending until it arrives)
-            studio_core::assets::asset_ref(id).is_some()
+            studio_server::assets::asset_ref(id).is_some()
         }
     };
     let mut best: Option<(u32, &String)> = None;
@@ -3365,8 +3365,8 @@ fn face_file(
 /// (Chinese/Japanese/Korean) or OS CJK fallback, then system symbol fonts.
 pub(crate) fn fallback_fonts() -> &'static [&'static [u8]] {
     static CACHE: std::sync::Mutex<Option<(u64, bool, &'static [&'static [u8]])>> = std::sync::Mutex::new(None);
-    let vfs_gen = studio_core::studio_vfs::generation();
-    let studio_ready = studio_core::default_scripts::studio_dir().is_some();
+    let vfs_gen = studio_server::studio_vfs::generation();
+    let studio_ready = studio_server::default_scripts::studio_dir().is_some();
     if let Ok(mut guard) = CACHE.lock() {
         if let Some((g, sr, fonts)) = *guard {
             if g == vfs_gen && sr == studio_ready {
@@ -3385,10 +3385,10 @@ pub(crate) fn fallback_fonts() -> &'static [&'static [u8]] {
     }
 
     let mut out: Vec<&'static [u8]> = Vec::new();
-    let vfs = studio_core::studio_vfs::is_loaded();
-    let content = studio_core::assets::content_dir().join("fonts");
+    let vfs = studio_server::studio_vfs::is_loaded();
+    let content = studio_server::assets::content_dir().join("fonts");
     let mut scripts: Vec<String> = if vfs {
-        studio_core::studio_vfs::list_dir("content/fonts")
+        studio_server::studio_vfs::list_dir("content/fonts")
             .into_iter()
             .filter_map(|(name, dir)| (!dir).then_some(name))
             .collect()
@@ -3406,7 +3406,7 @@ pub(crate) fn fallback_fonts() -> &'static [&'static [u8]] {
         "TwemojiMozilla.ttf", "Arimo-Regular.ttf"];
     for name in base.into_iter().chain(scripts.iter().map(String::as_str)) {
         let bytes = if vfs {
-            studio_core::studio_vfs::read_studio(&format!("content/fonts/{name}"))
+            studio_server::studio_vfs::read_studio(&format!("content/fonts/{name}"))
                 .map(|bytes| bytes.as_slice().to_vec())
         } else {
             std::fs::read(content.join(name)).ok()
@@ -3420,21 +3420,21 @@ pub(crate) fn fallback_fonts() -> &'static [&'static [u8]] {
 
     let mut has_cjk = false;
     if vfs {
-        let mut cjk_vfs: Vec<String> = studio_core::studio_vfs::list_dir("PlatformContent/pc/fonts")
+        let mut cjk_vfs: Vec<String> = studio_server::studio_vfs::list_dir("PlatformContent/pc/fonts")
             .into_iter()
             .filter_map(|(name, is_dir)| (!is_dir && name.starts_with("NotoSansCJK")).then_some(name))
             .collect();
         cjk_vfs.sort();
         for name in cjk_vfs {
-            if let Some(bytes) = studio_core::studio_vfs::read_studio(&format!("PlatformContent/pc/fonts/{name}")) {
+            if let Some(bytes) = studio_server::studio_vfs::read_studio(&format!("PlatformContent/pc/fonts/{name}")) {
                 out.push(Box::leak(bytes.as_slice().to_vec().into_boxed_slice()));
                 has_cjk = true;
             }
         }
     } else {
         let mut files = Vec::new();
-        let studio_root = studio_core::default_scripts::studio_dir().or_else(|| {
-            let c = studio_core::assets::content_dir();
+        let studio_root = studio_server::default_scripts::studio_dir().or_else(|| {
+            let c = studio_server::assets::content_dir();
             std::fs::canonicalize(&c)
                 .unwrap_or(c)
                 .parent()
@@ -3471,7 +3471,7 @@ pub(crate) fn fallback_fonts() -> &'static [&'static [u8]] {
         // If Studio's PlatformContent CJK font isn't present, fall back to a
         // verified system CJK font so Chinese/Japanese/Korean text never renders as tofu.
         if !has_cjk {
-            if let Some(cjk_sys) = studio_core::platform::cjk_fallback_font_file() {
+            if let Some(cjk_sys) = studio_server::platform::cjk_fallback_font_file() {
                 files.push(cjk_sys);
                 has_cjk = true;
             }
@@ -3479,7 +3479,7 @@ pub(crate) fn fallback_fonts() -> &'static [&'static [u8]] {
 
         #[cfg(any(target_os = "ios", target_os = "android"))]
         let mut sys_budget: u64 = 8 * 1024 * 1024;
-        for p in studio_core::platform::fallback_font_files().iter().map(std::path::PathBuf::from) {
+        for p in studio_server::platform::fallback_font_files().iter().map(std::path::PathBuf::from) {
             #[cfg(any(target_os = "ios", target_os = "android"))]
             {
                 let is_ttc = p
@@ -3535,13 +3535,13 @@ fn fallback_fonts_ready() -> Option<&'static [&'static [u8]]> {
     }
     #[cfg(not(any(target_arch = "wasm32", test)))]
     {
-        if studio_core::sim_clock::on() {
+        if studio_server::sim_clock::on() {
             return Some(fallback_fonts());
         }
         static LOADING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         static READY: std::sync::Mutex<Option<(u64, bool, &'static [&'static [u8]])>> = std::sync::Mutex::new(None);
-        let vfs_gen = studio_core::studio_vfs::generation();
-        let studio_ready = studio_core::default_scripts::studio_dir().is_some();
+        let vfs_gen = studio_server::studio_vfs::generation();
+        let studio_ready = studio_server::default_scripts::studio_dir().is_some();
         if let Ok(guard) = READY.lock() {
             if let Some((g, sr, fonts)) = *guard {
                 if g == vfs_gen && sr == studio_ready {
@@ -3564,8 +3564,8 @@ fn fallback_fonts_ready() -> Option<&'static [&'static [u8]]> {
             let _ = std::thread::Builder::new()
                 .name("studio-fonts".into())
                 .spawn(move || {
-                    let g = studio_core::studio_vfs::generation();
-                    let sr = studio_core::default_scripts::studio_dir().is_some();
+                    let g = studio_server::studio_vfs::generation();
+                    let sr = studio_server::default_scripts::studio_dir().is_some();
                     let fonts = fallback_fonts();
                     if let Ok(mut guard) = READY.lock() {
                         *guard = Some((g, sr, fonts));
@@ -3601,7 +3601,7 @@ impl Gui {
         for key in due {
             let p = face_file(store, &key.0, key.1, key.2, &self.fonts_failed);
             found |= p.is_some();
-            self.faces.insert(key, (p, studio_core::time::Instant::now()));
+            self.faces.insert(key, (p, studio_server::time::Instant::now()));
         }
         found
     }
@@ -3615,7 +3615,7 @@ impl Gui {
             return;
         }
         self.faces_preloaded = Some(d.id);
-        let _p = studio_core::bench::scope("gui_preload_faces");
+        let _p = studio_server::bench::scope("gui_preload_faces");
         let mut seen = HashSet::new();
         for &top in d.dom.root().children() {
             let Some(svc) = d.dom.get_by_ref(top) else { continue };
@@ -3665,7 +3665,7 @@ impl Gui {
             Some((p, at)) if p.is_some() || at.elapsed().as_secs_f32() < 1.0 => p.clone(),
             _ => {
                 let p = face_file(store, &font.0, font.1, font.2, &self.fonts_failed);
-                self.faces.insert(key, (p.clone(), studio_core::time::Instant::now()));
+                self.faces.insert(key, (p.clone(), studio_server::time::Instant::now()));
                 p
             }
         };
@@ -3702,7 +3702,7 @@ impl Gui {
         };
         let name = format!("rbx:{path}");
         let (bytes, parsed_ligs) = {
-            let async_parse = !cfg!(any(target_arch = "wasm32", test)) && !studio_core::sim_clock::on();
+            let async_parse = !cfg!(any(target_arch = "wasm32", test)) && !studio_server::sim_clock::on();
             if async_parse {
                 if let Some(rx) = self.fonts_preparing.get(&path) {
                     match rx.try_recv() {
@@ -3823,7 +3823,7 @@ impl Gui {
             Some(k) => *k,
             None => {
                 let line = ctx.fonts_mut(|f| f.row_height(&egui::FontId::new(100.0, family.clone()))) / 100.0;
-                let k = studio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
+                let k = studio_server::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
                 if matches!(family, FontFamily::Name(_)) {
                     self.em_ratio.insert(key, k);
                 }
@@ -3955,7 +3955,7 @@ impl Gui {
     }
 
     fn sync_oom_pressure(&mut self) -> bool {
-        let epoch = studio_render::gpu_health::oom_epoch();
+        let epoch = studio_renderer::gpu_health::oom_epoch();
         if epoch != self.last_oom_epoch {
             self.last_oom_epoch = epoch;
             self.reclaim_vram(0, true);
@@ -3972,14 +3972,14 @@ impl Gui {
     /// 3. If still over budget, evicts oversized (> 64×64) textures so they
     ///    reload at compact resolution on next use.
     fn reclaim_vram(&mut self, needed_bytes: usize, force_oom_trim: bool) {
-        let budget = studio_render::gpu_caps::gui_vram_budget();
+        let budget = studio_renderer::gpu_caps::gui_vram_budget();
         let over_budget = budget < usize::MAX && self.gui_vram_bytes.saturating_add(needed_bytes) > budget;
         if !force_oom_trim && !over_budget {
             return;
         }
         if over_budget && !self.gui_vram_warned {
             self.gui_vram_warned = true;
-            studio_render::gpu_health::warn_gui_budget(self.gui_vram_bytes, budget);
+            studio_renderer::gpu_health::warn_gui_budget(self.gui_vram_bytes, budget);
         }
         let target = if budget == usize::MAX {
             usize::MAX
@@ -4087,7 +4087,7 @@ impl Gui {
             self.clear_billboard_canvases();
         }
 
-        studio_render::gpu_health::note_vram_reclaimed("GUI/FX textures", freed);
+        studio_renderer::gpu_health::note_vram_reclaimed("GUI/FX textures", freed);
     }
 
     fn compact_color_image(mut img: egui::ColorImage, max_dim: usize) -> egui::ColorImage {
@@ -4104,7 +4104,7 @@ impl Gui {
     /// Whether an image went through `texture` (GUI images and, since
     /// round 26, effect textures): loaded, failed, or never asked for (None).
     pub fn image_state(&self, id: &str) -> Option<Result<(), String>> {
-        if let Some((base, _)) = studio_core::editable_source::image_key(id) {
+        if let Some((base, _)) = studio_server::editable_source::image_key(id) {
             return self.editable_images.iter().any(|m| m.contains_key(base)).then_some(Ok(()));
         }
         match self.images.get(id)? {
@@ -4134,7 +4134,7 @@ impl Gui {
                 return Some((entry.handle.id(), entry.size));
             }
         }
-        let (now, img) = studio_core::editable_source::image_pixels(id)?;
+        let (now, img) = studio_server::editable_source::image_pixels(id)?;
         let size = [img.width as usize, img.height as usize];
         let new_bytes = size[0].saturating_mul(size[1]).saturating_mul(4);
         let color = egui::ColorImage::from_rgba_unmultiplied(size, &img.pixels);
@@ -4189,7 +4189,7 @@ impl Gui {
         id: &str,
     ) -> Option<(egui::TextureId, [usize; 2])> {
         let now_frame = self.vram_frame;
-        if let Some((base, gen)) = studio_core::editable_source::image_key(id) {
+        if let Some((base, gen)) = studio_server::editable_source::image_key(id) {
             return self.editable_texture(ctx, id, base, gen, false);
         }
         if !store.allows(id) {
@@ -4211,7 +4211,7 @@ impl Gui {
             self.wait_image(id);
             return None;
         }
-        let _load = studio_core::bench::scope("gui_image_load");
+        let _load = studio_server::bench::scope("gui_image_load");
         // Route through `store.texture_content` so TextureResolver handles
         // XML/binary Decal & Image redirects (Texture / TextureContent / ColorMap)
         // and properly wakes up aliased GUI entries once the target finishes downloading.
@@ -4231,7 +4231,7 @@ impl Gui {
         // Fixed-step runs decode here, so captures don't depend on the
         // host's timing; otherwise the decode is done on the decode threads
         // and GPU mipmaps are generated when egui-wgpu uploads the texture.
-        if studio_core::sim_clock::on() {
+        if studio_server::sim_clock::on() {
             let decoded = decode_gui_image(&bytes, max_dim);
             return self.finish_image(ctx, id, decoded);
         }
@@ -4263,10 +4263,10 @@ impl Gui {
     }
 
     fn gui_image_limits(&self) -> (u32, usize) {
-        let low = studio_render::gpu_caps::is_low_vram_global();
-        let mobile = cfg!(any(target_arch = "wasm32", target_os = "ios", target_os = "android")) && studio_core::studio_settings::mobile_ui();
-        let oom = studio_render::gpu_health::oom_seen();
-        let budget = studio_render::gpu_caps::gui_vram_budget();
+        let low = studio_renderer::gpu_caps::is_low_vram_global();
+        let mobile = cfg!(any(target_arch = "wasm32", target_os = "ios", target_os = "android")) && studio_server::studio_settings::mobile_ui();
+        let oom = studio_renderer::gpu_health::oom_seen();
+        let budget = studio_renderer::gpu_caps::gui_vram_budget();
         let (mut max_dim, mut max_mips) = if mobile {
             (256u32, 1usize)
         } else if low {
@@ -4295,10 +4295,10 @@ impl Gui {
     }
 
     fn fx_image_max_dim(&self) -> u32 {
-        let low = studio_render::gpu_caps::is_low_vram_global();
-        let mobile = cfg!(any(target_arch = "wasm32", target_os = "ios", target_os = "android")) && studio_core::studio_settings::mobile_ui();
-        let oom = studio_render::gpu_health::oom_seen();
-        let budget = studio_render::gpu_caps::gui_vram_budget();
+        let low = studio_renderer::gpu_caps::is_low_vram_global();
+        let mobile = cfg!(any(target_arch = "wasm32", target_os = "ios", target_os = "android")) && studio_server::studio_settings::mobile_ui();
+        let oom = studio_renderer::gpu_health::oom_seen();
+        let budget = studio_renderer::gpu_caps::gui_vram_budget();
         let mut max_dim = if low || mobile { 256u32 } else { u32::MAX };
         if oom {
             max_dim = max_dim.min(if low || mobile { 64 } else { 128 });
@@ -4352,8 +4352,8 @@ impl Gui {
             return None;
         };
         let oom_changed = self.sync_oom_pressure();
-        let oom = studio_render::gpu_health::oom_seen();
-        let budget = studio_render::gpu_caps::gui_vram_budget();
+        let oom = studio_renderer::gpu_health::oom_seen();
+        let budget = studio_renderer::gpu_caps::gui_vram_budget();
         let (_, max_mips) = self.gui_image_limits();
         let mut base_bytes = base.pixels.len() * 4;
         let mut want_mips = !oom && max_mips > 0 && (base.size[0] > 1 || base.size[1] > 1);
@@ -4419,7 +4419,7 @@ impl Gui {
         doc_dir: Option<&std::path::Path>,
         id: &str,
     ) -> Option<(egui::TextureId, [usize; 2])> {
-        if let Some((base, gen)) = studio_core::editable_source::image_key(id) {
+        if let Some((base, gen)) = studio_server::editable_source::image_key(id) {
             return self.editable_texture(ctx, id, base, gen, true);
         }
         let (_base_tid, size) = self.texture(ctx, store, doc_dir, id)?;
@@ -4455,8 +4455,8 @@ impl Gui {
         }
         let mut frame_budget: usize = 8 << 20;
         let mut first = true;
-        let budget = studio_render::gpu_caps::gui_vram_budget();
-        let oom = studio_render::gpu_health::oom_seen();
+        let budget = studio_renderer::gpu_caps::gui_vram_budget();
+        let oom = studio_renderer::gpu_health::oom_seen();
         while let Some((_, decoded)) = self.fx_images_ready.front() {
             let bytes = decoded.as_ref().map_or(0, |img| img.pixels.len() * 4);
             if !first && bytes > frame_budget {
@@ -4472,7 +4472,7 @@ impl Gui {
                 Some(mut img) => {
                     let mut b = img.pixels.len() * 4;
                     let mut want_mips = !oom
-                        && studio_render::gpu_caps::world_gui_mips_budget() > 0
+                        && studio_renderer::gpu_caps::world_gui_mips_budget() > 0
                         && (img.size[0] > 1 || img.size[1] > 1);
                     let mut mip_b = if want_mips { b / 3 } else { 0 };
                     if oom || (budget < usize::MAX && self.gui_vram_bytes.saturating_add(b + mip_b) > budget) {
@@ -4543,13 +4543,13 @@ impl Gui {
             }
         }
         let max_dim = self.fx_image_max_dim();
-        if studio_core::sim_clock::on() {
+        if studio_server::sim_clock::on() {
             let entry = match decode_fx_image(&bytes, max_dim) {
                 None => FxImg::Failed,
                 Some(mut img) => {
                     let mut b = img.pixels.len() * 4;
                     let mut want_mips = !oom
-                        && studio_render::gpu_caps::world_gui_mips_budget() > 0
+                        && studio_renderer::gpu_caps::world_gui_mips_budget() > 0
                         && (img.size[0] > 1 || img.size[1] > 1);
                     let mut mip_b = if want_mips { b / 3 } else { 0 };
                     if oom || (budget < usize::MAX && self.gui_vram_bytes.saturating_add(b + mip_b) > budget) {
@@ -4611,7 +4611,7 @@ impl Gui {
     /// What each ViewportFrame drawn this frame shows, read now: its size
     /// from the last walk, its camera (`vf_camera`), Ambient, LightColor and
     /// LightDirection.
-    pub fn vf_requests(&self, d: &Document) -> HashMap<Ref, studio_render::render::vf::Request> {
+    pub fn vf_requests(&self, d: &Document) -> HashMap<Ref, studio_renderer::render::vf::Request> {
         let mut out = HashMap::new();
         for &r in &self.vf_live {
             let Some(&size) = self.vf_size.get(&r) else { continue };
@@ -4638,7 +4638,7 @@ impl Gui {
 
 /// Builds a `vf::Request` for a `ViewportFrame` at `size` (shared by live GUI
 /// draws and `ViewportFrame:CaptureSnapshotAsync`).
-pub fn vf_request_for(d: &Document, r: Ref, size: [u32; 2]) -> Option<studio_render::render::vf::Request> {
+pub fn vf_request_for(d: &Document, r: Ref, size: [u32; 2]) -> Option<studio_renderer::render::vf::Request> {
     if !d.exists(r) {
         return None;
     }
@@ -4646,7 +4646,7 @@ pub fn vf_request_for(d: &Document, r: Ref, size: [u32; 2]) -> Option<studio_ren
     let fov = fov.to_radians();
     let ambient = color(d, r, "Ambient", [200.0 / 255.0; 3]);
     let light = color(d, r, "LightColor", [140.0 / 255.0; 3]);
-    let mut ldir = studio_render::scene::vec3_of(eff_prop(d, r, "LightDirection")).unwrap_or(Vec3::splat(-1.0));
+    let mut ldir = studio_renderer::scene::vec3_of(eff_prop(d, r, "LightDirection")).unwrap_or(Vec3::splat(-1.0));
     let length2 = ldir.length_squared();
     let tolerance = if (length2.abs() + 1.0).is_infinite() { 1.0e-5 } else { (length2.abs() + 1.0) * 1.0e-5 };
     if !(tolerance < length2.abs()) {
@@ -4654,7 +4654,7 @@ pub fn vf_request_for(d: &Document, r: Ref, size: [u32; 2]) -> Option<studio_ren
     }
     let bg = color(d, r, "BackgroundColor3", [1.0; 3]);
     let bt = f32_of(eff_prop(d, r, "BackgroundTransparency")).unwrap_or(0.0).clamp(0.0, 1.0);
-    Some(studio_render::render::vf::Request {
+    Some(studio_renderer::render::vf::Request {
         size: [size[0].clamp(1, 4096), size[1].clamp(1, 4096)],
         cam: xf,
         fov_y: fov,
@@ -4677,10 +4677,10 @@ pub fn vf_request_for(d: &Document, r: Ref, size: [u32; 2]) -> Option<studio_ren
 /// those fields alone, CurrentCamera only setting its near plane; the
 /// replication schema lists ViewportFrame CameraCFrame and
 /// CameraFieldOfView].
-pub fn vf_camera(d: &Document, r: Ref) -> (studio_core::math::Xform, f32) {
-    use studio_core::math::Xform;
+pub fn vf_camera(d: &Document, r: Ref) -> (studio_server::math::Xform, f32) {
+    use studio_server::math::Xform;
     if let Some(Variant::Ref(c)) = d.prop(r, "CurrentCamera") {
-        if let Some(xf) = d.exists(c).then(|| studio_render::scene::xform_of(d, c)).flatten() {
+        if let Some(xf) = d.exists(c).then(|| studio_renderer::scene::xform_of(d, c)).flatten() {
             return (xf, f32_of(d.prop(c, "FieldOfView")).unwrap_or(70.0));
         }
     }
@@ -5173,7 +5173,7 @@ mod tests {
 
     #[test]
     fn downscale_rgba_caps_large_textures() {
-        let img = studio_core::texture::Rgba {
+        let img = studio_server::texture::Rgba {
             width: 512,
             height: 256,
             pixels: vec![120u8; 512 * 256 * 4],
@@ -5708,7 +5708,7 @@ mod calibrate {
     /// in Studio: "START GAME" Oswald 14 → 46×14, 18 → 58×18, 24 → 78×24, 32 → 104×32).
     #[test]
     fn oswald_width() {
-        let path = studio_core::assets::content_dir().join("fonts/Oswald-Regular.ttf");
+        let path = studio_server::assets::content_dir().join("fonts/Oswald-Regular.ttf");
         let Ok(bytes) = std::fs::read(&path) else {
             return;
         };
@@ -5740,7 +5740,7 @@ mod calibrate {
 
     #[test]
     fn fallback_color_emoji_and_bidi_metrics() {
-        let ss_path = studio_core::assets::content_dir().join("fonts/SourceSansPro-Regular.ttf");
+        let ss_path = studio_server::assets::content_dir().join("fonts/SourceSansPro-Regular.ttf");
         let Ok(ss_bytes) = std::fs::read(&ss_path) else {
             return;
         };
@@ -5763,7 +5763,7 @@ mod calibrate {
 
         let mut output = ctx.run_ui(Default::default(), |ui| {
             let line = ui.ctx().fonts_mut(|f| f.row_height(&egui::FontId::new(100.0, fam.clone()))) / 100.0;
-            let em = studio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
+            let em = studio_server::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
             let font_id = egui::FontId::new(24.0 * em, fam.clone());
 
             // 1. Color emoji (COLR/CPAL) rasterize as color glyphs and match Studio's exact 21px width at 24px.
@@ -6021,7 +6021,7 @@ struct StandaloneFonts {
 static STANDALONE_FONTS: std::sync::Mutex<Option<StandaloneFonts>> = std::sync::Mutex::new(None);
 
 fn local_face_bytes(family_json: &str, weight: u32, italic: bool) -> Option<(String, Vec<u8>)> {
-    let raw = studio_core::assets::read_local_bytes(family_json, None)?;
+    let raw = studio_server::assets::read_local_bytes(family_json, None)?;
     let j: serde_json::Value = serde_json::from_slice(&raw).ok()?;
     let mut best: Option<(u32, String, Vec<u8>)> = None;
     for f in j.get("faces")?.as_array()? {
@@ -6029,7 +6029,7 @@ fn local_face_bytes(family_json: &str, weight: u32, italic: bool) -> Option<(Str
         if !id.starts_with("rbxasset://") {
             continue;
         }
-        let Some(bytes) = studio_core::assets::read_local_bytes(id, None) else {
+        let Some(bytes) = studio_server::assets::read_local_bytes(id, None) else {
             continue;
         };
         let w = f.get("weight")?.as_u64()? as u32;
@@ -6578,7 +6578,7 @@ pub(crate) fn prime_text_measure() {
     let ctx = TEXT_CTX.get_or_init(egui::Context::default).clone();
     ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
     let line = ctx.fonts_mut(|f| f.row_height(&egui::FontId::new(100.0, FontFamily::Proportional))) / 100.0;
-    let em = studio_core::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
+    let em = studio_server::mech::GUI_FONT_EM_PER_TEXT_SIZE / line.max(0.5);
     let mut m = TEXT_FACES.lock().unwrap_or_else(|e| e.into_inner());
     let faces = m.get_or_insert_with(HashMap::new);
     if !faces.contains_key(&(String::new(), 0, false)) {

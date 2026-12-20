@@ -8,7 +8,7 @@ use crate::app::{Editor, Tab};
 use egui::{Color32, Rect, Vec2};
 use rbx_dom_weak::types::Variant;
 use studio_account::{cloud::UploadedAsset, CloudApi, Endpoints};
-use studio_core::{
+use studio_server::{
     doc::{Document, Mark},
     local_assets::{self, Kind, LocalAsset, NativeMesh, PreparedMesh, Upload},
     mesh,
@@ -1065,7 +1065,7 @@ impl Editor {
     pub(crate) fn open_local_assets(&mut self) {
         self.asset_manager.navigate(Scope::Local);
         self.asset_manager.query.clear();
-        if studio_core::studio_settings::mobile_ui() {
+        if studio_server::studio_settings::mobile_ui() {
             self.mobile_open_drawer(crate::mobile_ui::MobileDrawer::Assets);
         } else {
             self.ui.panel_requests.push((Tab::AssetManager, Some(true)));
@@ -1414,7 +1414,7 @@ fn details(row: &LocalAsset) -> String {
 // inserting temporary instances, loading sibling files or contacting Roblox.
 fn mesh_preview(bytes: &[u8]) -> Option<egui::ColorImage> {
     use glam::{Quat, Vec3};
-    let mesh = studio_core::mesh::parse(bytes).ok()?;
+    let mesh = studio_server::mesh::parse(bytes).ok()?;
     let view = Quat::from_rotation_x(-0.35) * Quat::from_rotation_y(-0.55);
     let center = (mesh.min + mesh.max) * 0.5;
     let radius = mesh.positions.iter().map(|p| p.distance(center)).fold(0.0, f32::max);
@@ -1467,7 +1467,7 @@ fn thumbnail(row: &LocalAsset) -> Option<egui::ColorImage> {
     if row.kind == Ok(Kind::Mesh) {
         return mesh_preview(&bytes);
     }
-    let img = studio_core::texture::decode(&bytes).ok()?;
+    let img = studio_server::texture::decode(&bytes).ok()?;
     let raw = image::RgbaImage::from_raw(img.width, img.height, img.pixels)?;
     let small = image::DynamicImage::ImageRgba8(raw).thumbnail(180, 180).to_rgba8();
     Some(egui::ColorImage::from_rgba_unmultiplied(
@@ -2053,7 +2053,7 @@ fn label(row: &LocalAsset) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::asset_import::{import_local_bytes, TargetKind};
+    use studio_server::asset_import::{import_local_bytes, TargetKind};
 
     fn fixture() -> (Document, AssetManager) {
         let mut doc = Document::new_place();
@@ -2124,8 +2124,8 @@ mod tests {
     #[test]
     fn native_mesh_keeps_deformation_and_every_lod() {
         use glam::{Mat3, Vec3};
-        use studio_core::{math::Xform, mesh};
-        use studio_render::skin;
+        use studio_server::{math::Xform, mesh};
+        use studio_renderer::skin;
 
         for (skinned, lod) in [(true, false), (false, true), (true, true)] {
             let bytes = native_fixture(skinned, lod);
@@ -2377,7 +2377,7 @@ mod tests {
             let reopened = Document::from_place_bytes(&doc.encode_all(xml).unwrap(), "test".into()).unwrap();
             assert!(local_assets::scan(&reopened.save_snapshot_async()).is_empty());
             assert!(reopened.dom.descendants().any(|i| i.class == "MeshPart"
-                && studio_core::doc::content_string(i.properties.get(&rbx_dom_weak::ustr("MeshContent")).cloned())
+                && studio_server::doc::content_string(i.properties.get(&rbx_dom_weak::ustr("MeshContent")).cloned())
                     .as_deref()
                     == Some("rbxassetid://801")));
         }

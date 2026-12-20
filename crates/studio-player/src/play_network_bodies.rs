@@ -156,14 +156,14 @@ struct JointSpec {
 impl JointSpec {
     fn read(d: &Document, joint: Ref) -> Option<Self> {
         let ws = d.workspace()?;
-        if !d.is_ancestor(ws, joint) || !studio_core::body::joint_enabled(d, joint) {
+        if !d.is_ancestor(ws, joint) || !studio_server::body::joint_enabled(d, joint) {
             return None;
         }
         let endpoint = |name| match d.prop(joint, name)? {
             Variant::Ref(r) if d.class_of(r)? == "Attachment" => {
                 let part = d.dom.get_by_ref(r)?.parent();
                 if !d.is_ancestor(ws, part)
-                    || !studio_core::doc::is_a(d.class_of(part)?.as_str(), "BasePart")
+                    || !studio_server::doc::is_a(d.class_of(part)?.as_str(), "BasePart")
                 {
                     return None;
                 }

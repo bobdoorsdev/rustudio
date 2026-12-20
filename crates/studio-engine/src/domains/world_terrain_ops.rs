@@ -57,7 +57,7 @@ use super::super::util::*;
 use super::{put_back, voxels, SLOTS};
 use crate::ltypes::*;
 use crate::runtime::*;
-use studio_core::terrain;
+use studio_server::terrain;
 
 /// Studio's channel ids (its channel-name switch), the ones a grid without
 /// smooth voxels takes.

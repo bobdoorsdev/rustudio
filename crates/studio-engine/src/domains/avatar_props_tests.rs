@@ -1,4 +1,4 @@
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 use crate::runtime::{RunMode, Runtime, World};
 

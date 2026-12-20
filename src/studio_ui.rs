@@ -114,8 +114,8 @@ impl PlayClientOpenMode {
         }
         #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
         {
-            !studio_core::studio_settings::mobile_ui()
-                && !studio_core::studio_settings::touch_device()
+            !studio_server::studio_settings::mobile_ui()
+                && !studio_server::studio_settings::touch_device()
         }
     }
 
@@ -239,11 +239,11 @@ pub fn default_ui_zoom_for_sw_dp(sw_dp: f32) -> f32 {
 fn default_ui_zoom() -> f32 {
     #[cfg(target_os = "android")]
     {
-        return default_ui_zoom_for_sw_dp(studio_core::android_ffi::smallest_screen_width_dp());
+        return default_ui_zoom_for_sw_dp(studio_server::android_ffi::smallest_screen_width_dp());
     }
     #[cfg(target_os = "ios")]
     {
-        if !studio_core::ios_ffi::is_ipad() {
+        if !studio_server::ios_ffi::is_ipad() {
             return 0.85;
         }
     }
@@ -279,14 +279,14 @@ impl Default for UiState {
             zoom: default_ui_zoom(),
             desktop_zoom: default_ui_zoom(),
             mobile_zoom: default_ui_zoom(),
-            last_mobile_ui_mode: studio_core::studio_settings::mobile_ui(),
+            last_mobile_ui_mode: studio_server::studio_settings::mobile_ui(),
             show_gui: true,
             show_core_gui: true,
             show_core_gui_saved: None,
             show_view_selector: true,
             show_status_bar: true,
             layout_dirty: false,
-            grid_size: studio_core::mech::GRID_SPACING,
+            grid_size: studio_server::mech::GRID_SPACING,
             about: false,
             debug_report: Default::default(),
             check_updates_requested: false,
@@ -338,7 +338,7 @@ impl UiState {
 }
 
 fn recent_file() -> PathBuf {
-    let base = studio_core::paths::config();
+    let base = studio_server::paths::config();
     base.join("studio").join("recent.txt")
 }
 

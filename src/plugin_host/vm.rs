@@ -30,7 +30,7 @@ use mlua::{Lua, Table, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
 
-use studio_core::core_scripts::Bytecode;
+use studio_server::core_scripts::Bytecode;
 use studio_engine::runtime::{world, RunMode, Runtime};
 
 use super::PluginId;
@@ -457,7 +457,7 @@ fn load_inner(
                 continue;
             }
             // RunContext: Legacy 0, Server 1, Client 2, Plugin 3.
-            match studio_render::scene::enum_u32(d.prop(r, "RunContext")).unwrap_or(0) {
+            match studio_renderer::scene::enum_u32(d.prop(r, "RunContext")).unwrap_or(0) {
                 0 => now.push(r),
                 3 => later.push(r),
                 _ => {}

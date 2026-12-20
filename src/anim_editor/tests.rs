@@ -8,10 +8,10 @@ use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
 
-use studio_core::doc::{self, Document};
-use studio_core::math::{cf_mul, Xform};
-use studio_render::camera::Camera;
-use studio_render::scene::Scene;
+use studio_server::doc::{self, Document};
+use studio_server::math::{cf_mul, Xform};
+use studio_renderer::camera::Camera;
+use studio_renderer::scene::Scene;
 
 use crate::anim_editor::constants::{
     ANIMSAVES_NAME, AUTOMATIC_SAVE_NAME, PROP_POSITION, PROP_ROTATION, PROP_Y, RBX_ANIMSAVES_NAME,
@@ -3265,7 +3265,7 @@ fn clip_editor_plus_imports_animation_from_roblox_id_and_handles_errors_and_canc
     use crate::bee_animate::BeeAnimatePlugin;
     use crate::plugin_host::native::{NativeHostCtx, NativePlugin};
     use rbx_dom_weak::types::{CFrame, Enum, Matrix3, Vector3};
-    use studio_core::assets::AssetRef;
+    use studio_server::assets::AssetRef;
 
     // 1. Create and cache a valid KeyframeSequence .rbxm under a synthetic asset ID.
     let mut src = Document::new_place();
@@ -3323,8 +3323,8 @@ fn clip_editor_plus_imports_animation_from_roblox_id_and_handles_errors_and_canc
             }
         }
     }
-    let good_path = studio_core::assets::cache_path(AssetRef { id: GOOD_ID, version: None });
-    let bad_path = studio_core::assets::cache_path(AssetRef { id: BAD_ID, version: None });
+    let good_path = studio_server::assets::cache_path(AssetRef { id: GOOD_ID, version: None });
+    let bad_path = studio_server::assets::cache_path(AssetRef { id: BAD_ID, version: None });
     if let Some(p) = good_path.parent() {
         std::fs::create_dir_all(p).unwrap();
     }

@@ -10,7 +10,7 @@ use rbx_dom_weak::InstanceBuilder;
 
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 const SRC: &str = r#"local function mk(name, id, looped)
 	local s = Instance.new("Sound")
@@ -75,7 +75,7 @@ impl SelfTest {
     /// Phases 94..=95.
     pub(super) fn tick_sound(&mut self, f: u64, ed: &mut Editor) -> bool {
         if self.r4.phase == 94 {
-            let dir = studio_core::assets::content_dir().join("sounds");
+            let dir = studio_server::assets::content_dir().join("sounds");
             let _ = std::fs::create_dir_all(&dir);
             for (name, secs) in [
                 ("snd-once", 0.2),

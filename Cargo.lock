@@ -4614,13 +4614,13 @@ dependencies = [
  "rustc-hash 2.1.3",
  "studio-account",
  "studio-addons",
- "studio-core",
+ "studio-server",
  "studio-engine",
- "studio-net",
+ "studio-network",
  "studio-physics",
  "studio-player",
- "studio-profiler-ui",
- "studio-render",
+ "studio-profiler",
+ "studio-renderer",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -4667,7 +4667,7 @@ name = "studio-addons"
 version = "0.11.3"
 dependencies = [
  "flate2",
- "studio-core",
+ "studio-server",
  "serde",
  "serde_json",
  "toml",
@@ -4680,11 +4680,11 @@ dependencies = [
  "android-activity",
  "log",
  "studio",
- "studio-core",
+ "studio-server",
 ]
 
 [[package]]
-name = "studio-core"
+name = "studio-server"
 version = "0.11.3"
 dependencies = [
  "android_log-sys",
@@ -4749,9 +4749,9 @@ dependencies = [
  "rodio",
  "rustc-hash 2.1.3",
  "studio-account",
- "studio-core",
+ "studio-server",
  "studio-physics",
- "studio-render",
+ "studio-renderer",
  "serde",
  "serde_json",
  "sha1",
@@ -4771,11 +4771,11 @@ version = "0.11.3"
 dependencies = [
  "log",
  "studio",
- "studio-core",
+ "studio-server",
 ]
 
 [[package]]
-name = "studio-net"
+name = "studio-network"
 version = "0.11.3"
 dependencies = [
  "aes 0.8.4",
@@ -4805,7 +4805,7 @@ dependencies = [
  "rustc-hash 2.1.3",
  "rustls",
  "studio-account",
- "studio-core",
+ "studio-server",
  "ruzstd",
  "serde",
  "serde_json",
@@ -4827,7 +4827,7 @@ dependencies = [
  "rapier3d",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "studio-core",
+ "studio-server",
  "serde",
  "serde_json",
  "zstd",
@@ -4857,11 +4857,11 @@ dependencies = [
  "rustc-hash 2.1.3",
  "rustls",
  "studio-account",
- "studio-core",
+ "studio-server",
  "studio-engine",
  "studio-physics",
- "studio-profiler-ui",
- "studio-render",
+ "studio-profiler",
+ "studio-renderer",
  "serde",
  "serde_json",
  "tokio",
@@ -4871,7 +4871,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "studio-profiler-ui"
+name = "studio-profiler"
 version = "0.11.3"
 dependencies = [
  "eframe",
@@ -4880,14 +4880,14 @@ dependencies = [
  "log",
  "pollster 1.0.1",
  "rfd",
- "studio-core",
+ "studio-server",
  "studio-engine",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "studio-render"
+name = "studio-renderer"
 version = "0.11.3"
 dependencies = [
  "blake3",
@@ -4902,14 +4902,14 @@ dependencies = [
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "studio-account",
- "studio-core",
+ "studio-server",
  "serde_json",
  "wasm-bindgen-futures",
  "zstd",
 ]
 
 [[package]]
-name = "studio-web"
+name = "studio-website"
 version = "0.11.3"
 dependencies = [
  "console_error_panic_hook",
@@ -4922,8 +4922,8 @@ dependencies = [
  "rbx_dom_weak",
  "rfd",
  "studio",
- "studio-core",
- "studio-render",
+ "studio-server",
+ "studio-renderer",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

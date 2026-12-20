@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::ustr;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 use crate::mcp::project_apply::{clone_snap, count, create};
 use crate::mcp::tree;
@@ -142,7 +142,7 @@ impl Plan {
 }
 
 pub fn is_script(class: &str) -> bool {
-    studio_core::doc::is_a(class, "LuaSourceContainer")
+    studio_server::doc::is_a(class, "LuaSourceContainer")
 }
 
 /// Whether a snapshot is or holds a script.
@@ -287,7 +287,7 @@ fn walk(doc: &Document, s: &Snap, r: Ref, parent_in: bool, scope: &Scope, known:
                         continue;
                     }
                 }
-                if c.dom.is_none() && !studio_core::doc::is_creatable_class(&c.class) {
+                if c.dom.is_none() && !studio_server::doc::is_creatable_class(&c.class) {
                     p.notes.push(format!(
                         "{}: class {} is not creatable and cannot be created",
                         child_path(doc, r, &c.name),
@@ -327,7 +327,7 @@ fn prune_uncreatable(s: &mut Snap, base_path: &str, notes: &mut Vec<String>) {
     let mut kept = Vec::with_capacity(s.children.len());
     for mut c in std::mem::take(&mut s.children) {
         let cp = format!("{base_path}.{}", c.name);
-        if c.dom.is_none() && !studio_core::doc::is_creatable_class(&c.class) {
+        if c.dom.is_none() && !studio_server::doc::is_creatable_class(&c.class) {
             notes.push(format!("{cp}: class {} is not creatable and cannot be created", c.class));
             continue;
         }
@@ -622,7 +622,7 @@ impl LiveQueue {
             raw_refs: &mut Vec<(usize, String, Ref)>,
         ) {
             let Some(inst) = dom.get_by_ref(r) else { return };
-            if !studio_core::doc::is_creatable_class(inst.class.as_str()) {
+            if !studio_server::doc::is_creatable_class(inst.class.as_str()) {
                 return;
             }
             let slot = q.made.len();
@@ -1227,7 +1227,7 @@ mod tests {
         j.properties.insert(ustr("Part0"), Variant::Ref(p0));
         j.properties.insert(ustr("Part1"), Variant::Ref(p1));
         let mut rbxm = Vec::new();
-        studio_core::doc::binary_to_writer(&mut rbxm, &model_dom, &[rig]).unwrap();
+        studio_server::doc::binary_to_writer(&mut rbxm, &model_dom, &[rig]).unwrap();
         std::fs::write(dir.join("src/Rig.rbxm"), rbxm).unwrap();
 
         let mut doc = Document::empty();

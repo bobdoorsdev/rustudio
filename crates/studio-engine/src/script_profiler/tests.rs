@@ -1,8 +1,8 @@
 use super::*;
 use crate::runtime::{RunMode, Runtime, World};
-use studio_core::log::Level;
+use studio_server::log::Level;
 use rbx_dom_weak::InstanceBuilder;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Aborts the test process if a run takes over 90 s (a hang must never
 /// hold a shared build lock); disarmed when dropped.
@@ -297,7 +297,7 @@ print("XDONE", ok)
 
 #[test]
 fn resumes_and_markers_are_script_spans_on_the_timeline() {
-    use studio_core::profiler as p;
+    use studio_server::profiler as p;
     p::enable();
     let out = run(
         "ProfTimeline",

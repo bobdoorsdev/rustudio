@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rbx_dom_weak::types::{Ref, Variant};
-use studio_core::doc::{self, Mark, Marks};
+use studio_server::doc::{self, Mark, Marks};
 
 use crate::app::Editor;
 use crate::cloud_ui::DraftState;
@@ -1114,7 +1114,7 @@ impl Editor {
         let seen: HashSet<PathBuf> = opened.into_iter().collect();
         for f in seen {
             let rel = self.file_sync.att.as_ref().map(|a| a.rel(&f));
-            match studio_core::platform::open_path(&f) {
+            match studio_server::platform::open_path(&f) {
                 Ok(()) => self.file_sync_log(LogLevel::Verbose, "opened in the default editor", rel),
                 Err(e) => self.file_sync_log(LogLevel::Error, format!("couldn't open {}: {e}", f.display()), rel),
             };
@@ -1150,7 +1150,7 @@ mod tests {
 
     #[test]
     fn disconnect_mid_queue_aborts_without_reporting_sent() {
-        let mut doc = studio_core::doc::Document::empty();
+        let mut doc = studio_server::doc::Document::empty();
         doc.ensure_services();
         let dir = std::env::temp_dir().join(format!(
             "studio-filesync-abort-{}-{:?}",

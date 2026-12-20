@@ -74,7 +74,7 @@ pub fn install(lua:&Lua)->mlua::Result<()> {
         match result {
             Ok(bytes)=>{
                 let id=format!("rbxtemp://studio/capture/{token}.png");
-                studio_core::assets::register_generated(&id,bytes);
+                studio_server::assets::register_generated(&id,bytes);
                 let r=crate::runtime::ext::create_any(lua,"ScreenshotCapture")?;
                 let (place,universe)={let w=world(lua)?;let d=w.d();let root=d.dom.root_ref();let get=|key|match d.prop(root,key){Some(Variant::Int64(n))=>n,_=>0};(get("PlaceId"),get("GameId"))};
                 lua.app_data_mut::<Captures>().unwrap().objects.insert(r,Info{time:LDateTime::now().millis,id:id.clone()});
@@ -183,7 +183,7 @@ end
 "#).set_name("=studio.assets_cloud.capture").exec()
 }
 pub fn prop_get(lua:&Lua,r:Ref,class:&str,key:&str)->mlua::Result<Option<Value>> {
-    if !studio_core::doc::is_a(class,"Capture"){return Ok(None)}
+    if !studio_server::doc::is_a(class,"Capture"){return Ok(None)}
     let captures=lua.app_data_ref::<Captures>().unwrap();
     let Some(info)=captures.objects.get(&r) else{return Ok(None)};
     // CaptureType / SourcePlaceId / SourceUniverseId are stored on the
@@ -199,7 +199,7 @@ mod tests {
     use super::*;
     use crate::runtime::{RunMode, Runtime};
     use rbx_dom_weak::{types::EnumItem, InstanceBuilder};
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     /// The members TakeScreenshotCaptureAsync computes are written onto the
     /// ScreenshotCapture it returns (api-dump.json: CaptureType enum,

@@ -57,7 +57,7 @@ pub struct UiShots {
     queue: Vec<Event>,
     asked: bool,
     rects: serde_json::Map<String, serde_json::Value>,
-    view_baseline: Option<(studio_render::camera::Camera, Vec<rbx_dom_weak::types::Ref>)>,
+    view_baseline: Option<(studio_renderer::camera::Camera, Vec<rbx_dom_weak::types::Ref>)>,
     pub done: bool,
 }
 
@@ -477,7 +477,7 @@ impl Editor {
                     self.terrain_action("generate");
                     self.poll_terrain_job(true);
                     self.terrain_ed.selection = Some(crate::terrain_editor::RegionBox::from_studs([0.0, 16.0, 0.0], [40.0, 32.0, 32.0]));
-                    self.game.cam.mode = studio_render::camera::CameraMode::Fly;
+                    self.game.cam.mode = studio_renderer::camera::CameraMode::Fly;
                     self.game.cam.basis = None;
                     self.game.cam.pos = glam::Vec3::new(50.0, 75.0, 90.0);
                     self.game.cam.focus = glam::Vec3::ZERO;
@@ -639,13 +639,13 @@ impl Editor {
                 self.assistant.settings_open = *settings_open;
             }
             (0, Show::AssistantReferralMobile(settings_open)) => {
-                studio_core::studio_settings::set_mobile_ui_session(true);
+                studio_server::studio_settings::set_mobile_ui_session(true);
                 self.mobile_ui.open_drawer = Some(crate::mobile_ui::MobileDrawer::Assistant);
                 self.assistant.lower_inference_promo_dismissed = false;
                 self.assistant.settings_open = *settings_open;
             }
             (3, Show::AssistantReferralMobile(settings_open)) => {
-                studio_core::studio_settings::set_mobile_ui_session(true);
+                studio_server::studio_settings::set_mobile_ui_session(true);
                 self.mobile_ui.open_drawer = Some(crate::mobile_ui::MobileDrawer::Assistant);
                 self.assistant.lower_inference_promo_dismissed = false;
                 self.assistant.settings_open = *settings_open;

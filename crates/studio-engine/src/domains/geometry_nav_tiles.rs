@@ -5,7 +5,7 @@
 
 use super::*;
 use rustc_hash::FxHashMap;
-use studio_core::terrain::{VOXEL, Voxels};
+use studio_server::terrain::{VOXEL, Voxels};
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 
@@ -492,7 +492,7 @@ mod tests {
         let agent = Agent::default();
         let mut voxels = Voxels::empty();
         let coord = [-4 * SIDE as i32 / VOXEL as i32, 0, -23 * SIDE as i32 / VOXEL as i32];
-        voxels.set(coord, studio_core::terrain::WATER, 1.0);
+        voxels.set(coord, studio_server::terrain::WATER, 1.0);
         g.voxels = Some((Arc::new(voxels), (coord, coord)));
         let before = load(&g, &agent, -4);
         assert_eq!(before.cells(0)[0].h, VOXEL);

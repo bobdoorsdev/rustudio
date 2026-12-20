@@ -2,7 +2,7 @@
 //! image methods. Studio 0.750 evidence in checks/parity/wrap-transfer.md.
 use super::*;
 use project::{Triangle, mesh_tris};
-use studio_core::{
+use studio_server::{
     math::{Xform, v3},
     mesh_bvh::MeshBvh,
 };
@@ -49,8 +49,8 @@ impl Inputs {
     fn read(d: &Document, r: Ref) -> Option<Self> {
         let decal = d.dom.get_by_ref(r)?.parent();
         let part = d.dom.get_by_ref(decal)?.parent();
-        if !studio_core::doc::is_a(&d.class_of(decal)?, "Decal")
-            || !studio_core::doc::is_a(&d.class_of(part)?, "MeshPart")
+        if !studio_server::doc::is_a(&d.class_of(decal)?, "Decal")
+            || !studio_server::doc::is_a(&d.class_of(part)?, "MeshPart")
             || !d.is_ancestor(d.dom.root_ref(), part)
         {
             return None;
@@ -134,12 +134,12 @@ pub(crate) fn prepare(lua: &Lua, this: Value) -> mlua::Result<Option<&'static st
         };
         (key, place)
     };
-    let flags = studio_core::client_flags::current();
+    let flags = studio_server::client_flags::current();
     let flag = |name| {
         flags
             .as_ref()
             .and_then(|f| f.flag(name, place))
-            .unwrap_or_else(|| studio_core::engine_flags::engine_variable(name) == Some("true"))
+            .unwrap_or_else(|| studio_server::engine_flags::engine_variable(name) == Some("true"))
     };
     let tris = match build(
         &key,

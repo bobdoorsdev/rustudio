@@ -28,7 +28,7 @@ use rbx_dom_weak::types::{
 };
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
 
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Studio's template tabs (TemplatesPage: All, Blank, Gameplay, Themed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -326,7 +326,7 @@ pub fn has_builtin(place_id: u64) -> bool {
     }
     #[cfg(target_arch = "wasm32")]
     if place_id == 203810088
-        && studio_core::assets::read_studio_file("templates/castle.rbxl").is_some()
+        && studio_server::assets::read_studio_file("templates/castle.rbxl").is_some()
     {
         return true;
     }
@@ -393,7 +393,7 @@ pub async fn fetch_place_async(
     }
     // Bundled Castle template fallback when signed out on web.
     if place_id == 203810088 {
-        if let Some(bytes) = studio_core::assets::read_studio_file("templates/castle.rbxl") {
+        if let Some(bytes) = studio_server::assets::read_studio_file("templates/castle.rbxl") {
             return Ok((bytes.to_vec(), Source::BuiltIn));
         }
     }
@@ -579,8 +579,8 @@ pub fn build_dom(base: &[Inst], patch: Option<&Patch>) -> WeakDom {
 pub const FLAT_TERRAIN_VOXELS: ([i32; 3], [i32; 3]) = ([-256, -14, -256], [255, 1, 255]);
 
 fn flat_terrain_grid() -> Vec<u8> {
-    let mut v = studio_core::terrain::Voxels::empty();
-    let grass = studio_core::terrain::material_index("Grass").unwrap_or(2);
+    let mut v = studio_server::terrain::Voxels::empty();
+    let grass = studio_server::terrain::material_index("Grass").unwrap_or(2);
     let (lo, hi) = FLAT_TERRAIN_VOXELS;
     let cells = (lo[0]..=hi[0]).flat_map(move |x| {
         (lo[1]..=hi[1]).flat_map(move |y| (lo[2]..=hi[2]).map(move |z| ([x, y, z], (grass, 255u8, 0u16))))
@@ -622,7 +622,7 @@ const ORIGINAL_TECHNOLOGY: &str = "RBX_OriginalTechnologyOnFileLoad";
 /// Technology it was opened with.
 pub fn migrate_lighting(doc: &mut Document) {
     let Some(l) = doc.find_child(doc.dom.root_ref(), "Lighting") else { return };
-    let tech = studio_render::scene::enum_u32(doc.prop(l, "Technology")).unwrap_or(studio_core::mech::TECHNOLOGY_SOFT[1]);
+    let tech = studio_renderer::scene::enum_u32(doc.prop(l, "Technology")).unwrap_or(studio_server::mech::TECHNOLOGY_SOFT[1]);
     let Some(i) = doc.dom.get_by_ref_mut(l) else { return };
     let key = rbx_dom_weak::ustr("Attributes");
     let mut attrs = match i.properties.get(&key) {
@@ -630,7 +630,7 @@ pub fn migrate_lighting(doc: &mut Document) {
         _ => Attributes::default(),
     };
     if attrs.get(MIGRATED).is_none() {
-        let soft = studio_core::mech::TECHNOLOGY_SOFT.contains(&tech);
+        let soft = studio_server::mech::TECHNOLOGY_SOFT.contains(&tech);
         i.properties.insert(rbx_dom_weak::ustr("LightingStyle"), Variant::Enum(Enum::from_u32(u32::from(soft))));
         attrs.insert(MIGRATED.into(), Variant::Bool(true));
     }

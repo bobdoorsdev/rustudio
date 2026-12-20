@@ -74,7 +74,7 @@ CLASSIC_OOF_PKG = "version-58ed123c874e44c1-content-sounds.zip"
 
 
 def _http_get(url: str, byte_range: tuple[int, int] | None = None) -> bytes:
-    headers = {"User-Agent": "studio-web/1.0"}
+    headers = {"User-Agent": "studio-website/1.0"}
     if byte_range is not None:
         headers["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
     req = urllib.request.Request(url, headers=headers)
@@ -83,7 +83,7 @@ def _http_get(url: str, byte_range: tuple[int, int] | None = None) -> bytes:
 
 
 def _http_content_length(url: str) -> int:
-    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "studio-web/1.0"})
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "studio-website/1.0"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         return int(resp.headers["Content-Length"])
 
@@ -384,7 +384,7 @@ def resize_texture_bytes(data: bytes, keep_alpha: bool) -> bytes:
 
 
 def build_material_packs() -> None:
-    matpack_path = ROOT / "crates/studio-render/src/matpack.rs"
+    matpack_path = ROOT / "crates/studio-renderer/src/matpack.rs"
     if not matpack_path.is_file():
         return
     if OUT_RBX.is_dir() and len(list(OUT_RBX.glob("*.bin"))) >= 400 and "--rebuild-materials" not in sys.argv:

@@ -1005,7 +1005,7 @@ pub fn draw_global_find_window(
         (screen.center().x - default_w * 0.5).max(16.0),
         (screen.center().y - default_h * 0.5 - 24.0).max(56.0),
     );
-    let mobile = studio_core::studio_settings::mobile_ui();
+    let mobile = studio_server::studio_settings::mobile_ui();
     let contents = |ui: &mut egui::Ui| {
         ui.horizontal(|ui| {
             let input_w = (ui.available_width() - 68.0).max(140.0);

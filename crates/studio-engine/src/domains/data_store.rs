@@ -46,7 +46,7 @@ enum Ty {
 /// that moves it).
 fn metadata_member(class: &str, key: &str) -> Option<(rbx_dom_weak::Ustr, Ty)> {
     use rbx_dom_weak::ustr;
-    let is = |base| studio_core::doc::is_a(class, base);
+    let is = |base| studio_server::doc::is_a(class, base);
     Some(match key {
         "CreatedTime" if is("DataStoreInfo") || is("DataStoreKeyInfo") || is("DataStoreObjectVersionInfo") => {
             (ustr("CreatedTime"), Ty::Int64)
@@ -214,7 +214,7 @@ pub fn install(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
             drop(jobs);
             #[cfg(target_arch = "wasm32")]
             {
-                let cookie = studio_core::assets::session_client()
+                let cookie = studio_server::assets::session_client()
                     .and_then(|c| {
                         c.lock()
                             .ok()
@@ -681,7 +681,7 @@ local standard=__rs_lua_methods.GetDataStore({},'mock');local ok,e=pcall(standar
     #[test]
     #[ignore = "writes only the explicitly authorized scratch universe through the login session"]
     fn live_scratch_roundtrip() {
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::{types::Variant, ustr, InstanceBuilder};
         let mut d = Document::new_place();
@@ -737,7 +737,7 @@ shared.dataLiveDone=true;print('SCRATCH ROUNDTRIP PASSED',name)
                 .unwrap()
                 .output
                 .iter()
-                .any(|(l, _)| matches!(l, studio_core::log::Level::Error))
+                .any(|(l, _)| matches!(l, studio_server::log::Level::Error))
             {
                 break;
             }
@@ -757,7 +757,7 @@ shared.dataLiveDone=true;print('SCRATCH ROUNDTRIP PASSED',name)
     fn data_store_metadata_members_are_typed_instance_properties() {
         use crate::runtime::{RunMode, Runtime};
         use rbx_dom_weak::{types::Variant, ustr};
-        use studio_core::doc::Document;
+        use studio_server::doc::Document;
         let rt = Runtime::new().unwrap();
         rt.enter(World::new(Document::new_place(), RunMode::Run));
         rt.bind_globals().unwrap();

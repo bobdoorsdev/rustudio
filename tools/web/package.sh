@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package a clean, copyright-free `studio-web.tar.gz` release archive from `dist/`.
+# Package a clean, copyright-free `studio-website.tar.gz` release archive from `dist/`.
 
 # Usage:
 #   tools/web/package.sh [dist-dir] [output-tar-gz]
@@ -7,7 +7,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DIST_DIR="${1:-$ROOT/dist}"
-OUT_ARCHIVE="${2:-$ROOT/dist/studio-web.tar.gz}"
+OUT_ARCHIVE="${2:-$ROOT/dist/studio-website.tar.gz}"
 
 [[ -f "$DIST_DIR/index.html" ]] || { echo "error: $DIST_DIR/index.html not found; run trunk build --release first" >&2; exit 1; }
 
@@ -20,7 +20,7 @@ done
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-PKG="$STAGE/studio-web"
+PKG="$STAGE/studio-website"
 mkdir -p "$PKG/dist" "$PKG/scripts"
 
 # Copy compiled web artifacts, explicitly excluding any local Studio packs
@@ -107,7 +107,7 @@ if ! ls "$PKG/dist/"*.wasm.br >/dev/null 2>&1; then
 fi
 
 mkdir -p "$(dirname "$OUT_ARCHIVE")"
-tar -czf "$OUT_ARCHIVE" -C "$STAGE" studio-web
+tar -czf "$OUT_ARCHIVE" -C "$STAGE" studio-website
 
 # Double-check final tarball listing
 if tar -tzf "$OUT_ARCHIVE" | grep -qE 'studio-.*\.pack\.gz|DataModelPatch\.rbxm|rbx-assets/'; then

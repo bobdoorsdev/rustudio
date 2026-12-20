@@ -9,8 +9,8 @@
 //!   atomic commit to drain before sending `BeginEdit`).
 
 use rbx_types::Ref;
-use studio_core::time::{Duration, Instant};
-use studio_net::jupiter::{
+use studio_server::time::{Duration, Instant};
+use studio_network::jupiter::{
     Atom, JupiterClient, JupiterOp, OpenedResult, OtSessionState, Timestamps,
     rebase_concurrent_edit,
 };
@@ -776,7 +776,7 @@ impl LiveScriptingState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_net::jupiter::{Atom, Timestamps, apply_atoms, transform_char_offset};
+    use studio_network::jupiter::{Atom, Timestamps, apply_atoms, transform_char_offset};
 
     fn dummy_ref() -> Ref {
         Ref::new()

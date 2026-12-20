@@ -1032,7 +1032,7 @@ fn builtin_plugin_round2_apis_and_security_gates() {
             .write_to(&mut std::io::Cursor::new(&mut png_bytes), image::ImageFormat::Png)
             .unwrap();
     }
-    studio_core::assets::register_generated("rbxtemp://987654321", png_bytes);
+    studio_server::assets::register_generated("rbxtemp://987654321", png_bytes);
 
     let mut doc = Document::new_place();
     let mut h = PluginHost::default();
@@ -1052,7 +1052,7 @@ fn builtin_plugin_round2_apis_and_security_gates() {
     let out = lines(&mut h);
     assert!(has(&out, "r2_ok"), "{out:#?}");
     assert!(has(&out, "user_gate true true false false"), "{out:#?}");
-    studio_core::assets::unregister_generated("rbxtemp://987654321");
+    studio_server::assets::unregister_generated("rbxtemp://987654321");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1193,7 +1193,7 @@ fn deferred_builtin_plugins_load_on_first_use() {
 
 #[test]
 fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen() {
-    use studio_core::studio_settings::{BuiltinTool, BuiltinToolChoices, ToolImpl};
+    use studio_server::studio_settings::{BuiltinTool, BuiltinToolChoices, ToolImpl};
 
     temp_data();
     let dir = std::env::temp_dir().join(format!("studio-tool-selector-{}", std::process::id()));
@@ -1417,7 +1417,7 @@ fn builtin_plugins_stay_off_plugins_tab_and_have_studio_icons() {
 
     // On a machine with Studio SVG textures installed, every single built-in
     // icon URI must resolve to an existing PNG file on disk.
-    let has_svg = studio_core::assets::resolve(
+    let has_svg = studio_server::assets::resolve(
         "rbxasset://studio_svg_textures/Shared/Ribbon/Dark/Medium/RibbonToolbox.png",
         None,
     )
@@ -1425,7 +1425,7 @@ fn builtin_plugins_stay_off_plugins_tab_and_have_studio_icons() {
     if has_svg {
         let mut missing = Vec::new();
         for (p, tb, id, uri) in &icon_uris {
-            let ok = studio_core::assets::resolve(uri, None).is_some_and(|path| path.is_file());
+            let ok = studio_server::assets::resolve(uri, None).is_some_and(|path| path.is_file());
             if !ok {
                 missing.push(format!("{p} {tb}/{id} -> {uri}"));
             }
@@ -1440,7 +1440,7 @@ fn edit_sound_preview_syncs_dom_properties_and_edit_vm() {
     use rbx_dom_weak::{ustr, InstanceBuilder};
     use std::time::Duration;
 
-    let dir = studio_core::assets::content_dir().join("sounds");
+    let dir = studio_server::assets::content_dir().join("sounds");
     let _ = std::fs::create_dir_all(&dir);
     // 0.30 s 16-bit mono WAV at 16 kHz.
     let n = 4800u32;
@@ -1579,7 +1579,7 @@ fn sound_and_audio_player_props_layout_matches_studio() {
 #[test]
 fn native_plugin_suite_register_toggle_swap_and_unload() {
     use crate::anim_editor::host::{AnimationEditorPlugin, CAPABILITY, PLUGIN_ID};
-    use studio_core::studio_settings::{BuiltinToolChoices, ToolImpl};
+    use studio_server::studio_settings::{BuiltinToolChoices, ToolImpl};
 
     let mut host = PluginHost::default();
     super::native::register_default_suite(host.native_mut());
@@ -1762,7 +1762,7 @@ print(string.format(
 #[test]
 fn suite_disable_persists_and_survives_sync_builtin_choices() {
     use crate::anim_editor::host::PLUGIN_ID;
-    use studio_core::studio_settings::BuiltinToolChoices;
+    use studio_server::studio_settings::BuiltinToolChoices;
 
     let prefs_path = std::env::temp_dir().join(format!("studio_suite_prefs_{}.json", std::process::id()));
     let _ = std::fs::remove_file(&prefs_path);
@@ -1796,7 +1796,7 @@ fn suite_disable_persists_and_survives_sync_builtin_choices() {
 #[test]
 fn all_nine_rust_builtin_suite_plugins_register_toggle_and_coordinate_with_choices() {
     use super::builtin_suite;
-    use studio_core::studio_settings::{BuiltinToolChoices, ToolImpl};
+    use studio_server::studio_settings::{BuiltinToolChoices, ToolImpl};
 
     let mut host = PluginHost::default();
     super::native::register_default_suite(host.native_mut());
@@ -2413,7 +2413,7 @@ fn bundled_vide_suite_plugins_load_act_and_unmount_cleanly() {
     // Roblox plugins_enabled=false; all bundled Vide suite plugins must reload
     // so Align / TagEditor / WindControl / etc. never turn greyed out!
     let mut doc2 = Document::new_place();
-    host.replace_builtins(studio_core::studio_settings::BuiltinToolChoices {
+    host.replace_builtins(studio_server::studio_settings::BuiltinToolChoices {
         plugins_enabled: false,
         ..Default::default()
     });
@@ -2539,7 +2539,7 @@ fn local_signed_rbxm_plugin_strips_hash_sign_and_loads_toolbar() {
 
 #[test]
 fn plugin_get_keyframe_sequence_and_save_selected_to_roblox_preserves_clip_bytes() {
-    use studio_core::assets::AssetRef;
+    use studio_server::assets::AssetRef;
 
     let mut src = Document::new_place();
     let root = src.dom.root_ref();
@@ -2573,7 +2573,7 @@ fn plugin_get_keyframe_sequence_and_save_selected_to_roblox_preserves_clip_bytes
 
     // Parallel test binaries must not remove each other's fixture.
     let test_anim_id = 9_876_543_210_988 + u64::from(std::process::id());
-    let cache_file = studio_core::assets::cache_path(AssetRef {
+    let cache_file = studio_server::assets::cache_path(AssetRef {
         id: test_anim_id,
         version: None,
     });

@@ -23,7 +23,7 @@ const MIN_DISK: usize = if cfg!(any(target_os = "android", target_os = "ios")) {
 const MEMORY_CAP: usize = if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { 128 * 1024 * 1024 } else { 768 * 1024 * 1024 };
 
 fn memory_cap() -> usize {
-    if cfg!(target_os = "ios") && studio_core::platform::ios_is_low_ram() {
+    if cfg!(target_os = "ios") && studio_server::platform::ios_is_low_ram() {
         32 * 1024 * 1024
     } else {
         MEMORY_CAP
@@ -183,7 +183,7 @@ fn memory() -> &'static Mutex<Memory> {
 }
 
 fn dir() -> PathBuf {
-    studio_core::assets::cache_dir().join("bytecode")
+    studio_server::assets::cache_dir().join("bytecode")
 }
 
 /// Bytecode for a script's source, compiled once per process (and kept on
@@ -251,7 +251,7 @@ pub fn clear_memory() {
 
 /// Compiles all cache-eligible scripts in `doc` on a low-priority background
 /// thread so pressing Play hits warm bytecode instead of compiling on startup.
-pub fn prewarm_doc(doc: &studio_core::doc::Document) {
+pub fn prewarm_doc(doc: &studio_server::doc::Document) {
     if cfg!(target_arch = "wasm32") || !enabled() {
         return;
     }
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(&*cached, &compiled);
 
         // Execute through Runtime::compile_script (both cached and uncached paths).
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let root = doc.dom.root_ref();
         let rs = doc.find_child(root, "ReplicatedStorage").unwrap();
         let m_auto = doc.dom.insert(

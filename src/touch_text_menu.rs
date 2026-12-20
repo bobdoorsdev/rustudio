@@ -11,7 +11,7 @@ use eframe::egui::widgets::text_edit::{
     StudioNativeTextCommand,
 };
 use eframe::egui::{Color32, Pos2, Rect, RichText, Stroke, TouchId, TouchPhase, Vec2};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 use studio_engine::theme;
 
 /// Global-coordinate rect of the currently rendered floating text action bar.
@@ -111,7 +111,7 @@ pub fn is_enabled(ctx: &egui::Context) -> bool {
         return false;
     }
     cfg!(target_os = "android")
-        || studio_core::studio_settings::touch_device()
+        || studio_server::studio_settings::touch_device()
         || ctx.input(|i| i.has_touch_screen())
 }
 
@@ -1123,7 +1123,7 @@ mod tests {
 
     #[test]
     fn touch_selection_shows_action_bar_clamped_and_copies_without_blur() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(
             Some(true),
             Some(true),
         );
@@ -1235,7 +1235,7 @@ mod tests {
 
     #[test]
     fn long_press_on_selected_text_preserves_selection_and_reopens_menu() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(
             Some(true),
             Some(true),
         );
@@ -1360,7 +1360,7 @@ mod tests {
 
     #[test]
     fn long_press_on_unselected_text_selects_word_and_opens_menu() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(
             Some(true),
             Some(true),
         );
@@ -1458,7 +1458,7 @@ mod tests {
 
     #[test]
     fn suppressed_widget_hides_generic_touch_menu() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(
             Some(true),
             Some(true),
         );
@@ -1490,7 +1490,7 @@ mod tests {
 
     #[test]
     fn cut_and_paste_actions_mutate_text_and_keep_focus() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(
             Some(true),
             Some(true),
         );
@@ -1596,7 +1596,7 @@ mod tests {
 
     #[test]
     fn floating_bar_renders_above_foreground_drawer_and_clamps_near_top_and_ime() {
-        let _touch = studio_core::studio_settings::override_ui_mode_for_thread(
+        let _touch = studio_server::studio_settings::override_ui_mode_for_thread(
             Some(true),
             Some(true),
         );

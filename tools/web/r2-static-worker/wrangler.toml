@@ -1,4 +1,4 @@
-name = "studio-web-static"
+name = "studio-website-static"
 main = "worker.js"
 compatibility_date = "2025-10-01"
 workers_dev = false
@@ -6,10 +6,10 @@ preview_urls = false
 
 [[r2_buckets]]
 binding = "STATIC_BUCKET"
-bucket_name = "studio-web-static"
+bucket_name = "studio-website-static"
 
 [[routes]]
-pattern = "web.studio.org/studio-web-*"
+pattern = "web.studio.org/studio-website-*"
 zone_name = "studio.org"
 
 [[routes]]

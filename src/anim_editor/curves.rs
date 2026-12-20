@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{Mat3, Quat, Vec3};
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 
 use crate::anim_editor::constants::{
     CLAMPED_AUTO_TANGENT_THRESHOLD, PROP_POSITION, PROP_ROTATION, PROP_X, PROP_Y, PROP_Z,

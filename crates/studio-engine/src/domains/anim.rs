@@ -35,7 +35,7 @@ use crate::runtime::*;
 thread_local! {
     /// Animation assets decoding on the asset workers (`__rs_anim_asset`),
     /// by asset id; None: the bytes didn't decode.
-    static DECODES: std::cell::RefCell<studio_core::asset_work::Jobs<Option<rbx_dom_weak::WeakDom>>> =
+    static DECODES: std::cell::RefCell<studio_server::asset_work::Jobs<Option<rbx_dom_weak::WeakDom>>> =
         std::cell::RefCell::new(Default::default());
     /// Non-KeyframeSequence clips (CurveAnimation) already decoded on a worker
     /// by `anim_tracks`, handed straight to `__rs_anim_asset` without a second decode.
@@ -93,18 +93,18 @@ pub fn run_hook(lua: &Lua, name: &str, args: &[Value]) {
     };
     let r = match name {
         HOOK_TWEEN => {
-            let _s = studio_core::bench::scope("tween_step");
+            let _s = studio_server::bench::scope("tween_step");
             anim_tween::step(lua, dt)
         }
         HOOK_ANIMATE => {
-            let _s = studio_core::bench::scope("animate_step");
+            let _s = studio_server::bench::scope("animate_step");
             animate(lua, dt)
         }
         _ => Ok(()),
     };
     if let Err(e) = r {
         if let Ok(mut w) = world(lua) {
-            w.output.push((studio_core::log::Level::Error, format!("{name}: {e}")));
+            w.output.push((studio_server::log::Level::Error, format!("{name}: {e}")));
         }
     }
 }
@@ -112,7 +112,7 @@ pub fn run_hook(lua: &Lua, name: &str, args: &[Value]) {
 /// Steps tweens immediately (used by client Play render step so `RenderStepped`/`PreRender`
 /// observe stepped values while tween signals wait until after `PreRender`).
 pub fn step_tweens_now(lua: &Lua, dt: f64) -> mlua::Result<()> {
-    let _s = studio_core::bench::scope("tween_step");
+    let _s = studio_server::bench::scope("tween_step");
     anim_tween::step(lua, dt)
 }
 
@@ -294,7 +294,7 @@ const DEATH_BODY_PARTS: [&str; 16] = [
 /// that is off and the fallback when on; `HumanoidRootPart` is `false`
 /// whenever the rules decide.
 fn can_collide_on_death(
-    d: &studio_core::doc::Document,
+    d: &studio_server::doc::Document,
     h: Ref,
     part: Ref,
     rules: Option<(bool, bool)>,
@@ -303,7 +303,7 @@ fn can_collide_on_death(
     let r15 = matches!(d.prop(h, "RigType"), Some(Variant::Enum(e)) if e.to_u32() == 1);
     let model = d.dom.get_by_ref(h)?.parent();
     let p = d.dom.get_by_ref(part)?;
-    if !r15 || model.is_none() || p.parent() != model || !studio_core::doc::is_a(&p.class, "BasePart") {
+    if !r15 || model.is_none() || p.parent() != model || !studio_server::doc::is_a(&p.class, "BasePart") {
         return None;
     }
     if !DEATH_BODY_PARTS.contains(&p.name.as_str()) {
@@ -326,7 +326,7 @@ fn state(lua: &Lua) -> mlua::AppDataRefMut<'_, AnimState> {
 fn mine(class: &str, name: &str) -> bool {
     METHODS
         .iter()
-        .any(|(m, b)| *m == name && studio_core::doc::is_a(class, b))
+        .any(|(m, b)| *m == name && studio_server::doc::is_a(class, b))
 }
 
 pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua::Result<MultiValue>> {
@@ -379,7 +379,7 @@ struct HumStore {
 }
 
 impl HumStore {
-    fn update_ws_hums(&mut self, d: &studio_core::doc::Document) {
+    fn update_ws_hums(&mut self, d: &studio_server::doc::Document) {
         let ws = d.workspace();
         let same_ws = self.ws_hums_ready && self.ws_ref == ws;
         if same_ws && self.ws_tree_rev == d.tree_revision {
@@ -403,7 +403,7 @@ impl HumStore {
             });
             let mut seen: std::collections::HashSet<Ref> = self.ws_hums.iter().copied().collect();
             for mark in marks {
-                if let studio_core::doc::Mark::Tree(r) = *mark {
+                if let studio_server::doc::Mark::Tree(r) = *mark {
                     if !d.exists(r) || !d.is_ancestor(ws, r) {
                         continue;
                     }
@@ -441,18 +441,18 @@ impl HumStore {
 /// Checks if `joint` connects `torso` and `head` inside `model` using direct
 /// property lookups (zero reflection overhead).
 #[inline]
-fn joint_connects_neck(d: &studio_core::doc::Document, joint: Ref, torso: Ref, head: Ref) -> bool {
+fn joint_connects_neck(d: &studio_server::doc::Document, joint: Ref, torso: Ref, head: Ref) -> bool {
     let Some(desc) = d.dom.get_by_ref(joint) else { return false };
     let cls = desc.class.as_str();
-    if matches!(desc.properties.get(&studio_core::ukey!("Enabled")), Some(Variant::Bool(false))) {
+    if matches!(desc.properties.get(&studio_server::ukey!("Enabled")), Some(Variant::Bool(false))) {
         return false;
     }
-    let (p0, p1) = if studio_core::doc::is_a(cls, "JointInstance") || cls == "WeldConstraint" {
-        let p0 = match desc.properties.get(&studio_core::ukey!("Part0")) {
+    let (p0, p1) = if studio_server::doc::is_a(cls, "JointInstance") || cls == "WeldConstraint" {
+        let p0 = match desc.properties.get(&studio_server::ukey!("Part0")) {
             Some(Variant::Ref(r)) if r.is_some() => Some(*r),
             _ => None,
         };
-        let p1 = match desc.properties.get(&studio_core::ukey!("Part1")) {
+        let p1 = match desc.properties.get(&studio_server::ukey!("Part1")) {
             Some(Variant::Ref(r)) if r.is_some() => Some(*r),
             _ => None,
         };
@@ -470,10 +470,10 @@ fn joint_connects_neck(d: &studio_core::doc::Document, joint: Ref, torso: Ref, h
             | "AnimationConstraint"
     ) {
         let ap = |k: rbx_dom_weak::Ustr| match desc.properties.get(&k) {
-            Some(Variant::Ref(a)) if a.is_some() => studio_core::body::attachment_part(d, *a),
+            Some(Variant::Ref(a)) if a.is_some() => studio_server::body::attachment_part(d, *a),
             _ => None,
         };
-        (ap(studio_core::ukey!("Attachment0")), ap(studio_core::ukey!("Attachment1")))
+        (ap(studio_server::ukey!("Attachment0")), ap(studio_server::ukey!("Attachment1")))
     } else {
         (None, None)
     };
@@ -484,7 +484,7 @@ fn joint_connects_neck(d: &studio_core::doc::Document, joint: Ref, torso: Ref, h
 /// `cached` in O(1) first, then checking `torso`/`head`/`model` direct children
 /// before falling back to a full descendant walk.
 pub fn find_neck_joint(
-    d: &studio_core::doc::Document,
+    d: &studio_server::doc::Document,
     model: Ref,
     r15: bool,
     cached: Option<(Ref, Ref, Ref)>,
@@ -505,9 +505,9 @@ pub fn find_neck_joint(
     let mut head = None;
     for &c in pinst.children() {
         let Some(ci) = d.dom.get_by_ref(c) else { continue };
-        if torso.is_none() && ci.name == torso_name && studio_core::doc::is_a(ci.class.as_str(), "BasePart") {
+        if torso.is_none() && ci.name == torso_name && studio_server::doc::is_a(ci.class.as_str(), "BasePart") {
             torso = Some(c);
-        } else if head.is_none() && ci.name == "Head" && studio_core::doc::is_a(ci.class.as_str(), "BasePart") {
+        } else if head.is_none() && ci.name == "Head" && studio_server::doc::is_a(ci.class.as_str(), "BasePart") {
             head = Some(c);
         }
         if torso.is_some() && head.is_some() {
@@ -599,7 +599,7 @@ pub fn npc_died(lua: &Lua, hum: Ref) {
     });
 }
 
-fn hum_in_workspace(d: &studio_core::doc::Document, hum: Ref) -> bool {
+fn hum_in_workspace(d: &studio_server::doc::Document, hum: Ref) -> bool {
     let Some(ws) = d.workspace() else { return false };
     let mut cur = d.dom.get_by_ref(hum).map_or(Ref::none(), |i| i.parent());
     while cur.is_some() {
@@ -615,7 +615,7 @@ fn hum_in_workspace(d: &studio_core::doc::Document, hum: Ref) -> bool {
     false
 }
 
-fn hum_root(d: &studio_core::doc::Document, hum: Ref) -> Option<Ref> {
+fn hum_root(d: &studio_server::doc::Document, hum: Ref) -> Option<Ref> {
     let parent = d.dom.get_by_ref(hum)?.parent();
     if parent.is_none() {
         return None;
@@ -624,14 +624,14 @@ fn hum_root(d: &studio_core::doc::Document, hum: Ref) -> Option<Ref> {
     let part_named = |target: &str| {
         pinst.children().iter().copied().find(|&c| {
             d.dom.get_by_ref(c).is_some_and(|ci| {
-                ci.name == target && studio_core::doc::is_a(ci.class.as_str(), "BasePart")
+                ci.name == target && studio_server::doc::is_a(ci.class.as_str(), "BasePart")
             })
         })
     };
     if let Some(hrp) = part_named("HumanoidRootPart") {
         return Some(hrp);
     }
-    let r15 = studio_render::scene::enum_u32(d.prop(hum, "RigType")) == Some(1);
+    let r15 = studio_renderer::scene::enum_u32(d.prop(hum, "RigType")) == Some(1);
     part_named(if r15 { "UpperTorso" } else { "Torso" })
 }
 
@@ -652,9 +652,9 @@ pub(crate) fn stop_walks_rooted_at(w: &mut crate::runtime::World, part: Ref) {
     }
 }
 
-fn hum_root_free(d: &studio_core::doc::Document, root: Ref) -> bool {
+fn hum_root_free(d: &studio_server::doc::Document, root: Ref) -> bool {
     let Some(rinst) = d.dom.get_by_ref(root) else { return true };
-    if matches!(rinst.properties.get(&studio_core::ukey!("Anchored")), Some(Variant::Bool(true))) {
+    if matches!(rinst.properties.get(&studio_server::ukey!("Anchored")), Some(Variant::Bool(true))) {
         return false;
     }
     let parent = rinst.parent();
@@ -664,12 +664,12 @@ fn hum_root_free(d: &studio_core::doc::Document, root: Ref) -> bool {
     if d.dom.get_by_ref(parent).is_none() {
         return true;
     }
-    let p0_key = studio_core::ukey!("Part0");
-    let p1_key = studio_core::ukey!("Part1");
-    let anch_key = studio_core::ukey!("Anchored");
+    let p0_key = studio_server::ukey!("Part0");
+    let p1_key = studio_server::ukey!("Part1");
+    let anch_key = studio_server::ukey!("Anchored");
     // Check connected parts in the character model via joints.
     for desc in d.dom.descendants_of(parent) {
-        if studio_core::doc::is_a(desc.class.as_str(), "JointInstance") {
+        if studio_server::doc::is_a(desc.class.as_str(), "JointInstance") {
             let p0 = match desc.properties.get(&p0_key) {
                 Some(Variant::Ref(r)) if r.is_some() => Some(*r),
                 _ => None,
@@ -693,7 +693,7 @@ fn hum_root_free(d: &studio_core::doc::Document, root: Ref) -> bool {
     true
 }
 
-fn hum_protected(d: &studio_core::doc::Document, hum: Ref) -> bool {
+fn hum_protected(d: &studio_server::doc::Document, hum: Ref) -> bool {
     let Some(root) = hum_root(d, hum) else { return false };
     let ws = d.workspace();
     let mut cur = root;
@@ -712,7 +712,7 @@ fn hum_protected(d: &studio_core::doc::Document, hum: Ref) -> bool {
     false
 }
 
-pub(crate) fn hum_health(d: &studio_core::doc::Document, hum: Ref) -> f32 {
+pub(crate) fn hum_health(d: &studio_server::doc::Document, hum: Ref) -> f32 {
     match d.prop(hum, "Health").or_else(|| d.prop(hum, "Health_XML")) {
         Some(Variant::Float32(h)) => h,
         Some(Variant::Float64(h)) => h as f32,
@@ -722,7 +722,7 @@ pub(crate) fn hum_health(d: &studio_core::doc::Document, hum: Ref) -> f32 {
 
 /// Never below 0 or NaN (as Studio stores it: mech::setter_clamp), so it
 /// can bound a clamp.
-fn hum_max_health(d: &studio_core::doc::Document, hum: Ref) -> f32 {
+fn hum_max_health(d: &studio_server::doc::Document, hum: Ref) -> f32 {
     match d.prop(hum, "MaxHealth") {
         Some(Variant::Float32(m)) => m.max(0.0),
         Some(Variant::Float64(m)) => (m as f32).max(0.0),
@@ -730,7 +730,7 @@ fn hum_max_health(d: &studio_core::doc::Document, hum: Ref) -> f32 {
     }
 }
 
-fn hum_eval_on(d: &studio_core::doc::Document, hum: Ref) -> bool {
+fn hum_eval_on(d: &studio_server::doc::Document, hum: Ref) -> bool {
     !matches!(d.prop(hum, "EvaluateStateMachine"), Some(Variant::Bool(false)))
 }
 
@@ -945,24 +945,24 @@ fn step_humanoids(lua: &Lua, _dt: f64) -> mlua::Result<()> {
             let root = hum_root(d, h);
             let health = hum_health(d, h);
             let props = d.dom.get_by_ref(h).map(|i| &i.properties);
-            let jump_set = matches!(props.and_then(|p| p.get(&studio_core::ukey!("Jump"))), Some(Variant::Bool(true)));
-            let sit_set = matches!(props.and_then(|p| p.get(&studio_core::ukey!("Sit"))), Some(Variant::Bool(true)));
-            let ps_set = matches!(props.and_then(|p| p.get(&studio_core::ukey!("PlatformStand"))), Some(Variant::Bool(true)));
-            let break_joints = !matches!(props.and_then(|p| p.get(&studio_core::ukey!("BreakJointsOnDeath"))), Some(Variant::Bool(false)));
-            let requires_neck = !matches!(props.and_then(|p| p.get(&studio_core::ukey!("RequiresNeck"))), Some(Variant::Bool(false)));
+            let jump_set = matches!(props.and_then(|p| p.get(&studio_server::ukey!("Jump"))), Some(Variant::Bool(true)));
+            let sit_set = matches!(props.and_then(|p| p.get(&studio_server::ukey!("Sit"))), Some(Variant::Bool(true)));
+            let ps_set = matches!(props.and_then(|p| p.get(&studio_server::ukey!("PlatformStand"))), Some(Variant::Bool(true)));
+            let break_joints = !matches!(props.and_then(|p| p.get(&studio_server::ukey!("BreakJointsOnDeath"))), Some(Variant::Bool(false)));
+            let requires_neck = !matches!(props.and_then(|p| p.get(&studio_server::ukey!("RequiresNeck"))), Some(Variant::Bool(false)));
             let found_neck = if requires_neck && root.is_some() {
                 let parent = d.dom.get_by_ref(h).map(|i| i.parent()).unwrap_or(Ref::none());
-                let r15 = studio_render::scene::enum_u32(props.and_then(|p| p.get(&studio_core::ukey!("RigType"))).cloned()) == Some(1);
+                let r15 = studio_renderer::scene::enum_u32(props.and_then(|p| p.get(&studio_server::ukey!("RigType"))).cloned()) == Some(1);
                 find_neck_joint(d, parent, r15, cached_neck)
             } else {
                 None
             };
-            let use_jp = !matches!(props.and_then(|p| p.get(&studio_core::ukey!("UseJumpPower"))), Some(Variant::Bool(false)));
-            let jp = match props.and_then(|p| p.get(&studio_core::ukey!("JumpPower"))) {
+            let use_jp = !matches!(props.and_then(|p| p.get(&studio_server::ukey!("UseJumpPower"))), Some(Variant::Bool(false)));
+            let jp = match props.and_then(|p| p.get(&studio_server::ukey!("JumpPower"))) {
                 Some(Variant::Float32(v)) => *v,
                 _ => 50.0,
             };
-            let jh = match props.and_then(|p| p.get(&studio_core::ukey!("JumpHeight"))) {
+            let jh = match props.and_then(|p| p.get(&studio_server::ukey!("JumpHeight"))) {
                 Some(Variant::Float32(v)) => *v,
                 _ => 7.2,
             };
@@ -1186,18 +1186,18 @@ fn forget_world_state(lua: &Lua, hum: Ref) -> mlua::Result<()> {
 /// humanoid_death "removing RootJoint, removing Right Hip, removing Neck,
 /// ..."). A joint in no part's list (disabled, a part missing) stays, as
 /// Model:BreakJoints leaves it ("case neck off free ... end 100 Dead Neck").
-pub fn death_joint_order(d: &studio_core::doc::Document, model: Ref) -> Vec<Ref> {
+pub fn death_joint_order(d: &studio_server::doc::Document, model: Ref) -> Vec<Ref> {
     use std::collections::{HashMap, HashSet};
     let set: HashSet<Ref> = d
         .dom
         .descendants_of(model)
-        .filter(|i| studio_core::doc::is_a(i.class.as_str(), "JointInstance"))
+        .filter(|i| studio_server::doc::is_a(i.class.as_str(), "JointInstance"))
         .map(|i| i.referent())
         .collect();
     let parts: Vec<Ref> = d
         .dom
         .descendants_of(model)
-        .filter(|i| studio_core::doc::is_a(i.class.as_str(), "BasePart"))
+        .filter(|i| studio_server::doc::is_a(i.class.as_str(), "BasePart"))
         .map(|i| i.referent())
         .collect();
     let mut lists: HashMap<Ref, Vec<Ref>> = super::world::part::with_graph(d, |g| {
@@ -1412,9 +1412,9 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) 
                 let w = world(lua)?;
                 let d = w.d();
                 let bp = part_ref.filter(|&r| {
-                    d.class_of(r).is_some_and(|c| studio_core::doc::is_a(c.as_str(), "BasePart"))
+                    d.class_of(r).is_some_and(|c| studio_server::doc::is_a(c.as_str(), "BasePart"))
                 });
-                let loc = match bp.and_then(|r| studio_render::scene::xform_of(d, r)) {
+                let loc = match bp.and_then(|r| studio_renderer::scene::xform_of(d, r)) {
                     Some(xf) => {
                         let off = point - xf.pos;
                         Vec3::new(xf.rot.x_axis.dot(off), xf.rot.y_axis.dot(off), xf.rot.z_axis.dot(off))
@@ -1430,7 +1430,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) 
             if prev_part != base_part {
                 store_prop(lua, this, "WalkToPart", Variant::Ref(base_part.unwrap_or(Ref::none())))?;
             }
-            let prev_pt = studio_render::scene::vec3_of(world(lua)?.d().prop(this, "WalkToPoint"));
+            let prev_pt = studio_renderer::scene::vec3_of(world(lua)?.d().prop(this, "WalkToPoint"));
             store_prop(
                 lua,
                 this,
@@ -1440,7 +1440,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) 
             if prev_pt == Some(local) {
                 notify_prop_in(lua, this, "WalkToPoint");
             }
-            let prev_md = studio_render::scene::vec3_of(world(lua)?.d().prop(this, "MoveDirection")).unwrap_or(Vec3::ZERO);
+            let prev_md = studio_renderer::scene::vec3_of(world(lua)?.d().prop(this, "MoveDirection")).unwrap_or(Vec3::ZERO);
             if prev_md != Vec3::ZERO {
                 store_prop(
                     lua,
@@ -1595,7 +1595,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
                 let w = world(lua)?;
                 let d = w.d();
                 let has_att = matches!(d.prop(r, "Attachment0"), Some(Variant::Ref(a)) if a.is_some());
-                if has_att { studio_core::body::joint_frames(d, r) } else { None }
+                if has_att { studio_server::body::joint_frames(d, r) } else { None }
             };
             let Some((p0, p1, c0, c1)) = derived else { return Ok(None) };
             return Ok(Some(match key {
@@ -1609,7 +1609,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
             let full = world(lua)?.full_name(r);
             return Err(rt_err(format!("{key} is not a valid member of Motor6D \"{full}\"")));
         }
-        (_, "Active") if studio_core::doc::is_a(class, "JointInstance") => {
+        (_, "Active") if studio_server::doc::is_a(class, "JointInstance") => {
             // (whether the joint is an edge of its assembly's tree: a Rotate,
             // RotateP, RotateV or VelocityMotor joins no assembly, REE
             // part_methods "active rotate false")
@@ -1744,13 +1744,13 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     lua.globals().set(
         "__rs_anim_asset",
         lua.create_function(|lua, id: f64| {
-            let _s = studio_core::bench::scope("anim_asset_decode");
+            let _s = studio_server::bench::scope("anim_asset_decode");
             let id = id as u64;
             let key = id.to_string();
             let stashed = STASHED_DOMS.with(|m| m.borrow_mut().remove(&id));
             let decoded = if let Some(dom) = stashed {
                 Some(Some(dom))
-            } else if studio_core::assets::sync_decode() || rbx_dom_weak::deterministic() {
+            } else if studio_server::assets::sync_decode() || rbx_dom_weak::deterministic() {
                 None
             } else {
                 let taken = DECODES.with(|j| {
@@ -1762,10 +1762,10 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                     Some(doc) => Some(doc),
                     None => {
                         if !DECODES.with(|j| j.borrow().running(&key)) {
-                            let studio_core::assets::Fetch::Ready(bytes) = studio_core::assets::public_prefetch(id) else {
+                            let studio_server::assets::Fetch::Ready(bytes) = studio_server::assets::public_prefetch(id) else {
                                 return Ok((Value::Nil, false));
                             };
-                            DECODES.with(|j| j.borrow_mut().start(&key, move || studio_core::doc::Document::decode(&bytes).ok()));
+                            DECODES.with(|j| j.borrow_mut().start(&key, move || studio_server::doc::Document::decode(&bytes).ok()));
                         }
                         return Ok((Value::Nil, true));
                     }
@@ -1773,8 +1773,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             };
             let doc = match decoded {
                 Some(doc) => doc,
-                None => match studio_core::assets::public_prefetch(id) {
-                    studio_core::assets::Fetch::Ready(bytes) => studio_core::doc::Document::decode(&bytes).ok(),
+                None => match studio_server::assets::public_prefetch(id) {
+                    studio_server::assets::Fetch::Ready(bytes) => studio_server::doc::Document::decode(&bytes).ok(),
                     _ => None,
                 },
             };
@@ -1844,8 +1844,8 @@ fn motor_angle(v: Option<&Variant>) -> f32 {
 
 #[inline]
 fn motor_wants_step(inst: &rbx_dom_weak::Instance) -> bool {
-    let cur = motor_angle(inst.properties.get(&studio_core::ukey!("CurrentAngle")));
-    let want = motor_angle(inst.properties.get(&studio_core::ukey!("DesiredAngle")));
+    let cur = motor_angle(inst.properties.get(&studio_server::ukey!("CurrentAngle")));
+    let want = motor_angle(inst.properties.get(&studio_server::ukey!("DesiredAngle")));
     (want - cur).abs() >= 1e-7
 }
 
@@ -1859,9 +1859,9 @@ fn sync_state(lua: &Lua) -> mlua::Result<()> {
     let d = w.dm();
     let doc_id = d.id;
     let cur_destroy = d.destroy_revision();
-    let marks = d.marks_for(studio_core::doc::Reader::Anim);
+    let marks = d.marks_for(studio_server::doc::Reader::Anim);
     let incremental = match marks {
-        studio_core::doc::Marks::Some(m) if s.scanned && s.doc_id == doc_id => Some(m),
+        studio_server::doc::Marks::Some(m) if s.scanned && s.doc_id == doc_id => Some(m),
         _ => None,
     };
     let Some(marks) = incremental else {
@@ -1900,7 +1900,7 @@ fn sync_state(lua: &Lua) -> mlua::Result<()> {
     let mut ik_changed = s.ik_dirty;
     for m in marks {
         match m {
-            studio_core::doc::Mark::Tree(t) => {
+            studio_server::doc::Mark::Tree(t) => {
                 if d.dom.get_by_ref(t).is_none() {
                     continue;
                 }
@@ -1925,7 +1925,7 @@ fn sync_state(lua: &Lua) -> mlua::Result<()> {
                     }
                 }
             }
-            studio_core::doc::Mark::Prop(r, name) => {
+            studio_server::doc::Mark::Prop(r, name) => {
                 let Some(inst) = d.dom.get_by_ref(r) else { continue };
                 match inst.class.as_str() {
                     "Motor" | "Motor6D" if matches!(name.as_str(), "DesiredAngle" | "CurrentAngle") => {
@@ -1998,7 +1998,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
 /// `Part0 · C0 · Rz(CurrentAngle) · C1⁻¹`. For `Motor6D`, a non-identity
 /// `Transform` overrides `CurrentAngle` (P6 6c).
 fn step_motors(lua: &Lua, dt: f32) -> mlua::Result<()> {
-    let mut writes: Vec<(Ref, f32, Option<(Ref, studio_core::math::Xform)>)> = Vec::new();
+    let mut writes: Vec<(Ref, f32, Option<(Ref, studio_server::math::Xform)>)> = Vec::new();
     {
         let w = world(lua)?;
         // Networked clients receive stepped motor angles from the server;
@@ -2013,17 +2013,17 @@ fn step_motors(lua: &Lua, dt: f32) -> mlua::Result<()> {
         }
         let d = w.d();
         let Some(ws) = d.workspace() else { return Ok(()) };
-        let k_cur = studio_core::ukey!("CurrentAngle");
-        let k_want = studio_core::ukey!("DesiredAngle");
-        let k_vel = studio_core::ukey!("MaxVelocity");
-        let k_en = studio_core::ukey!("Enabled");
-        let k_tr = studio_core::ukey!("Transform");
-        let k_p0 = studio_core::ukey!("Part0");
-        let k_p1 = studio_core::ukey!("Part1");
-        let k_anch = studio_core::ukey!("Anchored");
-        let k_cf = studio_core::ukey!("CFrame");
-        let k_c0 = studio_core::ukey!("C0");
-        let k_c1 = studio_core::ukey!("C1");
+        let k_cur = studio_server::ukey!("CurrentAngle");
+        let k_want = studio_server::ukey!("DesiredAngle");
+        let k_vel = studio_server::ukey!("MaxVelocity");
+        let k_en = studio_server::ukey!("Enabled");
+        let k_tr = studio_server::ukey!("Transform");
+        let k_p0 = studio_server::ukey!("Part0");
+        let k_p1 = studio_server::ukey!("Part1");
+        let k_anch = studio_server::ukey!("Anchored");
+        let k_cf = studio_server::ukey!("CFrame");
+        let k_c0 = studio_server::ukey!("C0");
+        let k_c1 = studio_server::ukey!("C1");
         let f_val = |v: Option<&Variant>| match v {
             Some(Variant::Float32(v)) => *v,
             Some(Variant::Float64(v)) => *v as f32,
@@ -2035,7 +2035,7 @@ fn step_motors(lua: &Lua, dt: f32) -> mlua::Result<()> {
             })
         };
         let cf_key = |r: Ref, k: rbx_dom_weak::Ustr| match d.dom.get_by_ref(r).and_then(|i| i.properties.get(&k)) {
-            Some(Variant::CFrame(c)) => studio_core::math::Xform::from_cframe(c),
+            Some(Variant::CFrame(c)) => studio_server::math::Xform::from_cframe(c),
             _ => anim_ik::ident(),
         };
         let mut done: Vec<Ref> = Vec::new();
@@ -2055,7 +2055,7 @@ fn step_motors(lua: &Lua, dt: f32) -> mlua::Result<()> {
             }
             if inst.class == "Motor6D" {
                 if let Some(Variant::CFrame(c)) = inst.properties.get(&k_tr) {
-                    let tr = studio_core::math::Xform::from_cframe(c);
+                    let tr = studio_server::math::Xform::from_cframe(c);
                     if tr.pos.length_squared() > 1e-10 || !tr.rot.abs_diff_eq(Mat3::IDENTITY, 1e-5) {
                         continue;
                     }
@@ -2073,14 +2073,14 @@ fn step_motors(lua: &Lua, dt: f32) -> mlua::Result<()> {
             let stepv = vel * 60.0 * dt;
             let new = cur + (want - cur).clamp(-stepv, stepv);
             let place = if !anchored(p1) {
-                let rz = studio_core::math::Xform { pos: Vec3::ZERO, rot: Mat3::from_rotation_z(new) };
+                let rz = studio_server::math::Xform { pos: Vec3::ZERO, rot: Mat3::from_rotation_z(new) };
                 let xf = anim_ik::mul(
                     &anim_ik::mul(&anim_ik::mul(&cf_key(p0, k_cf), &cf_key(m, k_c0)), &rz),
                     &cf_key(m, k_c1).inverse(),
                 );
                 Some((p1, xf))
             } else if !anchored(p0) {
-                let rz = studio_core::math::Xform { pos: Vec3::ZERO, rot: Mat3::from_rotation_z(-new) };
+                let rz = studio_server::math::Xform { pos: Vec3::ZERO, rot: Mat3::from_rotation_z(-new) };
                 let xf = anim_ik::mul(
                     &anim_ik::mul(&anim_ik::mul(&cf_key(p1, k_cf), &cf_key(m, k_c1)), &rz),
                     &cf_key(m, k_c0).inverse(),
@@ -2167,7 +2167,7 @@ fn apply_joint_velocities(lua: &Lua, arg: &Value) -> mlua::Result<()> {
             if dt <= 1e-9 {
                 continue;
             }
-            let Some((p0, p1, c0, _c1)) = studio_core::body::joint_frames(d, m) else {
+            let Some((p0, p1, c0, _c1)) = studio_server::body::joint_frames(d, m) else {
                 continue;
             };
             if matches!(d.prop(p1, "Anchored"), Some(Variant::Bool(true))) {
@@ -2195,7 +2195,7 @@ fn apply_joint_velocities(lua: &Lua, arg: &Value) -> mlua::Result<()> {
                         if matches!(d.prop(c, "Enabled"), Some(Variant::Bool(false))) {
                             return false;
                         }
-                        if let Some((a, b)) = studio_core::body::joint_parts(d, c) {
+                        if let Some((a, b)) = studio_server::body::joint_parts(d, c) {
                             let other = if a == p1 { b } else if b == p1 { a } else { return false };
                             matches!(d.prop(other, "Anchored"), Some(Variant::Bool(true)))
                         } else {
@@ -2208,11 +2208,11 @@ fn apply_joint_velocities(lua: &Lua, arg: &Value) -> mlua::Result<()> {
                 continue;
             }
             let p0_xf = match d.prop(p0, "CFrame") {
-                Some(Variant::CFrame(c)) => studio_core::math::Xform::from_cframe(&c),
+                Some(Variant::CFrame(c)) => studio_server::math::Xform::from_cframe(&c),
                 _ => anim_ik::ident(),
             };
             let p1_pos = match d.prop(p1, "CFrame") {
-                Some(Variant::CFrame(c)) => studio_core::math::Xform::from_cframe(&c).pos,
+                Some(Variant::CFrame(c)) => studio_server::math::Xform::from_cframe(&c).pos,
                 _ => Vec3::ZERO,
             };
             let t_delta = anim_ik::mul(&t_curr, &t_prev.inverse());
@@ -2278,7 +2278,7 @@ fn after(lua: &Lua, dt: f32) -> mlua::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use crate::runtime::{RunMode, Runtime, World};
     use rbx_dom_weak::InstanceBuilder;
 
@@ -2997,14 +2997,14 @@ assert(h:ReplaceBodyPartR15(Enum.BodyPartR15.Head, Instance.new("Part")) == fals
 print("anim-pass")
 "#, 20);
         // StarterPlayer.AvatarJointUpgrade = Disabled keeps Motor6D rigs.
-        let mut d = studio_core::doc::Document::new_place();
+        let mut d = studio_server::doc::Document::new_place();
         let sp = d.find_child(d.dom.root_ref(), "StarterPlayer").unwrap();
         d.dom.get_by_ref_mut(sp).unwrap().properties.insert(
             rbx_dom_weak::ustr("AvatarJointUpgrade"),
             rbx_dom_weak::types::Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1)),
         );
         assert!(!crate::rig::joint_upgrade(&d));
-        assert!(crate::rig::joint_upgrade(&studio_core::doc::Document::new_place()));
+        assert!(crate::rig::joint_upgrade(&studio_server::doc::Document::new_place()));
     }
 
     /// A RotationCurve as Studio 0.746 saved it (3 keys: Y 0, 1, 2 rad at
@@ -3416,7 +3416,7 @@ print("anim-pass")
         ref_em.add_face(&[rv0, rv1, rv2]).unwrap();
         ref_em.add_face(&[rv0, rv1, rv3]).unwrap();
         let (cage_bytes, _, _) = ref_em.to_mesh_bytes();
-        studio_core::assets::register_generated(cage_uri, cage_bytes);
+        studio_server::assets::register_generated(cage_uri, cage_bytes);
 
         let cage_part = d.dom.insert(
             ws,
@@ -3515,16 +3515,16 @@ print("anim-pass")
         );
         assert!(shown_before.is_some(), "WrapDeformer should install shown mesh");
         assert_ne!(shown_before, shown_after, "live cage edit must re-snapshot shown mesh");
-        let after_bytes = studio_core::assets::generated(shown_after.as_deref().unwrap()).expect("shown mesh bytes");
-        let parsed = studio_core::mesh::parse(&after_bytes).expect("shown mesh parses");
+        let after_bytes = studio_server::assets::generated(shown_after.as_deref().unwrap()).expect("shown mesh bytes");
+        let parsed = studio_server::mesh::parse(&after_bytes).expect("shown mesh parses");
         let max_x = parsed.positions.iter().map(|p| p.x).fold(f32::NEG_INFINITY, f32::max);
         assert!((max_x - 2.0).abs() < 0.05, "live cage edit should stretch vertex to x=2.0, got max_x={max_x}");
     }
 
     #[test]
     fn keyframe_sequence_provider_loads_real_clip_not_empty_stub() {
-        use studio_core::assets::AssetRef;
-        use studio_core::log::Level;
+        use studio_server::assets::AssetRef;
+        use studio_server::log::Level;
         use std::time::{Duration, Instant};
 
         // Both providers can yield while the asset worker decodes the fixture.
@@ -3600,7 +3600,7 @@ print("anim-pass")
 
         // Parallel test binaries must not remove each other's fixture.
         let test_asset_id = 9_876_543_210_987 + u64::from(std::process::id());
-        let cache_file = studio_core::assets::cache_path(AssetRef {
+        let cache_file = studio_server::assets::cache_path(AssetRef {
             id: test_asset_id,
             version: None,
         });

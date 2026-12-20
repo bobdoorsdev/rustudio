@@ -18,7 +18,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use serde_json::{json, Value as J};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};

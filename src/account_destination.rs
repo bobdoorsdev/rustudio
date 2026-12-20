@@ -8,7 +8,7 @@ use studio_account::{
 };
 
 use super::{client_snapshot, divider, theme, Editor, SessionState};
-use studio_core::{assets::SharedClient, doc::DocKind};
+use studio_server::{assets::SharedClient, doc::DocKind};
 
 #[derive(Clone)]
 struct Target {
@@ -489,7 +489,7 @@ enum Action {
 impl Editor {
     pub(crate) fn check_beta_publish(&self, vt: VersionType) -> Result<(), String> {
         if vt == VersionType::Published {
-            studio_core::beta::check_publish(&self.game.doc)?;
+            studio_server::beta::check_publish(&self.game.doc)?;
         }
         Ok(())
     }
@@ -638,7 +638,7 @@ impl Editor {
                 if let Some(error) = picker.error.as_deref().or(target_error) {
                     ui.add_space(8.0);
                     ui.label(RichText::new(error).color(theme::error()));
-                    if error == studio_core::local_assets::LOCAL_SAVE_WARNING && ui.button("Open Local Assets").clicked() {
+                    if error == studio_server::local_assets::LOCAL_SAVE_WARNING && ui.button("Open Local Assets").clicked() {
                         action = Some(Action::LocalAssets);
                     }
                 }

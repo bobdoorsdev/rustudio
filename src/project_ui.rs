@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use egui::{Align, Color32, CornerRadius, Layout, Margin, Pos2, RichText, Sense, Stroke, Vec2};
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 use studio_engine::{theme, ti};
 
 use crate::app::{Editor, Tab as DockTab};
@@ -186,7 +186,7 @@ impl Editor {
             .as_ref()
             .and_then(|p| p.parent())
             .map(PathBuf::from)
-            .unwrap_or_else(studio_core::paths::home);
+            .unwrap_or_else(studio_server::paths::home);
         ExportDialog {
             opts: ExportOptions { name: safe_name(&name), ..Default::default() },
             parent: parent.display().to_string(),

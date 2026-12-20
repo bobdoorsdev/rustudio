@@ -20,7 +20,7 @@ use studio_account::generation::{
     GenerationContext, ImageInput, MaterialGenOutput, ModelGenOutput, PrimitiveDependency,
     PrimitiveGenOutput, SuggestedSize, TextureGenOutput,
 };
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 use serde_json::{json, Value as J};
 
 use crate::app::Editor;
@@ -1310,11 +1310,11 @@ pub fn insert_generated_mesh(
     let mut dom = if let Some(rbxm) = out.rbxm_bytes.as_deref() {
         Document::decode(rbxm).map_err(|e| format!("Failed to decode generated RBXM: {e}"))?
     } else if let Some(glb) = out.glb_bytes.as_deref() {
-        studio_core::asset_import::import_local_bytes(
+        studio_server::asset_import::import_local_bytes(
             "generated_mesh.glb",
             glb,
             None,
-            studio_core::asset_import::TargetKind::Workspace,
+            studio_server::asset_import::TargetKind::Workspace,
         )
         .map_err(|e| format!("Failed to import generated GLB: {e}"))?
     } else {

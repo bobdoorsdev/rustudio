@@ -15,7 +15,7 @@ use egui::text::{CCursor, CCursorRange};
 use egui::{Color32, Event, FontId, Key, Pos2, Rect, Sense, Stroke, Vec2};
 use rbx_dom_weak::types::{BrickColor, Ref, Variant};
 use rbx_dom_weak::{ustr, WeakDom};
-use studio_core::api::{self, Api, Kind as ApiKind};
+use studio_server::api::{self, Api, Kind as ApiKind};
 
 use super::pairs::{self, CursorContext};
 use super::{tokenize, Tok};
@@ -1653,7 +1653,7 @@ fn find_require_child(dom: &WeakDom, parent: Ref, seg: &str) -> Option<Ref> {
         if let Some((r, _)) = find_dom_child_by_class(dom, parent, seg) {
             return Some(r);
         }
-        if let Some(svc_class) = studio_core::mech::service_class_for_name(seg) {
+        if let Some(svc_class) = studio_server::mech::service_class_for_name(seg) {
             if let Some((r, _)) = find_dom_child_by_class(dom, parent, svc_class) {
                 return Some(r);
             }
@@ -4735,7 +4735,7 @@ fn gather_require_path_candidates(
             }
             let is_mod = child.class.as_str() == "ModuleScript";
             let has_children = !child.children().is_empty();
-            let is_service = at_root && studio_core::doc::is_service(child.class.as_str());
+            let is_service = at_root && studio_server::doc::is_service(child.class.as_str());
             if is_mod || has_children || child.class.as_str() == "Folder" || is_service {
                 let mut item = Item::new(
                     child.name.clone(),

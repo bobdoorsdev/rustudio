@@ -167,7 +167,7 @@ impl crate::app::Editor {
             .game
             .doc
             .class_of(reference)
-            .is_some_and(|c| studio_core::doc::is_a(c.as_str(), "LuaSourceContainer"));
+            .is_some_and(|c| studio_server::doc::is_a(c.as_str(), "LuaSourceContainer"));
         let live = self.cloud.live.as_mut().filter(|l| l.document_id == Some(doc_id)).ok_or("This window isn't in a live Team Create session")?;
         if live.read_only {
             return Err("Team Create is in Read-Only mode; script edits stay local and cannot be committed to the server".into());
@@ -204,12 +204,12 @@ impl crate::app::Editor {
             Self::ensure_live_scripting_config_sent(live)?;
             let request = live.live_scripting.allocate_request_id()?;
             let base = live.drafts.source(id).ok_or("The server source is unavailable")?.to_string();
-            let args = studio_net::scripts::replace(request, &guid, &base, &text);
+            let args = studio_network::scripts::replace(request, &guid, &base, &text);
             live.session.send_event(service, "LiveScriptingService".into(), "SendAtomicOperation".into(), args).map_err(|e| e.to_string())?;
-            live.live_scripting.record_draft_commit(request, id, base, text, studio_core::time::Instant::now());
+            live.live_scripting.record_draft_commit(request, id, base, text, studio_server::time::Instant::now());
             Ok(if conflict { "commit sent, replacing a newer server version; waiting for the server".into() } else { "commit sent; waiting for the server".into() })
         } else {
-            live.session.send_property(id, class, "Source".into(), studio_net::replicator::PropValue::String(text)).map_err(|e| e.to_string())?;
+            live.session.send_property(id, class, "Source".into(), studio_network::replicator::PropValue::String(text)).map_err(|e| e.to_string())?;
             live.drafts.submitted(id);
             Ok("draft sent as a Source property".into())
         }

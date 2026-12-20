@@ -3,7 +3,7 @@
 //! Display scaling > Physical size.
 
 use egui::{pos2, vec2, Color32, Rect, RichText, Stroke};
-use studio_core::mech;
+use studio_server::mech;
 use studio_engine::theme;
 
 /// Studio's text (its template with the card's metric and imperial widths).

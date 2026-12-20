@@ -36,7 +36,7 @@ function extOf(pathname) {
 
 function cacheControlFor(pathname) {
   if (
-    /\/studio-web-[0-9a-f]{10,}(_bg)?\.(wasm|js)$/.test(pathname) ||
+    /\/studio-website-[0-9a-f]{10,}(_bg)?\.(wasm|js)$/.test(pathname) ||
     pathname.startsWith("/rbx-assets/")
   ) {
     return "public, max-age=31536000, immutable";

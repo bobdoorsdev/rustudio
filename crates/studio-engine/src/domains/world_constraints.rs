@@ -37,9 +37,9 @@ use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::{Ref, Variant};
 
 use super::util::*;
-use studio_core::doc::{self, Document};
+use studio_server::doc::{self, Document};
 use crate::ltypes::*;
-use studio_core::math::Xform;
+use studio_server::math::Xform;
 use crate::runtime::*;
 
 #[derive(Clone)]
@@ -82,21 +82,21 @@ fn one_attachment(d: &Document, r: Ref, class: &str) -> bool {
         "VectorForce" | "Torque" | "LinearVelocity" | "AngularVelocity" | "LineForce" | "Plane" => {
             class != "LineForce" && class != "Plane"
         }
-        "AlignPosition" | "AlignOrientation" => studio_render::scene::enum_u32(d.prop(r, "Mode")) == Some(0),
+        "AlignPosition" | "AlignOrientation" => studio_renderer::scene::enum_u32(d.prop(r, "Mode")) == Some(0),
         _ => false,
     }
 }
 
 /// Whether the constraint could act now (everything but "simulated yet").
 fn could_act(d: &Document, r: Ref, class: &str) -> bool {
-    let on = if class == "WeldConstraint" { studio_core::body::joint_enabled(d, r) } else { boolp(d, r, "Enabled", true) };
+    let on = if class == "WeldConstraint" { studio_server::body::joint_enabled(d, r) } else { boolp(d, r, "Enabled", true) };
     if !on || !in_workspace(d, r) {
         return false;
     }
     let ends: Vec<Option<Ref>> = if class == "WeldConstraint" {
         vec![refp(d, r, "Part0"), refp(d, r, "Part1")]
     } else {
-        let p = |k: &str| refp(d, r, k).and_then(|a| studio_core::body::attachment_part(d, a));
+        let p = |k: &str| refp(d, r, k).and_then(|a| studio_server::body::attachment_part(d, a));
         if one_attachment(d, r, class) {
             vec![p("Attachment0")]
         } else {
@@ -232,7 +232,7 @@ fn dom_part_sensor_raycast(d: &Document, sensor: Ref, host: Ref) -> (Option<Ref>
     if dist <= 1e-5 {
         return (None, ident, Vec3::ZERO);
     }
-    let ladder = studio_render::scene::enum_u32(d.prop(sensor, "SensorMode")) == Some(1);
+    let ladder = studio_renderer::scene::enum_u32(d.prop(sensor, "SensorMode")) == Some(1);
     let dir = if ladder {
         let f = -pxf.rot.z_axis;
         Vec3::new(f.x, 0.0, f.z).normalize_or(Vec3::NEG_Z)
@@ -254,7 +254,7 @@ fn dom_part_sensor_raycast(d: &Document, sensor: Ref, host: Ref) -> (Option<Ref>
         }
         cur = d.dom.get_by_ref(p).map(|i| i.parent());
     }
-    let ray = studio_core::math::Ray { origin: pxf.pos, dir };
+    let ray = studio_server::math::Ray { origin: pxf.pos, dir };
     let mut best: Option<(f32, Ref, Xform, Vec3)> = None;
     for i in d.dom.descendants_of(ws) {
         let q = i.referent();
@@ -310,7 +310,7 @@ fn read_sensor(lua: &Lua, r: Ref, class: &str) -> mlua::Result<Vec<(String, Sens
             ]
         }
         "FluidForceSensor" => {
-            let on = d.workspace().and_then(|ws| studio_render::scene::enum_u32(d.prop(ws, "FluidForces"))) == Some(1);
+            let on = d.workspace().and_then(|ws| studio_renderer::scene::enum_u32(d.prop(ws, "FluidForces"))) == Some(1);
             let (f, t, c) = match (on, part) {
                 (true, Some(p)) => {
                     let x = xf(d, p, "CFrame").unwrap_or(Xform { pos, rot: Mat3::IDENTITY });
@@ -382,7 +382,7 @@ fn fluid(d: &Document, part: Ref, x: &Xform, v: Vec3, w: Vec3) -> (Vec3, Vec3, V
 }
 
 fn sensor_value(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Option<Value>> {
-    let manual = studio_render::scene::enum_u32(world(lua)?.d().prop(r, "UpdateType")) == Some(1);
+    let manual = studio_renderer::scene::enum_u32(world(lua)?.d().prop(r, "UpdateType")) == Some(1);
     let readings = if manual {
         SENSED.with(|s| s.borrow().get(&r).cloned()).unwrap_or_default()
     } else {
@@ -436,7 +436,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, class: &str, args: &MultiValue) ->
         // stores (REE tools/parity/expected/attachment_axes.txt: every
         // `setaxis` line equals its `axis` line, `setsecondary` its `secondary`).
         "SetAxis" | "SetSecondaryAxis" if doc::is_a(class, "Attachment") => (|| {
-            use studio_core::math::cf32;
+            use studio_server::math::cf32;
             let v = vec3_arg(args, 1)?;
             let cur = xf(world(lua)?.d(), this, "CFrame")
                 .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
@@ -496,7 +496,7 @@ pub fn prop_get(lua: &Lua, r: Ref, class: &str, key: &str) -> mlua::Result<Optio
     // Enabled isn't saved or replicated: it comes from State (bit 0).
     if class == "WeldConstraint" && key == "Enabled" {
         let w = world(lua)?;
-        return Ok(Some(Value::Boolean(studio_core::body::joint_enabled(w.d(), r))));
+        return Ok(Some(Value::Boolean(studio_server::body::joint_enabled(w.d(), r))));
     }
     if doc::is_a(class, "Constraint") {
         if key == "Active" {
@@ -657,7 +657,7 @@ pub fn step(lua: &Lua, _dt: f64) -> mlua::Result<()> {
             LAST_AUTO_SENSOR.with(|map| {
                 let mut map = map.borrow_mut();
                 for (r, out) in live_sensors {
-                    if !d.exists(r) || studio_render::scene::enum_u32(d.prop(r, "UpdateType")) == Some(1) {
+                    if !d.exists(r) || studio_renderer::scene::enum_u32(d.prop(r, "UpdateType")) == Some(1) {
                         continue;
                     }
                     let prev = map.insert((doc_id, r), out);

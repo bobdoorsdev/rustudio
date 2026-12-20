@@ -170,7 +170,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             Some(Value::String(s)) => s.to_str()?.to_string(),
             _ => return Err(err("Pages class expected")),
         };
-        if !studio_core::doc::is_a(&class, "Pages") {
+        if !studio_server::doc::is_a(&class, "Pages") {
             return Err(err(format!("{class} is not a Pages class")));
         }
         let r = crate::runtime::ext::create_any(lua, &class)?;
@@ -246,11 +246,11 @@ pub fn step(_: &Lua, _: f64) -> mlua::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use crate::runtime::{RunMode, Runtime, World};
     use rbx_dom_weak::InstanceBuilder;
 
-    fn run(src: &str) -> (bool, Vec<(studio_core::log::Level, String)>) {
+    fn run(src: &str) -> (bool, Vec<(studio_server::log::Level, String)>) {
         let mut d = Document::new_place();
         let parent = d.find_child(d.dom.root_ref(), "ServerScriptService").unwrap();
         let script = d.dom.insert(

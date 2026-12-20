@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use egui::{Context, Event, Id, Rect, Style, Ui, UiSnapshot, Vec2};
 use rbx_dom_weak::types::Ref;
-use studio_core::doc::Mark;
+use studio_server::doc::Mark;
 use studio_engine::runtime::{RunMode, Side};
 
 use crate::app::{Editor, Tab};
@@ -139,7 +139,7 @@ impl Editor {
                     && (Arc::ptr_eq(&panel.style, ui.style()) || panel.style == *ui.style())
                     && self.panel_unchanged(&mut panel.state)
                 {
-                    let _p = studio_core::bench::scope("panel_replay");
+                    let _p = studio_server::bench::scope("panel_replay");
                     ctx.replay_ui_snapshot(&panel.paint);
                     ui.expand_to_include_rect(panel.content);
                     *self.panel_rows(tab) = panel.rows;
@@ -253,7 +253,7 @@ impl Editor {
                 // (AbsolutePosition, AbsoluteSize, TextBounds…) from its
                 // ancestors and the view, which no journal mark on the
                 // selection covers: draw it fresh.
-                if doc.class_of(first).is_some_and(|class| studio_core::doc::is_a(&class, "GuiBase2d")) {
+                if doc.class_of(first).is_some_and(|class| studio_server::doc::is_a(&class, "GuiBase2d")) {
                     return false;
                 }
                 let now = doc.journal_end();

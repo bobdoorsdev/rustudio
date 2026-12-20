@@ -1,5 +1,5 @@
 use egui::{Event, Modifiers, MouseWheelUnit, Pos2, TouchId, TouchPhase, Vec2};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 const START_DISTANCE: f32 = 10.0;
 const VERTICAL_START_DISTANCE: f32 = 6.5;

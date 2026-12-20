@@ -157,7 +157,7 @@ recording the new place version.
 ### SurfaceAppearance texture packs
 
 Desktop Save to Roblox and Publish prepare the place snapshot in
-`crates/studio-core/src/texture_pack/publish.rs`. Studio can preview loose
+`crates/studio-server/src/texture_pack/publish.rs`. Studio can preview loose
 image maps even when the game client cannot load the material. The snapshot
 keeps those maps and adds a `TexturePack` asset reference. Existing packs are
 preserved. Changing a map or alpha mode invalidates its pack.
@@ -183,7 +183,7 @@ publishing use separate paths.
 | `crates/studio-account/src/cloud.rs` | places on Roblox: lists, resolve, download, versions, Team Create status, cache, save with the version check |
 | `crates/studio-account/src/mock.rs` | a local HTTP stand-in for Roblox's hosts (tests) |
 | `src/cloud_ui.rs` | File > Open from Roblox, Save to Roblox / Publish, Experience Settings |
-| `crates/studio-core/src/assets.rs` | downloads use the session; background loads fall back to it for login-only assets |
+| `crates/studio-server/src/assets.rs` | downloads use the session; background loads fall back to it for login-only assets |
 
 ## Places on Roblox (round 27)
 
@@ -247,7 +247,7 @@ for saving) or give its group role "Edit group experiences".
   observe. `~/.local/share/studio/studio` is an offline mock that never talks
   to Roblox, so it cannot show a Team Create handshake. A real client has to
   be installed first, then the session captured.
-- studio already has the supporting pieces — the rbxl DOM (`crates/studio-core/src/doc.rs`)
+- studio already has the supporting pieces — the rbxl DOM (`crates/studio-server/src/doc.rs`)
   and server-to-client replication (`crates/studio-engine/src/replicate.rs`) — so this is
   protocol and session-lifecycle work, not a rewrite.
 

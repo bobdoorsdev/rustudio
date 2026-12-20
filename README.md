@@ -104,7 +104,7 @@ Download the latest build from the
   GitHub Releases and sideload it with SideStore, AltStore, Sideloadly, KSign,
   or Feather.
 - **Web (desktop & mobile browsers):** try it at
-  [web.studio.org](https://web.studio.org), or download `studio-web.tar.gz`
+  [web.studio.org](https://web.studio.org), or download `studio-website.tar.gz`
   and run `./start.sh` to self-host ([docs/WEB.md](docs/WEB.md)).
 
 Uninstalling keeps your projects, settings, sign-in and downloaded content.

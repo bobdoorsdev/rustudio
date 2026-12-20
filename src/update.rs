@@ -139,7 +139,7 @@ impl Updater {
     pub fn start() -> Self {
         let stage = Arc::new(Mutex::new(Stage::Checking { manual: false }));
         // STUDIO_NO_UPDATE_CHECK / STUDIO_UI_SHOTS, or the studio option.
-        let off = cfg!(target_os = "ios") || !studio_core::studio_settings::update_check();
+        let off = cfg!(target_os = "ios") || !studio_server::studio_settings::update_check();
         if off {
             *stage.lock().unwrap() = Stage::Current;
         } else {
@@ -185,7 +185,7 @@ impl Updater {
         let mut close = false;
         let ours = env!("CARGO_PKG_VERSION");
         let screen = ctx.content_rect();
-        let touch = studio_core::studio_settings::touch_device() || cfg!(target_os = "android");
+        let touch = studio_server::studio_settings::touch_device() || cfg!(target_os = "android");
         let portrait = screen.height() > screen.width();
         let width = if touch {
             (screen.width() - 24.0).clamp(260.0, 340.0)
@@ -412,7 +412,7 @@ impl Updater {
                 #[cfg(target_os = "android")]
                 {
                     let next = match download_android_apk(&r, &progress) {
-                        Ok(apk_path) => match studio_core::android_ffi::install_apk(&apk_path) {
+                        Ok(apk_path) => match studio_server::android_ffi::install_apk(&apk_path) {
                             Ok(()) => Stage::Installed(r, Some(apk_path)),
                             Err(e) if e == "PERMISSION_REQUIRED" => Stage::NeedPermission(r, apk_path),
                             Err(e) => Stage::Failed(r, e),
@@ -443,7 +443,7 @@ impl Updater {
             std::thread::Builder::new()
                 .name("update apk install".into())
                 .spawn(move || {
-                    let next = match studio_core::android_ffi::install_apk(&apk_path) {
+                    let next = match studio_server::android_ffi::install_apk(&apk_path) {
                         Ok(()) => Stage::Installed(r, Some(apk_path)),
                         Err(e) if e == "PERMISSION_REQUIRED" => Stage::NeedPermission(r, apk_path),
                         Err(e) => Stage::Failed(r, e),
@@ -626,7 +626,7 @@ fn check_android() -> Result<Option<Release>, String> {
     let remote_ver_str = feed["version"].as_str().ok_or("manifest missing version")?;
     let remote_code = feed["version_code"].as_u64().unwrap_or(0);
     let local_ver_str = env!("CARGO_PKG_VERSION");
-    let local_code = studio_core::android_ffi::app_version_code();
+    let local_code = studio_server::android_ffi::app_version_code();
     let (Some(latest), Some(ours)) = (version_of(remote_ver_str), version_of(local_ver_str)) else {
         return Err(format!("can't compare versions {remote_ver_str} and {local_ver_str}"));
     };
@@ -638,7 +638,7 @@ fn check_android() -> Result<Option<Release>, String> {
     if !newer {
         return Ok(None);
     }
-    let abi = studio_core::android_ffi::primary_abi();
+    let abi = studio_server::android_ffi::primary_abi();
     let apks = &feed["apks"];
     let entry = apks
         .get(&abi)
@@ -677,7 +677,7 @@ fn download_android_apk(r: &Release, progress: &Progress) -> Result<PathBuf, Str
     if got != want {
         return Err(format!("{name}: checksum mismatch, nothing was installed"));
     }
-    let dir = studio_core::paths::cache().join("updates");
+    let dir = studio_server::paths::cache().join("updates");
     std::fs::create_dir_all(&dir).map_err(|e| format!("can't create update cache dir: {e}"))?;
     let safe_name = name.replace(['/', '\\'], "_");
     let path = dir.join(safe_name);
@@ -696,7 +696,7 @@ fn source_build() -> bool {
 }
 
 fn snooze_file() -> PathBuf {
-    studio_core::paths::config().join("studio").join("update-dismissed")
+    studio_server::paths::config().join("studio").join("update-dismissed")
 }
 
 fn now() -> u64 {
@@ -736,7 +736,7 @@ fn install_root() -> Result<PathBuf, String> {
 fn remove_leftovers() {
     #[cfg(target_os = "android")]
     {
-        let dir = studio_core::paths::cache().join("updates");
+        let dir = studio_server::paths::cache().join("updates");
         let _ = std::fs::remove_dir_all(dir);
         return;
     }

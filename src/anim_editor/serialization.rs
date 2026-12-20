@@ -3,7 +3,7 @@
 //! - `KeyframeSequence` <-> `AnimationData`
 //! - `CurveAnimation` <-> `AnimationData` (binary `ValuesAndTimes` wire format
 //!   100% compatible with Roblox Studio & Studio's runtime `Animator`)
-//! - FBX animation import via `studio_core::fbx_anim`
+//! - FBX animation import via `studio_server::fbx_anim`
 //! - `.rbxm` / `.rbxmx` animation clip export and import via `rbx_binary` / `rbx_xml`
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,8 +12,8 @@ use std::path::Path;
 use glam::{Mat3, Quat, Vec3};
 use rbx_dom_weak::types::{Attributes, BinaryString, Enum, Ref, Variant};
 use rbx_dom_weak::{InstanceBuilder, WeakDom};
-use studio_core::doc::Document;
-use studio_core::math::Xform;
+use studio_server::doc::Document;
+use studio_server::math::Xform;
 
 use crate::anim_editor::constants::{
     DEFAULT_FRAMERATE, DEFAULT_IMPORTED_NAME, DEFAULT_KEYFRAME_NAME, FACE_CONTROLS_FOLDER,
@@ -1385,7 +1385,7 @@ pub fn to_curve_animation(
 }
 
 // ============================================================================
-// 3. FBX Animation Import (`studio_core::fbx_anim::read`)
+// 3. FBX Animation Import (`studio_server::fbx_anim::read`)
 // ============================================================================
 
 fn resolve_fbx_track(rig: &RigCache, name: &str) -> Result<Option<String>, String> {
@@ -1414,7 +1414,7 @@ pub fn import_fbx_bytes(
     scale_factor: f32,
     is_r15: bool,
 ) -> Result<AnimationData, String> {
-    let clip = studio_core::fbx_anim::read(bytes, is_r15)?;
+    let clip = studio_server::fbx_anim::read(bytes, is_r15)?;
 
     let clip_name = if !clip.name.is_empty() {
         clip.name.clone()
@@ -1524,7 +1524,7 @@ pub fn encode_clip_to_rbxm_bytes(
         to_keyframe_sequence(&mut scratch, root, data, rig)
     };
     let mut bytes = Vec::new();
-    studio_core::doc::binary_to_writer(&mut bytes, &scratch.dom, &[clip_ref])
+    studio_server::doc::binary_to_writer(&mut bytes, &scratch.dom, &[clip_ref])
         .map_err(|e| format!("Failed to encode binary model: {e}"))?;
     Ok(bytes)
 }

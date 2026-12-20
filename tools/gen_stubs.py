@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates crates/studio-core/src/api_stubs.rs from api-dump.json: every member a script
+"""Generates crates/studio-server/src/api_stubs.rs from api-dump.json: every member a script
 may reach (Security None, LocalUserSecurity or RobloxScriptSecurity;
 properties by their read security) with a typed default, so a member
 studio doesn't implement yet still exists — reads give the default, writes
@@ -14,14 +14,14 @@ NotAccessibleSecurity members, and the classes only plugins or Studio
 itself reach (names containing Plugin or Studio, and the editor services
 below).
 
-    python3 tools/gen_stubs.py            # rewrites crates/studio-core/src/api_stubs.rs
+    python3 tools/gen_stubs.py            # rewrites crates/studio-server/src/api_stubs.rs
 """
 import json
 import os
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DUMP = os.path.join(APP, "api-dump.json")
-OUT = os.path.join(APP, "crates", "studio-core", "src", "api_stubs.rs")
+OUT = os.path.join(APP, "crates", "studio-server", "src", "api_stubs.rs")
 
 EDITOR_ONLY = {
     "Selection", "ChangeHistoryService", "ScriptEditorService", "DraggerService",

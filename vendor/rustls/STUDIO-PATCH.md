@@ -13,6 +13,6 @@ Changed upstream files:
 - src/msgs/enums.rs: extension identifier
 - src/msgs/handshake.rs: extension codec and owned conversion
 
-The mask in studio-net is tied to the Studio 0.746 protocol template. Its
+The mask in studio-network is tied to the Studio 0.746 protocol template. Its
 wire regression test constructs an actual QUIC ClientHello and checks both
 the enabled extension bytes and default omission.

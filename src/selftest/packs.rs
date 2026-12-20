@@ -11,7 +11,7 @@ use rbx_dom_weak::InstanceBuilder;
 
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::{new_part, Document};
+use studio_server::doc::{new_part, Document};
 
 /// (name, Enum.Material value, x) along z = 0, 4-stud cubes.
 pub const ROW: [(&str, u32, f32); 7] = [
@@ -107,11 +107,11 @@ impl SelfTest {
         // Wait for the packs (first run: downloads, ~10 MB a material).
         let entries: Vec<_> = ROW
             .iter()
-            .filter_map(|(_, m, _)| studio_render::matpack::entry(*m, true))
+            .filter_map(|(_, m, _)| studio_renderer::matpack::entry(*m, true))
             .collect();
         let pending = entries
             .iter()
-            .any(|e| matches!(studio_render::matpack::maps(e), studio_render::matpack::Lookup::Pending));
+            .any(|e| matches!(studio_renderer::matpack::maps(e), studio_renderer::matpack::Lookup::Pending));
         let waited = f.saturating_sub(self.r6.started);
         let t0 = *self.r6.t0.get_or_insert_with(std::time::Instant::now);
         if (pending && t0.elapsed().as_secs() < 240) || waited < 40 {
@@ -133,15 +133,15 @@ impl SelfTest {
             .zip(ed.game.render_state.as_ref())
             .and_then(|(r, rs)| r.read_frame(rs));
         for (name, mat, x) in ROW {
-            let e = studio_render::matpack::entry(mat, true).expect("table entry");
-            let maps = match studio_render::matpack::maps(e) {
-                studio_render::matpack::Lookup::Ready(m) => m,
-                studio_render::matpack::Lookup::Pending => {
+            let e = studio_renderer::matpack::entry(mat, true).expect("table entry");
+            let maps = match studio_renderer::matpack::maps(e) {
+                studio_renderer::matpack::Lookup::Ready(m) => m,
+                studio_renderer::matpack::Lookup::Pending => {
                     ok = false;
                     notes.push(format!("{name}: pack {} still loading", e.pack));
                     continue;
                 }
-                studio_render::matpack::Lookup::Unavailable(why) => {
+                studio_renderer::matpack::Lookup::Unavailable(why) => {
                     ok = false;
                     notes.push(format!("{name}: pack {}: {why}", e.pack));
                     continue;
@@ -150,7 +150,7 @@ impl SelfTest {
             let part = ed.game
                 .doc
                 .workspace()
-                .and_then(|ws| studio_core::default_scripts::child_named(&ed.game.doc, ws, name));
+                .and_then(|ws| studio_server::default_scripts::child_named(&ed.game.doc, ws, name));
             let draw = part.and_then(|r| ed.game.renderer.as_ref()?.item_draws(r)?.first().copied());
             let layer = draw.map_or(-1, |d| d.mat_layer);
             let tiling = draw.map_or(0.0, |d| d.uvt[0]);
@@ -172,7 +172,7 @@ impl SelfTest {
             let patterned = matches!(mat, 848 | 512 | 1280 | 800);
             let good = layer >= 0
                 && maps.found[0]
-                && (tiling - maps.tiling / studio_render::matpack::consts(mat, true)[5]).abs() < 1e-6
+                && (tiling - maps.tiling / studio_renderer::matpack::consts(mat, true)[5]).abs() < 1e-6
                 && (!patterned || contrast > 5.0);
             ok &= good;
             notes.push(format!(

@@ -20,7 +20,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-DEFAULT_BUCKET = "studio-web-static"
+DEFAULT_BUCKET = "studio-website-static"
 WRANGLER_CLIENT_ID = "54d11594-84e4-41aa-b438-e81b8fa78ee7"
 
 MIME = {

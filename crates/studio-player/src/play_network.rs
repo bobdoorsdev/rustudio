@@ -4,7 +4,7 @@
 use super::*;
 use crate::play_link::{Link, Listener};
 use studio_engine::anim_replicate::{collect_client_tracks, ClientTrackSnap, SLOTS};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use studio_engine::runtime::RemoteMsg;
 use std::net::SocketAddr;
 use std::sync::{
@@ -828,7 +828,7 @@ impl Guest {
         if !needed {
             return;
         }
-        let _scope = studio_core::bench::scope("guest_physics_build");
+        let _scope = studio_server::bench::scope("guest_physics_build");
         s.physics = PlayPhysics(Some(Box::new(Physics::new(&mut game.doc))));
         self.physics_ready = true;
     }
@@ -1613,7 +1613,7 @@ impl Guest {
         if !mirror.class_of(player).is_some_and(|c| c == "Player") {
             return Err("Missing joining player".into());
         }
-        let scripts_running = studio_core::assets::ScriptsRunning::new();
+        let scripts_running = studio_server::assets::ScriptsRunning::new();
         let (mut client, mut map) = replicate::initial_streamed_client_cow(&mut mirror, player);
         let local = *map.s2c.get(&player).ok_or("Missing local player")?;
         let players = client
@@ -1634,12 +1634,12 @@ impl Guest {
         // Baseline `ClientPhysics` marks before any LocalScript starts so
         // one-shot frame-1 edits (CFrame/Size/CanCollide/Material/Parent) are
         // observed on the very first `collect_client_link_sync`.
-        client.discard_marks_for(studio_core::doc::Reader::ClientPhysics);
+        client.discard_marks_for(studio_server::doc::Reader::ClientPhysics);
         let mut side = new_side(RunMode::Play, Side::Client, true, SignalMode::of(&client))?;
-        let authority = studio_core::authority::effective(&mirror);
+        let authority = studio_server::authority::effective(&mirror);
         let w = side.world.as_mut().unwrap();
         w.realtime = game.fixed_dt.is_none();
-        w.groups = studio_core::collision_groups::shared_from_place(&mirror);
+        w.groups = studio_server::collision_groups::shared_from_place(&mirror);
         w.avatar = local_avatar;
         w.authority = authority;
         w.guest_touch_interest = Some(Vec::new());
@@ -1674,7 +1674,7 @@ impl Guest {
         if let Some(host) = host {
             game.with_side(Side::Client, |rt, _, _| host.load_plugins(rt));
             if game.keep_game_settings {
-                let saved = studio_core::game_settings::load();
+                let saved = studio_server::game_settings::load();
                 if let Some(s) = game.play.as_mut() {
                     s.game.menu.lua.extend(saved.client_lua());
                 }
@@ -1866,7 +1866,7 @@ impl Guest {
                             RepOp::Moved(sr) => {
                                 let Some(&cr) = map.s2c.get(sr) else { continue };
                                 if Self::is_unanchored_part(cd, cr) {
-                                    if let Some(xf) = studio_render::scene::xform_of(cd, cr) {
+                                    if let Some(xf) = studio_renderer::scene::xform_of(cd, cr) {
                                         interp_prevs.push((cr, xf));
                                     }
                                 }
@@ -1900,7 +1900,7 @@ impl Guest {
                 self.host_clock.observe(sample_host_time, recv_now);
             }
             if !interp_prevs.is_empty() {
-                let cframe_key = studio_core::ukey!("CFrame");
+                let cframe_key = studio_server::ukey!("CFrame");
                 let prev_time = (sample_host_time - 1.0 / 60.0).max(0.0);
                 let incoming_states = frame.simulation.as_deref().map(|sim| sim.states());
                 if let Some(mut w) = rt.world_mut() {
@@ -1919,7 +1919,7 @@ impl Guest {
                                 self.pose_interp.remove(&cr);
                                 continue;
                             }
-                            let Some(new_curr) = studio_render::scene::xform_of(cd, cr) else {
+                            let Some(new_curr) = studio_renderer::scene::xform_of(cd, cr) else {
                                 continue;
                             };
                             let restore_xf = match self.pose_interp.get_mut(&cr) {
@@ -1979,7 +1979,7 @@ impl Guest {
                     // in-process client: REE loopback camera_respawn)
                     let first = self.camera_subject.is_none();
                     let follows = rt.world_mut().is_some_and(|w| {
-                        matches!(studio_render::scene::enum_u32(w.d().prop(cam, "CameraType")), Some(1 | 3 | 4 | 5))
+                        matches!(studio_renderer::scene::enum_u32(w.d().prop(cam, "CameraType")), Some(1 | 3 | 4 | 5))
                     });
                     if first || follows {
                         rt.set(cam, "CameraSubject", rt.inst(hum));
@@ -2147,7 +2147,7 @@ impl Guest {
         host: &mut dyn GameHost,
         budget: Duration,
     ) -> Result<bool, String> {
-        let _scope = studio_core::bench::scope("guest_drain_msgs");
+        let _scope = studio_server::bench::scope("guest_drain_msgs");
         game.server_front();
         let res = self.drain_pending_messages_inner(game, host, budget);
         game.shown_front();
@@ -2186,7 +2186,7 @@ impl Guest {
             let Some(msg) = self.link.recv()? else { break };
             live |= Self::msg_has_live_gameplay(&msg);
             {
-                let _s = studio_core::bench::scope("guest_deliver_msg");
+                let _s = studio_server::bench::scope("guest_deliver_msg");
                 self.deliver_msg(game, host, msg)?;
             }
         }
@@ -2235,7 +2235,7 @@ impl Guest {
             let Some(msg) = self.link.recv()? else { break };
             host_msgs_drained += 1;
             {
-                let _s = studio_core::bench::scope("guest_deliver_msg");
+                let _s = studio_server::bench::scope("guest_deliver_msg");
                 self.deliver_msg(game, host, msg)?;
             }
         }
@@ -2273,8 +2273,8 @@ impl Guest {
             rt.resume_legacy(dt as f64);
             rt.dispatch();
         });
-        if studio_core::profiler::active() {
-            use studio_core::profiler::{counter_unit, Cat, Unit};
+        if studio_server::profiler::active() {
+            use studio_server::profiler::{counter_unit, Cat, Unit};
             if let Some(heap) = game
                 .play
                 .as_ref()
@@ -2324,7 +2324,7 @@ impl Guest {
             self.sim_host_pending = false;
             Some(dt)
         } else {
-            self.sim_accum = (self.sim_accum + dt).min(studio_core::mech::MAX_FRAME_DT);
+            self.sim_accum = (self.sim_accum + dt).min(studio_server::mech::MAX_FRAME_DT);
             let host_active = self
                 .last_host_sim_at
                 .is_some_and(|t| Instant::now().saturating_duration_since(t) < GUEST_HOST_ACTIVE_WINDOW);
@@ -2377,7 +2377,7 @@ impl Guest {
             self.link_sync_accum = 0.0;
             true
         } else {
-            self.link_sync_accum = (self.link_sync_accum + dt).min(studio_core::mech::MAX_FRAME_DT);
+            self.link_sync_accum = (self.link_sync_accum + dt).min(studio_server::mech::MAX_FRAME_DT);
             if self.link_sync_accum >= LINK_SYNC_STEP {
                 self.link_sync_accum = 0.0;
                 true
@@ -2580,7 +2580,7 @@ impl Guest {
         let mirror_gravity = game
             .doc
             .workspace()
-            .and_then(|ws| studio_render::scene::f32_of(game.doc.prop(ws, "Gravity")))
+            .and_then(|ws| studio_renderer::scene::f32_of(game.doc.prop(ws, "Gravity")))
             .filter(|g| g.is_finite())
             .unwrap_or(mech::GRAVITY);
         let server_authority = game.play.as_ref().is_some_and(|s| s.authority.server);
@@ -2595,14 +2595,14 @@ impl Guest {
                     .is_some();
                 let workspace_gravity = doc
                     .workspace()
-                    .and_then(|ws| studio_render::scene::f32_of(doc.prop(ws, "Gravity")))
+                    .and_then(|ws| studio_renderer::scene::f32_of(doc.prop(ws, "Gravity")))
                     .filter(|&g| g.is_finite() && (g - mirror_gravity).abs() > 1e-4);
                 let gameplay_paused = local_player
                     .is_some_and(|lp| matches!(doc.prop(lp, "GameplayPaused"), Some(Variant::Bool(true))));
                 let mut prop_jump = false;
                 let mut vehicle_input = None;
                 let humanoid = char_hum.map(|h| {
-                    let f32p = |k: &str| studio_render::scene::f32_of(doc.prop(h, k)).filter(|v| v.is_finite());
+                    let f32p = |k: &str| studio_renderer::scene::f32_of(doc.prop(h, k)).filter(|v| v.is_finite());
                     let boolp = |k: &str| match doc.prop(h, k) {
                         Some(Variant::Bool(b)) => Some(b),
                         _ => None,
@@ -2654,7 +2654,7 @@ impl Guest {
                 let in_workspace = char_model
                     .is_some_and(|m| doc.workspace().is_some_and(|ws| doc.is_ancestor(ws, m)));
                 let collision_group = char_root.and_then(|cr| match doc.prop(cr, "CollisionGroup") {
-                    Some(Variant::String(g)) if !g.is_empty() && g != studio_core::collision_groups::DEFAULT => Some(g),
+                    Some(Variant::String(g)) if !g.is_empty() && g != studio_server::collision_groups::DEFAULT => Some(g),
                     _ => None,
                 });
                 let movers = char_model
@@ -2702,7 +2702,7 @@ impl Guest {
             // Diff-gated ClientLinkSync (paced to 60 Hz host cadence on >60 Hz displays).
             if run_link_sync && studio_path() && !studio_physics::physics::client_link::off() {
                 let sync = {
-                    let _s = studio_core::bench::scope("guest_client_link_sync");
+                    let _s = studio_server::bench::scope("guest_client_link_sync");
                     self.collect_client_link_sync(game, char_root)
                 };
                 let empty = sync.hidden.is_empty()
@@ -2724,12 +2724,12 @@ impl Guest {
         if !doc::is_a(&inst.class, "BasePart") || inst.class == "Terrain" {
             return false;
         }
-        !matches!(inst.properties.get(&studio_core::ukey!("Anchored")), Some(Variant::Bool(true)))
+        !matches!(inst.properties.get(&studio_server::ukey!("Anchored")), Some(Variant::Bool(true)))
     }
 
     fn effective_humanoid_state(
         hum: Ref,
-        c2s: &studio_core::RefMap,
+        c2s: &studio_server::RefMap,
         client_states: Option<&HashMap<Ref, &'static str>>,
         sim_states: &HashMap<Ref, &'static str>,
         incoming_sim_states: Option<&[(Ref, Option<State>)]>,
@@ -2755,7 +2755,7 @@ impl Guest {
     fn is_interpolatable_part(
         cd: &Document,
         cr: Ref,
-        c2s: &studio_core::RefMap,
+        c2s: &studio_server::RefMap,
         client_states: Option<&HashMap<Ref, &'static str>>,
         sim_states: &HashMap<Ref, &'static str>,
         incoming_sim_states: Option<&[(Ref, Option<State>)]>,
@@ -2824,7 +2824,7 @@ impl Guest {
             .map(|w| &w.humanoid_states);
         let c2s = &s.map.c2s;
         let Some(cd) = s.other_doc.as_mut() else { return };
-        let cframe_key = studio_core::ukey!("CFrame");
+        let cframe_key = studio_server::ukey!("CFrame");
         let client_sim = &s.client_sim;
         let sim_states = self.simulation.states();
         self.pose_interp.retain(|&cr, entry| {
@@ -2833,7 +2833,7 @@ impl Guest {
             {
                 return false;
             }
-            let Some(cur_xf) = studio_render::scene::xform_of(cd, cr) else {
+            let Some(cur_xf) = studio_renderer::scene::xform_of(cd, cr) else {
                 return false;
             };
             let latest = entry.latest();
@@ -2932,11 +2932,11 @@ impl Guest {
         let mut mat_parts: Vec<Ref> = Vec::new();
         let mut moved_parts: Vec<Ref> = Vec::new();
         let mut all = false;
-        if !cd.visit_marks_for(studio_core::doc::Reader::ClientPhysics, |m| match *m {
-            studio_core::doc::Mark::Tree(c) => trees.push(c),
-            studio_core::doc::Mark::Prop(c, name) if name == can_collide => collide.push(c),
-            studio_core::doc::Mark::Prop(c, name) if name == material_key => mat_parts.push(c),
-            studio_core::doc::Mark::Prop(c, name)
+        if !cd.visit_marks_for(studio_server::doc::Reader::ClientPhysics, |m| match *m {
+            studio_server::doc::Mark::Tree(c) => trees.push(c),
+            studio_server::doc::Mark::Prop(c, name) if name == can_collide => collide.push(c),
+            studio_server::doc::Mark::Prop(c, name) if name == material_key => mat_parts.push(c),
+            studio_server::doc::Mark::Prop(c, name)
                 if name == cframe_key || name == size_key || name == anchored_key =>
             {
                 moved_parts.push(c)
@@ -2948,14 +2948,14 @@ impl Guest {
         let ws = cd.workspace();
         let is_part = |d: &Document, r: Ref| d.class_of(r).is_some_and(|c| doc::is_a(&c, "BasePart") && c != "Terrain");
         let inside = |c: Ref| ws.is_some_and(|w| cd.dom.get_by_ref(c).is_some() && cd.is_ancestor(w, c));
-        let mat_of = |d: &Document, r: Ref| studio_render::scene::enum_u32(d.prop(r, "Material")).unwrap_or(256);
+        let mat_of = |d: &Document, r: Ref| studio_renderer::scene::enum_u32(d.prop(r, "Material")).unwrap_or(256);
         let anchored_inst = |i: &rbx_dom_weak::Instance| {
             matches!(i.properties.get(&anchored_key), Some(Variant::Bool(true)))
         };
         let pose_size = |d: &Document, r: Ref, inst: &rbx_dom_weak::Instance| -> Option<(Xform, Vec3)> {
             let xf = match inst.properties.get(&cframe_key) {
                 Some(Variant::CFrame(c)) => Xform::from_cframe(c).orthonormalized(),
-                _ => studio_render::scene::xform_of(d, r)?,
+                _ => studio_renderer::scene::xform_of(d, r)?,
             };
             let sz = match inst.properties.get(&size_key) {
                 Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
@@ -3087,7 +3087,7 @@ impl Guest {
         materials.sort_unstable_by_key(|(r, _)| rbx_dom_weak::ref_order(*r));
         let (char_pos, char_speed) = char_root
             .and_then(|cr| {
-                let pos = studio_render::scene::xform_of(cd, cr)?.pos;
+                let pos = studio_renderer::scene::xform_of(cd, cr)?.pos;
                 let speed = s
                     .client
                     .as_ref()
@@ -4233,7 +4233,7 @@ mod parallel_solo_parity_tests {
             .host
             .log
             .iter()
-            .filter(|e| e.level == studio_core::log::Level::Error && e.text.contains("no longer exists"))
+            .filter(|e| e.level == studio_server::log::Level::Error && e.text.contains("no longer exists"))
             .map(|e| e.text.as_str())
             .collect();
         assert!(errs.is_empty(), "host server Touched must not error on guest client-only sensor: {errs:?}");
@@ -5614,7 +5614,7 @@ mod parallel_solo_parity_tests {
             .unwrap()
             .properties
             .insert(ustr("CFrame"), Variant::CFrame(script_xf.to_cframe()));
-        let cur_xf = studio_render::scene::xform_of(&d, part).unwrap();
+        let cur_xf = studio_renderer::scene::xform_of(&d, part).unwrap();
         let latest = entry.latest();
         let yielded = (cur_xf.pos - entry.last_written.pos).length_squared() > 1e-4
             && (cur_xf.pos - latest.xf.pos).length_squared() > 1e-4;
@@ -6026,7 +6026,7 @@ mod parallel_solo_parity_tests {
                 .with_property("Enabled", Variant::Bool(true)),
         );
         let sr_hum = Ref::new();
-        let mut c2s = studio_core::RefMap::default();
+        let mut c2s = studio_server::RefMap::default();
         c2s.insert(hum, sr_hum);
         let mut client_states = HashMap::new();
         let mut sim_states = HashMap::new();
@@ -6067,7 +6067,7 @@ mod parallel_solo_parity_tests {
             .get_by_ref_mut(shoulder)
             .unwrap()
             .properties
-            .insert(studio_core::ukey!("Enabled"), Variant::Bool(false));
+            .insert(studio_server::ukey!("Enabled"), Variant::Bool(false));
         assert!(Guest::is_interpolatable_part(&cd, arm, &c2s, Some(&client_states), &sim_states, None));
 
         // Returning to Running restores root-only interpolation so limb entries evict.
@@ -6103,7 +6103,7 @@ mod parallel_solo_parity_tests {
             .get_by_ref_mut(player)
             .unwrap()
             .properties
-            .insert(studio_core::ukey!("Character"), Variant::Ref(model));
+            .insert(studio_server::ukey!("Character"), Variant::Ref(model));
 
         for blocked in ["Ragdoll", "Physics", "PlatformStanding", "Dead", "Seated"] {
             let mut states = HashMap::new();

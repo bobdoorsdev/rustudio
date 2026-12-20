@@ -34,10 +34,10 @@ use studio_addons::{
     STUDIO_SETTINGS_SCRIPT_THEME_ID, ScriptTheme, StudioIconSource, UiTheme, env_disables_addons,
     extract_rsaddon_zip,
 };
-use studio_core::studio_settings as rs;
+use studio_server::studio_settings as rs;
 use studio_engine::theme::{self, Appearance as EngineAppearance, UiThemePalette};
 use studio_engine::ti::{self, FontPackOverrides, IconPackOverlay};
-use studio_render::forcefield::{self, ForceFieldStyle};
+use studio_renderer::forcefield::{self, ForceFieldStyle};
 
 /// Active snippet item fed into the Script Editor autocomplete engine.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,7 +255,7 @@ pub fn discovery_config_for_harness(
     harness: &crate::app::Harness,
     interactive: bool,
 ) -> DiscoveryConfig {
-    let deterministic = studio_core::deterministic();
+    let deterministic = studio_server::deterministic();
     let env_no_addons = env_disables_addons(std::env::var("STUDIO_NO_ADDONS").ok().as_deref());
     DiscoveryConfig {
         interactive,
@@ -1041,7 +1041,7 @@ pub(crate) fn resolve_instance_icon(class: &str, tinted: bool) -> Option<ClassIc
             // Check inherited base-class overrides (deterministic order: longest base name wins).
             let mut best: Option<(&str, &studio_addons::IconOverride)> = None;
             for (base, ov) in &pack.classes {
-                if base != class && studio_core::doc::is_a(class, base) {
+                if base != class && studio_server::doc::is_a(class, base) {
                     let take = best.map_or(true, |(prev, _)| {
                         base.len() > prev.len()
                             || (base.len() == prev.len() && base.as_str() < prev)
@@ -1268,7 +1268,7 @@ pub fn open_addons_folder() -> Result<PathBuf, String> {
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
     if std::env::var_os("STUDIO_NO_OPEN").is_none() {
-        studio_core::platform::open_path(&dir)
+        studio_server::platform::open_path(&dir)
             .map_err(|e| format!("could not open {}: {e}", dir.display()))?;
     }
     Ok(dir)

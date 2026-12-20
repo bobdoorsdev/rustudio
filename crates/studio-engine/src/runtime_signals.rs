@@ -52,9 +52,9 @@ const ANCESTRY_EVENTS: &[&str] = &[
 impl SignalMode {
     /// Workspace.SignalBehavior of a loaded place (Default = Immediate).
     /// AuthorityMode Server plays Deferred whatever the file says
-    /// (studio_core::authority).
+    /// (studio_server::authority).
     pub fn of(doc: &Document) -> Self {
-        if studio_core::authority::mode(doc) == studio_core::authority::Mode::Server {
+        if studio_server::authority::mode(doc) == studio_server::authority::Mode::Server {
             return SignalMode::Deferred;
         }
         let dom = &doc.dom;
@@ -529,9 +529,9 @@ fn invoke_handler(lua: &Lua, event: &str, c: &Conn, args: std::borrow::Cow<'_, [
     // (An Actor's VM routes each resumption by phase: actor_vm::route.)
     let direct = !c.parallel
         && !super::in_actor_vm(lua)
-        && !studio_core::bench::lua_prof_on()
+        && !studio_server::bench::lua_prof_on()
         && !crate::script_profiler::on()
-        && !studio_core::bench::hitch_on();
+        && !studio_server::bench::hitch_on();
     if direct {
         let outermost = super::begin_budget(lua);
         let returned = run_handler_direct(lua, &th, (!fresh).then_some(&c.func), &args);
@@ -556,8 +556,8 @@ fn invoke_handler(lua: &Lua, event: &str, c: &Conn, args: std::borrow::Cow<'_, [
     }
     let call_args = args.into_owned();
     let f = &c.func;
-    if studio_core::bench::lua_prof_on() {
-        studio_core::bench::lua_timed(
+    if studio_server::bench::lua_prof_on() {
+        studio_server::bench::lua_timed(
             f.to_pointer() as usize ^ name_key(event),
             || format!("{} {}", function_label(f), super::sig_text(lua, event)),
             || resume(lua, &th, call_args),
@@ -585,9 +585,9 @@ pub(crate) unsafe fn fire_bindable_direct(
 ) -> bool {
     use mlua::ffi;
     use std::sync::atomic::Ordering;
-    if studio_core::bench::lua_prof_on()
+    if studio_server::bench::lua_prof_on()
         || crate::script_profiler::on()
-        || studio_core::bench::hitch_on()
+        || studio_server::bench::hitch_on()
     {
         return false;
     }
@@ -605,7 +605,7 @@ pub(crate) unsafe fn fire_bindable_direct(
         if !immediate {
             return false;
         }
-        let key = (r, studio_core::ukey!("Event"));
+        let key = (r, studio_server::ukey!("Event"));
         let snap = Lua::rs_fast_app_ref::<SLOT_SIGNALS, Signals, _>(l, |s| {
             if !s.waiters.is_empty() && s.waiters.get(&key).is_some_and(|w| !w.is_empty()) {
                 return None;
@@ -707,7 +707,7 @@ pub(crate) unsafe fn fire_bindable_direct(
 /// |Hear,nested-after-call,out(MessageWarning:parity-log outer)",
 /// logservice_edit "nested history MessageWarning:parity-log outer").
 fn deliver(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq: u64) {
-    if key.1 != studio_core::ukey!("MessageOut") {
+    if key.1 != studio_server::ukey!("MessageOut") {
         return deliver_to(lua, key, args, seq);
     }
     if let Ok(mut w) = world(lua) {
@@ -720,7 +720,7 @@ fn deliver(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq: u6
 }
 
 fn deliver_to(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq: u64) {
-    if key.1 == studio_core::ukey!("Equipped") {
+    if key.1 == studio_server::ukey!("Equipped") {
         if let Ok(mut w) = world(lua) {
             w.tools_equipped.insert(key.0);
         }
@@ -793,7 +793,7 @@ fn deliver_to(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq:
     match plan {
         FastPlan::Empty => return,
         FastPlan::One { conn, removed } => {
-            studio_core::bench::add("dis_resumes", 0.0, 1);
+            studio_server::bench::add("dis_resumes", 0.0, 1);
             let call_args = super::table_copy::materialize_args_owned(lua, args);
             invoke_handler(lua, &key.1, &conn, std::borrow::Cow::Owned(call_args));
             if removed {
@@ -804,7 +804,7 @@ fn deliver_to(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq:
         }
         FastPlan::Many { conns, gen_arc, init_gen, count } => {
             use std::sync::atomic::Ordering;
-            studio_core::bench::add("dis_resumes", 0.0, count as u64);
+            studio_server::bench::add("dis_resumes", 0.0, count as u64);
             let has_tables = args.iter().any(|v| matches!(v, Value::Table(_)));
             let mut removed = false;
             let mut seen = 0usize;
@@ -896,7 +896,7 @@ fn deliver_to(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq:
         id_of(b).cmp(&id_of(a))
     });
     let len = targets.len();
-    studio_core::bench::add("dis_resumes", 0.0, len as u64);
+    studio_server::bench::add("dis_resumes", 0.0, len as u64);
 
     let mut args_opt = Some(args);
     for (idx, target) in targets.into_iter().enumerate() {
@@ -934,8 +934,8 @@ fn deliver_to(lua: &Lua, key: &(Ref, rbx_dom_weak::Ustr), args: Vec<Value>, seq:
                 } else {
                     super::table_copy::materialize_args(lua, args_opt.as_deref().unwrap())
                 };
-                if studio_core::bench::lua_prof_on() {
-                    studio_core::bench::lua_timed(
+                if studio_server::bench::lua_prof_on() {
+                    studio_server::bench::lua_timed(
                         name_key(&key.1),
                         || format!("(Wait) {}", key.1),
                         || resume(lua, &th, call_args),

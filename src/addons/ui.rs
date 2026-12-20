@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use std::sync::mpsc::{self, Receiver};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use egui::{
     Align, Align2, Color32, CornerRadius, FontFamily, FontId, Layout, Margin, Pos2, Rect,
@@ -24,7 +24,7 @@ use studio_addons::{
     AddonSource, Capability, DEFAULT_UI_THEME_ID, DiagnosticLevel, LoadedAddon,
     STUDIO_SETTINGS_SCRIPT_THEME_ID, UiTheme,
 };
-use studio_core::studio_settings as rs;
+use studio_server::studio_settings as rs;
 use studio_engine::{theme, ti};
 
 use super::host::{AddonHost, AddonRuntimeStatus};

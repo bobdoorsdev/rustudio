@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/studio-addons", "crates/studio-profiler-ui", "crates/studio-core", "crates/studio-physics", "crates/studio-render", "crates/studio-engine", "crates/studio-player", "crates/studio-account", "crates/studio-net", "crates/studio-web", "crates/studio-ios", "crates/studio-android"]
+members = [".", "crates/studio-addons", "crates/studio-profiler", "crates/studio-server", "crates/studio-physics", "crates/studio-renderer", "crates/studio-engine", "crates/studio-player", "crates/studio-account", "crates/studio-network", "crates/studio-website", "crates/studio-ios", "crates/studio-android"]
 resolver = "2"
 
 [workspace.package]
@@ -23,12 +23,12 @@ web-editor = []
 [dependencies]
 log = "0.4"
 studio-addons = { path = "crates/studio-addons" }
-studio-core = { path = "crates/studio-core" }
+studio-server = { path = "crates/studio-server" }
 studio-physics = { path = "crates/studio-physics" }
-studio-render = { path = "crates/studio-render" }
+studio-renderer = { path = "crates/studio-renderer" }
 studio-engine = { path = "crates/studio-engine" }
 studio-player = { path = "crates/studio-player" }
-studio-profiler-ui = { path = "crates/studio-profiler-ui" }
+studio-profiler = { path = "crates/studio-profiler" }
 eframe = { version = "0.36", default-features = false, features = ["wgpu", "default_fonts", "links"] }
 egui = "0.36"
 egui-wgpu = "0.36"
@@ -51,7 +51,7 @@ sha2 = "0.10"
 blake3 = "1"
 chrono = { version = "0.4.35", default-features = false, features = ["clock"] }
 studio-account = { path = "crates/studio-account" }
-studio-net = { path = "crates/studio-net" }
+studio-network = { path = "crates/studio-network" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libc = "0.2"

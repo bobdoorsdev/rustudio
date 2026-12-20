@@ -13,7 +13,7 @@ use rbx_dom_weak::InstanceBuilder;
 
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Parts per wave, waves.
 const PER_WAVE: usize = 1000;

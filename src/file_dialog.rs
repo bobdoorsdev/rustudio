@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use rbx_dom_weak::types::Ref;
 
@@ -239,7 +239,7 @@ impl Dialogs {
             .unwrap_or_default();
         let purpose = if !start_visible
             && !matches!(ext.as_str(), "rbxl" | "rbxlx")
-            && studio_core::asset_import::is_supported_import_ext(&ext)
+            && studio_server::asset_import::is_supported_import_ext(&ext)
         {
             Purpose::InsertModel
         } else {

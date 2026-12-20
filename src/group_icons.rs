@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
-use studio_core::time::{Duration, SystemTime};
+use studio_server::time::{Duration, SystemTime};
 
 use egui::{CornerRadius, Rect};
 use studio_engine::theme;
@@ -31,7 +31,7 @@ struct State {
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 
 fn dir() -> PathBuf {
-    studio_core::paths::cache().join("studio").join("group-icons")
+    studio_server::paths::cache().join("studio").join("group-icons")
 }
 
 /// Starts loading these groups' icons (each once per run); `thumbnails`

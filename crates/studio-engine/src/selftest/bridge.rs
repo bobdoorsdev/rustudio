@@ -4,7 +4,7 @@
 
 use crate::runtime::{RunMode, Runtime, Side, World};
 use rbx_dom_weak::InstanceBuilder;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 /// Runs `src` as a client LocalScript for `frames` steps; Output lines
 /// without their location suffix.

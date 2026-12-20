@@ -339,7 +339,7 @@ pub fn call(lua: &Lua, class: &str, name: &str, this: Ref, args: &MultiValue) ->
         })(),
         // Widget pixels from the panel's content top-left (title bar not
         // included); 0, 0 when the mouse isn't over it (F47, F55).
-        (_, "GetRelativeMousePosition") if studio_core::doc::is_a(class, "PluginGui") => (|| {
+        (_, "GetRelativeMousePosition") if studio_server::doc::is_a(class, "PluginGui") => (|| {
             let p = crate::plugin_host::widgets_ui::live(this).rel.unwrap_or([0.0, 0.0]);
             ret1(Value::UserData(lua.create_userdata(studio_engine::ltypes::LVector2(glam::Vec2::new(p[0], p[1])))?))
         })(),

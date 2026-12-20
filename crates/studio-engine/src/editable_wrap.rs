@@ -2,7 +2,7 @@
 //! CreateEditableMeshAsync result enters EditableService accounting.
 use super::*;
 use mlua::IntoLua;
-use studio_core::cage_rbf;
+use studio_server::cage_rbf;
 
 // Release the mesh lock before reading the next input. The part and
 // either cage are allowed to refer to the same EditableMesh.

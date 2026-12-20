@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Sense};
-use studio_core::devices::{Device, FormButton, Platform};
-use studio_core::mech;
+use studio_server::devices::{Device, FormButton, Platform};
+use studio_server::mech;
 use studio_engine::theme;
 
 use super::{DeviceSim, Popup};
@@ -213,7 +213,7 @@ pub fn toolbar(ui: &mut egui::Ui, bar: Rect, sim: &DeviceSim, playing: bool, rec
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::devices::preset;
+    use studio_server::devices::preset;
 
     #[test]
     fn bar_buttons_follow_the_device() {

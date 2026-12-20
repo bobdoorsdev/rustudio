@@ -21,8 +21,8 @@ use rbx_dom_weak::types::{
 use rbx_dom_weak::ustr;
 
 use crate::app::Editor;
-use studio_core::doc;
-use studio_core::math::Xform;
+use studio_server::doc;
+use studio_server::math::Xform;
 use crate::props_layout::{Category, Frame, Row};
 
 pub(crate) const ROW_H: f32 = 21.0;
@@ -266,7 +266,7 @@ pub struct PropertiesState {
 struct PendingDecalReplace {
     doc_id: u64,
     prop: rbx_dom_weak::Ustr,
-    asset: studio_core::assets::AssetRef,
+    asset: studio_server::assets::AssetRef,
     expected: Variant,
     targets: Vec<Ref>,
     merge_key: Option<String>,
@@ -387,10 +387,10 @@ fn validate_attribute_name(name: &str) -> Result<(), String> {
     if name.starts_with("RBX") {
         return Err("Attribute names cannot start with \"RBX\".".into());
     }
-    if name.len() > studio_core::mech::ATTRIBUTE_NAME_MAX {
+    if name.len() > studio_server::mech::ATTRIBUTE_NAME_MAX {
         return Err(format!(
             "Name exceeds {} character limit.",
-            studio_core::mech::ATTRIBUTE_NAME_MAX
+            studio_server::mech::ATTRIBUTE_NAME_MAX
         ));
     }
     if let Some(ch) = name
@@ -406,8 +406,8 @@ fn validate_attribute_name(name: &str) -> Result<(), String> {
 
 #[inline]
 fn is_touch_properties_input() -> bool {
-    studio_core::studio_settings::mobile_ui()
-        || (studio_core::studio_settings::touch_device()
+    studio_server::studio_settings::mobile_ui()
+        || (studio_server::studio_settings::touch_device()
             && !crate::virtual_mouse::is_physical_mouse_active())
 }
 
@@ -469,12 +469,12 @@ fn has_prop(class: &str, name: &str) -> bool {
     }
     // Fall back to the Studio API dump for newer properties omitted from
     // rbx_reflection_database (e.g. MaterialService.<Material>Name).
-    if let Some(api) = studio_core::api::get() {
+    if let Some(api) = studio_server::api::get() {
         let mut cur = Some(class);
         while let Some(c) = cur {
             let Some(k) = api.classes.get(c) else { break };
             if let Some(m) = k.members.get(name) {
-                if m.kind == studio_core::api::Kind::Property {
+                if m.kind == studio_server::api::Kind::Property {
                     return true;
                 }
             }
@@ -619,7 +619,7 @@ pub fn expected_ref_class(class: &str, prop: &str) -> String {
     if prop == "Parent" {
         return "Instance".into();
     }
-    studio_core::api::get()
+    studio_server::api::get()
         .and_then(|api| api.prop_value_class(class, prop))
         .unwrap_or("Instance")
         .to_string()
@@ -678,7 +678,7 @@ pub(crate) fn nearest_brick(rgb: [u8; 3]) -> BrickColor {
     (1..=1032u16)
         .filter_map(BrickColor::from_number)
         .min_by_key(|b| {
-            let c = studio_render::scene::brick_rgb(*b);
+            let c = studio_renderer::scene::brick_rgb(*b);
             (0..3).map(|i| (c[i] as i32 - rgb[i] as i32).pow(2)).sum::<i32>()
         })
         .unwrap_or(BrickColor::MediumStoneGrey)
@@ -688,7 +688,7 @@ pub(crate) fn nearest_brick(rgb: [u8; 3]) -> BrickColor {
 fn brick_name(rgb: [u8; 3]) -> Option<String> {
     (1..=1032u16)
         .filter_map(BrickColor::from_number)
-        .find(|b| studio_render::scene::brick_rgb(*b) == rgb)
+        .find(|b| studio_renderer::scene::brick_rgb(*b) == rgb)
         .map(|b| b.to_string())
 }
 
@@ -777,18 +777,18 @@ fn edit_assembly_info_with_links(
 /// Edit/Play-mode `Active` for joints and constraints (never called for
 /// `NoCollisionConstraint`, which has no `.Active` property).
 fn edit_joint_active(doc: &doc::Document, r: Ref, class: &str, playing: bool) -> bool {
-    if !studio_core::body::joint_enabled(doc, r) {
+    if !studio_server::body::joint_enabled(doc, r) {
         return false;
     }
     let in_ws = |x: Ref| doc.workspace().map_or(true, |ws| doc.is_ancestor(ws, x));
     if !in_ws(r) {
         return false;
     }
-    let is_rigid = studio_core::body::is_rigid_joint(class)
+    let is_rigid = studio_server::body::is_rigid_joint(class)
         && (class != "AnimationConstraint"
             || !matches!(doc.prop(r, "IsKinematic"), Some(Variant::Bool(false))));
     if is_rigid {
-        let Some((p0, p1)) = studio_core::body::joint_parts(doc, r) else {
+        let Some((p0, p1)) = studio_server::body::joint_parts(doc, r) else {
             return false;
         };
         return p0 != p1
@@ -802,7 +802,7 @@ fn edit_joint_active(doc: &doc::Document, r: Ref, class: &str, playing: bool) ->
         return false;
     }
     let att_part = |k: &str| match doc.prop(r, k) {
-        Some(Variant::Ref(a)) if a.is_some() => studio_core::body::attachment_part(doc, a),
+        Some(Variant::Ref(a)) if a.is_some() => studio_server::body::attachment_part(doc, a),
         _ => None,
     };
     let one_att = matches!(
@@ -811,7 +811,7 @@ fn edit_joint_active(doc: &doc::Document, r: Ref, class: &str, playing: bool) ->
     ) || (matches!(class, "AlignPosition" | "AlignOrientation")
         && doc::enum_u32(doc.prop(r, "Mode")) == Some(0));
     if doc::is_a(class, "JointInstance") {
-        let Some((p0, p1)) = studio_core::body::joint_parts(doc, r) else {
+        let Some((p0, p1)) = studio_server::body::joint_parts(doc, r) else {
             return false;
         };
         p0 != p1 && in_ws(p0) && in_ws(p1) && !(part_is_anchored(doc, p0) && part_is_anchored(doc, p1))
@@ -835,8 +835,8 @@ fn constraint_current_readout(doc: &doc::Document, r: Ref, class: &str, prop: &s
         _ => None,
     };
     let (Some(a0), Some(a1)) = (
-        refp("Attachment0").and_then(|a| studio_core::attachment::world(doc, a, true)),
-        refp("Attachment1").and_then(|a| studio_core::attachment::world(doc, a, true)),
+        refp("Attachment0").and_then(|a| studio_server::attachment::world(doc, a, true)),
+        refp("Attachment1").and_then(|a| studio_server::attachment::world(doc, a, true)),
     ) else {
         return 0.0;
     };
@@ -918,7 +918,7 @@ fn value_text(doc: &doc::Document, v: &Variant) -> String {
         Variant::Int64(i) => i.to_string(),
         Variant::Float32(f) => fmt_num(*f as f64),
         Variant::Float64(f) => fmt_num(*f),
-        Variant::Vector3(v) => fmt_v3(studio_core::math::v3(*v)),
+        Variant::Vector3(v) => fmt_v3(studio_server::math::v3(*v)),
         Variant::Vector2(v) => format!("{}, {}", fmt_num(v.x as f64), fmt_num(v.y as f64)),
         Variant::Vector3int16(v) => format!("{}, {}, {}", v.x, v.y, v.z),
         Variant::Vector2int16(v) => format!("{}, {}", v.x, v.y),
@@ -972,8 +972,8 @@ fn value_text(doc: &doc::Document, v: &Variant) -> String {
         Variant::Axes(a) => fmt_axes(*a),
         Variant::Ray(ray) => format!(
             "{{{}}}, {{{}}}",
-            fmt_v3(studio_core::math::v3(ray.origin)),
-            fmt_v3(studio_core::math::v3(ray.direction)),
+            fmt_v3(studio_server::math::v3(ray.origin)),
+            fmt_v3(studio_server::math::v3(ray.direction)),
         ),
         Variant::UniqueId(u) => u.to_string(),
         Variant::PhysicalProperties(_) => String::new(),
@@ -1106,7 +1106,7 @@ fn studio_font_families() -> &'static Vec<String> {
     static FAMILIES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     FAMILIES.get_or_init(|| {
         let mut out = Vec::new();
-        if let Some(dir) = studio_core::default_scripts::studio_dir() {
+        if let Some(dir) = studio_server::default_scripts::studio_dir() {
             if let Ok(entries) = std::fs::read_dir(dir.join("content/fonts/families")) {
                 for entry in entries.flatten() {
                     let path = entry.path();
@@ -1253,7 +1253,7 @@ impl SubEdit {
                 Variant::Axes(Axes::from_bits(bits).unwrap_or(*a))
             }
             (SubEdit::RayOrigin(v), Variant::Ray(r)) => {
-                Variant::Ray(Ray::new(studio_core::math::rv3(*v), r.direction))
+                Variant::Ray(Ray::new(studio_server::math::rv3(*v), r.direction))
             }
             (SubEdit::RayOriginAxis(i, x), Variant::Ray(r)) => {
                 let mut a = [r.origin.x, r.origin.y, r.origin.z];
@@ -1261,7 +1261,7 @@ impl SubEdit {
                 Variant::Ray(Ray::new(Vector3::new(a[0], a[1], a[2]), r.direction))
             }
             (SubEdit::RayDir(v), Variant::Ray(r)) => {
-                Variant::Ray(Ray::new(r.origin, studio_core::math::rv3(*v)))
+                Variant::Ray(Ray::new(r.origin, studio_server::math::rv3(*v)))
             }
             (SubEdit::RayDirAxis(i, x), Variant::Ray(r)) => {
                 let mut a = [r.direction.x, r.direction.y, r.direction.z];
@@ -1401,7 +1401,7 @@ impl PropertiesState {
         let Some(uri) = content_uri_of(expected) else {
             return;
         };
-        let Some(asset) = studio_core::assets::cloud_asset_ref(uri) else {
+        let Some(asset) = studio_server::assets::cloud_asset_ref(uri) else {
             return;
         };
         self.pending_decal_replaces.push(PendingDecalReplace {
@@ -1421,7 +1421,7 @@ impl PropertiesState {
         &mut self,
         doc: &mut doc::Document,
         keep_other_docs: bool,
-        mut fetch: impl FnMut(studio_core::assets::AssetRef) -> studio_core::assets::Fetch,
+        mut fetch: impl FnMut(studio_server::assets::AssetRef) -> studio_server::assets::Fetch,
     ) -> Vec<String> {
         if self.pending_decal_replaces.is_empty() {
             return Vec::new();
@@ -1448,18 +1448,18 @@ impl PropertiesState {
                 continue;
             }
             match fetch(item.asset) {
-                studio_core::assets::Fetch::Pending => {
+                studio_server::assets::Fetch::Pending => {
                     still_pending.push(item);
                 }
-                studio_core::assets::Fetch::Unavailable(_) => {}
-                studio_core::assets::Fetch::Ready(bytes) => {
-                    let Some(target) = studio_core::assets::extract_wrapper_image_ref(&bytes) else {
+                studio_server::assets::Fetch::Unavailable(_) => {}
+                studio_server::assets::Fetch::Ready(bytes) => {
+                    let Some(target) = studio_server::assets::extract_wrapper_image_ref(&bytes) else {
                         continue;
                     };
                     if target.id == item.asset.id {
                         continue;
                     }
-                    let new_uri = studio_core::assets::texture_asset_uri(target);
+                    let new_uri = studio_server::assets::texture_asset_uri(target);
                     let Some(new_val) = replace_variant_uri(&item.expected, new_uri.clone()) else {
                         continue;
                     };
@@ -1560,14 +1560,14 @@ impl Editor {
     }
 
     fn properties_ui_inner(&mut self, ui: &mut egui::Ui) {
-        let _p = studio_core::bench::scope("properties_build");
+        let _p = studio_server::bench::scope("properties_build");
         self.props.enum_popup_open = false;
         let ime_h = crate::android_bridge::ime_height_for(ui.ctx());
         self.props.ime_grew_this_frame = ime_h > self.props.last_ime_h + 1.0;
         self.props.last_ime_h = ime_h;
         // Studio: the filter field always, its shortcut in the hint; the
         // selection's class and name are in the panel's title.
-        let filter_hint = if cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui() {
+        let filter_hint = if cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui() {
             "Filter Properties".to_string()
         } else {
             format!("Filter Properties ({})", crate::studio_ui::shortcut_label("Ctrl+Shift+P"))
@@ -1809,7 +1809,7 @@ impl Editor {
 
     /// The two-column cell frame of a row: (row rect, name right edge, value rect).
     fn cells(p: &mut Painter, key: &str) -> (Rect, Rect, egui::Response) {
-        let row_h = if studio_core::studio_settings::mobile_ui() { 28.0 } else { ROW_H };
+        let row_h = if studio_server::studio_settings::mobile_ui() { 28.0 } else { ROW_H };
         let (r, resp) = p.row(key, row_h + 1.0);
         let painter = p.ui.painter();
         let line_col = grid_line();
@@ -2159,9 +2159,9 @@ impl Editor {
                         }
                         _ => {
                             let pm = studio_physics::physics::part_mass(doc, r);
-                            let xf = studio_render::scene::xform_of(doc, r)
+                            let xf = studio_renderer::scene::xform_of(doc, r)
                                 .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
-                            Variant::Vector3(studio_core::math::rv3(xf.apply(pm.com)))
+                            Variant::Vector3(studio_server::math::rv3(xf.apply(pm.com)))
                         }
                     });
                 }
@@ -2189,7 +2189,7 @@ impl Editor {
                             let pm = studio_physics::physics::part_mass(doc, p);
                             let em = eff_mass(p);
                             if em > 0.0 {
-                                let xf = studio_render::scene::xform_of(doc, p)
+                                let xf = studio_renderer::scene::xform_of(doc, p)
                                     .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
                                 weighted += xf.apply(pm.com) * em;
                                 total_m += em;
@@ -2198,18 +2198,18 @@ impl Editor {
                         let com = if total_m > 0.0 {
                             weighted / total_m
                         } else {
-                            studio_render::scene::xform_of(doc, root)
+                            studio_renderer::scene::xform_of(doc, root)
                                 .map(|x| x.pos)
                                 .unwrap_or_default()
                         };
-                        Variant::Vector3(studio_core::math::rv3(com))
+                        Variant::Vector3(studio_server::math::rv3(com))
                     }
                 })
             }
             // Constraint & rigid joint `Active` readout (NoCollisionConstraint has no `.Active`).
             "Active"
                 if class != "NoCollisionConstraint"
-                    && (studio_core::body::is_rigid_joint(class)
+                    && (studio_server::body::is_rigid_joint(class)
                         || doc::is_a(class, "JointInstance")
                         || doc::is_a(class, "Constraint")) =>
             {
@@ -2332,19 +2332,19 @@ impl Editor {
                 let doc = &self.game.doc;
                 let world = name.starts_with("World");
                 let xf = if world {
-                    studio_core::attachment::world(doc, r, false)?
+                    studio_server::attachment::world(doc, r, false)?
                 } else {
-                    studio_core::attachment::local(doc, r, false)
+                    studio_server::attachment::local(doc, r, false)
                 };
                 let axis = if name.ends_with("SecondaryAxis") { xf.rot.y_axis } else { xf.rot.x_axis };
-                Some(Variant::Vector3(studio_core::math::rv3(axis)))
+                Some(Variant::Vector3(studio_server::math::rv3(axis)))
             }
             // WorldCFrame is computed from the attachment's CFrame and its
             // parent part, so it moves with the part and is never a stored
             // property. (The row itself is a Position / Orientation frame;
             // this covers reads outside the row, such as multi-selection.)
             "WorldCFrame" if doc::is_a(class, "Attachment") => {
-                studio_core::attachment::world(&self.game.doc, r, false).map(|xf| Variant::CFrame(xf.to_cframe()))
+                studio_server::attachment::world(&self.game.doc, r, false).map(|xf| Variant::CFrame(xf.to_cframe()))
             }
             "MeshSize" if doc::is_a(class, "TriangleMeshPart") => {
                 let stored = self.game.doc.prop(r, "MeshSize");
@@ -2355,8 +2355,8 @@ impl Editor {
                 if nonzero {
                     stored
                 } else if doc::is_a(class, "PartOperation") {
-                    studio_core::mesh::union_mesh_extent(&self.game.doc, r)
-                        .map(|ext| Variant::Vector3(studio_core::math::rv3(ext)))
+                    studio_server::mesh::union_mesh_extent(&self.game.doc, r)
+                        .map(|ext| Variant::Vector3(studio_server::math::rv3(ext)))
                         .or(stored)
                 } else {
                     stored
@@ -2528,7 +2528,7 @@ impl Editor {
                         (rgb, None)
                     }
                     Variant::Color3uint8(c) => ([c.r, c.g, c.b], None),
-                    Variant::BrickColor(b) => (studio_render::scene::brick_rgb(*b), Some(b.to_string())),
+                    Variant::BrickColor(b) => (studio_renderer::scene::brick_rgb(*b), Some(b.to_string())),
                     _ => unreachable!(),
                 };
                 let sw = Rect::from_min_size(Pos2::new(v.min.x + 2.0, v.center().y - 6.0), Vec2::splat(12.0));
@@ -2618,7 +2618,7 @@ impl Editor {
                     let tv = Rect::from_min_max(Pos2::new(sw.max.x + 6.0, v.min.y), v.max);
                     Self::value_label(p, tv, &text, color);
                 } else {
-                    let mobile = studio_core::studio_settings::mobile_ui();
+                    let mobile = studio_server::studio_settings::mobile_ui();
                     let btn_w = if mobile { 32.0 } else { 20.0 };
                     let has_btn = v.width() > if mobile { 68.0 } else { 56.0 };
                     let (text_max_x, btn_clicked) = if has_btn {
@@ -2939,8 +2939,8 @@ impl Editor {
                 }
             }
             Variant::Ray(ray) => {
-                let origin = studio_core::math::v3(ray.origin);
-                let dir = studio_core::math::v3(ray.direction);
+                let origin = studio_server::math::v3(ray.origin);
+                let dir = studio_server::math::v3(ray.direction);
                 let shown = if mixed { String::new() } else { value_text(&self.game.doc, &value) };
                 if let Some(t) = self.text_cell(p, name, v, &shown, ro, clicked_value && !ro) {
                     if let Some(nv) = parse_like(&value, &t) {
@@ -2955,8 +2955,8 @@ impl Editor {
                             let c = self.game.doc.class_of(r)?;
                             match self.prop_value(r, &c, name)? {
                                 Variant::Ray(oray) => Some((
-                                    studio_core::math::v3(oray.origin),
-                                    studio_core::math::v3(oray.direction),
+                                    studio_server::math::v3(oray.origin),
+                                    studio_server::math::v3(oray.direction),
                                 )),
                                 _ => None,
                             }
@@ -3015,11 +3015,11 @@ impl Editor {
                 }
             }
             Variant::Vector3(v3) => {
-                let g = studio_core::math::v3(*v3);
+                let g = studio_server::math::v3(*v3);
                 let shown = if mixed { String::new() } else { fmt_v3(g) };
                 if let Some(t) = self.text_cell(p, name, v, &shown, ro, clicked_value) {
                     if let Some(n) = parse_v3(&t) {
-                        edits.push(Edit::Prop(name.to_string(), Variant::Vector3(studio_core::math::rv3(n))));
+                        edits.push(Edit::Prop(name.to_string(), Variant::Vector3(studio_server::math::rv3(n))));
                     }
                 }
                 if open {
@@ -3211,7 +3211,7 @@ impl Editor {
             // right-aligned `...` button opening the curve editor.
             Variant::NumberSequence(_) => {
                 let shown = if mixed { String::new() } else { value_text(&self.game.doc, &value) };
-                let mobile = studio_core::studio_settings::mobile_ui();
+                let mobile = studio_server::studio_settings::mobile_ui();
                 let btn_w = if mobile { 32.0 } else { 20.0 };
                 let has_btn = !ro && v.width() > if mobile { 48.0 } else { 36.0 };
                 let (text_v, btn_clicked) = if has_btn {
@@ -4307,7 +4307,7 @@ impl Editor {
                 BrickPick::Picked(b) => edits.push(Edit::Prop(pop.prop.clone(), Variant::BrickColor(b))),
                 BrickPick::MoreColors => {
                     // Studio's More Colors opens the colour dialog on Color.
-                    let rgb = current.map(studio_render::scene::brick_rgb).unwrap_or([163, 162, 165]);
+                    let rgb = current.map(studio_renderer::scene::brick_rgb).unwrap_or([163, 162, 165]);
                     let prop = if first.and_then(|r| self.game.doc.class_of(r)).is_some_and(|c| doc::is_a(&c, "BasePart")) { "Color" } else { pop.prop.as_str() };
                     let prop = prop.to_string();
                     self.open_color_dialog(&prop, rgb);
@@ -4455,7 +4455,7 @@ impl Editor {
             Frame::ModelOrigin | Frame::WorldPivot => crate::part_drag::editor_model_pivot(&self.game.doc, r),
             // An Attachment's CFrame defaults to identity, as Roblox's does.
             Frame::AttachmentCFrame => Some(cf_of(self.game.doc.prop(r, "CFrame")).unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY })),
-            Frame::AttachmentWorldCFrame => studio_core::attachment::world(&self.game.doc, r, false),
+            Frame::AttachmentWorldCFrame => studio_server::attachment::world(&self.game.doc, r, false),
         }
     }
 
@@ -4924,7 +4924,7 @@ impl Editor {
                 }
                 // A part's BrickColor sets its Color (the colour it is drawn with).
                 Edit::Prop(name, Variant::BrickColor(b)) if name == "BrickColor" && self.game.doc.class_of(first).is_some_and(|c| doc::is_a(&c, "BasePart")) => {
-                    let rgb = studio_render::scene::brick_rgb(b);
+                    let rgb = studio_renderer::scene::brick_rgb(b);
                     let changes = sel
                         .iter()
                         .copied()
@@ -5080,7 +5080,7 @@ impl Editor {
                     if matches!(name.as_str(), "Axis" | "SecondaryAxis" | "WorldAxis" | "WorldSecondaryAxis")
                         && self.game.doc.class_of(first).is_some_and(|c| doc::is_a(&c, "Attachment")) =>
                 {
-                    let v = studio_core::math::v3(v);
+                    let v = studio_server::math::v3(v);
                     let changes: Vec<_> = sel
                         .iter()
                         .filter_map(|&r| self.attachment_axis_change(r, &name, v))
@@ -5118,10 +5118,10 @@ impl Editor {
                                 (Variant::Float32(f), Some(c)) if c == "Camera" && name == "FieldOfView" => {
                                     Variant::Float32(f.clamp(1.0, 120.0))
                                 }
-                                (Variant::Float32(f), Some(c)) => studio_core::mech::setter_clamp(&c, &name, *f)
+                                (Variant::Float32(f), Some(c)) => studio_server::mech::setter_clamp(&c, &name, *f)
                                     .map(Variant::Float32)
                                     .unwrap_or_else(|| v.clone()),
-                                (Variant::Int32(i), Some(c)) => studio_core::mech::setter_clamp_i32(&c, &name, *i)
+                                (Variant::Int32(i), Some(c)) => studio_server::mech::setter_clamp_i32(&c, &name, *i)
                                     .map(Variant::Int32)
                                     .unwrap_or_else(|| v.clone()),
                                 _ => v.clone(),
@@ -5149,7 +5149,7 @@ impl Editor {
                                 let Variant::Vector3(nv) = self.prop_value(r, &c, &name).and_then(|old| sub.apply(&old))? else {
                                     return None;
                                 };
-                                self.attachment_axis_change(r, &name, studio_core::math::v3(nv))
+                                self.attachment_axis_change(r, &name, studio_server::math::v3(nv))
                             })
                             .collect();
                         if !changes.is_empty() {
@@ -5362,7 +5362,7 @@ impl Editor {
                 // WorldCFrame is the parent part's frame (with the Bones above
                 // it) × the stored local CFrame; write the local part without
                 // world-origin cancellation.
-                let parent = studio_core::attachment::parent(&self.game.doc, r, true)
+                let parent = studio_server::attachment::parent(&self.game.doc, r, true)
                     .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
                 let local = parent.to_local(&new);
                 vec![(r, ustr("CFrame"), cf(&local))]
@@ -5423,7 +5423,7 @@ impl Editor {
             return None;
         }
         let local_cf = cf_of(doc.prop(r, "CFrame")).unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
-        let parent = studio_core::attachment::parent(doc, r, true)
+        let parent = studio_server::attachment::parent(doc, r, true)
             .unwrap_or(Xform { pos: Vec3::ZERO, rot: Mat3::IDENTITY });
         let v = if name.starts_with("World") { parent.rot.transpose() * v } else { v };
         let rot = attachment_rot_after_axis(local_cf.rot, v, name.ends_with("SecondaryAxis"));
@@ -5812,7 +5812,7 @@ fn typed_empty(class: &str, prop: &str) -> Option<Variant> {
         }
     }
     // Fall back to the Studio API dump when rbx_reflection_database predates the property
-    let api = studio_core::api::get()?;
+    let api = studio_server::api::get()?;
     let mut cur = Some(class);
     while let Some(c) = cur {
         let k = api.classes.get(c)?;
@@ -5899,7 +5899,7 @@ fn parse_attribute_value(old: &Variant, raw: &str) -> Option<Variant> {
             "false" | "0" | "no" => Some(Variant::Bool(false)),
             _ => None,
         },
-        Variant::Vector3(_) => parse_v3(t).map(|v| Variant::Vector3(studio_core::math::rv3(v))),
+        Variant::Vector3(_) => parse_v3(t).map(|v| Variant::Vector3(studio_server::math::rv3(v))),
         Variant::Color3(_) => {
             let n = parse_nums(t, 3)?;
             Some(Variant::Color3(Color3::new(
@@ -6188,8 +6188,8 @@ fn collision_fidelity_prop_changes(
                 .or_else(|| doc::content_string(doc.prop(r, "MeshContent")).filter(|s| !s.is_empty()));
             mesh_id
                 .as_deref()
-                .and_then(|id| studio_core::assets::cached_bytes(id, doc_dir))
-                .and_then(|bytes| studio_core::mesh::parse(&bytes).ok())
+                .and_then(|id| studio_server::assets::cached_bytes(id, doc_dir))
+                .and_then(|bytes| studio_server::mesh::parse(&bytes).ok())
                 .map(|m| studio_physics::physics_mesh::build_physical_config(&m.positions, size, fid))
         };
         if let Some(cfg) = cfg {
@@ -6213,7 +6213,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let camera = ed.game.doc.ensure_current_camera().unwrap();
         ed.game.doc.selection = vec![camera];
         let before = ed.game.cam.pos;
@@ -6331,7 +6331,7 @@ mod tests {
         let old = Variant::UDim2(UDim2::new(UDim::new(0.0, 0), UDim::new(0.0, 0)));
         let Some(Variant::UDim2(u)) = super::parse_like(&old, "{0.5, 10},{1, -20}") else { panic!() };
         assert_eq!((u.x.scale, u.x.offset, u.y.scale, u.y.offset), (0.5, 10, 1.0, -20));
-        assert_eq!(super::value_text(&studio_core::doc::Document::new_place(), &Variant::UDim2(u)), "{0.5, 10},{1, -20}");
+        assert_eq!(super::value_text(&studio_server::doc::Document::new_place(), &Variant::UDim2(u)), "{0.5, 10},{1, -20}");
         let Some(Variant::UDim2(u)) = super::parse_like(&old, "{0.5, 10}, {1, -20}") else { panic!() };
         assert_eq!((u.x.scale, u.x.offset, u.y.scale, u.y.offset), (0.5, 10, 1.0, -20));
         let Some(Variant::UDim2(u)) = super::parse_like(&old, "0.25,0,0.75,4") else { panic!() };
@@ -6369,7 +6369,7 @@ mod tests {
             Color3, ColorSequence, ColorSequenceKeypoint, Font as RbxFont, FontStyle, FontWeight, NumberRange,
             NumberSequence, NumberSequenceKeypoint, Rect as RbxRect, UDim, UDim2, Variant, Vector2,
         };
-        let doc = studio_core::doc::Document::new_place();
+        let doc = studio_server::doc::Document::new_place();
 
         // Rect 
         let r_old = Variant::Rect(RbxRect::new(Vector2::new(0.0, 0.0), Vector2::new(0.0, 0.0)));
@@ -6628,7 +6628,7 @@ mod tests {
     #[test]
     fn expected_ref_class_reads_api_dump() {
         assert_eq!(super::expected_ref_class("Part", "Parent"), "Instance");
-        if studio_core::api::get().is_some() {
+        if studio_server::api::get().is_some() {
             assert_eq!(super::expected_ref_class("WeldConstraint", "Part0"), "BasePart");
             assert_eq!(super::expected_ref_class("Beam", "Attachment0"), "Attachment");
             assert_eq!(super::expected_ref_class("Model", "PrimaryPart"), "BasePart");
@@ -6638,7 +6638,7 @@ mod tests {
     #[test]
     fn ref_value_accepts_checks_class_and_parent_cycles() {
         use rbx_dom_weak::InstanceBuilder;
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let part = doc.dom.insert(ws, InstanceBuilder::new("Part").with_name("P"));
         let att = doc.dom.insert(part, InstanceBuilder::new("Attachment").with_name("A"));
@@ -6664,10 +6664,10 @@ mod tests {
             self, Geometry, FIDELITY_BOX, FIDELITY_DEFAULT, FIDELITY_HULL, FIDELITY_PRECISE,
         };
 
-        let mut doc = studio_core::doc::Document::new_place();
+        let mut doc = studio_server::doc::Document::new_place();
         let ws = doc.workspace().unwrap();
         let mesh_id = "rbxtemp://test-prop-fidelity-lprism";
-        studio_core::assets::register_generated(
+        studio_server::assets::register_generated(
             mesh_id,
             studio_physics::collision::l_prism_obj().into_bytes(),
         );
@@ -6720,7 +6720,7 @@ mod tests {
     #[test]
     fn number_sequence_variant_eq_formatting_and_parsing() {
         use rbx_dom_weak::types::{NumberSequence, NumberSequenceKeypoint, Variant};
-        let doc = studio_core::doc::Document::new_place();
+        let doc = studio_server::doc::Document::new_place();
         let seq = |kps: &[(f32, f32, f32)]| {
             Variant::NumberSequence(NumberSequence {
                 keypoints: kps.iter().map(|&(t, v, e)| NumberSequenceKeypoint::new(t, v, e)).collect(),
@@ -7052,7 +7052,7 @@ mod tests {
     fn folder_icon_tint_resolves_as_editable_color3() {
         assert!(super::has_prop("Folder", "IconTint"));
         assert_eq!(
-            studio_core::doc::class_default("Folder", "IconTint"),
+            studio_server::doc::class_default("Folder", "IconTint"),
             Some(rbx_types::Variant::Color3(rbx_types::Color3::new(0., 0., 0.))),
         );
     }
@@ -7062,7 +7062,7 @@ mod tests {
         use glam::Vec3;
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::Variant;
-        use studio_core::math::rv3;
+        use studio_server::math::rv3;
 
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
@@ -7070,7 +7070,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let mut parts = Vec::new();
         for i in 0..64 {
@@ -7131,7 +7131,7 @@ mod tests {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::Variant;
-        use studio_core::math::{rv3, Xform};
+        use studio_server::math::{rv3, Xform};
 
         // Non-finite numeric strings must be rejected by parser.
         assert!(super::parse_nums("NaN, 1, 2", 3).is_none());
@@ -7146,7 +7146,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let orig_rot = Mat3::from_euler(glam::EulerRot::YXZ, 0.5123, 0.2789, -0.4321);
         let orig_xf = Xform { pos: Vec3::new(1.23456, 5.0, -2.5), rot: orig_rot };
@@ -7173,7 +7173,7 @@ mod tests {
             vec![super::Edit::Prop("Size".into(), Variant::Vector3(rv3(Vec3::new(0.0, 3000.0, 0.0001))))],
         );
         let sz = match ed.game.doc.prop(r, "Size") {
-            Some(Variant::Vector3(v)) => studio_core::math::v3(v),
+            Some(Variant::Vector3(v)) => studio_server::math::v3(v),
             other => panic!("missing Size: {other:?}"),
         };
         assert_eq!(sz, Vec3::new(0.001, 2048.0, 0.001));
@@ -7186,7 +7186,7 @@ mod tests {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::InstanceBuilder;
         use rbx_types::Variant;
-        use studio_core::math::{rv3, Xform};
+        use studio_server::math::{rv3, Xform};
 
         // Motor6D must expose writable C0 and C1 rows in Properties layout.
         let cats = crate::props_layout::rows("Motor6D", true);
@@ -7217,7 +7217,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
 
         let p0_xf = Xform { pos: Vec3::new(10.0, 4.0, 0.0), rot: Mat3::IDENTITY };
@@ -7301,7 +7301,7 @@ mod tests {
     fn typed_empty_and_faces_axes_ray_editors() {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::types::{Axes, Faces, Ray, Variant, Vector3};
-        use studio_core::math::Xform;
+        use studio_server::math::Xform;
 
         // Newer API-dump CFrame / Faces / Axes / Ray / BrickColor properties resolve cleanly.
         assert!(matches!(super::typed_empty("Tool", "Grip"), Some(Variant::CFrame(_))));
@@ -7314,7 +7314,7 @@ mod tests {
 
         // Faces formatting, child order, parse_like & SubEdit.
         let f = Variant::Faces(Faces::all());
-        let doc = studio_core::doc::Document::new_place();
+        let doc = studio_server::doc::Document::new_place();
         assert_eq!(super::value_text(&doc, &f), "Right, Top, Back, Left, Bottom, Front");
         assert_eq!(
             super::FACE_CHILD_ITEMS.iter().map(|(l, _)| *l).collect::<Vec<_>>(),
@@ -7371,7 +7371,7 @@ mod tests {
         use glam::{Mat3, Vec3};
         use rbx_dom_weak::types::{Enum, Variant};
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::math::{rv3, Xform};
+        use studio_server::math::{rv3, Xform};
 
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
@@ -7379,7 +7379,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let hand_xf = Xform { pos: Vec3::new(4.0, 5.0, 0.0), rot: Mat3::IDENTITY };
         let char_model = ed.game.doc.insert(ws, InstanceBuilder::new("Model").with_name("Rig"));
@@ -7450,7 +7450,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let decal = ed.game.doc.insert(
             ws,
@@ -7462,7 +7462,7 @@ mod tests {
 
         // Desktop: no inline copy button on asset URI rows.
         {
-            let _desktop = studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
+            let _desktop = studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(false));
             ed.ui_rects.clear();
             let mut edits = Vec::new();
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -7478,7 +7478,7 @@ mod tests {
 
         // Mobile: inline copy button appears, copies full URI, and does not enter text edit mode.
         {
-            let _mobile = studio_core::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
+            let _mobile = studio_server::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
             ed.ui_rects.clear();
             let mut edits = Vec::new();
             let mut out0 = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -7535,7 +7535,7 @@ mod tests {
     fn decal_replace_preserves_variants_twins_and_does_not_retrigger() {
         use rbx_dom_weak::types::{Content, ContentId, Variant};
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::assets::{AssetRef, Fetch};
+        use studio_server::assets::{AssetRef, Fetch};
         use std::sync::Arc;
 
         let ctx = egui::Context::default();
@@ -7544,7 +7544,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part"));
         let decal_cid = ed.game.doc.insert(part, InstanceBuilder::new("Decal").with_name("Legacy"));
@@ -7634,7 +7634,7 @@ mod tests {
     fn decal_replace_stale_edit_delete_and_multisel_guards() {
         use rbx_dom_weak::types::{Content, ContentId, Variant};
         use rbx_dom_weak::InstanceBuilder;
-        use studio_core::assets::{AssetRef, Fetch};
+        use studio_server::assets::{AssetRef, Fetch};
         use std::sync::Arc;
 
         let ctx = egui::Context::default();
@@ -7643,7 +7643,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part"));
         let keep_a = ed.game.doc.insert(part, InstanceBuilder::new("Decal").with_name("KeepA"));
@@ -7774,7 +7774,7 @@ mod tests {
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part").with_name("AttrPart"));
         ed.game.doc.selection = vec![part];
@@ -7895,14 +7895,14 @@ mod tests {
         use rbx_dom_weak::InstanceBuilder;
 
         // Touch device running PC layout (mobile_ui = false, touch_device = true).
-        let _pc_on_touch = studio_core::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
+        let _pc_on_touch = studio_server::studio_settings::override_ui_mode_for_thread(Some(false), Some(true));
         let ctx = egui::Context::default();
         let mut harness = crate::app::Harness::test_empty();
         harness.no_plugins = true;
         harness.no_addons = true;
         let mut app = crate::app::StudioApp::new_in(&ctx, None, None, None, harness, false);
         let ed = &mut app.ed;
-        ed.game.doc = studio_core::doc::Document::new_place();
+        ed.game.doc = studio_server::doc::Document::new_place();
         let ws = ed.game.doc.workspace().unwrap();
         let part = ed.game.doc.insert(ws, InstanceBuilder::new("Part").with_name("TaggedPart"));
         ed.game.doc.selection = vec![part];

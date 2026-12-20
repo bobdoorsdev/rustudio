@@ -28,7 +28,7 @@ use studio_account::assistant::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use studio_account::assistant::RealtimeConnection;
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as J};
 
@@ -1541,7 +1541,7 @@ impl Editor {
     /// to the AI Assistant composer.
     pub fn assistant_pick_attachments(&mut self) {
         #[cfg(any(target_os = "ios", target_os = "android"))]
-        use studio_core::ios_dialog as rfd;
+        use studio_server::ios_dialog as rfd;
 
         let d = rfd::AsyncFileDialog::new()
             .set_title("Attach Photo or File")

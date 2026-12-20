@@ -337,32 +337,32 @@ impl StudioSolver {
         // Parry's manifold query, without the separating-axis test first.
         static CYLINDER_AXES: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         world.narrow_phase.cylinder_separation_test = !*CYLINDER_AXES.get_or_init(|| std::env::var_os("STUDIO_SOLVER_NO_CYLINDER_AXES").is_some());
-        let ((), c0) = studio_core::bench::measure(|| world.detect_collisions(&ext_hooks, events));
+        let ((), c0) = studio_server::bench::measure(|| world.detect_collisions(&ext_hooks, events));
         if collision_stats {
             for (name, ms) in ["sv_broad_wall", "sv_narrow_wall", "sv_sensor_wall"].into_iter().zip(world.collision_pipeline.stage_times_ms()) {
-                studio_core::bench::add(name, ms, 1);
+                studio_server::bench::add(name, ms, 1);
             }
         }
-        let ((), c1) = studio_core::bench::measure(|| {
-            let _gather = studio_core::bench::scope("sv_body_gather");
+        let ((), c1) = studio_server::bench::measure(|| {
+            let _gather = studio_server::bench::scope("sv_body_gather");
             self.bodies.gather(&world.bodies, Some(world.collision_pipeline.processed_bodies()));
             self.freeze_throttled();
             drop(_gather);
             // SLEEP §1 step 2: preContactStepSleepStage (wakes, state 2 → 3).
-            let _pre = studio_core::bench::scope("sv_sleep_pre");
+            let _pre = studio_server::bench::scope("sv_sleep_pre");
             self.sleep.pre_contact(&mut self.bodies, &super::sleep::World { contacts: &self.contacts, joints: &self.joints, rb: &world.bodies, colliders: &world.colliders, np: &world.narrow_phase }, phase);
             drop(_pre);
             enter_levels(&mut self.bodies, phase, &self.cfg);
             // SLEEP §1 step 4: with nothing due and nobody asleep, postContact is skipped.
             let decide = !super::sleep::nothing_due(&self.bodies, &self.sleep, phase);
-            let _contacts = studio_core::bench::scope("sv_contact_gather");
+            let _contacts = studio_server::bench::scope("sv_contact_gather");
             self.contacts.update(&self.bodies, &world.bodies, &world.colliders, &world.narrow_phase, &self.prim_id);
             drop(_contacts);
             self.touch_events(world, events);
             // (JOINTS: the constraint Instances' connectors, physics_joints.rs studio_constraints)
             self.joints.gather_studio(&self.bodies);
             // SLEEP §2: postContactStepSleepStage (contact wakes, decisions, transitions).
-            let _post = studio_core::bench::scope("sv_sleep_post");
+            let _post = studio_server::bench::scope("sv_sleep_post");
             if decide {
                 self.sleep.post_contact(&mut self.bodies, &super::sleep::World { contacts: &self.contacts, joints: &self.joints, rb: &world.bodies, colliders: &world.colliders, np: &world.narrow_phase }, phase, self.cfg.max_level);
                 if !self.sleep.changed.is_empty() {
@@ -372,7 +372,7 @@ impl StudioSolver {
             }
             drop(_post);
         });
-        let ((), c2) = studio_core::bench::measure(|| {
+        let ((), c2) = studio_server::bench::measure(|| {
             self.islands.build(&mut self.bodies, &self.contacts.list, &self.joints);
             self.islands.set_due(phase);
             // JOINTS: force items (JOINT I.14) on body A's own solve tick, and the
@@ -384,12 +384,12 @@ impl StudioSolver {
                 boxes(&mut self.bodies, &self.islands, &world.bodies, &world.colliders);
             }
         });
-        let ((), c3) = studio_core::bench::measure(|| {
+        let ((), c3) = studio_server::bench::measure(|| {
             let nrows = self.solve_islands(h, gravity, phase);
             self.stats.rows = nrows as u32;
             self.apply_queue();
         });
-        let ((), c4) = studio_core::bench::measure(|| {
+        let ((), c4) = studio_server::bench::measure(|| {
             kinematic(&mut self.bodies, h);
             self.ccd_clamp(world, hooks, events);
             self.bodies.scatter(&mut world.bodies, &mut world.colliders);
@@ -860,7 +860,7 @@ impl StudioSolver {
                 solved[bucket.min(3)] += self.islands.bodies(i).len() as u64;
             }
             for (name, count) in ["sv_bodies_240hz", "sv_bodies_120hz", "sv_bodies_60hz", "sv_bodies_30hz"].into_iter().zip(solved) {
-                studio_core::bench::add(name, 0.0, count);
+                studio_server::bench::add(name, 0.0, count);
             }
         }
         use rapier3d::rayon::prelude::*;
@@ -907,7 +907,7 @@ impl StudioSolver {
             work((&mut self.workers[0], 0));
         } else {
             self.workers[..threads].par_iter_mut().zip(0..threads).for_each(work);
-            studio_core::bench::add("sv_parallel_island_batches", 0.0, threads as u64);
+            studio_server::bench::add("sv_parallel_island_batches", 0.0, threads as u64);
         }
         // Results back (serial): bodies, kept impulses, queued level changes.
         let mut rows = 0;
@@ -1065,8 +1065,8 @@ impl StudioSolver {
         if !self.throttled && self.env_phase.is_none() {
             self.full_stats = st;
         }
-        if studio_core::profiler::active() {
-            use studio_core::profiler::{counter, Cat};
+        if studio_server::profiler::active() {
+            use studio_server::profiler::{counter, Cat};
             counter("physics bodies", Cat::Physics, st.bodies as f64);
             counter("physics awake bodies", Cat::Physics, st.awake as f64);
             counter("physics contact pairs", Cat::Physics, st.contact_pairs as f64);
@@ -1583,8 +1583,8 @@ fn integrate(bodies: &BodySet, s: usize, rec: &BodyRec, u: &[f32; 12], cfg: &Lev
 fn gyro_guarded(r0: &super::pose::M3, w0: Vec3, ib: &super::pose::M3, dt: f32) -> (super::pose::M3, Vec3) {
     use super::pose::{gyro_step, tol_of};
     let (r1, w1) = gyro_step(r0, w0, ib, dt, tol_of(dt));
-    // STUDIO_SOLVER_GYRO_GUARD=off|0 or the studio option (crates/studio-core/src/studio_settings.rs).
-    if !studio_core::studio_settings::spin_guard() {
+    // STUDIO_SOLVER_GYRO_GUARD=off|0 or the studio option (crates/studio-server/src/studio_settings.rs).
+    if !studio_server::studio_settings::spin_guard() {
         return (r1, w1);
     }
     // ½ ωᵀ R I Rᵀ ω = ½ ω_bᵀ I ω_b with ω_b = Rᵀω (row-major R).

@@ -4,9 +4,9 @@
 
 use std::sync::Mutex;
 use rbx_dom_weak::types::Ref;
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
-use studio_core::profiler::{self, counter, counter_unit, Cat, Unit};
+use studio_server::profiler::{self, counter, counter_unit, Cat, Unit};
 
 use crate::game::Game;
 
@@ -50,7 +50,7 @@ static SLOW: std::sync::LazyLock<Mutex<Slow>> = std::sync::LazyLock::new(|| {
 });
 
 impl Slow {
-    fn step_instance_counts(&mut self, doc: &studio_core::doc::Document, budget: usize) {
+    fn step_instance_counts(&mut self, doc: &studio_server::doc::Document, budget: usize) {
         let rev = (doc.id, doc.structure_revision);
         // Reset an in-flight walk if the active document changed.
         if self.walk.as_ref().is_some_and(|w| w.doc_id != doc.id) {
@@ -99,7 +99,7 @@ impl Slow {
                     let p = *self
                         .part_class
                         .entry(i.class)
-                        .or_insert_with(|| studio_core::doc::is_a(&i.class, "BasePart"));
+                        .or_insert_with(|| studio_server::doc::is_a(&i.class, "BasePart"));
                     last = Some((i.class, p));
                     p
                 }
@@ -135,7 +135,7 @@ pub fn sample(game: &Game) {
     let due = s.at.is_none_or(|t| t.elapsed().as_millis() >= 250);
     if due {
         s.at = Some(Instant::now());
-        s.rss = studio_core::platform::resident_bytes().unwrap_or(0) as f64;
+        s.rss = studio_server::platform::resident_bytes().unwrap_or(0) as f64;
     }
     if due || s.walk.is_some() {
         s.step_instance_counts(&game.doc, WALK_BUDGET_PER_FRAME);
@@ -202,7 +202,7 @@ pub fn rate_from_total(name: &'static str, cat: Cat, total: u64, last: &mut u64)
 mod tests {
     use super::*;
     use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
-    use studio_core::doc::{is_a, Document};
+    use studio_server::doc::{is_a, Document};
 
     fn full_counts(doc: &Document) -> (usize, usize) {
         let mut n = 0;

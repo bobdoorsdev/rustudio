@@ -43,7 +43,7 @@ impl AndroidGraphicsPref {
 
 #[cfg(target_os = "android")]
 pub(crate) fn android_graphics_startup_path() -> std::path::PathBuf {
-    studio_core::paths::cache().join(format!(
+    studio_server::paths::cache().join(format!(
         "graphics-{}-{}.state",
         std::env::consts::ARCH,
         env!("CARGO_PKG_VERSION"),
@@ -238,7 +238,7 @@ pub fn run(
         redraw_wanted: None,
         modifiers: ModifiersState::empty(),
         frame_start: None,
-        redraw_ms: VecDeque::with_capacity(studio_core::mech::PRESENT_CHAIN_SAMPLES),
+        redraw_ms: VecDeque::with_capacity(studio_server::mech::PRESENT_CHAIN_SAMPLES),
         deferred_redraw: None,
         suspended: false,
     })?;
@@ -375,10 +375,10 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
             studio_account::quick_login::set_app_suspended(false);
-            studio_core::android_telemetry::reset_perf_window();
-            studio_core::android_telemetry::push("lifecycle", "resumed");
+            studio_server::android_telemetry::reset_perf_window();
+            studio_server::android_telemetry::push("lifecycle", "resumed");
             #[cfg(target_os = "android")]
-            studio_core::android_ffi::refresh_window_metrics();
+            studio_server::android_ffi::refresh_window_metrics();
         }
         self.eframe.resumed(event_loop);
         if let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) {
@@ -391,7 +391,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         // Wait for any in-flight background 3D render submission before eframe
         // destroys the native window surface (prevents Android/iOS GPU races).
-        studio_render::render_thread::wait();
+        studio_renderer::render_thread::wait();
         self.suspended = true;
         self.pace_next = None;
         self.root_window = None;
@@ -406,12 +406,12 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             if let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) {
                 if let Ok(mut app) = app.try_borrow_mut() {
                     app.ed.app_suspended = true;
-                    app.ed.app_suspended_at = Some(studio_core::time::Instant::now());
+                    app.ed.app_suspended_at = Some(studio_server::time::Instant::now());
                     app.ed.autosave_on_suspend();
                 }
             }
         }
-        studio_core::studio_settings::flush();
+        studio_server::studio_settings::flush();
         crate::plugin_host::widgets_ui::on_exit();
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
@@ -420,8 +420,8 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             // memory pressure so 4 GB+ iPhones keep instant resume without
             // re-uploading textures.
             let should_trim = cfg!(target_os = "android")
-                || studio_core::platform::ios_is_low_ram()
-                || studio_core::platform::low_memory();
+                || studio_server::platform::ios_is_low_ram()
+                || studio_server::platform::low_memory();
             if should_trim {
                 if let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) {
                     if let Ok(mut app) = app.try_borrow_mut() {
@@ -429,20 +429,20 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
                         app.ed.game.textures.evict_all_loose();
                     }
                 }
-                studio_core::assets::clear_mesh_triangles_cache();
-                studio_core::mesh_bvh::clear_cache();
+                studio_server::assets::clear_mesh_triangles_cache();
+                studio_server::mesh_bvh::clear_cache();
                 studio_physics::physics::clear_caches();
                 studio_engine::gui::clear_measured_cache();
                 studio_engine::bytecode_cache::clear_memory();
-                studio_core::core_scripts::clear_cache();
+                studio_server::core_scripts::clear_cache();
                 studio_engine::runtime::domains::media::clear_pcm_cache();
-                studio_core::heap::trim();
+                studio_server::heap::trim();
             }
         }
         #[cfg(any(target_os = "ios", target_os = "android"))]
         {
-            studio_core::android_telemetry::push("lifecycle", "suspended");
-            studio_core::android_telemetry::flush_now();
+            studio_server::android_telemetry::push("lifecycle", "suspended");
+            studio_server::android_telemetry::flush_now();
         }
         self.eframe.suspended(event_loop);
     }
@@ -456,7 +456,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
         // deadline it set itself (the frame limit) rather than events.
         if let Some(at) = self.idle_since.take() {
             let ms = at.elapsed().as_secs_f64() * 1000.0;
-            studio_core::bench::add(
+            studio_server::bench::add(
                 if matches!(cause, StartCause::ResumeTimeReached { .. }) { "loop_sleep_deadline" } else { "loop_sleep_events" },
                 ms,
                 1,
@@ -557,9 +557,9 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             // The display frame starts with the redraw (UI, paint, present);
             // app.rs leaves the boundary to this loop when it runs.
             NATIVE_FRAMES.store(true, std::sync::atomic::Ordering::Relaxed);
-            studio_core::profiler::frame(studio_core::profiler::FrameKind::Render);
+            studio_server::profiler::frame(studio_server::profiler::FrameKind::Render);
         }
-        let _redraw = studio_core::bench::scope(if redraw { "native_redraw" } else { "loop_window_event" });
+        let _redraw = studio_server::bench::scope(if redraw { "native_redraw" } else { "loop_window_event" });
         let started = (root && redraw).then(|| {
             crate::present_trace::redraw_begin();
             Instant::now()
@@ -590,12 +590,12 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
     }
 
     fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
-        let _s = studio_core::bench::scope("loop_device_event");
+        let _s = studio_server::bench::scope("loop_device_event");
         self.eframe.device_event(event_loop, id, event);
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, mut event: UserEvent) {
-        let _s = studio_core::bench::scope("loop_user_event");
+        let _s = studio_server::bench::scope("loop_user_event");
         #[allow(irrefutable_let_patterns)]
         if cfg!(any(target_os = "ios", target_os = "android"))
             && self.suspended
@@ -659,7 +659,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             event_loop.set_control_flow(ControlFlow::Wait);
             return;
         }
-        let s = studio_core::bench::scope("loop_about_to_wait");
+        let s = studio_server::bench::scope("loop_about_to_wait");
         self.eframe.about_to_wait(event_loop);
         if event_loop.exiting() {
             return;
@@ -681,7 +681,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
             }
         }
         self.idle_since = Some(Instant::now());
-        let _s = studio_core::bench::scope("loop_plugins_idle");
+        let _s = studio_server::bench::scope("loop_plugins_idle");
         // A redraw dispatched in this iteration has already ticked plugins.
         // If the compositor paused redraws, work from the deadline directly.
         let Some(app) = self.app_handle.borrow().as_ref().and_then(Weak::upgrade) else {
@@ -707,7 +707,7 @@ impl ApplicationHandler<UserEvent> for NativeLoop<'_> {
 
 impl NativeLoop<'_> {
     fn pace_period(&mut self, event_loop: &ActiveEventLoop) -> Option<Duration> {
-        let cap_mhz = studio_core::studio_settings::fps_limit().map_or(0, |f| (f * 1000.0).round() as u32);
+        let cap_mhz = studio_server::studio_settings::fps_limit().map_or(0, |f| (f * 1000.0).round() as u32);
         let mailbox = eframe::egui_wgpu::winit::root_surface_uses_mailbox();
         let refresh = if self.wayland {
             crate::present_pacing::refresh_mhz().unwrap_or_else(|| self.refresh_mhz(event_loop))
@@ -753,16 +753,16 @@ impl NativeLoop<'_> {
             return None;
         }
         let (vblank, period) = crate::present_pacing::vblank()?;
-        let redraw_ms = quantile(&self.redraw_ms, studio_core::mech::PRESENT_CHAIN_QUANTILE)?;
-        let chain = Duration::from_secs_f32((redraw_ms + studio_core::mech::PRESENT_GPU_MARGIN_MS) / 1000.0);
-        next_frame_start(vblank, period, chain, self.frame_start?, studio_core::mech::PRESENT_READY_PHASE)
+        let redraw_ms = quantile(&self.redraw_ms, studio_server::mech::PRESENT_CHAIN_QUANTILE)?;
+        let chain = Duration::from_secs_f32((redraw_ms + studio_server::mech::PRESENT_GPU_MARGIN_MS) / 1000.0);
+        next_frame_start(vblank, period, chain, self.frame_start?, studio_server::mech::PRESENT_READY_PHASE)
     }
 
     /// A root redraw that began at `started` has returned.
     fn redrawn(&mut self, started: Instant) {
         self.frame_start = Some(started);
         self.deferred_redraw = None;
-        if self.redraw_ms.len() >= studio_core::mech::PRESENT_CHAIN_SAMPLES {
+        if self.redraw_ms.len() >= studio_server::mech::PRESENT_CHAIN_SAMPLES {
             self.redraw_ms.pop_front();
         }
         self.redraw_ms.push_back(started.elapsed().as_secs_f32() * 1000.0);
@@ -862,7 +862,7 @@ fn next_frame_start(vblank: Instant, period: Duration, chain: Duration, last: In
 
 /// How early a paced redraw may run before its frame start.
 fn slot_early() -> Duration {
-    Duration::from_secs_f32(studio_core::mech::PRESENT_SLOT_EARLY_MS / 1000.0)
+    Duration::from_secs_f32(studio_server::mech::PRESENT_SLOT_EARLY_MS / 1000.0)
 }
 
 fn quantile(samples: &VecDeque<f32>, q: f32) -> Option<f32> {

@@ -7171,7 +7171,7 @@ mod model_picker_tests {
 
     #[test]
     fn model_picker_stays_open_when_filter_focused_and_viewport_resizes_for_ime() {
-        let _mobile = studio_core::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
+        let _mobile = studio_server::studio_settings::override_ui_mode_for_thread(Some(true), Some(true));
         let ctx = egui::Context::default();
         studio_engine::theme::apply(&ctx);
         let mut harness = crate::app::Harness::test_empty();

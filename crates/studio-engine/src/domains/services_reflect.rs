@@ -166,7 +166,7 @@ struct Dump {
 fn dump() -> Option<&'static Dump> {
     static D: OnceLock<Option<Dump>> = OnceLock::new();
     D.get_or_init(|| {
-        let v: J = serde_json::from_str(&studio_core::api::dump_text()?).ok()?;
+        let v: J = serde_json::from_str(&studio_server::api::dump_text()?).ok()?;
         let mut classes = v.get("Classes")?.as_array()?.clone();
         classes.sort_by(|a, b| a["Name"].as_str().cmp(&b["Name"].as_str()));
         Some(Dump { classes })
@@ -365,7 +365,7 @@ fn default_value(lua: &Lua, s: &str, ty: &J) -> mlua::Result<Value> {
         return Ok(Value::UserData(lua.create_userdata(crate::ltypes::LVector2(v))?));
     }
     if tname == "CFrame" {
-        return crate::runtime::domains::world::util::cframe(lua, studio_core::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY });
+        return crate::runtime::domains::world::util::cframe(lua, studio_server::math::Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY });
     }
     if cat == "Enum" {
         if let Ok(en) = lua.globals().get::<Table>("Enum") {
@@ -805,7 +805,7 @@ pub fn get_class_val(lua: &Lua, name_val: &Value, f: &Value) -> mlua::Result<Val
         return Ok(Value::Nil);
     }
     if let Some(base) = &opts.is_a {
-        if !studio_core::doc::is_a(&name, base) {
+        if !studio_server::doc::is_a(&name, base) {
             return Ok(Value::Nil);
         }
     }
@@ -829,7 +829,7 @@ pub fn get_classes(lua: &Lua, f: &Value) -> mlua::Result<Value> {
                 continue;
             }
             if let Some(base) = &opts.is_a {
-                if !studio_core::doc::is_a(cname, base) {
+                if !studio_server::doc::is_a(cname, base) {
                     continue;
                 }
             }

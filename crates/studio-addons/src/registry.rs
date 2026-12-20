@@ -221,13 +221,13 @@ pub fn env_disables_addons(val: Option<&str>) -> bool {
 }
 
 /// Default user addons folder (`STUDIO_ADDONS_DIR` if set and non-empty,
-/// else `studio_core::paths::addons()`).
+/// else `studio_server::paths::addons()`).
 pub fn default_addons_dir() -> PathBuf {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(dir) = std::env::var_os("STUDIO_ADDONS_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
-    studio_core::paths::addons()
+    studio_server::paths::addons()
 }
 
 #[derive(Default)]

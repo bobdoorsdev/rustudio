@@ -352,9 +352,9 @@ pub(crate) mod util {
     use mlua::{Lua, MultiValue, Value};
     use rbx_dom_weak::types::{Ref, Variant};
 
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
     use crate::ltypes::*;
-    use studio_core::math::Xform;
+    use studio_server::math::Xform;
 
     pub fn none() -> mlua::Result<MultiValue> {
         Ok(MultiValue::new())
@@ -432,21 +432,21 @@ pub(crate) mod util {
         }
     }
     pub fn f32p(d: &Document, r: Ref, name: &str, default: f32) -> f32 {
-        studio_render::scene::f32_of(d.prop(r, name)).unwrap_or(default)
+        studio_renderer::scene::f32_of(d.prop(r, name)).unwrap_or(default)
     }
     pub fn v3p(d: &Document, r: Ref, name: &str) -> Option<Vec3> {
-        studio_render::scene::vec3_of(d.prop(r, name))
+        studio_renderer::scene::vec3_of(d.prop(r, name))
     }
     /// An attachment's world frame (walking nested Attachment / Bone chains
     /// up to its hosting BasePart, Model, or Camera, applying Bone.Transform).
     pub fn attachment_world(d: &Document, a: Ref) -> Option<Xform> {
-        studio_core::attachment::world(d, a, true)
+        studio_server::attachment::world(d, a, true)
     }
     /// Whether `r` is under Workspace.
     pub fn in_workspace(d: &Document, r: Ref) -> bool {
         d.workspace().is_some_and(|ws| d.is_ancestor(ws, r))
     }
     pub fn is_part(d: &Document, r: Ref) -> bool {
-        d.class_of(r).is_some_and(|c| studio_core::doc::is_a(&c, "BasePart"))
+        d.class_of(r).is_some_and(|c| studio_server::doc::is_a(&c, "BasePart"))
     }
 }

@@ -13,7 +13,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 use serde_json::{json, Value as J};
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::Message;

@@ -185,7 +185,7 @@ impl IconCache {
                     let local = id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://");
                     self.map.insert(id.clone(), Icon::Failed { local });
                     #[cfg(target_arch = "wasm32")]
-                    let skipped_mobile_svg = studio_core::studio_settings::mobile_ui()
+                    let skipped_mobile_svg = studio_server::studio_settings::mobile_ui()
                         && id.starts_with("rbxasset://studio_svg_textures/");
                     #[cfg(not(target_arch = "wasm32"))]
                     let skipped_mobile_svg = false;
@@ -225,23 +225,23 @@ impl IconCache {
 }
 
 #[cfg(target_arch = "wasm32")]
-async fn fetch_rbx_asset_web(aid: studio_core::assets::AssetRef) -> Result<Vec<u8>, String> {
+async fn fetch_rbx_asset_web(aid: studio_server::assets::AssetRef) -> Result<Vec<u8>, String> {
     if aid.version.is_none() {
-        if let Some(b) = studio_core::studio_vfs::read_rbx_asset(aid.id) {
+        if let Some(b) = studio_server::studio_vfs::read_rbx_asset(aid.id) {
             return Ok(b.as_ref().clone());
         }
-        if studio_core::studio_vfs::has_local_rbx_asset(aid.id).await {
+        if studio_server::studio_vfs::has_local_rbx_asset(aid.id).await {
             let url = format!("./rbx-assets/{}.bin", aid.id);
-            if let Ok(bytes) = studio_core::studio_vfs::fetch_url_bytes(&url).await {
-                studio_core::studio_vfs::insert_rbx_asset(aid.id, std::sync::Arc::new(bytes.clone()));
+            if let Ok(bytes) = studio_server::studio_vfs::fetch_url_bytes(&url).await {
+                studio_server::studio_vfs::insert_rbx_asset(aid.id, std::sync::Arc::new(bytes.clone()));
                 return Ok(bytes);
             }
         }
     }
     // Wait briefly if session restore is in flight so authenticated downloads work on boot.
-    if !studio_core::assets::signed_in() && studio_core::assets::session_is_checking() {
+    if !studio_server::assets::signed_in() && studio_server::assets::session_is_checking() {
         for _ in 0..80 {
-            if !studio_core::assets::session_is_checking() || studio_core::assets::signed_in() {
+            if !studio_server::assets::session_is_checking() || studio_server::assets::signed_in() {
                 break;
             }
             studio_account::web::web_http::sleep_ms(100).await;
@@ -249,7 +249,7 @@ async fn fetch_rbx_asset_web(aid: studio_core::assets::AssetRef) -> Result<Vec<u
     }
     let mut last_err = String::new();
     for attempt in 0..2 {
-        let downloader = studio_core::assets::session_client()
+        let downloader = studio_server::assets::session_client()
             .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|c| c.session.downloader())));
         let fetched = if let Some(d) = downloader {
             match d.download_asset_async(aid.id, aid.version).await {
@@ -265,7 +265,7 @@ async fn fetch_rbx_asset_web(aid: studio_core::assets::AssetRef) -> Result<Vec<u
         match fetched {
             Ok(bytes) => {
                 if aid.version.is_none() {
-                    studio_core::studio_vfs::insert_rbx_asset(aid.id, std::sync::Arc::new(bytes.clone()));
+                    studio_server::studio_vfs::insert_rbx_asset(aid.id, std::sync::Arc::new(bytes.clone()));
                 }
                 return Ok(bytes);
             }
@@ -283,15 +283,15 @@ async fn fetch_rbx_asset_web(aid: studio_core::assets::AssetRef) -> Result<Vec<u
 #[cfg(target_arch = "wasm32")]
 async fn load_studio_uri_web(id: &str) -> Option<Vec<u8>> {
     let try_read = || {
-        studio_core::studio_vfs::read_uri(id)
-            .or_else(|| id.strip_prefix("rbxasset://").and_then(studio_core::assets::read_studio_file))
+        studio_server::studio_vfs::read_uri(id)
+            .or_else(|| id.strip_prefix("rbxasset://").and_then(studio_server::assets::read_studio_file))
     };
     if let Some(b) = try_read() {
         return Some(b.as_ref().clone());
     }
     // Wait for boot / background studio pack unpacking before giving up.
     for _ in 0..200 {
-        if !studio_core::studio_vfs::is_loaded() || studio_core::studio_vfs::is_bg_loading() {
+        if !studio_server::studio_vfs::is_loaded() || studio_server::studio_vfs::is_bg_loading() {
             studio_account::web::web_http::sleep_ms(100).await;
             if let Some(b) = try_read() {
                 return Some(b.as_ref().clone());
@@ -303,12 +303,12 @@ async fn load_studio_uri_web(id: &str) -> Option<Vec<u8>> {
     // Lazily fetch content-studio_svg_textures.zip from Roblox's CDN when not in the local pack.
     let lower = id.to_ascii_lowercase();
     if lower.starts_with("rbxlocaltheme://") || lower.starts_with("rbxasset://studio_svg_textures/") {
-        if studio_core::studio_vfs::ensure_svg_textures_loading() {
+        if studio_server::studio_vfs::ensure_svg_textures_loading() {
             for _ in 0..200 {
                 if let Some(b) = try_read() {
                     return Some(b.as_ref().clone());
                 }
-                if !studio_core::studio_vfs::is_bg_loading() {
+                if !studio_server::studio_vfs::is_bg_loading() {
                     break;
                 }
                 studio_account::web::web_http::sleep_ms(100).await;
@@ -323,12 +323,12 @@ async fn load_studio_uri_web(id: &str) -> Option<Vec<u8>> {
 
 #[cfg(target_arch = "wasm32")]
 async fn load_icon_web(id: &str) -> Result<egui::ColorImage, String> {
-    let bytes: Vec<u8> = if let Some(g) = studio_core::assets::generated(id) {
+    let bytes: Vec<u8> = if let Some(g) = studio_server::assets::generated(id) {
         g.as_ref().clone()
     } else if id.starts_with("rbxasset://") || id.starts_with("rbxlocaltheme://") {
         if let Some(b) = load_studio_uri_web(id).await {
             b
-        } else if let Some(aid) = studio_core::assets::asset_ref(id) {
+        } else if let Some(aid) = studio_server::assets::asset_ref(id) {
             fetch_rbx_asset_web(aid).await?
         } else {
             return Err(format!("missing studio asset {id}"));
@@ -348,7 +348,7 @@ async fn load_icon_web(id: &str) -> Result<egui::ColorImage, String> {
                 .map_err(|e| e.to_string())?
         };
         list.into_iter().next().map(|(_, b)| b).ok_or("thumbnail not ready")?
-    } else if let Some(aid) = studio_core::assets::asset_ref(id) {
+    } else if let Some(aid) = studio_server::assets::asset_ref(id) {
         fetch_rbx_asset_web(aid).await?
     } else if id.starts_with("http://") || id.starts_with("https://") {
         let resp = studio_account::web::web_http::rbx_fetch("GET", id, None, None, None, None)
@@ -395,11 +395,11 @@ fn load_icon(id: &str) -> Result<egui::ColorImage, String> {
             .next()
             .map(|(_, b)| b)
             .ok_or("thumbnail not ready")?
-    } else if (id.starts_with("http://") || id.starts_with("https://")) && studio_core::assets::asset_ref(id).is_none() {
+    } else if (id.starts_with("http://") || id.starts_with("https://")) && studio_server::assets::asset_ref(id).is_none() {
         let mut resp = ureq::get(id).call().map_err(|e| e.to_string())?;
         resp.body_mut().with_config().limit(8 << 20).read_to_vec().map_err(|e| e.to_string())?
     } else {
-        studio_core::assets::content_blocking(id)?.as_ref().clone()
+        studio_server::assets::content_blocking(id)?.as_ref().clone()
     };
     match decode(&bytes) {
         Ok(img) => Ok(img),
@@ -409,7 +409,7 @@ fn load_icon(id: &str) -> Result<egui::ColorImage, String> {
                     Some(v) => format!("rbxassetid://{}?version={v}", inner.id),
                     None => format!("rbxassetid://{}", inner.id),
                 };
-                let b = studio_core::assets::content_blocking(&uri)?;
+                let b = studio_server::assets::content_blocking(&uri)?;
                 decode(&b)
             }
             None => Err(e),
@@ -419,13 +419,13 @@ fn load_icon(id: &str) -> Result<egui::ColorImage, String> {
 
 /// Extracts an inner image asset ref from a Roblox XML or binary Decal /
 /// ImageLabel / ShirtGraphic wrapper asset.
-fn extract_decal_image_ref(bytes: &[u8]) -> Option<studio_core::assets::AssetRef> {
+fn extract_decal_image_ref(bytes: &[u8]) -> Option<studio_server::assets::AssetRef> {
     let trimmed = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let start = trimmed.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(trimmed.len());
     if !trimmed[start..].starts_with(b"<roblox") {
         return None;
     }
-    if let Ok(dom) = studio_core::doc::Document::decode(bytes) {
+    if let Ok(dom) = studio_server::doc::Document::decode(bytes) {
         use rbx_dom_weak::types::Variant;
         for inst in dom.descendants() {
             let props: &[&str] = match inst.class.as_str() {
@@ -443,7 +443,7 @@ fn extract_decal_image_ref(bytes: &[u8]) -> Option<studio_core::assets::AssetRef
                     Variant::String(s) => Some(s.as_str()),
                     _ => None,
                 };
-                if let Some(a) = uri.and_then(studio_core::assets::asset_ref) {
+                if let Some(a) = uri.and_then(studio_server::assets::asset_ref) {
                     return Some(a);
                 }
             }
@@ -454,7 +454,7 @@ fn extract_decal_image_ref(bytes: &[u8]) -> Option<studio_core::assets::AssetRef
         let i = text.find(p)? + p.len();
         let n: String = text[i..].chars().take_while(|c| c.is_ascii_digit()).collect();
         let id = n.parse::<u64>().ok()?;
-        (id != 0).then_some(studio_core::assets::AssetRef { id, version: None })
+        (id != 0).then_some(studio_server::assets::AssetRef { id, version: None })
     })
 }
 
@@ -462,7 +462,7 @@ fn decode(bytes: &[u8]) -> Result<egui::ColorImage, String> {
     let img = match image::load_from_memory(bytes) {
         Ok(img) => img,
         Err(e) => {
-            let rgba = studio_core::texture::decode(bytes).map_err(|_| e.to_string())?;
+            let rgba = studio_server::texture::decode(bytes).map_err(|_| e.to_string())?;
             let buf = image::RgbaImage::from_raw(rgba.width, rgba.height, rgba.pixels)
                 .ok_or_else(|| e.to_string())?;
             image::DynamicImage::ImageRgba8(buf)
@@ -536,10 +536,10 @@ pub fn is_builtin_plugin_group(plugin_name: &str) -> bool {
 /// Material Picker), returns which `BuiltinTool` owns it.
 pub fn promoted_builtin_tool(
     plugin_name: &str,
-    choices: studio_core::studio_settings::BuiltinToolChoices,
-) -> Option<studio_core::studio_settings::BuiltinTool> {
+    choices: studio_server::studio_settings::BuiltinToolChoices,
+) -> Option<studio_server::studio_settings::BuiltinTool> {
     let stem = plugin_name.strip_prefix("builtin_")?.trim_end_matches(".rbxm");
-    let tool = studio_core::studio_settings::BuiltinTool::for_plugin_stem(stem)?;
+    let tool = studio_server::studio_settings::BuiltinTool::for_plugin_stem(stem)?;
     choices.use_roblox(tool).then_some(tool)
 }
 
@@ -725,7 +725,7 @@ impl Editor {
     /// plugin or studio's native `Tool`.
     pub fn trigger_dragger_or_native(&mut self, tool: Tool, stem: &str) {
         self.weld_place = None;
-        if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers) {
+        if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::Draggers) {
             self.tool = Tool::None;
             self.trigger_promoted_plugin_button(stem);
         } else if self.native_tool_loaded(super::builtin_suite::DRAGGERS_ID) {
@@ -771,7 +771,7 @@ impl Editor {
                 self.game
                     .with_play_side(side, |rt, _, _| match studio_engine::runtime::world(&rt.lua) {
                         Ok(w) => {
-                            let d: &studio_core::doc::Document = w.d();
+                            let d: &studio_server::doc::Document = w.d();
                             snapshot(&rt.lua, d)
                         }
                         Err(_) => UiModel::default(),
@@ -1248,7 +1248,7 @@ pub fn tool_for_ribbon(name: &str) -> Option<Tool> {
 }
 
 /// The UI model of a VM whose objects live in `doc`.
-pub(super) fn snapshot(lua: &mlua::Lua, doc: &studio_core::doc::Document) -> UiModel {
+pub(super) fn snapshot(lua: &mlua::Lua, doc: &studio_server::doc::Document) -> UiModel {
     let mut groups = toolbar::ribbon(lua, doc);
     // Stable partition: installed/built-in plugins first, local plugins last.
     groups.sort_by_key(|group| group.plugin_name.starts_with("user_"));

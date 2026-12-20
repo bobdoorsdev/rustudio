@@ -34,7 +34,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 #[cfg(target_arch = "wasm32")]
 use std::sync::{Arc, Mutex};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -445,7 +445,7 @@ fn persist_path() -> std::path::PathBuf {
     if let Some(p) = std::env::var_os("STUDIO_TOOLBOX_STATE") {
         return p.into();
     }
-    studio_core::paths::config().join("studio").join("toolbox.json")
+    studio_server::paths::config().join("studio").join("toolbox.json")
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -756,7 +756,7 @@ impl Toolbox {
         #[cfg(not(target_arch = "wasm32"))]
         self.pool.run(move |h| {
             let r = insert::download(h, id, &|| false)
-                .and_then(|b| studio_core::doc::Document::decode(&b).map_err(api::Failure::Other));
+                .and_then(|b| studio_server::doc::Document::decode(&b).map_err(api::Failure::Other));
             Some(Msg::PreviewModel { id, result: r })
         });
         #[cfg(target_arch = "wasm32")]
@@ -764,7 +764,7 @@ impl Toolbox {
             let never = AtomicBool::new(false);
             let r = insert::download_async(&h, id, &never)
                 .await
-                .and_then(|b| studio_core::doc::Document::decode(&b).map_err(api::Failure::Other));
+                .and_then(|b| studio_server::doc::Document::decode(&b).map_err(api::Failure::Other));
             Some(Msg::PreviewModel { id, result: r })
         });
     }

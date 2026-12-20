@@ -27,8 +27,8 @@ snapshot_inputs! {
     network_ping: f64, player_pings: HashMap<Ref, f32>, signal_mode: signal_timing::SignalMode, has_peer: bool,
     velocities: rustc_hash::FxHashMap<Ref, Vec3>, keys_down: HashSet<String>,
     humanoid_states: HashMap<Ref, &'static str>, states_disabled: HashMap<Ref, HashSet<String>>,
-    groups: studio_core::collision_groups::Shared, core_gui_off: HashSet<String>,
+    groups: studio_server::collision_groups::Shared, core_gui_off: HashSet<String>,
     topbar_off: bool, topbar_inset: Option<LRect>,
     desc_rig: HashMap<Ref, bool>, persistent_players: HashMap<Ref, HashSet<Ref>>,
-    destroyed: HashSet<Ref>, core_scripts: studio_core::core_scripts::Installed,
+    destroyed: HashSet<Ref>, core_scripts: studio_server::core_scripts::Installed,
 }

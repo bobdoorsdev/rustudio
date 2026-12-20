@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
 use egui::{Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
@@ -24,7 +24,7 @@ use egui::{Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use studio_account::cloud::fan_out;
 use studio_account::cloud::GroupInfo;
 use studio_account::{parse_place_ref, CloudApi, CreatorKind, Experience, ExperienceSource};
-use studio_core::time::Instant;
+use studio_server::time::Instant;
 
 use crate::app::{Editor, PendingAction};
 use crate::cloud_ui::Paged;
@@ -273,7 +273,7 @@ const THUMB_H: f32 = 112.0;
 const GAP: f32 = 16.0;
 
 impl StartPage {
-    fn api(ed_client: Option<studio_core::assets::SharedClient>, ep: studio_account::Endpoints) -> Option<CloudApi> {
+    fn api(ed_client: Option<studio_server::assets::SharedClient>, ep: studio_account::Endpoints) -> Option<CloudApi> {
         let session = {
             let g = ed_client.as_ref()?.lock().ok()?;
             g.as_ref()?.session.downloader()
@@ -284,7 +284,7 @@ impl StartPage {
     #[cfg(not(target_arch = "wasm32"))]
     fn spawn(
         &mut self,
-        client: Option<studio_core::assets::SharedClient>,
+        client: Option<studio_server::assets::SharedClient>,
         ep: studio_account::Endpoints,
         f: impl FnOnce(Option<CloudApi>, &Sender<Msg>) + Send + 'static,
     ) {
@@ -444,7 +444,7 @@ impl Editor {
         self.start.open_log_cursor = None;
     }
 
-    fn start_client(&self) -> (Option<studio_core::assets::SharedClient>, studio_account::Endpoints) {
+    fn start_client(&self) -> (Option<studio_server::assets::SharedClient>, studio_account::Endpoints) {
         (self.game.account.shared_client(), self.cloud.endpoints.clone())
     }
 
@@ -724,7 +724,7 @@ impl Editor {
     fn start_finish_custom(&mut self) {
         let Some((key, name, r)) = self.start.opened_custom.take() else { return };
         self.start.opening = None;
-        match r.and_then(|b| studio_core::doc::Document::from_place_bytes(&b, name.clone())) {
+        match r.and_then(|b| studio_server::doc::Document::from_place_bytes(&b, name.clone())) {
             Ok(doc) => {
                 self.set_document(doc);
                 self.start.preview_capture = Some((PreviewTarget::Template(key), self.game.doc.id, Instant::now()));
@@ -770,7 +770,7 @@ impl Editor {
                 && self.game.viewport_rect.is_positive()
                 && !self.place_loading()
                 && self.game.draw_cache.waiting.is_empty()
-                && studio_core::assets::content_queue_size() == 0
+                && studio_server::assets::content_queue_size() == 0
                 && !self.game.assets.busy()
                 && !self.game.textures.decoding();
             if !settled {
@@ -869,7 +869,7 @@ impl Editor {
             if let Some(err) = self.game.log[start..]
                 .iter()
                 .rev()
-                .find(|l| l.level == studio_core::log::Level::Error)
+                .find(|l| l.level == studio_server::log::Level::Error)
             {
                 self.start.open_error = Some(err.text.clone());
                 self.start.open_log_cursor = Some(self.game.log.len());
@@ -928,7 +928,7 @@ impl Editor {
         let screen = ctx.content_rect();
         let insets = crate::android_bridge::safe_insets_for(&ctx);
         let ime_h = crate::android_bridge::ime_height_for(&ctx);
-        let touch = cfg!(any(target_os = "android", target_os = "ios")) || studio_core::studio_settings::mobile_ui();
+        let touch = cfg!(any(target_os = "android", target_os = "ios")) || studio_server::studio_settings::mobile_ui();
         let narrow = screen.width() < 680.0;
 
         if touch || narrow {
@@ -2279,8 +2279,8 @@ pub(super) fn creator(e: &Experience) -> String {
 }
 
 pub(super) fn unix_now() -> u64 {
-    studio_core::time::SystemTime::now()
-        .duration_since(studio_core::time::UNIX_EPOCH)
+    studio_server::time::SystemTime::now()
+        .duration_since(studio_server::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
@@ -2323,7 +2323,7 @@ struct CardSize {
 /// keep the exact `CARD_W = 176`, `THUMB_H = 112`, `GAP = 16` geometry; narrow
 /// phone widths scale cards cleanly to 2 balanced columns edge-to-edge.
 fn grid_metrics(ui: &egui::Ui) -> (usize, CardSize) {
-    let touch = cfg!(target_os = "android") || studio_core::studio_settings::mobile_ui();
+    let touch = cfg!(target_os = "android") || studio_server::studio_settings::mobile_ui();
     let title_pt = if touch { 15.0 } else { 13.5 };
     let sub_pt = if touch { 12.5 } else { 11.5 };
     let footer_h = if touch { 54.0 } else { 50.0 };
@@ -2538,7 +2538,7 @@ mod tests {
     use super::*;
 
     use super::templates::{self, TemplateInfo};
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     fn info(place_id: u64) -> TemplateInfo {
         templates::measured().into_iter().find(|t| t.place_id == place_id).unwrap()
@@ -2805,10 +2805,10 @@ mod tests {
         let names: Vec<_> = d.dom.get_by_ref(ws).unwrap().children().iter().map(|r| d.dom.get_by_ref(*r).unwrap().name.clone()).collect();
         assert_eq!(names, ["Camera", "Terrain"]);
         // Studio's ground: solid Grass, voxels x/z -256..255, y -14..1.
-        let v = studio_core::terrain::Voxels::from_dom(&d.dom).unwrap().unwrap();
+        let v = studio_server::terrain::Voxels::from_dom(&d.dom).unwrap().unwrap();
         assert_eq!(v.bounds(), Some(([-256, -14, -256], [255, 1, 255])));
         assert_eq!(v.count(), 512 * 16 * 512);
-        let grass = studio_core::terrain::material_index("Grass").unwrap();
+        let grass = studio_server::terrain::material_index("Grass").unwrap();
         for p in [[-256, -14, -256], [255, 1, 255], [0, 1, 0], [100, -7, -200]] {
             assert_eq!(v.get_raw(p), (grass, 255, 0), "{p:?}");
         }

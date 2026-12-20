@@ -3,7 +3,7 @@
 //! searches per place, newest first, removing exact duplicates.
 use super::*;
 use egui::{vec2, Align2, FontId, Id, Key, Ui};
-use studio_core::{doc::db, studio_settings as settings};
+use studio_server::{doc::db, studio_settings as settings};
 use studio_engine::ti;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

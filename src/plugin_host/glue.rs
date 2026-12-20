@@ -5,12 +5,12 @@
 use std::path::PathBuf;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
-use studio_core::ios_dialog as rfd;
+use studio_server::ios_dialog as rfd;
 
 use crate::app::{Editor, Level};
 use crate::file_dialog::{Kind, Purpose};
 use crate::plugin_host::native::{NativeHostCtx, NativePluginRequest, NativeViewportCtx};
-use studio_render::render::LineVertex;
+use studio_renderer::render::LineVertex;
 
 impl Editor {
     /// Registers Studio's default suite of modular native Rust plugins into
@@ -18,7 +18,7 @@ impl Editor {
     /// against `self.builtin_tools` (loading persisted Built-in Suite prefs in
     /// interactive runs).
     pub fn init_native_plugin_suite(&mut self) {
-        if self.harness.plain() && !studio_core::deterministic() {
+        if self.harness.plain() && !studio_server::deterministic() {
             self.plugins
                 .native_mut()
                 .attach_prefs_file(super::native::SuitePrefs::default_path());
@@ -84,7 +84,7 @@ impl Editor {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         let _ = std::fs::create_dir_all(&dir);
-                        let _ = studio_core::platform::open_path(&dir);
+                        let _ = studio_server::platform::open_path(&dir);
                     }
                     #[cfg(target_arch = "wasm32")]
                     let _ = dir;
@@ -851,9 +851,9 @@ impl Editor {
             if self.harness.no_plugins {
                 self.plugins.set_enabled(false);
             } else {
-                self.builtin_tools = studio_core::studio_settings::BuiltinToolChoices::from_settings();
+                self.builtin_tools = studio_server::studio_settings::BuiltinToolChoices::from_settings();
                 self.sync_native_builtins();
-                if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::Draggers)
+                if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::Draggers)
                     && matches!(
                         self.tool,
                         crate::app::Tool::Select | crate::app::Tool::Move | crate::app::Tool::Scale | crate::app::Tool::Rotate
@@ -864,7 +864,7 @@ impl Editor {
                 let _ = self.plugins.load_bundled_suite();
                 if self.builtin_tools.plugins_enabled {
                     let _ = self.plugins.load_builtins_with_choices(self.builtin_tools);
-                    if self.builtin_tools.use_roblox(studio_core::studio_settings::BuiltinTool::ViewSelector) {
+                    if self.builtin_tools.use_roblox(studio_server::studio_settings::BuiltinTool::ViewSelector) {
                         self.plugins.wake_plugin_by_name("ViewSelector");
                     }
                 }
@@ -934,7 +934,7 @@ impl Editor {
                 .any(|(_, a)| matches!(a, crate::app::HarnessAction::UiAction(n) if n.starts_with("plugin-prompt:")));
         super::permissions::set_auto_deny(self.harness.run.no_ui && !answers);
         let rendering = self.game.play.is_none();
-        let realtime = self.game.fixed_dt.is_none() && !studio_core::sim_clock::on();
+        let realtime = self.game.fixed_dt.is_none() && !studio_server::sim_clock::on();
         let mut cam_sent = ui_flush.cam_sent;
         let pre = |rt: &studio_engine::runtime::Runtime| {
             super::widgets_ui::apply_plugin_ui_flush(rt, ui_flush, &mut cam_sent);
@@ -942,7 +942,7 @@ impl Editor {
         match self.game.play_saved_doc_mut() {
             Some(doc) => {
                 // (Play holds the edit document meanwhile.)
-                let doc: *mut studio_core::doc::Document = doc;
+                let doc: *mut studio_server::doc::Document = doc;
                 // SAFETY: `doc` lives in self.game.play, which plugin_tick
                 // doesn't touch while the host runs.
                 self.plugins.tick_with_pre(unsafe { &mut *doc }, dt, rendering, realtime, pre);
@@ -1017,7 +1017,7 @@ impl Editor {
 
     /// The profiler's Scripts tab asked to open a script at a line.
     fn profiler_open_requests(&mut self) {
-        let Some(req) = studio_profiler_ui::scripts::take_open_request() else { return };
+        let Some(req) = studio_profiler::scripts::take_open_request() else { return };
         let doc = &self.game.doc;
         let Some(script) = profiler_script_ref(doc, &req.script) else {
             self.push_log(Level::Warn, format!("Profiler: can't find {} in this place to open it", req.script));
@@ -1178,9 +1178,9 @@ fn bundled_suite_description(id: &str, path: &std::path::Path) -> String {
 /// `choices` routes that tool to Roblox's `.rbxm` plugin.
 fn roblox_capability_target(
     cap: &str,
-    choices: studio_core::studio_settings::BuiltinToolChoices,
+    choices: studio_server::studio_settings::BuiltinToolChoices,
 ) -> Option<(&'static str, Option<&'static str>, Option<&'static str>)> {
-    use studio_core::studio_settings::BuiltinTool;
+    use studio_server::studio_settings::BuiltinTool;
     match cap {
         "clip_editor" if choices.use_roblox(BuiltinTool::AnimationEditor) => {
             Some(("AnimationClipEditor", Some("Animations"), Some("Animation Editor")))
@@ -1219,7 +1219,7 @@ fn roblox_capability_target(
 /// A profiled script's full name in `doc`: the path itself, else where Play
 /// copied it from (PlayerScripts, PlayerGui, Backpack and character scripts
 /// come from the Starter containers).
-fn profiler_script_ref(doc: &studio_core::doc::Document, full: &str) -> Option<rbx_dom_weak::types::Ref> {
+fn profiler_script_ref(doc: &studio_server::doc::Document, full: &str) -> Option<rbx_dom_weak::types::Ref> {
     let walk = |path: &[&str]| -> Option<rbx_dom_weak::types::Ref> {
         let mut cur = doc.dom.root_ref();
         for name in path {
@@ -1250,7 +1250,7 @@ mod profiler_open_tests {
 
     #[test]
     fn play_copies_map_back_to_their_starter_scripts() {
-        let mut d = studio_core::doc::Document::new_place();
+        let mut d = studio_server::doc::Document::new_place();
         let root = d.dom.root_ref();
         let sss = d.find_child(root, "ServerScriptService").unwrap();
         let npc = d.dom.insert(sss, InstanceBuilder::new("Script").with_name("NPC"));

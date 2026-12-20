@@ -12,7 +12,7 @@ use std::ops::Range;
 
 use rbx_dom_weak::types::Ref;
 use rbx_dom_weak::WeakDom;
-use studio_core::api::{self, Api};
+use studio_server::api::{self, Api};
 use studio_engine::runtime::{self, DiagSeverity, ScriptDiag};
 
 use super::{tokenize, Tok};
@@ -2520,7 +2520,7 @@ end
             }
         }
         studio_engine::runtime::luau_flags();
-        let prev = studio_core::beta::enabled(&studio_core::beta::LUAU_EXPORT_CYCLIC);
+        let prev = studio_server::beta::enabled(&studio_server::beta::LUAU_EXPORT_CYCLIC);
         let _ = mlua::Lua::set_fflag("LuauExportValueSyntax", true);
         let _guard = FlagGuard(prev);
 

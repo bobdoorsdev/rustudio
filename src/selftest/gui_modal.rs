@@ -8,7 +8,7 @@ use egui::Event;
 
 use super::{SelfTest, Step};
 use crate::app::Editor;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 use studio_engine::runtime::Side;
 
 #[derive(Default)]

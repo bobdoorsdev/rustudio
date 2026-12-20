@@ -12,7 +12,7 @@ use studio::autosave::{
     write_autosave_snapshot, AutoSaveState, RecoveryMeta,
 };
 use studio::studio_settings;
-use studio_core::doc::Document;
+use studio_server::doc::Document;
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -231,8 +231,8 @@ fn clean_exit_and_document_close_remove_adopted_recovery_files() {
     assert!(!mp.exists());
 
     // Process liveness sanity checks.
-    assert!(studio_core::platform::process_alive(std::process::id()));
-    assert!(!studio_core::platform::process_alive(0));
+    assert!(studio_server::platform::process_alive(std::process::id()));
+    assert!(!studio_server::platform::process_alive(0));
 
     let _ = std::fs::remove_dir_all(&dir);
 }

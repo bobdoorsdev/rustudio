@@ -5,13 +5,13 @@
 //! client changes stay on the client.
 
 use std::collections::{HashMap, VecDeque};
-use studio_core::time::{Duration, Instant};
+use studio_server::time::{Duration, Instant};
 
 use rbx_dom_weak::types::{Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder, Ustr, WeakDom};
 
-use studio_core::apply_budget::ApplyBudget;
-use studio_core::doc::Document;
+use studio_server::apply_budget::ApplyBudget;
+use studio_server::doc::Document;
 use crate::runtime::{RemoteMsg, RepOp, Runtime};
 use crate::replicate_streaming::{self, Streaming};
 
@@ -103,7 +103,7 @@ pub fn replicated_service(class: &str) -> bool {
 fn is_not_replicated_prop(class: &str, prop: &str) -> bool {
     NOT_REPLICATED_PROPS
         .iter()
-        .any(|(base, p)| *p == prop && (*base == class || studio_core::doc::is_a(class, base)))
+        .any(|(base, p)| *p == prop && (*base == class || studio_server::doc::is_a(class, base)))
 }
 
 // ---------------------------------------------------------- CFrame wire encoding
@@ -234,15 +234,15 @@ pub fn replicated_cframe(cf: &rbx_dom_weak::types::CFrame, attribute: bool) -> r
 fn wire_prop_variant(class: &str, prop: &str, v: Variant) -> Variant {
     match v {
         Variant::CFrame(cf) => {
-            use studio_core::math::{cf32, Xform};
+            use studio_server::math::{cf32, Xform};
             let cf = replicated_cframe(&cf, false);
             let stored = if prop != "CFrame" && !matches!(prop, "C0" | "C1") {
                 None
-            } else if prop == "CFrame" && studio_core::doc::is_a(class, "Attachment") {
+            } else if prop == "CFrame" && studio_server::doc::is_a(class, "Attachment") {
                 Some(cf32::stored_attachment(Xform { pos: glam::Vec3::ZERO, rot: glam::Mat3::IDENTITY }, Xform::from_cframe(&cf)))
-            } else if prop == "CFrame" && studio_core::doc::is_a(class, "BasePart") {
+            } else if prop == "CFrame" && studio_server::doc::is_a(class, "BasePart") {
                 Some(cf32::stored_part(Xform::from_cframe(&cf)))
-            } else if prop != "CFrame" && studio_core::doc::is_a(class, "JointInstance") {
+            } else if prop != "CFrame" && studio_server::doc::is_a(class, "JointInstance") {
                 Some(cf32::stored_joint(Xform::from_cframe(&cf)))
             } else {
                 None
@@ -345,8 +345,8 @@ enum RepKey {
 /// Server ↔ client instance pairs, and the changes on their way over.
 #[derive(Default)]
 pub struct RepMap {
-    pub s2c: studio_core::RefMap,
-    pub c2s: studio_core::RefMap,
+    pub s2c: studio_server::RefMap,
+    pub c2s: studio_server::RefMap,
     /// Server `Player` ref this replication channel belongs to (`None`
     /// before the player joins or in single-client tests that don't set one).
     /// Used to filter other players' private containers (`PlayerGui`,
@@ -362,10 +362,10 @@ pub struct RepMap {
     hidden_client: rustc_hash::FxHashMap<Ref, Ref>,
     /// Previously shared instances referenced by remotes after a deletion.
     /// These ids are not in the active maps that pin instances during GC.
-    retired: studio_core::RefMap,
-    retired_client: studio_core::RefMap,
+    retired: studio_server::RefMap,
+    retired_client: studio_server::RefMap,
     /// Reliable calls already in flight may target a newly detached remote.
-    detached_events: studio_core::RefMap,
+    detached_events: studio_server::RefMap,
     /// The server remotes with calls sent this frame, not yet delivered
     /// (set before each replication pass): a destroy of their copies only
     /// takes them out of the tree (`RepOp::Destroy` in `apply_op`).
@@ -435,7 +435,7 @@ pub struct RepMap {
     /// `handover_frame`, lane DEATH): their physics moves are not copied over.
     pub buffered: rustc_hash::FxHashSet<Ref>,
     /// The apply budget (Roblox's client packet budget,
-    /// `studio_core::apply_budget`); whether frames are budgeted (a
+    /// `studio_server::apply_budget`); whether frames are budgeted (a
     /// realtime run calls `begin_frame`); this frame's time until its step
     /// starts; the step's allowance once it has; this frame's replication
     /// time and items.
@@ -1114,7 +1114,7 @@ fn builder_of(dom: &WeakDom, r: Ref, streaming: bool) -> Option<InstanceBuilder>
                 props.insert(*key, value.clone());
             }
         }
-        props.insert(ustr("SmoothGrid"), Variant::BinaryString(studio_core::terrain::Voxels::empty().encode().into()));
+        props.insert(ustr("SmoothGrid"), Variant::BinaryString(studio_server::terrain::Voxels::empty().encode().into()));
         props
     } else {
         i.properties.clone()
@@ -1875,11 +1875,11 @@ pub fn update_streaming_batched(
     let time = world.time;
     state.player = player;
     {
-        let _sc = studio_core::bench::scope("rep_str_chg");
+        let _sc = studio_server::bench::scope("rep_str_chg");
         state.changed_batched(server, batch_id, ops);
     }
     let changed = {
-        let _sc = studio_core::bench::scope("rep_str_step");
+        let _sc = studio_server::bench::scope("rep_str_step");
         state.step(server, time, requests, &map.s2c, physics, Some((world.d(), &map.c2s)))
     };
     drop(world);
@@ -1910,7 +1910,7 @@ pub fn update_streaming_batched(
             }
         }
         let (urgent, normal) = {
-            let _sc = studio_core::bench::scope("rep_str_arr");
+            let _sc = studio_server::bench::scope("rep_str_arr");
             map.streaming
                 .as_mut()
                 .unwrap()
@@ -2190,7 +2190,7 @@ fn drain_live_lane(
             break;
         }
         if matches!(p.kind, PendingKind::Op(RepOp::Moved(_))) {
-            let _sc = studio_core::bench::scope("rep_moved");
+            let _sc = studio_server::bench::scope("rep_moved");
             let mut world = client.world_mut();
             // Consecutive physics updates have no property callbacks. Keep
             // their place in the ordered queue and reuse one document borrow.
@@ -2249,18 +2249,18 @@ fn drain_live_lane(
                 }
             }
             crate::runtime::domains::services::perf::net(true, true, net_bytes);
-            studio_core::bench::add("rep_moved_parts", 0.0, u64::from(map.frame_items - before));
+            studio_server::bench::add("rep_moved_parts", 0.0, u64::from(map.frame_items - before));
             continue;
         }
         let p = map.queue.pop_front().unwrap();
         map.frame_items += 1;
-        let _sc = studio_core::bench::scope(match &p.kind {
+        let _sc = studio_server::bench::scope(match &p.kind {
             PendingKind::Op(RepOp::Parent(_) | RepOp::ParentTo(..)) | PendingKind::StreamArrive(_) => "rep_parent",
             PendingKind::Op(RepOp::Destroy(_)) => "rep_destroy",
             PendingKind::Op(_) => "rep_prop",
             PendingKind::Attach { .. } => "rep_attach",
         });
-        let traced = studio_core::load_trace::on().then(|| (Instant::now(), match &p.kind {
+        let traced = studio_server::load_trace::on().then(|| (Instant::now(), match &p.kind {
             PendingKind::Op(RepOp::Parent(r) | RepOp::ParentTo(r, ..) | RepOp::Destroy(r))
             | PendingKind::StreamArrive(r) => *r,
             PendingKind::Attach { s, .. } => *s,
@@ -2296,7 +2296,7 @@ fn drain_live_lane(
         // STUDIO_LOAD_TRACE: which instance a slow structural op was.
         if let Some((t0, r)) = traced.filter(|(t0, _)| t0.elapsed().as_secs_f64() > 0.02) {
             let (class, name) = server.dom.get_by_ref(r).map(|i| (i.class.to_string(), i.name.clone())).unwrap_or_default();
-            studio_core::load_trace::mark(&format!(
+            studio_server::load_trace::mark(&format!(
                 "slow rep op {:.1} ms: {class} {name:?} under {:?}, {} below",
                 t0.elapsed().as_secs_f64() * 1000.0,
                 server.dom.get_by_ref(r).and_then(|i| server.dom.get_by_ref(i.parent())).map(|p| p.name.clone()),
@@ -2361,13 +2361,13 @@ fn drain_stream_lane(
                 }
                 map.frame_items += 1;
                 lane_work += 1;
-                let _sc = studio_core::bench::scope("rep_parent");
+                let _sc = studio_server::bench::scope("rep_parent");
                 apply_stream_arrival(server, client, map, r, p.seq, budgeted, lane, created);
             }
             PendingKind::Attach { s, next } => {
                 map.frame_items += 1;
                 lane_work += 1;
-                let _sc = studio_core::bench::scope("rep_attach");
+                let _sc = studio_server::bench::scope("rep_attach");
                 let over = |m: &RepMap| over_lane(m, lane_work);
                 attach(server, client, map, s, next, p.seq, lane, &over, created);
             }
@@ -2425,7 +2425,7 @@ fn seat_occupants(client: &Runtime, created: &[Ref]) {
             .iter()
             .filter_map(|&c| {
                 let i = d.dom.get_by_ref(c)?;
-                if i.name != "SeatWeld" || !studio_core::doc::is_a(&i.class, "Weld") {
+                if i.name != "SeatWeld" || !studio_server::doc::is_a(&i.class, "Weld") {
                     return None;
                 }
                 let seat = i.parent();
@@ -2505,7 +2505,7 @@ fn arrive(
     let own_grip = server
         .dom
         .get_by_ref(r)
-        .filter(|i| i.name == "RightGrip" && studio_core::doc::is_a(&i.class, "Weld"))
+        .filter(|i| i.name == "RightGrip" && studio_server::doc::is_a(&i.class, "Weld"))
         .and_then(|si| {
             let sp1 = match si.properties.get(&ustr("Part1")) {
                 Some(Variant::Ref(p1)) => map.s2c.get(p1).copied(),
@@ -2517,7 +2517,7 @@ fn arrive(
                 !map.c2s.contains_key(k)
                     && d.dom.get_by_ref(*k).is_some_and(|ci| {
                         ci.name == "RightGrip"
-                            && studio_core::doc::is_a(&ci.class, "Weld")
+                            && studio_server::doc::is_a(&ci.class, "Weld")
                             && sp1.is_none_or(|cp1| {
                                 matches!(ci.properties.get(&ustr("Part1")), Some(Variant::Ref(p)) if *p == cp1)
                             })
@@ -2542,7 +2542,7 @@ fn arrive(
     let big = !whole && !atomic && !parked && server.dom.descendants_of(r).nth(PIECE).is_some();
     let first_created = created.len();
     let (copy, attached) = {
-        let _s = studio_core::bench::scope("rp_copy");
+        let _s = studio_server::bench::scope("rp_copy");
         let Some(mut w) = client.world_mut() else {
             return false;
         };
@@ -2562,7 +2562,7 @@ fn arrive(
             && direct_parent
             && is_passive_stream_subtree(&server.dom, r);
         let copy = {
-            let _sc = studio_core::bench::scope("rep_arr_copy");
+            let _sc = studio_server::bench::scope("rep_arr_copy");
             if big {
                 builder_of(&server.dom, r, map.streaming()).map(|b| {
                     let c = w.dm().dom.insert(Ref::none(), b);
@@ -2577,7 +2577,7 @@ fn arrive(
         };
         let new_refs = &created[first_created..];
         {
-            let _sc = studio_core::bench::scope("rep_arr_remap");
+            let _sc = studio_server::bench::scope("rep_arr_remap");
             remap_refs(Some(server), &mut w.dm().dom, new_refs, map);
         }
         w.structure_changed = true;
@@ -2587,7 +2587,7 @@ fn arrive(
             // every newly inserted BasePart in the spatial grid.
             for &part in new_refs {
                 if w.d().dom.get_by_ref(part).is_some_and(|i| {
-                    i.class != "Terrain" && studio_core::doc::is_a(&i.class, "BasePart")
+                    i.class != "Terrain" && studio_server::doc::is_a(&i.class, "BasePart")
                 }) {
                     crate::spatial_grid::on_streamed_leaf(&client.lua, w.d(), part);
                 }
@@ -2604,11 +2604,11 @@ fn arrive(
     };
     if let Some(c) = copy {
         if attached {
-            let _sc = studio_core::bench::scope("rep_arr_notify");
+            let _sc = studio_server::bench::scope("rep_arr_notify");
             let descendants = created[first_created..].to_vec();
             client.notify_parent(c, Ref::none(), cp, descendants);
         } else {
-            let _sc = studio_core::bench::scope("rep_arr_parent");
+            let _sc = studio_server::bench::scope("rep_arr_parent");
             client.apply_parent_replicated(c, cp);
         }
     }
@@ -2631,7 +2631,7 @@ fn is_passive_stream_subtree(dom: &rbx_dom_weak::WeakDom, r: Ref) -> bool {
     let has_custom_cg = |inst: &rbx_dom_weak::Instance| {
         matches!(
             inst.properties.get(&cg_key),
-            Some(Variant::String(s)) if !s.is_empty() && s != studio_core::collision_groups::DEFAULT
+            Some(Variant::String(s)) if !s.is_empty() && s != studio_server::collision_groups::DEFAULT
         )
     };
     let is_passive_leaf = |class: &str| {
@@ -2662,7 +2662,7 @@ fn is_passive_stream_subtree(dom: &rbx_dom_weak::WeakDom, r: Ref) -> bool {
     };
     let Some(root) = dom.get_by_ref(r) else { return false };
     let root_cls = root.class.as_str();
-    let root_is_part = root_cls != "Terrain" && studio_core::doc::is_a(root_cls, "BasePart");
+    let root_is_part = root_cls != "Terrain" && studio_server::doc::is_a(root_cls, "BasePart");
     if root_is_part {
         if has_custom_cg(root) {
             return false;
@@ -2692,7 +2692,7 @@ fn is_passive_stream_subtree(dom: &rbx_dom_weak::WeakDom, r: Ref) -> bool {
         let cls = inst.class.as_str();
         if matches!(cls, "Folder" | "Model") {
             stack.extend_from_slice(inst.children());
-        } else if cls != "Terrain" && studio_core::doc::is_a(cls, "BasePart") {
+        } else if cls != "Terrain" && studio_server::doc::is_a(cls, "BasePart") {
             if has_custom_cg(inst) {
                 return false;
             }
@@ -3260,7 +3260,7 @@ fn apply_parent_op(
             if client.world_mut().is_some_and(|w| w.d().dom.get_by_ref(c).is_some_and(|i| i.parent() == cp)) {
                 return;
             }
-            let _sc = studio_core::bench::scope("rep_reparent");
+            let _sc = studio_server::bench::scope("rep_reparent");
             crate::runtime::domains::services::perf::net(true, false, 10);
             client.apply_parent_replicated(c, cp)
         }
@@ -3353,7 +3353,7 @@ fn apply_parent_op(
 /// which the client made itself (no server instance is paired with it).
 fn own_grip(server: &Document, client: &Runtime, map: &RepMap, r: Ref, cp: Ref) -> Option<Ref> {
     let si = server.dom.get_by_ref(r)?;
-    if si.name != "RightGrip" || !studio_core::doc::is_a(&si.class, "Weld") {
+    if si.name != "RightGrip" || !studio_server::doc::is_a(&si.class, "Weld") {
         return None;
     }
     let Some(Variant::Ref(handle)) = si.properties.get(&ustr("Part1")) else { return None };
@@ -3364,7 +3364,7 @@ fn own_grip(server: &Document, client: &Runtime, map: &RepMap, r: Ref, cp: Ref) 
         !map.c2s.contains_key(&c)
             && d.dom.get_by_ref(c).is_some_and(|i| {
                 i.name == "RightGrip"
-                    && studio_core::doc::is_a(&i.class, "Weld")
+                    && studio_server::doc::is_a(&i.class, "Weld")
                     && matches!(i.properties.get(&ustr("Part1")), Some(Variant::Ref(p)) if *p == handle)
             })
     })
@@ -3906,9 +3906,9 @@ mod tests {
               p.Parent = m prev = p end\n\
             m.Parent = workspace").exec().unwrap();
         let mut o = ops(&s);
-        studio_core::bench::take_sections();
+        studio_server::bench::take_sections();
         drain_weld_map(&s, &c, &mut map, &mut o);
-        let walked: f64 = studio_core::bench::take_sections().iter().filter(|e| e.0 == "count: jp_walked").map(|e| e.1).sum();
+        let walked: f64 = studio_server::bench::take_sections().iter().filter(|e| e.0 == "count: jp_walked").map(|e| e.1).sum();
         assert!(walked <= 2.0 * 3001.0, "{walked} parts walked to pose a 3001-part map");
         let last: String = c.lua.load("return tostring(workspace.Map.P3000.Position) .. ' ' .. workspace.Map.P3000.AssemblyRootPart.Name").eval().unwrap();
         assert_eq!(last, "3000, 0, 0 Base");
@@ -3932,9 +3932,9 @@ mod tests {
               p.Parent = m prev2 = prev1 prev1 = p end\n\
             m.Parent = workspace").exec().unwrap();
         let mut o = ops(&s);
-        studio_core::bench::take_sections();
+        studio_server::bench::take_sections();
         drain_weld_map(&s, &c, &mut map, &mut o);
-        let walked: f64 = studio_core::bench::take_sections().iter().filter(|e| e.0 == "count: jp_walked").map(|e| e.1).sum();
+        let walked: f64 = studio_server::bench::take_sections().iter().filter(|e| e.0 == "count: jp_walked").map(|e| e.1).sum();
         assert!(walked < 10_000.0, "{walked} parts walked to pose a 3001-part two-sided map");
         let last: String = c.lua.load("return tostring(workspace.Map.P3000.Position) .. ' ' .. workspace.Map.P3000.AssemblyRootPart.Name").eval().unwrap();
         assert_eq!(last, "3000, 0, 0 Base");
@@ -3974,9 +3974,9 @@ mod tests {
               if i > 1 then local w2 = Instance.new('Weld') w2.Part0 = m.Base w2.Part1 = p w2.C0 = m.Base.CFrame:Inverse() * p.CFrame w2.Parent = p end\n\
               prev = p end").exec().unwrap();
         let mut o = ops(&s);
-        studio_core::bench::take_sections();
+        studio_server::bench::take_sections();
         drain_weld_map(&s, &c, &mut map, &mut o);
-        let walked: f64 = studio_core::bench::take_sections().iter().filter(|e| e.0 == "count: jp_walked").map(|e| e.1).sum();
+        let walked: f64 = studio_server::bench::take_sections().iter().filter(|e| e.0 == "count: jp_walked").map(|e| e.1).sum();
         assert_eq!(walked, 0.0, "{walked} parts walked for already-posed welds");
         let root: String = c.lua.load("return workspace.Map.P400.AssemblyRootPart.Name").eval().unwrap();
         assert_eq!(root, "Base");
@@ -4107,7 +4107,7 @@ mod tests {
 
     #[test]
     fn streaming_server_terrain_is_private_until_delivery_and_handles_clear() {
-        use studio_core::{terrain::Voxels, terrain_store};
+        use studio_server::{terrain::Voxels, terrain_store};
         let (s, c, mut map, player) = streaming_probe("opportunistic");
         let fill = |material: &str| {
             s.lua.load(format!(r#"
@@ -4148,7 +4148,7 @@ mod tests {
 
     #[test]
     fn streaming_join_only_filters_terrain_once() {
-        use studio_core::terrain::Voxels;
+        use studio_server::terrain::Voxels;
         let (s, _, _, player) = streaming_probe("opportunistic");
         s.lua.load(r#"
             workspace.Terrain:FillBlock(CFrame.new(1024,46,0), Vector3.new(8,8,8), Enum.Material.Grass)
@@ -5423,7 +5423,7 @@ mod tests {
     #[test]
     fn a_legacy_union_resolves_its_csg_dictionary_mesh_on_the_client() {
         const KEY: &str = "CSGK62b5db54ca4f52fce1ca958f91edfb5c";
-        // A 1-triangle SolidMesh (version 0), as in studio-core's
+        // A 1-triangle SolidMesh (version 0), as in studio-server's
         // union_mesh_ignores_orphan_csgk_key_and_resolves_csg_dictionary.
         let mut blob = Vec::new();
         blob.extend_from_slice(b"SolidMesh");
@@ -5461,9 +5461,9 @@ mod tests {
         );
         sd.mark_tree(dict);
         sd.mark_tree(u);
-        assert!(studio_core::mesh::union_mesh(&sd, u).is_some(), "server");
+        assert!(studio_server::mesh::union_mesh(&sd, u).is_some(), "server");
         let (cd, map) = initial_client(&sd, "c".into());
-        assert!(studio_core::mesh::union_mesh(&cd, map.s2c[&u]).is_some(), "client");
+        assert!(studio_server::mesh::union_mesh(&cd, map.s2c[&u]).is_some(), "client");
     }
 
     /// A replicated property change counts toward Stats.DataSendKbps (as

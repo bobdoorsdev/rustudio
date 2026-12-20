@@ -65,13 +65,13 @@ use std::sync::OnceLock;
 
 pub use step::StudioSolver;
 
-pub use studio_core::studio_settings::SolverKind;
+pub use studio_server::studio_settings::SolverKind;
 
 /// The solver of this Play session: `STUDIO_SOLVER`, else the saved
-/// studio option, else studio (crates/studio-core/src/studio_settings.rs), re-read at each
+/// studio option, else studio (crates/studio-server/src/studio_settings.rs), re-read at each
 /// Play start.
 pub fn kind() -> SolverKind {
-    studio_core::studio_settings::solver()
+    studio_server::studio_settings::solver()
 }
 
 pub fn strict() -> bool {

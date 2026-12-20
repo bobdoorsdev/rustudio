@@ -392,7 +392,7 @@ fn side_name(lua: &Lua) -> mlua::Result<&'static str> {
 
 fn deprecated_persistence(lua: &Lua) -> mlua::Result<()> {
     world(lua)?.output.push((
-        studio_core::log::Level::Warn,
+        studio_server::log::Level::Warn,
         "DataPersistence is deprecated, please use DataStoreService instead.".into(),
     ));
     Ok(())
@@ -413,7 +413,7 @@ pub fn call(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> Option<mlua:
         return None;
     }
     let class = inst_meta(lua, this).map(|m| m.0).unwrap_or_default();
-    if !METHODS.iter().any(|(m, b)| *m == name && studio_core::doc::is_a(&class, b)) {
+    if !METHODS.iter().any(|(m, b)| *m == name && studio_server::doc::is_a(&class, b)) {
         return None;
     }
     Some(call_inner(lua, name, this, args))
@@ -426,7 +426,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Resu
             // left Workspace before the server removes its focus.
             let mut w = world(lua)?;
             let part = opt_inst(&arg(args, 1))
-                .filter(|&p| w.d().class_of(p).is_some_and(|c| studio_core::doc::is_a(&c, "BasePart")))
+                .filter(|&p| w.d().class_of(p).is_some_and(|c| studio_server::doc::is_a(&c, "BasePart")))
                 .ok_or_else(|| rt_err("Invalid replication focus"))?;
             if !crate::replicate_streaming::enabled(w.d()) {
                 return Err(rt_err(format!("Workspace.StreamingEnabled is false, cannot {name}")));
@@ -449,7 +449,7 @@ fn call_inner(lua: &Lua, name: &str, this: Ref, args: &MultiValue) -> mlua::Resu
             if changed {
                 w.record(RepOp::ReplicationFocus(this, part, add));
             } else {
-                use studio_core::log::Level;
+                use studio_server::log::Level;
                 let path = w.full_name(part);
                 w.output.push(if add {
                     (Level::Warn, format!("Replication Focus for part {path} already exists; No additional focus added"))
@@ -986,7 +986,7 @@ fn character_appearance_model(lua: &Lua, uid: u64) -> mlua::Result<Ref> {
     ];
     let mut loose_r15_folder: Option<Ref> = None;
     for (kind, bytes) in fetched_assets {
-        let Ok(mut tmp) = studio_core::doc::Document::decode(&bytes) else {
+        let Ok(mut tmp) = studio_server::doc::Document::decode(&bytes) else {
             continue;
         };
         let top = tmp.root().children().to_vec();
@@ -1620,7 +1620,7 @@ pub fn write_acts(class: &str, key: &str) -> bool {
     )
 }
 
-fn team_brick_color(d: &studio_core::doc::Document, r: Ref) -> Option<rbx_dom_weak::types::BrickColor> {
+fn team_brick_color(d: &studio_server::doc::Document, r: Ref) -> Option<rbx_dom_weak::types::BrickColor> {
     match d.prop(r, "TeamColor") {
         Some(Variant::BrickColor(bc)) => Some(bc),
         Some(Variant::Int32(n)) => rbx_dom_weak::types::BrickColor::from_number(n as u16),
@@ -1630,13 +1630,13 @@ fn team_brick_color(d: &studio_core::doc::Document, r: Ref) -> Option<rbx_dom_we
 }
 
 /// A service by its class among the DataModel's children.
-fn service_of(d: &studio_core::doc::Document, class: &str) -> Option<Ref> {
+fn service_of(d: &studio_server::doc::Document, class: &str) -> Option<Ref> {
     let root = d.dom.root_ref();
     d.dom.get_by_ref(root)?.children().iter().copied().find(|c| d.class_of(*c).is_some_and(|k| k == class))
 }
 
 /// The first Team in Teams with that colour [verified: matches Roblox].
-fn find_team_by_color(d: &studio_core::doc::Document, bc: rbx_dom_weak::types::BrickColor) -> Option<Ref> {
+fn find_team_by_color(d: &studio_server::doc::Document, bc: rbx_dom_weak::types::BrickColor) -> Option<Ref> {
     let inst = d.dom.get_by_ref(service_of(d, "Teams")?)?;
     inst.children().iter().copied().find(|c| {
         d.class_of(*c).is_some_and(|k| k == "Team") && team_brick_color(d, *c) == Some(bc)
@@ -1645,7 +1645,7 @@ fn find_team_by_color(d: &studio_core::doc::Document, bc: rbx_dom_weak::types::B
 
 /// Whether `player` is on `team` as `Team:GetPlayers` counts it
 /// [verified: matches Roblox]: not Neutral, same TeamColor.
-pub(crate) fn on_team(d: &studio_core::doc::Document, player: Ref, team: Ref) -> bool {
+pub(crate) fn on_team(d: &studio_server::doc::Document, player: Ref, team: Ref) -> bool {
     !matches!(d.prop(player, "Neutral"), Some(Variant::Bool(true)))
         && team_brick_color(d, player).is_some_and(|bc| team_brick_color(d, team) == Some(bc))
 }
@@ -1654,7 +1654,7 @@ pub(crate) fn on_team(d: &studio_core::doc::Document, player: Ref, team: Ref) ->
 /// Neutral, else the first Team with its TeamColor.
 /// Player.Team isn't replicated (API dump: NotReplicated); a client works
 /// it out from the TeamColor and Neutral it is sent.
-fn team_of(d: &studio_core::doc::Document, player: Ref) -> Ref {
+fn team_of(d: &studio_server::doc::Document, player: Ref) -> Ref {
     if matches!(d.prop(player, "Neutral"), Some(Variant::Bool(true))) {
         return Ref::none();
     }
@@ -1753,7 +1753,7 @@ pub(crate) fn team_link_after_parent(lua: &Lua, r: Ref, old: Ref, new_parent: Re
 /// Reads positive clothing and face asset IDs from a `HumanoidDescription`
 /// (`Shirt`, `Pants`, `GraphicTShirt`, `Face`) so async prefetch fetches them
 /// off the simulation thread before `dress_clothing_from_description` runs.
-fn desc_clothing_ids(d: &studio_core::doc::Document, desc: Ref) -> Vec<u64> {
+fn desc_clothing_ids(d: &studio_server::doc::Document, desc: Ref) -> Vec<u64> {
     let mut ids = Vec::with_capacity(4);
     for prop in ["Shirt", "Pants", "GraphicTShirt", "Face"] {
         let id = match d.prop(desc, prop) {
@@ -1852,8 +1852,8 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     r.set(
         "no_web",
         lua.create_function(|_, ()| {
-            use studio_core::mech;
-            let off = studio_core::assets::offline();
+            use studio_server::mech;
+            let off = studio_server::assets::offline();
             Ok((off.then_some(mech::NO_WEB_REQUEST_S), off.then_some(mech::NO_WEB_LOAD_APPEARANCE_FRAMES)))
         })?,
     )?;
@@ -1878,7 +1878,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 let d = w.d();
                 d.dom.get_by_ref(ch).and_then(|i| {
                     i.children().iter().copied().find(|c| {
-                        d.dom.get_by_ref(*c).is_some_and(|ci| studio_core::doc::is_a(&ci.class, "TextSource"))
+                        d.dom.get_by_ref(*c).is_some_and(|ci| studio_server::doc::is_a(&ci.class, "TextSource"))
                             && match d.prop(*c, "UserId") {
                                 Some(Variant::Int64(n)) => n as f64 == uid,
                                 Some(Variant::Int32(n)) => n as f64 == uid,
@@ -1908,7 +1908,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                     let d = w.d();
                     d.dom
                         .descendants_of(root)
-                        .filter(|i| i.referent() != root && studio_core::doc::is_a(&i.class, "TextChannel"))
+                        .filter(|i| i.referent() != root && studio_server::doc::is_a(&i.class, "TextChannel"))
                         .map(|i| i.referent())
                         .collect()
                 }
@@ -1944,7 +1944,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
             }
             world(lua)?.kicks.push((pref, msg.clone()));
             world(lua)?.output.push((
-                studio_core::log::Level::Info,
+                studio_server::log::Level::Info,
                 if msg.is_empty() {
                     "You have been kicked by this experience or its moderators.".to_string()
                 } else {
@@ -1996,7 +1996,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 }
                 // Unauthenticated/offline Play sessions: Roblox's public groups endpoint
                 // answers empty membership instead of HTTP 401.
-                "groups" if studio_core::assets::session_client().is_none() => {
+                "groups" if studio_server::assets::session_client().is_none() => {
                     return Ok((0, Value::Table(lua.create_table()?)));
                 }
                 _ => {}
@@ -2509,7 +2509,7 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
                 if let Some(mut st) = lua.app_data_mut::<PlayersChatStep>() {
                     st.wants_tick = true;
                 }
-                world(lua)?.output.push((studio_core::log::Level::Error, crate::runtime::error_message(&e)));
+                world(lua)?.output.push((studio_server::log::Level::Error, crate::runtime::error_message(&e)));
             }
         }
     }
@@ -2548,7 +2548,7 @@ pub fn account_identity(uid: i64, max: std::time::Duration) -> Option<Identity> 
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let t0 = studio_core::time::Instant::now();
+        let t0 = studio_server::time::Instant::now();
         loop {
             match web::poll(&format!("identity:{uid}"), web::identity(uid)) {
                 web::Poll::Ready(v) => {
@@ -2631,7 +2631,7 @@ pub fn server_receive(lua: &Lua, player: Ref, channel: Option<Ref>, m: &Outgoing
         Ok(v) => v,
         Err(e) => {
             if let Ok(mut w) = world(lua) {
-                w.output.push((studio_core::log::Level::Error, crate::runtime::error_message(&e)));
+                w.output.push((studio_server::log::Level::Error, crate::runtime::error_message(&e)));
             }
             Vec::new()
         }
@@ -2661,7 +2661,7 @@ pub fn client_receive(lua: &Lua, channel: Option<Ref>, sender: i64, m: &Outgoing
     })();
     if let Err(e) = r {
         if let Ok(mut w) = world(lua) {
-            w.output.push((studio_core::log::Level::Error, crate::runtime::error_message(&e)));
+            w.output.push((studio_server::log::Level::Error, crate::runtime::error_message(&e)));
         }
     }
 }
@@ -2678,7 +2678,7 @@ pub fn chat_input(lua: &Lua, text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use studio_core::doc::Document;
+    use studio_server::doc::Document;
 
     #[test]
     fn text_chat_defaults_and_callbacks_match_studio() {
@@ -3051,8 +3051,8 @@ mod tests {
 mod removed_player_tests {
     use rbx_dom_weak::types::{Enum, Variant};
     use rbx_dom_weak::InstanceBuilder;
-    use studio_core::doc::Document;
-    use studio_core::log::Level;
+    use studio_server::doc::Document;
+    use studio_server::log::Level;
 
     use crate::runtime::*;
 

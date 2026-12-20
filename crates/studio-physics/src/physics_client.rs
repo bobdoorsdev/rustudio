@@ -77,24 +77,24 @@ impl MeshProof {
             || matches!(i.name.as_str(), "Head" | "Handle")
             || anchored_inst(i)
             || matches!(
-                i.properties.get(&studio_core::ukey!("CanCollide")),
+                i.properties.get(&studio_server::ukey!("CanCollide")),
                 Some(Variant::Bool(false))
             )
         {
             return None;
         }
         let Some(Variant::SharedString(s)) =
-            i.properties.get(&studio_core::ukey!("PhysicalConfigData"))
+            i.properties.get(&studio_server::ukey!("PhysicalConfigData"))
         else {
             return None;
         };
         let size = part_size(d, r)?;
         let mass = studio_part_mass(d, r)?;
         let massless = matches!(
-            i.properties.get(&studio_core::ukey!("Massless")),
+            i.properties.get(&studio_server::ukey!("Massless")),
             Some(Variant::Bool(true))
         );
-        let explicit_fidelity = match i.properties.get(&studio_core::ukey!("CollisionFidelity")) {
+        let explicit_fidelity = match i.properties.get(&studio_server::ukey!("CollisionFidelity")) {
             None => None,
             Some(Variant::Enum(v)) => Some(v.to_u32()),
             _ => return None,
@@ -223,14 +223,14 @@ impl Physics {
     /// Validate the whole loose assembly against this peer's streamed
     /// replica. A missing member, missing weld, unverified attachment,
     /// unsupported mesh or other child keeps it hosted.
-    pub fn remote_members(&self, part: Ref, replica: &Document, s2c: &studio_core::RefMap) -> Option<&[Ref]> {
+    pub fn remote_members(&self, part: Ref, replica: &Document, s2c: &studio_server::RefMap) -> Option<&[Ref]> {
         self.remote_group(part, replica, s2c, &[]).map(|(members, _)| members)
     }
 
     /// The only allowed non-weld children are the exact wire Refs in `allowed`
     /// (verified attachments and constraints of a delegated articulated mechanism).
     pub fn remote_group(
-        &self, part: Ref, replica: &Document, s2c: &studio_core::RefMap, allowed: &[Ref],
+        &self, part: Ref, replica: &Document, s2c: &studio_server::RefMap, allowed: &[Ref],
     ) -> Option<(&[Ref], Vec<(Ref, MeshProof)>)> {
         let parts = self.loose_members(part)?;
         let mut meshes = Vec::new();
@@ -248,7 +248,7 @@ impl Physics {
             } else {
                 // Both peers build primitive colliders from size and shape.
                 let primitive = match i.class.as_str() {
-                    "Part" => matches!(enum_u32(i.properties.get(&studio_core::ukey!("Shape")).cloned()), None | Some(0..=4)),
+                    "Part" => matches!(enum_u32(i.properties.get(&studio_server::ukey!("Shape")).cloned()), None | Some(0..=4)),
                     "WedgePart" | "CornerWedgePart" => true,
                     _ => false,
                 };
@@ -337,7 +337,7 @@ pub struct ClientSim {
 /// Read in place (a missing Anchored is the class default, false): the
 /// client world's first scan asks this of every replicated part.
 fn anchored_inst(i: &rbx_dom_weak::Instance) -> bool {
-    matches!(i.properties.get(&studio_core::ukey!("Anchored")), Some(Variant::Bool(true)))
+    matches!(i.properties.get(&studio_server::ukey!("Anchored")), Some(Variant::Bool(true)))
 }
 
 fn is_anchored(doc: &Document, r: Ref) -> bool {
@@ -347,7 +347,7 @@ fn is_anchored(doc: &Document, r: Ref) -> bool {
 fn is_local_unanchored(
     sd: &Document,
     cd: &Document,
-    c2s: &studio_core::RefMap,
+    c2s: &studio_server::RefMap,
     c: Ref,
 ) -> bool {
     c2s.get(&c).is_some_and(|&s| {
@@ -419,7 +419,7 @@ impl ClientSim {
     /// (linear velocity, angular velocity, assembly centre of mass). Client
     /// scripts read these (AssemblyLinearVelocity / AssemblyAngularVelocity),
     /// the replicated parts' come from the server, as in Studio.
-    pub fn own_motion(&self, c2s: &studio_core::RefMap) -> std::collections::HashMap<Ref, (Vec3, Vec3, Vec3)> {
+    pub fn own_motion(&self, c2s: &studio_server::RefMap) -> std::collections::HashMap<Ref, (Vec3, Vec3, Vec3)> {
         let mut out = std::collections::HashMap::new();
         let Some(p) = self.physics.as_ref() else { return out };
         for a in p.asms.values() {
@@ -448,7 +448,7 @@ impl ClientSim {
         &mut self,
         sd: &Document,
         cd: &mut Document,
-        c2s: &studio_core::RefMap,
+        c2s: &studio_server::RefMap,
         vel: &[(Ref, Vec3)],
     ) -> bool {
         if self.physics.is_some() || !self.delegated.is_empty() || self.local_detected {
@@ -514,8 +514,8 @@ impl ClientSim {
         server: &Physics,
         sd: &Document,
         cd: &mut Document,
-        s2c: &studio_core::RefMap,
-        c2s: &studio_core::RefMap,
+        s2c: &studio_server::RefMap,
+        c2s: &studio_server::RefMap,
         vel: &[(Ref, Vec3)],
         dt: f32,
     ) -> StepResult {
@@ -586,14 +586,14 @@ impl ClientSim {
                 p.queued.insert(r);
             }
         }
-        let sc = studio_core::bench::scope("pc_sync");
+        let sc = studio_server::bench::scope("pc_sync");
         let before_sync = p.loose_revision();
         p.sync(cd);
         drop(sc);
         for r in &self.keep_awake {
             p.wake_part(*r);
         }
-        let _ex = studio_core::bench::scope("pc_near");
+        let _ex = studio_server::bench::scope("pc_near");
         let mut requeue: Vec<Ref> = Vec::new();
         // A new body of the client's gets its neighbourhood before it moves
         // (arriving later, a neighbour can appear inside it and kick it).
@@ -847,12 +847,12 @@ impl ClientSim {
         // finds the client's own anchored parts near it there (physics_client_link.rs).
         if p.asms.is_empty() {
             if !p.parts.is_empty() {
-                let _b = studio_core::bench::scope("pc_broad");
+                let _b = studio_server::bench::scope("pc_broad");
                 p.world.detect_collisions(&(), &());
             }
             return StepResult::default();
         }
-        let _sc = studio_core::bench::scope("pc_step");
+        let _sc = studio_server::bench::scope("pc_step");
         p.step(cd, dt)
     }
 }
@@ -878,7 +878,7 @@ mod tests {
         }
         let r = doc.dom.insert(ws, i);
         let mut p = Physics::new(&mut doc);
-        let mut map: studio_core::RefMap = [(r, r)].into_iter().collect();
+        let mut map: studio_server::RefMap = [(r, r)].into_iter().collect();
         let eligible = |p: &Physics, d: &Document| p.remote_members(r, d, &map).is_some();
         if crate::solver::kind() == crate::solver::SolverKind::Rapier {
             assert!(!eligible(&p, &doc));
@@ -961,7 +961,7 @@ mod tests {
         }
         let r = doc.dom.insert(ws, i);
         let mut p = Physics::new(&mut doc);
-        let mut map: studio_core::RefMap = [(r, r)].into_iter().collect();
+        let mut map: studio_server::RefMap = [(r, r)].into_iter().collect();
         let proof = MeshProof::read(&doc, r).expect("convex mesh proof");
         assert!(p.remote_members(r, &doc, &map).is_some());
         assert!(proof.matches_guest(&p, &doc, r));
@@ -1016,7 +1016,7 @@ mod tests {
                 member = member.with_property("Shape", Enum::from_u32(shape));
             }
             let a = doc.dom.insert(ws, member);
-            let mut map: studio_core::RefMap = [(a, a)].into_iter().collect();
+            let mut map: studio_server::RefMap = [(a, a)].into_iter().collect();
             let single = Physics::new(&mut doc);
             assert_eq!(single.remote_members(a, &doc, &map).is_some(), eligible, "{class} {shape}");
             let b = doc.dom.insert(ws, InstanceBuilder::new("Part").with_property("RootPriority", 100i32));
@@ -1043,7 +1043,7 @@ mod tests {
         let weld = doc.dom.insert(root, InstanceBuilder::new("WeldConstraint")
             .with_property("Part0", root).with_property("Part1", member));
         let mut physics = Physics::new(&mut doc);
-        let map: studio_core::RefMap = [(root, root), (member, member), (weld, weld)].into_iter().collect();
+        let map: studio_server::RefMap = [(root, root), (member, member), (weld, weld)].into_iter().collect();
         physics.add_owned_movers(&doc, &map, &map, &[root]);
         physics.owned_joint_edits(&doc, &doc, &map, &map);
         physics.apply_remote_pose(root, &pose(10.));
@@ -1097,7 +1097,7 @@ mod tests {
         let weld = doc.dom.insert(root, InstanceBuilder::new("WeldConstraint")
             .with_property("Part0", root).with_property("Part1", member));
         let mut physics = Physics::new(&mut doc);
-        let mut map: studio_core::RefMap = [(root, root), (member, member), (weld, weld)].into_iter().collect();
+        let mut map: studio_server::RefMap = [(root, root), (member, member), (weld, weld)].into_iter().collect();
         assert_eq!(physics.remote_members(root, &doc, &map).unwrap().len(), 2);
         for id in [root, member, weld] {
             map.remove(&id);

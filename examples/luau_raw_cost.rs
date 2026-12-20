@@ -7,7 +7,7 @@ fn main() -> mlua::Result<()> {
     studio_engine::runtime::luau_flags();
     let lua = Lua::new();
     lua.set_compiler(studio_engine::bytecode_cache::compiler());
-    let clock = lua.create_function(|_, ()| Ok(studio_core::bench::instructions() as f64 * 1e-9))?;
+    let clock = lua.create_function(|_, ()| Ok(studio_server::bench::instructions() as f64 * 1e-9))?;
     lua.globals().set("iclock", clock)?;
     let noop = lua.create_function(|_, ()| Ok(()))?;
     lua.globals().set("rust_noop", noop)?;
@@ -17,18 +17,18 @@ fn main() -> mlua::Result<()> {
     lua.set_app_data(1u32);
     lua.set_app_data(String::new());
     let n = 1_000_000u64;
-    let i0 = studio_core::bench::instructions();
+    let i0 = studio_server::bench::instructions();
     for _ in 0..n {
         if let Some(mut b) = lua.app_data_mut::<Big>() {
             b.0[0] += 1;
         }
     }
-    println!("{:<22} {:6.0}", "app_data_mut (Rust)", (studio_core::bench::instructions() - i0) as f64 / n as f64);
-    let i0 = studio_core::bench::instructions();
+    println!("{:<22} {:6.0}", "app_data_mut (Rust)", (studio_server::bench::instructions() - i0) as f64 / n as f64);
+    let i0 = studio_server::bench::instructions();
     for _ in 0..n {
         std::hint::black_box(lua.app_data_ref::<Big>().map(|b| b.0[0]));
     }
-    println!("{:<22} {:6.0}", "app_data_ref (Rust)", (studio_core::bench::instructions() - i0) as f64 / n as f64);
+    println!("{:<22} {:6.0}", "app_data_ref (Rust)", (studio_server::bench::instructions() - i0) as f64 / n as f64);
     lua.load(
         r##"
 local N = 200000
