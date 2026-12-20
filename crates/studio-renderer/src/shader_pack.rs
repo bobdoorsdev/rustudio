@@ -181,8 +181,10 @@ mod tests {
                 "compiled/lshadow_blur.wgsl",
                 "compiled/viewport_vulkan.wgsl",
                 "compiled/viewport_gles3.wgsl",
+                "compiled/viewport_gles3_tight.wgsl",
                 "compiled/clouds_vulkan.wgsl",
                 "compiled/clouds_gles3.wgsl",
+                "compiled/clouds_gles3_tight.wgsl",
             ] {
                 let asset = pack.get(required).unwrap_or_else(|| panic!("{backend} pack is missing {required}"));
                 assert!(
