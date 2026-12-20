@@ -407,10 +407,7 @@ impl Renderer {
                 bind_group_layouts: &[Some(&layout)],
                 immediate_size: 0,
             });
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("viewport frame blit"),
-                source: wgpu::ShaderSource::Wgsl(BLIT.into()),
-            });
+            let module = crate::shader_pack::module(device, "viewport frame blit", "inline/vf_render__blit.wgsl");
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("viewport frame blit"),
                 layout: Some(&pl),
