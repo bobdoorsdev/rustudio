@@ -15,6 +15,20 @@
 Roblox places, press Play and run them with real Luau, physics, characters
 and GUIs, without Wine.
 
+### Workspace and renderer
+
+The workspace is split into `studio-server`, `studio-network`, `studio-profiler`,
+`studio-renderer`, `studio-website`, and `studio-user`, alongside the
+platform and engine crates.
+
+The renderer build generates and embeds backend-specific shader packs:
+`shaders_gles3.pack`, `shaders_vulkan.pack`, `shaders_metal.pack`,
+`shaders_dx12.pack`, and `shaders_webgpu.pack`. Standalone shaders are
+compiled during the build; Vulkan uses packed SPIR-V for static modules.
+Runtime-specialized shaders are read from the selected pack as WGSL and
+compiled by wgpu after their feature variants and constants are composed.
+
+
 > **Official repository:** [github.com/studio-org/studio](https://github.com/studio-org/studio) is the only official source and release page for studio. Official mobile builds (Android & iOS) are also linked from [web.studio.org/mobile](https://web.studio.org/mobile), and the browser build runs at [web.studio.org](https://web.studio.org). Forks and redistributed builds must comply with the [GPL-3.0 license](LICENSE), preserve copyright attribution, and state any modifications.
 
 ![Editing a place in studio](docs/images/editor.png)
