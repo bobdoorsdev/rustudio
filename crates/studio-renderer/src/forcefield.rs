@@ -346,15 +346,15 @@ fn upload_mesh<V: Pod>(
     GpuMesh { vb, ib, indices: idxs.len() as u32 }
 }
 
-fn forcefield_depth_msaa_source() -> &'static str { crate::shader_pack::source("inline/forcefield__depth_msaa.wgsl") }
-
-fn forcefield_depth_single_source() -> &'static str { crate::shader_pack::source("inline/forcefield__depth_single.wgsl") }
-
-fn forcefield_shader_body_source() -> &'static str { crate::shader_pack::source("inline/forcefield__shader_body.wgsl") }
-
-/// Full WGSL shader source for `samples` (`> 1` uses multisampled depth).
+/// Full WGSL pipeline variant for `samples` (`> 1` uses multisampled depth).
+/// The build script composes and compiles the depth declaration with the body
+/// for every backend; the original fragments remain in the pack for inspection.
 pub fn shader_source(samples: u32) -> String {
-    format!("{}{}", if samples > 1 { forcefield_depth_msaa_source() } else { forcefield_depth_single_source() }, forcefield_shader_body_source())
+    crate::shader_pack::source(if samples > 1 {
+        "compiled/forcefield_msaa.wgsl"
+    } else {
+        "compiled/forcefield_single.wgsl"
+    }).to_owned()
 }
 
 /// GPU render pass drawing `ForceField` instances into the scene HDR target.
@@ -377,11 +377,11 @@ impl ForceFieldPass {
         hdr_format: wgpu::TextureFormat,
         samples: u32,
     ) -> Self {
-        let src = crate::gpu_caps::shader_for(device, &shader_source(samples));
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("forcefield"),
-            source: wgpu::ShaderSource::Wgsl(src.into()),
-        });
+        let module = crate::shader_pack::module(
+            device,
+            "forcefield",
+            if samples > 1 { "compiled/forcefield_msaa.wgsl" } else { "compiled/forcefield_single.wgsl" },
+        );
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("forcefield"),
             entries: &[
