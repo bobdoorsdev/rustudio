@@ -5099,7 +5099,7 @@ dependencies = [
  "studio-engine",
  "studio-network",
  "studio-physics",
- "studio-player",
+ "studio-user",
  "studio-profiler",
  "studio-renderer",
  "studio-server",
@@ -5272,7 +5272,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "studio-player"
+name = "studio-user"
 version = "0.11.3"
 dependencies = [
  "bytemuck",

@@ -14,7 +14,7 @@ use glam::Vec3;
 use studio_server::doc::{DocKind, Document};
 use studio_server::mech;
 use studio_server::time::{Duration, Instant};
-use studio_player::game::Game;
+use studio_user::game::Game;
 use studio_renderer::camera::Camera;
 use serde::{Deserialize, Serialize};
 

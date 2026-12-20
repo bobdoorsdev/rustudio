@@ -135,7 +135,7 @@ cargo build --release
   Xcode and XcodeGen (`--sim` for the iOS Simulator).
 - **Web:** see [docs/WEB.md](docs/WEB.md) (`wasi-sdk` + `trunk`).
 - **Standalone player:** not included in release downloads; build it with
-  `cargo build -p studio-player`.
+  `cargo build -p studio-user`.
 
 ### Studio content
 

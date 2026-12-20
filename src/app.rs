@@ -765,7 +765,7 @@ impl StudioApp {
         // and the first frames draw.
         #[cfg(not(target_arch = "wasm32"))]
         if open.is_some() {
-            studio_player::play::prefetch_for_play();
+            studio_user::play::prefetch_for_play();
         }
         let mut app = Self::new_in(&cc.egui_ctx, cc.wgpu_render_state.clone(), wayland, open, harness, demo);
         app.ed.plugins.set_repaint_context(cc.egui_ctx.clone());
@@ -5956,7 +5956,7 @@ impl eframe::App for StudioApp {
         let game_owns_tab = self.ed.game.play_game_input()
             || (self.ed.game.is_multi_window() && self.ed.game.focused_play_client().is_some());
         if game_owns_tab && ctx.memory(|m| m.focused().is_none()) {
-            studio_player::keys::PhysicalKeys::keep_tab_for_game(raw);
+            studio_user::keys::PhysicalKeys::keep_tab_for_game(raw);
         }
         self.ed.fullscreen_input(raw);
         self.ed.game.phys.ingest(raw);
@@ -7390,7 +7390,7 @@ impl StudioApp {
         let embedded = self.ed.ui.popped_class == Some(egui::ViewportClass::EmbeddedWindow);
         let open_mode = self.ed.ui.play_client_open_mode.effective(embedded);
         let beside_viewport = self.ed.game.play_client_default_placement()
-            == studio_player::play::PlayClientDefaultPlacement::DockedBesideViewport;
+            == studio_user::play::PlayClientDefaultPlacement::DockedBesideViewport;
         let initial_focus_cid = self
             .ed
             .game
@@ -7797,7 +7797,7 @@ impl StudioApp {
         }
         crate::script_editor::web_dom::end_frame(&ctx, ed.start.visible || ed.ui.setup_open);
         if studio_server::profiler::active() {
-            studio_player::profiler_counters::sample(&ed.game);
+            studio_user::profiler_counters::sample(&ed.game);
             #[cfg(not(target_arch = "wasm32"))]
             {
                 thread_local! { static TC: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) }; }
@@ -7805,8 +7805,8 @@ impl StudioApp {
                     let (mut s, mut r) = tc.get();
                     use std::sync::atomic::Ordering::Relaxed;
                     use studio_server::profiler::Cat;
-                    studio_player::profiler_counters::rate_from_total("Team Create sent", Cat::Network, studio_network::rtcio::BYTES_SENT.load(Relaxed), &mut s);
-                    studio_player::profiler_counters::rate_from_total("Team Create received", Cat::Network, studio_network::rtcio::BYTES_RECEIVED.load(Relaxed), &mut r);
+                    studio_user::profiler_counters::rate_from_total("Team Create sent", Cat::Network, studio_network::rtcio::BYTES_SENT.load(Relaxed), &mut s);
+                    studio_user::profiler_counters::rate_from_total("Team Create received", Cat::Network, studio_network::rtcio::BYTES_RECEIVED.load(Relaxed), &mut r);
                     tc.set((s, r));
                 });
             }
@@ -9649,7 +9649,7 @@ mod dock_tabs_tests {
 
     #[test]
     fn document_play_tabs_titles_and_switch_helpers() {
-        use studio_player::play::ClientWindowState;
+        use studio_user::play::ClientWindowState;
 
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(&ctx, None, None, None, Harness::test_empty(), false);
@@ -9722,7 +9722,7 @@ mod dock_tabs_tests {
 
     #[test]
     fn document_play_tabs_close_and_stop_cleanup() {
-        use studio_player::play::ClientWindowState;
+        use studio_user::play::ClientWindowState;
 
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(&ctx, None, None, None, Harness::test_empty(), false);
@@ -9789,7 +9789,7 @@ mod dock_tabs_tests {
 
     #[test]
     fn document_play_solo_client_tab_docks_beside_viewport_and_stop_restores_it() {
-        use studio_player::play::ClientWindowState;
+        use studio_user::play::ClientWindowState;
 
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(&ctx, None, None, None, Harness::test_empty(), false);
@@ -9844,7 +9844,7 @@ mod dock_tabs_tests {
 
     #[test]
     fn document_play_tabs_toggle_and_click_pin_semantics() {
-        use studio_player::play::ClientWindowState;
+        use studio_user::play::ClientWindowState;
 
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(&ctx, None, None, None, Harness::test_empty(), false);
@@ -9891,7 +9891,7 @@ mod dock_tabs_tests {
 
     #[test]
     fn os_unfocus_preserves_active_play_client_for_screenshots() {
-        use studio_player::play::ClientWindowState;
+        use studio_user::play::ClientWindowState;
 
         let ctx = egui::Context::default();
         let mut app = StudioApp::new_in(&ctx, None, None, None, Harness::test_empty(), false);

@@ -5859,7 +5859,7 @@ function M.focus_now()
 end
 
 -- A GuiButton's MouseButton1Down (down) or MouseButton1Up, fired by Play's
--- GUI events (crates/studio-player/src/play_game.rs): its UIButton bindings.
+-- GUI events (crates/studio-user/src/play_game.rs): its UIButton bindings.
 function M.ui_button(btn, down)
     if not G.is_client() then return end
     local ok, err = pcall(ui_button_input, btn, down)

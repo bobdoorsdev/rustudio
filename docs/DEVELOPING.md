@@ -170,11 +170,11 @@ plays it for 5 s and records the average and 1%-low frame times.
 | `studio-physics` | Rigid bodies, collisions, queries, and humanoid physics |
 | `studio-renderer` | Rendering, shaders, lighting, skinning, and world-space GUIs |
 | `studio-engine` | Luau APIs, simulation, replication, GUIs, avatar, and audio |
-| `studio-player` | Play and Run, game input, the game menu, and the standalone window |
+| `studio-user` | Play and Run, game input, the game menu, and the standalone window |
 | `studio-network` | Team Create connections and live synchronization |
 | `studio-account` | Sign-in, avatars, asset access, and publishing |
 
-Build the standalone player with `cargo build -p studio-player`.
+Build the standalone player with `cargo build -p studio-user`.
 Use `cargo check --workspace --all-targets` and `cargo test --workspace` to check the full workspace.
 
 ## Source paths
@@ -190,23 +190,23 @@ Use `cargo check --workspace --all-targets` and `cargo test --workspace` to chec
 | `src/account_ui.rs` | the account window (background threads) |
 | `src/selftest.rs` | `--self-test` scripted input driver |
 | `crates/studio-engine/src/runtime.rs`, `crates/studio-engine/src/ltypes.rs` | Luau runtime: Instance API, signals, scheduler; Roblox datatypes |
-| `crates/studio-player/src/play.rs`, `crates/studio-physics/src/physics.rs` | Play / Run / Stop, character, physics; `physics::move_humanoid` is the Humanoid controller (floor rays, hip spring, body box) |
+| `crates/studio-user/src/play.rs`, `crates/studio-physics/src/physics.rs` | Play / Run / Stop, character, physics; `physics::move_humanoid` is the Humanoid controller (floor rays, hip spring, body box) |
 | `src/script_editor.rs` | script tabs: highlighting, line numbers, syntax check |
 | `crates/studio-engine/src/replicate.rs` | server → client copy and per-frame replication |
 | `crates/studio-engine/src/rig.rs`, `crates/studio-engine/src/avatar.rs` | R15 / R6 rigs, posing from Motor6D.Transform, states; avatar loading and dressing |
 | `crates/studio-server/src/authority.rs` | Workspace.AuthorityMode: the five settings Server needs, set together in Properties and forced on in Play |
-| `crates/studio-server/src/fixed_sim.rs`, `crates/studio-player/src/play_fixed_sim.rs` | the fixed simulation: the 60 Hz clock, and Play's frame of simulation frames (BindToAnimation / BindToSimulation, the Humanoids, four world ticks each) |
+| `crates/studio-server/src/fixed_sim.rs`, `crates/studio-user/src/play_fixed_sim.rs` | the fixed simulation: the 60 Hz clock, and Play's frame of simulation frames (BindToAnimation / BindToSimulation, the Humanoids, four world ticks each) |
 | `crates/studio-engine/src/sim_access.rs` | what a simulation callback may touch: the API dump's SimulationAccess / ThreadSafety and Studio's two messages |
 | `crates/studio-engine/src/input_stream.rs`, `crates/studio-engine/src/prediction.rs` | Server Authority: the client's inputs, ControlStates and camera reaching the server each simulation frame; GetPredictionStatus / SetPredictionMode |
 | `crates/studio-engine/src/stitch.rs` | Server Authority: keys for instances made in simulation callbacks; replicate.rs `stitch_arrive` makes the client's one the server's copy |
 | `crates/studio-server/src/default_scripts.rs` | Roblox's default player / character scripts, read from the Studio install at Play |
 | `crates/studio-server/src/mesh.rs`, `crates/studio-server/src/texture.rs`, `crates/studio-server/src/assets.rs` | mesh parsing (Roblox mesh 1–7, OBJ), PNG/JPEG/DDS, asset download and cache, clothing |
 | `crates/studio-engine/src/runtime_ext.rs`, `crates/studio-engine/src/library.luau` | engine members beyond the core API (ClickDetector, Sound, Mouse, tags, raycasts…) and services written in Luau (TweenService, Debris, DataStores…) |
-| `crates/studio-player/src/play_game.rs` | in-game interaction in Play: clicks, chat, tools and hotbar, explosions, sounds, NPC MoveTo |
+| `crates/studio-user/src/play_game.rs` | in-game interaction in Play: clicks, chat, tools and hotbar, explosions, sounds, NPC MoveTo |
 | `crates/studio-server/src/terrain.rs`, `crates/studio-engine/src/audio.rs` | voxel terrain (SmoothGrid) decoding and meshing; sound playback (rodio) |
 | `crates/studio-server/src/bench.rs` | frame-time measurement and the section timers |
 | `crates/studio-engine/src/gui.rs`, `crates/studio-engine/src/gui_walk.rs`, `crates/studio-engine/src/gui_input.rs` | GUIs: fonts, images, rich text; layout and drawing of one GUI; placing GUIs on screen / surfaces / billboards and the mouse and keyboard |
 | `crates/studio-server/src/fbx.rs` | binary FBX reader and the Roblox-style import for `LoadAsset` |
-| `crates/studio-server/src/devices.rs`, `crates/studio-player/src/device_view.rs`, `crates/studio-player/src/touch.rs`, `crates/studio-player/src/virtual_pad.rs`, `src/device_sim/` | the Device Simulator: Studio's devices and their input, where the device screen sits in the view, the mouse as a finger, the virtual controller's key map, the editor's simulator state and panels |
+| `crates/studio-server/src/devices.rs`, `crates/studio-user/src/device_view.rs`, `crates/studio-user/src/touch.rs`, `crates/studio-user/src/virtual_pad.rs`, `src/device_sim/` | the Device Simulator: Studio's devices and their input, where the device screen sits in the view, the mouse as a finger, the virtual controller's key map, the editor's simulator state and panels |
 | `crates/studio-account` | the Roblox session (cookie, keyring, CSRF), profile and avatar, experiences, downloads, publishing |
 

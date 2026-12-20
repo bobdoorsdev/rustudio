@@ -1,4 +1,4 @@
-//! Lightweight WASM shims for native-only `studio-player` subsystems
+//! Lightweight WASM shims for native-only `studio-user` subsystems
 //! (Roblox account OAuth, edit audio preview, play worker thread, CLI harness)
 //! plus the browser Gamepad API (`navigator.getGamepads()`) implementation of
 //! `gamepad`. Real Luau 745 Play Mode (`play.rs`, `play_game.rs`) runs directly

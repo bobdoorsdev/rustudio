@@ -9,7 +9,7 @@ opens the same files.
 ```sh
 studio PLACE.rbxl --play --no-ui --headless --profile-capture out.rsprof --seconds 8
 studio PLACE.rbxl --play --no-ui --headless --profile-capture out.rsprof --seconds 8 --instr
-studio-player PLACE.rbxl --headless --profile-capture out.rsprof --seconds 8
+studio-user PLACE.rbxl --headless --profile-capture out.rsprof --seconds 8
 ```
 
 - Recording starts after the `--bench` warm-up (3 s, `STUDIO_BENCH_WARMUP`),
@@ -38,7 +38,7 @@ display frames, 0 for frames a scope didn't run in.
 
 | key | what |
 |---|---|
-| `capture` | `app`, `build` (git sha of the binary; empty if unknown, e.g. studio-player), `host`, `platform`, `cpus`, `gpu`, `context` (Edit/Play · place), `load_avg` (1/5/15 min, Linux), `unit` (`ms` or `instr`: the primary unit), `instr_unit`, `alloc_tracked`, `duration_s`, `spans`, `display_frames` |
+| `capture` | `app`, `build` (git sha of the binary; empty if unknown, e.g. studio-user), `host`, `platform`, `cpus`, `gpu`, `context` (Edit/Play · place), `load_avg` (1/5/15 min, Linux), `unit` (`ms` or `instr`: the primary unit), `instr_unit`, `alloc_tracked`, `duration_s`, `spans`, `display_frames` |
 | `frames.{render,physics,heartbeat,gpu}` | `count`, `per_second`, `mean_ms`, `stddev_ms`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`; render adds `main_busy_ms_mean` and, with instructions, `main_busy_minstr_mean`/`_stddev` (the display thread's work per frame: the best single number for A/B) |
 | `lanes[]` | `name`, `title`, `kind`, `spans`, `busy_pct`, `dropped`, `display_frames` |
 | `scopes[]` | sorted by self cost per frame (primary unit): `name`, `category`, `source` (`crates/…/file.rs:LINE` where the scope opens), `source_sites` (>1: one name, several sites), `lanes`, `calls`, `calls_per_frame`, `frames_present`, `self_ms_per_frame`, `self_ms_stddev`, `self_ms_frame_p95`, `incl_ms_per_frame`, `call_ms_p50`/`_p95`/`_max`, `alloc_bytes_per_frame`; with instructions also `self_minstr_per_frame`, `self_minstr_stddev`, `incl_minstr_per_frame` (M = millions) |

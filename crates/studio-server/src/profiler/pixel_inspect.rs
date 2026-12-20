@@ -2,7 +2,7 @@
 //! Inspector (profiler UI, viewport/player, renderer, and MCP).
 //!
 //! Kept in `studio-server` so `studio-renderer`, `studio-engine`,
-//! `studio-profiler`, `studio-player`, and the Studio app share the
+//! `studio-profiler`, `studio-user`, and the Studio app share the
 //! exact same schema without introducing crate dependency cycles.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

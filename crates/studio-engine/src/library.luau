@@ -2194,7 +2194,7 @@ function __rs_input_event(state, uit, key, x, y, z, dx, dy, gpe, pointer)
     end
     return sunk
 end
--- Mouse-as-touch on a simulated phone or tablet (crates/studio-player/src/touch.rs):
+-- Mouse-as-touch on a simulated phone or tablet (crates/studio-user/src/touch.rs):
 -- one InputObject per finger for its whole life, shared by the GUI's and
 -- UserInputService's events (the PlayerModule's thumbstick keeps the one
 -- its frame's InputBegan gave it and watches TouchMoved / TouchEnded for it).

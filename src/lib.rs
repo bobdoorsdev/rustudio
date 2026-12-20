@@ -2,7 +2,7 @@
 //!
 //! This crate is the studio: the editor (`app::Editor`), its panels and
 //! viewport, the plugin host and plugin API, the toolbox, the self-test and
-//! project sync, plus the play code until it moves to `studio-player`.
+//! project sync, plus the play code until it moves to `studio-user`.
 //! Everything it builds on is a crate under `crates/` — `studio-server`
 //! (document, math, assets, logging), `studio-physics` (solver, bodies,
 //! collision, queries), `studio-renderer` (wgpu renderer, scene, lighting),
@@ -55,7 +55,7 @@ mod present_trace {
     /// (the web build has no native frame timeline)
     pub fn mark(_: &'static str) {}
 }
-pub use studio_player::{account, asset_report, emote_wheel, game, game_view, keys, offscreen, run_harness, player_app, play};
+pub use studio_user::{account, asset_report, emote_wheel, game, game_view, keys, offscreen, run_harness, player_app, play};
 #[cfg(not(target_arch = "wasm32"))]
 pub mod frame_watchdog;
 pub mod class_icons;

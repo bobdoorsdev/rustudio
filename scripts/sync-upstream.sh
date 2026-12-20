@@ -44,7 +44,7 @@ if ! git merge --no-edit "${TARGET}"; then
     echo ""
     echo "Web/mobile adaptations live mostly in:"
     echo "  - crates/studio-website/, web/, scripts/"
-    echo "  - src/wasm_stubs.rs, crates/studio-player/src/wasm_stubs.rs"
+    echo "  - src/wasm_stubs.rs, crates/studio-user/src/wasm_stubs.rs"
     echo "  - src/mobile_ui.rs, crates/studio-server/src/studio_vfs.rs"
     echo "Resolve conflicts, run 'git commit', then verify with:"
     echo "  cargo check --target wasm32-unknown-unknown --manifest-path crates/studio-website/Cargo.toml"

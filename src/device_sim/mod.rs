@@ -11,7 +11,7 @@ pub mod toolbar;
 
 use egui::Rect;
 use studio_server::devices::{self, CustomDevices, Device, FormButton, Insets, Orientation};
-use studio_player::device_view::{DeviceView, Scaling};
+use studio_user::device_view::{DeviceView, Scaling};
 use serde_json::{json, Value};
 
 const SETTINGS_KEY: &str = "device_simulator";

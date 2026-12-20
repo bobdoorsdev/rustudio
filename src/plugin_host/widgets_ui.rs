@@ -2350,7 +2350,7 @@ fn write_camera(rt: &studio_engine::runtime::Runtime, now: &(studio_server::math
             changed.push("CFrame");
         }
         if old.is_none_or(|o| o.1.distance(now.1) > 1e-4) {
-            studio_player::game::set_camera_focus_position(i, now.1);
+            studio_user::game::set_camera_focus_position(i, now.1);
             changed.push("Focus");
         }
         if old.is_none_or(|o| (o.2 - now.2).abs() > 1e-4) {

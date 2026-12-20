@@ -302,7 +302,7 @@ impl Editor {
     }
 
     /// A play-testing teleport whose destination is ready: this session
-    /// ends and Play starts on the destination (studio-player play_teleport.rs).
+    /// ends and Play starts on the destination (studio-user play_teleport.rs).
     fn teleport_tick(&mut self) {
         if !self.game.poll_teleport() {
             return;

@@ -5917,7 +5917,7 @@ impl Editor {
         // for desktop letterbox breathing room. On mobile we already keep clean
         // bounds from the HUD, so reclaim 11pt per side in FitToWindow mode
         // (leaving a crisp ~6pt visual gap around the phone bezel).
-        if self.device_sim.scaling == studio_player::device_view::Scaling::FitToWindow
+        if self.device_sim.scaling == studio_user::device_view::Scaling::FitToWindow
             && self.device_sim.current().is_some_and(|d| d.frame.is_some())
         {
             rect = rect.expand(11.0);

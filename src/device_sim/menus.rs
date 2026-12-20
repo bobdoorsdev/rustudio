@@ -6,7 +6,7 @@ use egui::{pos2, vec2, Align2, CornerRadius, FontId, Rect, RichText, Sense, Stro
 use studio_server::devices::{self, DeviceRef, FormButton};
 use studio_server::mech;
 use studio_engine::theme;
-use studio_player::device_view::Scaling;
+use studio_user::device_view::Scaling;
 
 use super::toolbar::{form_icon, form_key, FORMS};
 use super::{DeviceSim, Popup};

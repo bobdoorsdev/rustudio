@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/studio-addons", "crates/studio-profiler", "crates/studio-server", "crates/studio-physics", "crates/studio-renderer", "crates/studio-engine", "crates/studio-player", "crates/studio-account", "crates/studio-network", "crates/studio-website", "crates/studio-ios", "crates/studio-android"]
+members = [".", "crates/studio-addons", "crates/studio-profiler", "crates/studio-server", "crates/studio-physics", "crates/studio-renderer", "crates/studio-engine", "crates/studio-user", "crates/studio-account", "crates/studio-network", "crates/studio-website", "crates/studio-ios", "crates/studio-android"]
 resolver = "2"
 
 [workspace.package]
@@ -27,7 +27,7 @@ studio-server = { path = "crates/studio-server" }
 studio-physics = { path = "crates/studio-physics" }
 studio-renderer = { path = "crates/studio-renderer" }
 studio-engine = { path = "crates/studio-engine" }
-studio-player = { path = "crates/studio-player" }
+studio-user = { path = "crates/studio-user" }
 studio-profiler = { path = "crates/studio-profiler" }
 eframe = { version = "0.36", default-features = false, features = ["wgpu", "default_fonts", "links"] }
 egui = "0.36"

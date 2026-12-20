@@ -5,7 +5,7 @@
 use egui::{epaint::Mesh, pos2, vec2, Color32, CornerRadius, Painter, Pos2, Rect, Shape};
 use studio_server::devices::{FrameArt, FrameFamily, Orientation};
 use studio_engine::theme;
-use studio_player::device_view::DeviceView;
+use studio_user::device_view::DeviceView;
 
 /// Maps the frame art (landscape, device points from the screen's top-left)
 /// to window points: portrait turns it a quarter turn clockwise, so the

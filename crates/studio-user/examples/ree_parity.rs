@@ -17,7 +17,7 @@ use studio_server::doc::Document;
 use studio_server::log::Level;
 use studio_engine::runtime::signal_timing::SignalMode;
 use studio_engine::runtime::{security, RunMode, Runtime, Side, World};
-use studio_player::game::Game;
+use studio_user::game::Game;
 
 const RESULT_PREFIX: &str = "@@WORKER_RESULT@@";
 const PARITY_LINE_PREFIX: &str = "@@P@@";
@@ -589,7 +589,7 @@ fn run_edit_probe(code: &str, opts: &ProbeOpts, limits: &Limits) -> (Vec<String>
     (lines, done, err)
 }
 
-fn make_parity_device(id: &str, name: &str, form: studio_server::devices::Form, platform: studio_server::devices::Platform, size: [u32; 2], display_size: studio_server::devices::DisplaySize) -> studio_player::device_view::DeviceView {
+fn make_parity_device(id: &str, name: &str, form: studio_server::devices::Form, platform: studio_server::devices::Platform, size: [u32; 2], display_size: studio_server::devices::DisplaySize) -> studio_user::device_view::DeviceView {
     let dev = studio_server::devices::Device {
         id: id.to_string(),
         name: name.to_string(),
@@ -612,11 +612,11 @@ fn make_parity_device(id: &str, name: &str, form: studio_server::devices::Form, 
         custom: false,
     };
     let panel = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(size[0] as f32, size[1] as f32));
-    studio_player::device_view::DeviceView::layout(
+    studio_user::device_view::DeviceView::layout(
         panel,
         &dev,
         studio_server::devices::Orientation::Landscape,
-        studio_player::device_view::Scaling::ActualResolution,
+        studio_user::device_view::Scaling::ActualResolution,
         Default::default(),
         96.0,
         1.0,
